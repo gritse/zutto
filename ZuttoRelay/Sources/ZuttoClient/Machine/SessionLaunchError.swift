@@ -62,12 +62,30 @@ public nonisolated enum SessionLaunchError: Error, Equatable {
     /// it does not know the word (64).
     case agentTooOld(RemoteMachineKind)
 
+    /// The way to the machine waits for the person, and nothing else mends it: as an
+    /// app that speaks SSH itself has it when the machine's host key is not confirmed
+    /// yet or is another than the kept one, when the machine does not take the app's
+    /// key, or when the two have no way of SSH in common.
+    /// Asking again changes nothing until the person did something, and a machine may
+    /// ban whoever keeps offering a key it refuses: so it is never tried again by
+    /// itself (`CatalogTrouble.needsThePerson`, `CatalogRetry`), and the machine
+    /// counts as not reached. The person's own try is a try as any other. Whoever
+    /// fills `MachineConnection` decides what waits for the person, and says it for
+    /// as long as it does. The Mac's `ssh` never says it: what it has to ask, it asks
+    /// the person itself.
+    ///
+    /// - Parameter reason: What it waits for, as a word or a short line. It goes to
+    ///   the log in the open and into the catalog's state: whoever makes it puts no
+    ///   host, user or key in it. What the person reads, with those names, is the
+    ///   app's to word.
+    case needsThePerson(reason: String)
+
     /// Whether the failure is one of reaching a session on another machine, or of
     /// the program there. Trying again can help with those: the machine comes back,
-    /// the person logs in, or copies the program there.
+    /// the person logs in, confirms its key, or copies the program there.
     public var isAboutAnotherMachine: Bool {
         switch self {
-        case .hostNotReached, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld: true
+        case .hostNotReached, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld, .needsThePerson: true
         case .missingExecutable, .pathTooLong, .spawn, .startFailed, .timedOut, .unreachable, .pipes: false
         }
     }
@@ -117,6 +135,9 @@ public nonisolated enum SessionLaunchError: Error, Equatable {
 
         case .agentTooOld(.linux):
             "zutto-session on the machine is older than this app needs"
+
+        case .needsThePerson(let reason):
+            reason.isEmpty ? "the way to the machine waits for the person" : "the way to the machine waits for the person: \(reason)"
         }
     }
 }

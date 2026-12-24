@@ -29,6 +29,12 @@ public nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// connection could not be made.
     case notReached(String)
 
+    /// The way to the machine waits for the person, for this, and nothing else mends
+    /// it (`SessionLaunchError.needsThePerson`): the machine is not reached, and is
+    /// never tried again by itself, only when the person asks. What it waits for is
+    /// said as its maker said it, without a host, a user or a key.
+    case needsThePerson(String)
+
     // What a Mac's agent, reached through `ssh` and its link, can be kept from by.
 
     /// The Mac has no link to an agent of this build kind (127): Zutto was never
@@ -74,17 +80,19 @@ public nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
 nonisolated extension CatalogTrouble {
     /// Whether it says that the machine itself, or the connection to it, is not there:
     /// `ssh` could not reach it, or could not make the shared connection again after it
-    /// was put in doubt. The tabs' connections, which ride the same, are taken for lost
-    /// too. An agent that stopped answering may be the agent's own trouble (the next
-    /// try, through a connection checked anew, says which), and one that is not
-    /// running, not installed, of another version or handing over is on a machine
-    /// that was reached, whose holders still answer.
+    /// was put in doubt, or the way to it waits for the person. The tabs' connections,
+    /// which ride the same, are taken for lost too. An agent that stopped answering
+    /// may be the agent's own trouble (the next try, through a connection checked
+    /// anew, says which), and one that is not running, not installed, of another
+    /// version or handing over is on a machine that was reached, whose holders still
+    /// answer.
     var saysTheMachineIsNotReached: Bool {
-        if case .notReached = self {
-            return true
+        switch self {
+        case .notReached, .needsThePerson: true
+        case .noReply, .noAnswer, .connectionEnded, .notListening: false
+        case .agentNotRunning, .notInstalled, .otherVersion, .olderVersion, .handingOver, .refused, .unreadable, .linkFailed: false
+        case .programNotFound, .tooOld, .agentNotStarted: false
         }
-
-        return false
     }
 
     /// Whether it says that the machine was reached, whatever kept its agent: `ssh`
@@ -95,7 +103,7 @@ nonisolated extension CatalogTrouble {
         switch self {
         case .agentNotRunning, .notInstalled, .otherVersion, .olderVersion, .handingOver, .refused, .unreadable, .linkFailed: true
         case .programNotFound, .tooOld, .agentNotStarted: true
-        case .notReached, .noReply, .noAnswer, .connectionEnded, .notListening: false
+        case .notReached, .needsThePerson, .noReply, .noAnswer, .connectionEnded, .notListening: false
         }
     }
 }

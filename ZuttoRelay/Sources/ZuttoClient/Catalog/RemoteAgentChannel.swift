@@ -80,7 +80,7 @@ public final class RemoteAgentChannel: AgentConnecting {
         disconnect()
 
         if let error = await connection.whenOpen() {
-            throw .notReached(Self.reason(of: error))
+            throw Self.trouble(of: error)
         }
 
         let program: any MachineProgram
@@ -88,7 +88,7 @@ public final class RemoteAgentChannel: AgentConnecting {
         do throws(SessionLaunchError) {
             program = try await connection.run(command)
         } catch {
-            throw .notReached(Self.reason(of: error))
+            throw Self.trouble(of: error)
         }
 
         let transport = program.transport
@@ -140,6 +140,17 @@ public final class RemoteAgentChannel: AgentConnecting {
     public func giveUp() {
         connection.doubt()
         disconnect()
+    }
+
+    /// Why the machine was not reached, as its way said it. A way that waits for the
+    /// person stays that, with what it waits for, so that it is not tried again by
+    /// itself; every other failure is a machine not reached, in words.
+    static func trouble(of error: SessionLaunchError) -> CatalogTrouble {
+        guard case .needsThePerson(let reason) = error else {
+            return .notReached(reason(of: error))
+        }
+
+        return .needsThePerson(reason)
     }
 
     /// Why the machine could not be reached, in words.

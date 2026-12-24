@@ -93,6 +93,13 @@ extension SessionLoss {
         case .hostNotReached(let reason):
             String(localized: "The machine was not reached (\(reason)). If ssh has to ask for a password or about the machine's key, choose Log In… on the machine in the sidebar.")
 
+        // Never said on the Mac, whose `ssh` asks the person itself (Log In…).
+        case .needsThePerson(let reason) where reason.isEmpty:
+            String(localized: "Connecting to the machine needs you first.")
+
+        case .needsThePerson(let reason):
+            String(localized: "Connecting to the machine needs you first (\(reason)).")
+
         case .remoteFailed(let command, let status):
             String(localized: "On the machine, zutto-session \(command) ended with status \(status).")
 

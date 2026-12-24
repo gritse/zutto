@@ -12,8 +12,9 @@ import ZuttoProtocol
 extension CatalogHandler {
     /// Connects, follows the connection to its end, and connects again, until no
     /// agent is reached for `times.tries` tries in a row, the connection ended and is
-    /// not made again by the handler itself (`Reconnecting.never`), or the handler is
-    /// stopped. Then it says why the agent is not reached any more, once.
+    /// not made again by the handler itself (`Reconnecting.never`), the way to the
+    /// machine says that it waits for the person, or the handler is stopped. Then it
+    /// says why the agent is not reached any more, once.
     func keepConnected() async {
         var failed = 0
         var trouble = CatalogTrouble.connectionEnded
@@ -52,6 +53,12 @@ extension CatalogHandler {
             } catch {
                 failed += 1
                 trouble = error
+            }
+
+            // A way that waits for the person is asked no more, however many tries
+            // the handler has left: only the person's own try asks it again.
+            if case .needsThePerson = trouble {
+                break
             }
         }
 

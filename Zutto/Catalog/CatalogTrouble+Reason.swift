@@ -37,6 +37,14 @@ nonisolated extension CatalogTrouble {
         case .notReached(let said):
             String(localized: "the machine was not reached (\(said))")
 
+        // Never said on the Mac, whose `ssh` asks the person itself (Log In…): only a
+        // way to a machine that keeps such a question for the person says it.
+        case .needsThePerson(let said) where said.isEmpty:
+            String(localized: "connecting to the machine needs you first")
+
+        case .needsThePerson(let said):
+            String(localized: "connecting to the machine needs you first (\(said))")
+
         case .notInstalled:
             String(localized: "Zutto is not installed there, was never opened there, or background sessions are switched off there")
 
