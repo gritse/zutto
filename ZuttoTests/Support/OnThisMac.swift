@@ -4,6 +4,7 @@
 //
 
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 

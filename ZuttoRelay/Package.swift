@@ -21,11 +21,12 @@ import PackageDescription
 // and names nothing of the other targets.
 //
 // `ZuttoClient` is what an app that shows sessions does with the protocols, below its
-// screens: it follows the agents, has the way to a machine as a protocol, and says
-// what a program's status means. The app links it. It depends on `ZuttoProtocol`
-// alone of these, and is the other target that builds for iOS; it is not built for
-// Linux. `build.sh` looks through both for what their rules forbid and builds them
-// for iOS on a Mac (`--check-ios`), as nothing else does.
+// screens: it follows the agents, has the way to a machine as a protocol, speaks to a
+// session, stands between a session and the app's terminal view, and says what a
+// program's status means. The app links it. It depends on `ZuttoProtocol` alone of
+// these, and is the other target that builds for iOS; it is not built for Linux.
+// `build.sh` looks through both for what their rules forbid and builds them for iOS
+// on a Mac (`--check-ios`), as nothing else does.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -144,7 +145,8 @@ var targets: [Target] = [
 ]
 
 // What an app that shows sessions does below its screens, for the Mac and for iOS. It
-// writes to the system's log, which Linux has not, and is not built there.
+// writes to the system's log and takes SwiftTerm's view of a system, neither of which
+// Linux has, and is not built there.
 if !isLinuxBuild {
     products.append(.library(name: "ZuttoClient", targets: ["ZuttoClient"]))
 

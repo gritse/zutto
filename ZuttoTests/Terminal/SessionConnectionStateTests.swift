@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoProtocol
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport

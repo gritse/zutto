@@ -4,6 +4,7 @@
 //
 
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 // The session side can be called by the window as it is, without the session protocol
