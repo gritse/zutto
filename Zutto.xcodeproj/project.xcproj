@@ -130,6 +130,7 @@
         {
           "target": "ZuttoMobile",
           "exclusions": [
+            "check.sh",
             "commit.sh",
           ],
         },
