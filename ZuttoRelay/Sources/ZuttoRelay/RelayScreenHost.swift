@@ -27,8 +27,29 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     private(set) var title: String?
 
     /// What programs report about themselves with the status protocol, OSC 7501, as
-    /// the window is told it.
+    /// the window is told it and as a paint has it: the records as the terminal read
+    /// them, without a time.
     private(set) var programStatus: [RelayProgramStatus] = []
+
+    /// The same records with when each state of a record began (`entered`), as the
+    /// session's watchers are told them. The times are taken here, where every report
+    /// is seen, one report after the other (`timed(after:now:)`): a read can hold
+    /// several, and only the last list of a read is told. So a state a record went
+    /// into and left again within one read has its time all the same, and a record
+    /// that was cleared within it and reported again begins anew, as if each report
+    /// had come in a read of its own. Nothing of the reports in between is kept for
+    /// that but this one list, however many a read holds.
+    private(set) var timedProgramStatus: [RelayProgramStatus] = []
+
+    /// The moment by the wall clock, in milliseconds since 1970, or `nil` when it is
+    /// not known: when a state of a record began. A terminal by itself knows no
+    /// moment; whoever runs the session's relay hands it the machine's clock.
+    var wallClock: @Sendable () -> Int? = { nil }
+
+    /// The moment of the reports that came since the status was last taken, once it
+    /// was asked for: every report of one read has the same.
+    private var momentOfReports: Int?
+    private var hasMomentOfReports = false
 
     /// Whether a clipboard read is answered with the empty reply in its place among
     /// what the terminal sends, as when no window is there to ask the person. Otherwise
@@ -63,13 +84,15 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     }
 
     /// What programs report about themselves, if that was reported or dropped since
-    /// the last time.
+    /// the last time: the records with their times, for the watchers. Whoever hands
+    /// them to a window takes the times off (`RelayProgramStatus.withoutTimes`).
     func takeNewProgramStatus() -> [RelayProgramStatus]? {
         defer {
             hasNewProgramStatus = false
+            hasMomentOfReports = false
         }
 
-        return hasNewProgramStatus ? programStatus : nil
+        return hasNewProgramStatus ? timedProgramStatus : nil
     }
 
     /// Whether the shell said since the last time that it may be in another folder.
@@ -121,8 +144,16 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
         hasNewTitle = true
     }
 
+    /// Called for each report, each clear and the shell's end, with the records as
+    /// they are after it.
     func programStatusChanged(source: Terminal, records: [TerminalProgramStatus]) {
+        if !hasMomentOfReports {
+            momentOfReports = wallClock()
+            hasMomentOfReports = true
+        }
+
         programStatus = records.map(RelayProgramStatus.init)
+        timedProgramStatus = programStatus.timed(after: timedProgramStatus, now: momentOfReports)
         hasNewProgramStatus = true
     }
 }

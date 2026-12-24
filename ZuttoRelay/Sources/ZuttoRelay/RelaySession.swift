@@ -29,7 +29,15 @@ nonisolated final class RelaySession: Sendable {
     ///     in what a shell would print.
     ///   - shell: What runs the shell. Without one, a real shell on a pty, whose
     ///     output goes into the inbox. A test hands in one that starts nothing.
-    init(inbox: RelayInbox = RelayInbox(), shell: (any ShellRunning)? = nil) {
+    ///   - wallClock: Says the moment by the machine's wall clock, in milliseconds
+    ///     since 1970, or `nil` when it is not known: when a state of what a program
+    ///     reports began, as the session's watchers are told it
+    ///     (`RelayProgramStatus.entered`). A test hands in its own.
+    init(
+        inbox: RelayInbox = RelayInbox(),
+        shell: (any ShellRunning)? = nil,
+        wallClock: @escaping @Sendable () -> Int? = Platform.wallClockMilliseconds
+    ) {
         let shell = shell ?? PtyShell(inbox: inbox)
         let (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
         let relay = TerminalRelay()
@@ -41,7 +49,7 @@ nonisolated final class RelaySession: Sendable {
         // The shell is asked what it is to the system in the relay's actor, with each
         // piece of news of it, in order with the output.
         Task {
-            await relay.run(inbox, processes: { shell.processes }) { answers in
+            await relay.run(inbox, processes: { shell.processes }, wallClock: wallClock) { answers in
                 shell.write(answers[...])
             } emit: { output in
                 continuation.yield(output)

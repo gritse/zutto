@@ -81,15 +81,22 @@ actor TerminalRelay {
     ///   - processes: Asks what the shell is to the system now. It is called here,
     ///     with each piece of news of the shell, so that a change is told at its
     ///     place in the output.
+    ///   - wallClock: Says the moment by the wall clock, in milliseconds since 1970,
+    ///     or `nil` when it is not known. It is asked here once for each input in
+    ///     which a program reported its status, for when a state began. Without one
+    ///     no state has a time.
     ///   - answer: Sends the headless terminal's answers to the shell. It is called
     ///     here, off the main actor, so that an answer does not wait for the window.
     ///   - emit: Hands on what the window gets.
     func run(
         _ inbox: RelayInbox,
         processes: @Sendable () -> ShellProcesses? = { nil },
+        wallClock: @escaping @Sendable () -> Int? = { nil },
         answer: @Sendable ([UInt8]) -> Void,
         emit: @Sendable (RelayOutput) -> Void
     ) async {
+        screen.host.wallClock = wallClock
+
         for await input in inbox.inputs {
             noteConnection(input)
 

@@ -21,6 +21,8 @@
 ///   started for the same path findable.
 /// - **When a process started**, which tells it from a later one of the same number,
 ///   as the system counts it, how long ago that is, and when by the wall clock.
+/// - **The moment by the wall clock**, in milliseconds since 1970
+///   (`wallClockMilliseconds`), the same call on both systems.
 /// - **The processes of the system:** which there are, what program each runs and
 ///   what it was started with, whether one ended, a zombie too (only a process the
 ///   system has no record of is gone: one whose record it cannot read now has not

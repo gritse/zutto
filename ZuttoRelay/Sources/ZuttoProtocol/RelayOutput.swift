@@ -73,7 +73,9 @@ public nonisolated enum RelayOutput: Equatable, Sendable {
     case titleChanged(String)
 
     /// What programs report about themselves with the status protocol, OSC 7501, is
-    /// this now. Empty once no program reports anything.
+    /// this now. Empty once no program reports anything. From a session the records
+    /// come with when each of their states began (`entered`), which is for its
+    /// watchers: a window is sent them without.
     case programStatusChanged([RelayProgramStatus])
 
     /// A full-screen program took the terminal, on a screen of its own, or gave it back.

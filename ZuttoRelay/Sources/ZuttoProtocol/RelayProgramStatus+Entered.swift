@@ -13,6 +13,10 @@
 //
 // A record is the one with its `id`, whatever `app` it names: a program that leaves
 // its name out of a report is the same program.
+//
+// The function is called for every report, one after the other, where a session's
+// terminal reads them (`RelayScreenHost`): several can come in one read, of which only
+// the last list is told, and each state a record went into on the way has its time.
 
 package nonisolated extension Array where Element == RelayProgramStatus {
     /// The records with their times, after the records that were there before, in the
@@ -57,6 +61,11 @@ package nonisolated extension RelayProgramStatus {
         }
 
         return Dictionary(uniqueKeysWithValues: entered.map { ($0.key.rawValue, $0.value) })
+    }
+
+    /// The record as a window is told it and as the terminal read it, without a time.
+    var withoutTimes: RelayProgramStatus {
+        RelayProgramStatus(id: id, state: state, app: app)
     }
 }
 

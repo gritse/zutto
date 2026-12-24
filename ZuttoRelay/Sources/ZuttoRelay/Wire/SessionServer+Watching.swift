@@ -10,6 +10,15 @@
 // are when it says `hello`, then each change, in order with what the window gets. Zutto Agent watches the holders of its catalog so, whether a window is
 // there or not.
 //
+// What the program reported is told to watchers with when each state of a record
+// began (`RelayProgramStatus.entered`). The session takes the times, where its
+// terminal reads each report (`RelayScreenHost`), and they are kept here with the
+// records: a watcher that connects later, as the agent that takes the catalog over
+// does, is told the times the one before was told, and they are gone only with the
+// session. They say facts and nothing is decided by them here. The window's own stream
+// is told the records without them (`SessionServer+Forwarding.swift`), and a paint
+// says none.
+//
 // The title is told to watchers once it has held for a moment, and not again while
 // it is the one they have (`settleTheTitle`): a shell with Zutto's script sets a title
 // as each command starts and takes it down at the prompt, and whoever shows a tab
@@ -51,7 +60,8 @@ extension SessionServer {
 
     /// Takes note of what a watcher is told, and tells every watcher, before the
     /// window has it: the end of the shell then reaches a watcher before the session
-    /// ends for it.
+    /// ends for it. What a program reported is told with its times, each time the
+    /// session tells it, also when no state changed and so no time.
     func tellWatchers(of output: RelayOutput) {
         switch output {
         case .titleChanged(let title):

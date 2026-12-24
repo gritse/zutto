@@ -23,6 +23,11 @@
 // its paint, and needs no rule here for that: the session side shows a tab without a
 // window's terminal nothing, from where the window before went to where the next one
 // attaches.
+//
+// What a program reported of itself comes from the session with when each state of a
+// record began, which is for the watchers. The window is sent the records without the
+// times, as its terminal read them: its stream is byte for byte what it was before a
+// session took times.
 
 extension SessionServer {
     /// Hands on one output, all of its frames at once, and settles what of it the
@@ -53,7 +58,7 @@ extension SessionServer {
             return
         }
 
-        send(.output(output))
+        send(.output(Self.forAWindow(output)))
 
         switch output {
         case .shellPrinted(let bytes, let read):
@@ -78,6 +83,16 @@ extension SessionServer {
         default:
             break
         }
+    }
+
+    /// An output as a window is sent it: what a program reported without the times
+    /// its states began, and everything else as it is.
+    private static func forAWindow(_ output: RelayOutput) -> RelayOutput {
+        guard case .programStatusChanged(let records) = output else {
+            return output
+        }
+
+        return .programStatusChanged(records.map(\.withoutTimes))
     }
 
     /// Keeps how the shell ended, and tells whoever runs the session that it did.

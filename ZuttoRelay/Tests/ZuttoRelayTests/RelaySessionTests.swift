@@ -30,7 +30,8 @@ struct RelaySessionTests {
     }
 
     @Test func whatTheAppShowsAndDropsComesOutInTheOrderItWasTold() async {
-        let session = RelaySession()
+        // Without a clock: what a program reports comes out without a time.
+        let session = RelaySession(wallClock: { nil })
 
         session.resize(to: TerminalSize(cols: 120, rows: 40, cellWidth: 16, cellHeight: 36))
         session.show([104, 105])

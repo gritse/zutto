@@ -114,7 +114,10 @@ actor SessionServer {
     var watcherColors: WindowColors?
 
     /// The title and the program's status as the session told them last, which a
-    /// watcher is told when it connects.
+    /// watcher is told when it connects: the status with when each state of a record
+    /// began (`entered`), as the session took the times, kept for as long as the
+    /// session lives, so that every watcher, a later agent's too, is told the same
+    /// times.
     var title: String?
     var programStatus: [RelayProgramStatus] = []
 

@@ -30,7 +30,9 @@ nonisolated extension RelayScreen {
 
     /// What the terminal learned since this was last asked, for the window to be told:
     /// a title, what programs report about themselves, and whether a full-screen
-    /// program has the terminal. Empty when nothing of it is new.
+    /// program has the terminal. Empty when nothing of it is new. What programs report
+    /// comes with when each state of a record began, which is for the session's
+    /// watchers: a window is told the records without.
     ///
     /// That the shell may be in another folder comes first: a shell's script says so
     /// at a prompt in the same breath as it takes its title down, and whoever shows

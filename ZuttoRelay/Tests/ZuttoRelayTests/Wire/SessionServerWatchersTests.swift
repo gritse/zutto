@@ -5,6 +5,7 @@
 
 import Foundation
 import Testing
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
@@ -29,6 +30,7 @@ struct SessionServerWatchersTests {
 
     private let report = "\u{1B}]7501;state=working:app=test\u{07}"
     private let working = RelayProgramStatus(id: "", state: .working, app: "test")
+    private let doneReport = "\u{1B}]7501;state=done:app=test\u{07}"
 
     /// A shell at its prompt: its own group has the terminal.
     private nonisolated static let atPrompt = ShellProcesses(shell: 500, foreground: 500)
@@ -39,11 +41,12 @@ struct SessionServerWatchersTests {
         titleInterval: Duration = .seconds(1),
         directoryInterval: Duration = .milliseconds(100),
         helloTime: Duration = .seconds(5),
-        typingLastChance: Duration = .seconds(5)
+        typingLastChance: Duration = .seconds(5),
+        wallClock: @escaping @Sendable () -> Int? = { nil }
     ) -> Hosted {
         let inbox = RelayInbox()
         let shell = FakeShell(processes: processes)
-        let session = RelaySession(inbox: inbox, shell: shell)
+        let session = RelaySession(inbox: inbox, shell: shell, wallClock: wallClock)
         let events = Collected<SessionServerEvent>()
 
         let server = SessionServer(
@@ -169,6 +172,217 @@ struct SessionServerWatchersTests {
         watcher.peer.close()
 
         await watcher.serving.value
+    }
+
+    // MARK: When a state began
+
+    /// A watcher is told when each state of a record began, by the session's clock
+    /// at the report that changed it; the same state again is told again, as every
+    /// report is, with the times it had; and a watcher that comes once the first is
+    /// gone, as a later agent's does, is told the same times.
+    @Test func watcherIsToldWhenEachStateBeganAndALaterOneTheSameTimes() async throws {
+        let clock = FakeWallClock(1000)
+        let hosted = host(wallClock: clock.read)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let first = await greet(hosted, hello: .watcher)
+
+        print(report, into: hosted.inbox)
+
+        var heard = try await events(of: first, count: 4)
+
+        #expect(heard.last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .working, app: "test", entered: [.working: 1000]),
+        ])))
+
+        let done = RelayProgramStatus(id: "", state: .done, app: "test", entered: [.working: 1000, .done: 2000])
+
+        clock.set(2000)
+        print(doneReport, into: hosted.inbox)
+        heard = try await events(of: first, count: 5)
+
+        #expect(heard.last == .output(.programStatusChanged([done])))
+
+        clock.set(3000)
+        print(doneReport, into: hosted.inbox)
+        heard = try await events(of: first, count: 6)
+
+        #expect(heard.last == .output(.programStatusChanged([done])))
+
+        first.peer.close()
+        await first.serving.value
+
+        clock.set(4000)
+
+        let second = await greet(hosted, hello: .watcher)
+
+        heard = try await events(of: second, count: 3)
+
+        #expect(heard == [.hello(.session), .output(.programStatusChanged([done])), .window("")])
+
+        second.peer.close()
+        await second.serving.value
+    }
+
+    /// One read of the shell's output can hold several reports, and the watchers
+    /// are told once, the last list: a state the program went into and left again
+    /// within that read has its time all the same, and the state it went back to has
+    /// the moment of that read, not the one from before.
+    @Test func stateEnteredAndLeftWithinOneReadIsToldWithItsTime() async throws {
+        let clock = FakeWallClock(1000)
+        let hosted = host(wallClock: clock.read)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(report, into: hosted.inbox)
+        _ = try await events(of: watcher, count: 4)
+
+        clock.set(2000)
+        print(doneReport + report, into: hosted.inbox)
+
+        // A title after it, in a read of its own: what comes before it is all the
+        // read with the two reports told.
+        _ = try await events(of: watcher, count: 5)
+        print("\u{1B}]0;after\u{07}", into: hosted.inbox)
+
+        let heard = try await events(of: watcher, count: 6)
+
+        #expect(Array(heard.suffix(3)) == [
+            .output(.programStatusChanged([RelayProgramStatus(id: "", state: .working, app: "test", entered: [.working: 1000])])),
+            .output(.programStatusChanged([RelayProgramStatus(id: "", state: .working, app: "test", entered: [.working: 2000, .done: 2000])])),
+            .output(.titleChanged("after")),
+        ])
+
+        watcher.peer.close()
+        await watcher.serving.value
+    }
+
+    /// What the window has dropped is gone with its times, and what the program
+    /// reports after it begins anew. The shell's end drops what only a running
+    /// program keeps up, and a record that stays keeps its times.
+    @Test func recordsDroppedByTheWindowOrAtTheShellsEndGoWithTheirTimesAndTheOthersKeepTheirs() async throws {
+        let clock = FakeWallClock(1000)
+        let hosted = host(wallClock: clock.read)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greet(hosted)
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(report, into: hosted.inbox)
+        _ = try await events(of: watcher, count: 4)
+
+        clock.set(2000)
+        window.peer.send(.clearProgramStatus)
+
+        var heard = try await events(of: watcher, count: 5)
+
+        #expect(heard.last == .output(.programStatusChanged([])))
+
+        let done = RelayProgramStatus(id: "", state: .done, app: "test", entered: [.done: 2000])
+
+        print(doneReport + "\u{1B}]7501;state=working:id=task/1:app=test\u{07}", into: hosted.inbox)
+        heard = try await events(of: watcher, count: 6)
+
+        #expect(heard.last == .output(.programStatusChanged([
+            done,
+            RelayProgramStatus(id: "task/1", state: .working, app: "test", entered: [.working: 2000]),
+        ])))
+
+        clock.set(3000)
+        hosted.inbox.put(.shellExited(code: 0))
+        heard = try await events(of: watcher, count: 8)
+
+        #expect(heard.suffix(2).contains(.output(.shellExited(code: 0))))
+        #expect(heard.suffix(2).contains(.output(.programStatusChanged([done]))))
+
+        window.peer.send(.close)
+        watcher.peer.close()
+
+        await window.serving.value
+        await watcher.serving.value
+    }
+
+    /// A session whose clock cannot say the moment tells its watchers the records
+    /// without a time, and goes on telling them.
+    @Test func watcherOfASessionWhoseClockSaysNoMomentIsToldNoTimes() async throws {
+        let hosted = host(wallClock: { nil })
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(report, into: hosted.inbox)
+        _ = try await events(of: watcher, count: 4)
+        print(doneReport, into: hosted.inbox)
+
+        let heard = try await events(of: watcher, count: 5)
+
+        #expect(heard.suffix(2) == [
+            .output(.programStatusChanged([working])),
+            .output(.programStatusChanged([RelayProgramStatus(id: "", state: .done, app: "test")])),
+        ])
+
+        watcher.peer.close()
+        await watcher.serving.value
+    }
+
+    /// Only a watcher is told the times: the window's own stream has the records as
+    /// the terminal read them, and so has the paint it gets when it attaches.
+    @Test func windowsStreamAndItsPaintSayNoTimes() async throws {
+        let clock = FakeWallClock(1000)
+        let hosted = host(wallClock: clock.read)
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greet(hosted)
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(report, into: hosted.inbox)
+
+        let heard = try await events(of: watcher, count: 4)
+
+        #expect(heard.last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .working, app: "test", entered: [.working: 1000]),
+        ])))
+
+        window.peer.send(.detach)
+        window.peer.send(.attach)
+
+        await waitUntil { ((try? window.peer.events()) ?? []).contains { self.paint(in: $0) != nil } }
+
+        let told = try window.peer.events()
+
+        #expect(told.contains(.output(.programStatusChanged([working]))))
+        #expect(told.compactMap(paint(in:)).last?.programStatus == [working])
+        #expect(!window.peer.frames.contains { String(decoding: $0.payload, as: UTF8.self).contains("entered") })
+
+        window.peer.send(.close)
+        watcher.peer.close()
+
+        await window.serving.value
+        await watcher.serving.value
+    }
+
+    private nonisolated func paint(in event: SessionEvent) -> RelayPaint? {
+        guard case .output(.painted(let paint)) = event else {
+            return nil
+        }
+
+        return paint
     }
 
     /// A window replaces the one before when it says `hello`, not when it connects.

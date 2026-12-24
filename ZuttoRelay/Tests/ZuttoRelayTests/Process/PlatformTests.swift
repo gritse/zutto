@@ -181,4 +181,15 @@ struct PlatformTests {
     @Test func processThatIsNotThereHasNoBirth() {
         #expect(Platform.birth(of: -1) == nil)
     }
+
+    // MARK: The wall clock
+
+    /// The unit is what is tested: milliseconds since 1970, as Foundation counts the
+    /// seconds, and not seconds or microseconds, which are a thousand times off.
+    @Test func wallClockSaysMillisecondsSince1970() throws {
+        let before = Int(Date().timeIntervalSince1970 * 1000)
+        let now = try #require(Platform.wallClockMilliseconds())
+
+        #expect(abs(now - before) < 3_600_000)
+    }
 }
