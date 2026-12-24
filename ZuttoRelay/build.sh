@@ -243,9 +243,17 @@ fi
 grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
     fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
 
-# The tool's target in the project's file, from its name to the end of the targets.
 project="$repository/Zutto.xcodeproj/project.xcproj"
-projects=$(sed -n '/"name": "zutto-session"/,/^  \],/p' "$project" | { grep '"SWIFT_' || true; } | tr -d ' ,' | sort)
+
+# One target's block in the project's file, from the line with its name to the brace
+# that closes it, and nothing of another target: where the target stands among the
+# others, and what stands after it, changes nothing.
+target_block() {
+    sed -n "/^      \"name\": \"$1\",\$/,/^    }/p" "$project"
+}
+
+# The tool's target in the project's file, and that target alone.
+projects=$(target_block zutto-session | { grep '"SWIFT_' || true; } | tr -d ' ,' | sort)
 
 [ "$projects" = "$SETTINGS" ] ||
     fail "the Swift settings of zutto-session in project.xcproj are no longer the ones Package.swift repeats: $(echo "$projects" | tr '\n' ' ')"
@@ -285,10 +293,11 @@ if [ "$(uname -s)" = Darwin ]; then
     fi
 fi
 
-# Zutto Agent's build number, from its target in the project's file: the agent the
-# program is orders by it against another (`AgentOrder`), so a build without one, or
-# with 0, would never take a catalog over.
-agent_number=$(sed -n '/"name": "Zutto Agent"/,/"name": "ZuttoTests"/p' "$project" |
+# Zutto Agent's build number, from its target in the project's file, and from that
+# target alone, so that a target without one never has the next target's read in its
+# place: the agent the program is orders by it against another (`AgentOrder`), so a
+# build without one, or with 0, would never take a catalog over.
+agent_number=$(target_block "Zutto Agent" |
     sed -n 's/^ *"CURRENT_PROJECT_VERSION": "\([0-9]*\)",$/\1/p' | head -1)
 
 [ -n "$agent_number" ] && [ "$agent_number" -gt 0 ] ||
