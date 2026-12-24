@@ -133,8 +133,22 @@ public nonisolated enum ListedProgram {
     /// An argument in single quotes, inside which a shell reads every character as
     /// it is; a single quote ends the quoting, is written escaped, and starts it
     /// again.
+    ///
+    /// Every single quote, by Unicode scalars, which is what a shell goes by: one
+    /// with a combining mark after it is another character to Swift, which a search
+    /// for the character `'` passes over, and the same quote to a shell.
     private static func quoted(_ argument: String) -> String {
-        "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        var quoted = String.UnicodeScalarView()
+
+        for scalar in argument.unicodeScalars {
+            if scalar == "'" {
+                quoted.append(contentsOf: "'\\''".unicodeScalars)
+            } else {
+                quoted.append(scalar)
+            }
+        }
+
+        return "'" + String(quoted) + "'"
     }
 
     private static func canBeTyped(_ argument: String) -> Bool {

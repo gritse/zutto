@@ -14,10 +14,13 @@ import Testing
 /// made from, to the letter, also where the person has a function of the program's
 /// name that adds an argument of its own.
 struct ListedProgramShellTests {
-    /// Arguments with everything a shell would read as more than itself.
+    /// Arguments with everything a shell would read as more than itself, and a
+    /// single quote with a combining mark or a joiner after it, which is another
+    /// character to Swift and the same quote to a shell.
     private static let arguments = [
         "lister", "--path=/x/y", "two words", "it's", "$HOME", "$(echo no)", "`echo no`", "*", "~", "~root", "=ls", "%self",
         "", "a;b", "a|b&c", "{a,b}", "a#b", "#c", "!!", "-n", #""q""#, "<in", ">out", "(x)", "[a-z]", "a?", "żółw 🐢", " ",
+        "a'\u{301}b", "'\u{200D}", "e\u{301}'\u{301}'",
     ]
 
     /// Where a shell is looked for: where the systems and Homebrew put one.
@@ -80,7 +83,11 @@ struct ListedProgramShellTests {
 
         // With arguments, the function is passed over: it made them, and would add
         // its own again.
-        #expect(try await handed(by: shell, defining: function, line: line) == arguments.dropFirst().map { "[\($0)]" })
+        // To the letter is by Unicode scalars: two texts that differ in them can be
+        // the same characters to Swift.
+        let read = try await handed(by: shell, defining: function, line: line)
+
+        #expect(read.map { Array($0.unicodeScalars) } == arguments.dropFirst().map { Array("[\($0)]".unicodeScalars) })
 
         // Alone, the program is started as the person starts it.
         #expect(try await handed(by: shell, defining: function, line: alone) == ["[from-the-function]"])

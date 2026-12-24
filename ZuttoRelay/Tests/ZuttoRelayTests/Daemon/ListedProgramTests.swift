@@ -143,6 +143,15 @@ struct ListedProgramTests {
         #expect(ListedProgram.line(for: ["/usr/bin/python3", "/opt/homebrew/bin/tui.py"], among: Self.listed) { _ in false } == "command /usr/bin/python3 /opt/homebrew/bin/tui.py")
     }
 
+    /// Every single quote is written escaped, also one with a combining mark or a
+    /// joiner after it, which is another character to Swift and the same quote to a
+    /// shell. Compared by Unicode scalars, as two such texts can be equal to Swift.
+    @Test func aQuoteWithACombiningMarkAfterItIsEscaped() {
+        #expect(ListedProgram.word("a'\u{301}b").unicodeScalars.elementsEqual("'a'\\''\u{301}b'".unicodeScalars))
+        #expect(ListedProgram.word("'\u{200D}").unicodeScalars.elementsEqual("''\\''\u{200D}'".unicodeScalars))
+        #expect(ListedProgram.word("=\u{301}ls").unicodeScalars.elementsEqual("'=\u{301}ls'".unicodeScalars))
+    }
+
     @Test func wordsAreQuotedOnlyWhereAShellWouldReadThem() {
         let plain = ["--path=/Users/me/repo", "-p", "a.b_c+d@e%f:g,h", "/tmp/x", "1", "-"]
 
