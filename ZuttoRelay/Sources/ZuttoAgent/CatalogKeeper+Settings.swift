@@ -85,6 +85,12 @@ extension CatalogKeeper {
 
         settings.resumeClaude = changed.resumeClaude
         settings.shellIntegration = changed.shellIntegration
+
+        // With another list, what is in front of each session is read anew.
+        if settings.restorePrograms != changed.restorePrograms {
+            reports.programsSeen = [:]
+        }
+
         settings.restorePrograms = changed.restorePrograms
 
         let listed = changed.restoredPrograms.isEmpty ? "no programs" : changed.restoredPrograms.joined(separator: ", ")

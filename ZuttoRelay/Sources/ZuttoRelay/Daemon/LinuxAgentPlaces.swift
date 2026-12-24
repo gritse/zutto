@@ -11,7 +11,7 @@
 /// ```
 /// ~/.local/share/zutto/catalog/<machine>/catalog.json   the catalog, and beside it
 ///                                       catalog.json.old, settings.json, colors.json,
-///                                       old-sessions-ended
+///                                       programs.json, old-sessions-ended
 /// /tmp/zutto-<uid>/agent/agent                          the catalog's socket
 /// /tmp/zutto-<uid>/agent/daemon-<number>-<installed>    the daemon's own socket
 /// /tmp/zutto-<uid>/agent/<UUID>                         a session's

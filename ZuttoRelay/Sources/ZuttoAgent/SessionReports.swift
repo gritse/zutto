@@ -8,8 +8,10 @@ import ZuttoRelay
 /// What the keeper keeps beside the catalog, in memory (`CatalogKeeper`): what the
 /// programs in the sessions last reported and the titles, as the holders tell them
 /// (`CatalogKeeper+Statuses.swift`), what runs in them while anyone subscribes
-/// (`CatalogKeeper+Facts.swift`), and the looks for the program each runs
-/// (`CatalogKeeper+Tracking.swift`), with the waits that gather each into one event.
+/// (`CatalogKeeper+Facts.swift`), the looks for the program each runs
+/// (`CatalogKeeper+Tracking.swift`), with the waits that gather each into one event,
+/// and the listed programs that come back with their tabs, which are in a file too
+/// (`CatalogKeeper+Programs.swift`).
 @MainActor
 final class SessionReports {
     /// What programs in sessions last reported, by the session's id, bounded
@@ -63,6 +65,31 @@ final class SessionReports {
     var directoryPause = Duration.seconds(5)
     var directoryWriting: Task<Void, Never>?
 
+    /// The listed programs the sessions run, each with what it was started with, by
+    /// the session's id, as their file has them (`CatalogPlace.programs`).
+    var programs: [String: [String]] = [:]
+
+    /// The program last seen in front of a session, and whether it was one that is
+    /// kept: what a process was started with is read once for it and the program it
+    /// runs, not at every look.
+    nonisolated struct ProgramSeen {
+        var pid: Int32
+        var executable: String?
+        var isKept: Bool
+    }
+
+    var programsSeen: [String: ProgramSeen] = [:]
+
+    /// How long a session's program has to be out of the terminal's foreground before
+    /// it is forgotten, and the waits for it, by the session's id: longer than the
+    /// last chance a line has to be typed into a new shell (`ShellTyping.lastChance`),
+    /// which is at its prompt until then.
+    var programPause = Duration.seconds(10)
+    var programLeaving: [String: Task<Void, Never>] = [:]
+
+    /// What tells what a process was started with; a test hands in its own.
+    var argumentsOf: @MainActor (Int32) -> [String]? = { ProgramProcesses.arguments(of: $0) }
+
     /// What tells the program that runs in a session, and brings it back.
     var tracking: any SessionProgramTracking = ClaudeTracking()
 
@@ -106,6 +133,12 @@ final class SessionReports {
         }
 
         windowLeaving = [:]
+
+        for leaving in programLeaving.values {
+            leaving.cancel()
+        }
+
+        programLeaving = [:]
         factsWatcher.watch(false)
         lookups.cancelAll()
 

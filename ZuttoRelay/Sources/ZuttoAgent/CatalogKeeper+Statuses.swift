@@ -194,6 +194,7 @@ extension CatalogKeeper {
         reports.titleChanged.remove(id)
         reports.windowChanged.remove(id)
         reports.lookups.forget(id)
+        forgetProgram(of: id)
     }
 
     /// What changed of a session beside the catalog.

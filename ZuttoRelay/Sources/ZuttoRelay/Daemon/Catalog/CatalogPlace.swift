@@ -12,6 +12,7 @@ import Foundation
 /// ~/Library/Application Support/Zutto/Catalog/catalog.json
 /// ~/Library/Application Support/Zutto/Catalog/lock
 /// ~/Library/Application Support/Zutto/Catalog/settings.json
+/// ~/Library/Application Support/Zutto/Catalog/programs.json
 /// ```
 ///
 /// A debug build has its own in `Zutto.debug/`, as it has its own sessions.
@@ -48,6 +49,14 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     /// the catalog, so that a holder started before any Zutto connects has them.
     public var colors: String {
         folder + "/colors.json"
+    }
+
+    /// The listed programs the sessions run, each with what it was started with, by
+    /// the session's id (`ListedProgram`): one object, beside the catalog and not in
+    /// it, so that no subscriber is told a program's arguments and an agent that does
+    /// not know the file leaves it alone.
+    public var programs: String {
+        folder + "/programs.json"
     }
 
     /// The folder the holders of the catalog's sessions write the scripts of the shell

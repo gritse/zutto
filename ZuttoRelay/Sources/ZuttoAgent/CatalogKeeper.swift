@@ -15,7 +15,8 @@ import ZuttoRelay
 /// their revisions; a change the file did not take is not made. A session's holder
 /// is started once its session is written and told, and ended once it is gone
 /// (`CatalogKeeper+Holding.swift`). What programs reported, the titles and what runs
-/// in a session are kept beside the catalog (`SessionReports`).
+/// in a session are kept beside the catalog (`SessionReports`), and so are the listed
+/// programs that come back with their tabs (`CatalogKeeper+Programs.swift`).
 @MainActor
 final class CatalogKeeper {
     /// How many of the last events are kept for a subscriber that comes back.
@@ -110,6 +111,7 @@ final class CatalogKeeper {
         startedWithoutFile = isNew
         settings = Self.readSettings(at: file.place.settings, log: log)
         settings.colors = Self.readColors(at: file.place.colors, log: log)
+        reports.programs = Self.readPrograms(at: file.place.programs, keeping: catalog.sessions, log: log)
 
         holding.whenHeard = { [weak self] socket, heard in
             self?.heard(heard, on: socket)
@@ -156,6 +158,7 @@ final class CatalogKeeper {
 
         letGo(ofWhatClosedIn: events)
         noWindow(inWhatEndedIn: events)
+        keepPrograms(ofWhatEndedIn: events)
 
         return true
     }

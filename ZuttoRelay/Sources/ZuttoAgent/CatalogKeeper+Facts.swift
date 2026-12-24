@@ -18,6 +18,12 @@ import ZuttoRelay
 // with Zutto's script does at each prompt: a tab then follows `cd` at once, and not
 // up to a look later. What the shell said is never where it is: that is asked of
 // the system, here as at every other look.
+//
+// A look also says whether a listed program is in front of a session, which is kept
+// for when the session is started again (`CatalogKeeper+Programs.swift`). While
+// nobody subscribes, a holder that says its shell is at its prompt has its session
+// looked at for that alone, and only when a program is kept for it: with Zutto quit,
+// a program that ended is so forgotten, and the agent still wakes for nothing else.
 
 extension CatalogKeeper {
     /// Looks at what runs in every session once, and tells what changed.
@@ -39,9 +45,20 @@ extension CatalogKeeper {
 
     /// Looks at what runs in one session right now, and tells what changed: its
     /// holder said that its shell may be in another folder. Only while anyone
-    /// subscribes, as every look; the holder says so at most a few times a second.
+    /// subscribes, as every look, but for the program a session has kept; the holder
+    /// says so at most a few times a second.
     func lookAtSession(_ session: CatalogSession) {
-        guard !isClosed, reports.factsWatcher.isWatching, let now = look(at: session) else {
+        guard !isClosed else {
+            return
+        }
+
+        guard reports.factsWatcher.isWatching else {
+            noteProgramUnwatched(in: session)
+
+            return
+        }
+
+        guard let now = look(at: session) else {
             return
         }
 
@@ -61,6 +78,8 @@ extension CatalogKeeper {
         if let directory = now.directory {
             keep(directory: directory, session: session.id)
         }
+
+        noteProgram(in: session, facts: now)
 
         guard reports.facts[session.id, default: CatalogFacts()] != now else {
             return nil
