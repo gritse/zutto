@@ -37,7 +37,8 @@ struct MachinesPaneTests {
         #expect(try listed(state).dot == .connected)
         #expect(try listed(state).remark == nil)
         #expect(try listed(state).version == "0.1.7 (11)")
-        #expect(try listed(state).standingWithVersion == "Connected · Agent 0.1.7 (11)")
+        #expect(try listed(state).standingWithAgent == "Connected · Agent 0.1.7 (11)")
+        #expect(try listed(state).aside == .words("Agent 0.1.7 (11)"))
         #expect(try listed(state).warning == nil)
         #expect(try !listed(state).needsConnecting)
 
@@ -45,10 +46,22 @@ struct MachinesPaneTests {
         state.catalog.machines[M.mac]?.phase = .connecting
 
         #expect(try listed(state).standing == "Connecting…")
-        #expect(try listed(state).isConnecting)
+        #expect(try listed(state).aside == .words("Connecting…"))
         #expect(try listed(state).dot == nil)
         #expect(try listed(state).remark == nil)
         #expect(try listed(state).version == nil)
+    }
+
+    /// Before 0.1.7 an agent says its build alone, and one may say nothing.
+    @Test func connectedMachineSaysWhatItsAgentSays() throws {
+        var state = M.both()
+
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting(agent: 10)
+        #expect(try listed(state).aside == .words("Agent build 10"))
+
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting()
+        #expect(try listed(state).aside == nil)
+        #expect(try listed(state).standingWithAgent == "Connected")
     }
 
     @Test(arguments: troubles)
@@ -63,6 +76,7 @@ struct MachinesPaneTests {
             #expect(listed.standing == standing)
             #expect(listed.dot == .problem)
             #expect(listed.remark == (Self.outdated.contains(trouble) ? .updateNeeded : .couldNotConnect))
+            #expect(listed.aside == listed.remark.map(ListedMachine.Aside.problem))
             #expect(listed.warning != nil)
             #expect(listed.warning == M.section(state)?.warning)
             #expect(listed.needsConnecting)
@@ -74,8 +88,12 @@ struct MachinesPaneTests {
     @Test func machineWhoseSessionsEndAtLogoutSaysSoWithoutButtons() throws {
         var state = M.both()
 
-        state.catalog.machines[M.mac]?.greeting = AgentGreeting(endsAtLogout: true)
+        state.catalog.machines[M.mac]?.greeting = AgentGreeting(agent: 11, version: "0.1.7", endsAtLogout: true)
 
+        // The problem takes the version's place, and the details still have the version.
+        #expect(try listed(state).version == "0.1.7 (11)")
+        #expect(try listed(state).aside == .problem(.sessionsEndAtLogout))
+        #expect(try listed(state).standingWithAgent == "Connected · Agent 0.1.7 (11)")
         #expect(try listed(state).warning == M.section(state)?.warning)
         #expect(try listed(state).warning != nil)
         #expect(try listed(state).dot == .connected)
@@ -89,12 +107,12 @@ struct MachinesPaneTests {
         workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
 
         #expect(try listed(state).standing == "Off")
-        #expect(try listed(state).standingWithVersion == "Off")
+        #expect(try listed(state).standingWithAgent == "Off")
+        #expect(try listed(state).aside == nil)
         #expect(try listed(state).dot == .off)
         #expect(try listed(state).remark == nil)
         #expect(try listed(state).warning == nil)
         #expect(try listed(state).version == nil)
-        #expect(try !listed(state).isConnecting)
         #expect(try !listed(state).needsConnecting)
     }
 

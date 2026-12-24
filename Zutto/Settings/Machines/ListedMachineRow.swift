@@ -90,28 +90,33 @@ struct ListedMachineRow: View {
                     .lineLimit(1)
                     .help(listed.machine.destination.text)
 
-                if listed.isConnecting {
-                    Text(" · Connecting…")
-                        .fixedSize()
-                }
-
-                if let remark = listed.remark {
+                if let aside = listed.aside {
                     Text(" · ")
                         .fixedSize()
                         .accessibilityHidden(true)
 
-                    ShortTextButton(text: remark.text) { close in
-                        MachineRemarkView(listed: listed, remark: remark) { action in
-                            close()
-                            send(action)
-                        }
-                    }
-                    .fixedSize()
+                    self.aside(aside)
+                        .fixedSize()
                 }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .frame(height: 14)
+        }
+    }
+
+    @ViewBuilder private func aside(_ aside: ListedMachine.Aside) -> some View {
+        switch aside {
+        case .words(let words):
+            Text(words)
+
+        case .problem(let remark):
+            ShortTextButton(text: remark.text) { close in
+                MachineRemarkView(listed: listed, remark: remark) { action in
+                    close()
+                    send(action)
+                }
+            }
         }
     }
 

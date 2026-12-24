@@ -130,7 +130,7 @@ zutto reload                 # apply the file without restarting
 
 ## Other machines
 
-Add them in Zutto ▸ Settings… ▸ Machines. The dot on a machine's icon says how it stands: green is connected, orange a problem, grey off. A click on the orange words beside it says what is wrong and what to do. **ⓘ** opens the details, with the version of Zutto's agent there. Drag a machine to give it another place in the sidebar. To switch one off for a while, right-click it there or in the sidebar and choose Disable; Enable in the settings brings it back. Its sessions keep running meanwhile, unless the machine [ends them at logout](#keeping-sessions-after-logout-and-starting-at-boot): then Zutto asks first.
+Add them in Zutto ▸ Settings… ▸ Machines. The dot on a machine's icon says how it stands: green is connected, orange a problem, grey off. Beside a connected machine stands the version of Zutto's agent there, and beside one with a problem a few orange words: click them to see what is wrong and what to do. **ⓘ** opens the details. Drag a machine to give it another place in the sidebar. To switch one off for a while, right-click it there or in the sidebar and choose Disable; Enable in the settings brings it back. Its sessions keep running meanwhile, unless the machine [ends them at logout](#keeping-sessions-after-logout-and-starting-at-boot): then Zutto asks first.
 
 The machines are kept in `~/.config/zutto/remotes.json`, which you can write yourself too:
 

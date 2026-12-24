@@ -21,6 +21,13 @@ nonisolated extension ListedMachine {
             ),
             .agentUnreachable(.programNotFound)
         ),
+        sample(
+            .sample(
+                name: "Far away",
+                destination: "somebody-with-a-long-name@a-machine-with-a-long-name.in-a-department.of-an-organisation.with-a-long-name.example.com"
+            ),
+            .ready
+        ),
     ]
 
     private static func sample(_ machine: RemoteMachine, _ status: MachineStatus, endsAtLogout: Bool? = nil) -> ListedMachine {

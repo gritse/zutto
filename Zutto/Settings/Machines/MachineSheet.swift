@@ -116,7 +116,7 @@ struct MachineSheet: View {
                     Text(listed.machine.name)
                         .font(.headline)
 
-                    Text(listed.standingWithVersion)
+                    Text(listed.standingWithAgent)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

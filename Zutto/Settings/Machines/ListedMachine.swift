@@ -69,13 +69,36 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// How it stands, with the agent's version while that is known.
-    var standingWithVersion: String {
-        version.map { String(localized: "\(standing) · Agent \($0)") } ?? standing
+    /// Which agent runs there, in words, or `nil` while that is not known.
+    private var agent: String? {
+        version.map { String(localized: "Agent \($0)") }
     }
 
-    var isConnecting: Bool {
-        machine.isEnabled && header.isConnecting
+    /// How it stands, with its agent while that is known.
+    var standingWithAgent: String {
+        [standing, agent].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// What its row says after the destination.
+    nonisolated enum Aside: Equatable, Sendable {
+        /// That it is being connected to, or which agent runs there.
+        case words(String)
+
+        case problem(MachineRemark)
+    }
+
+    /// What its row says after the destination, or `nil`. There is room for one thing, and a
+    /// problem comes before the agent, which the details have too.
+    var aside: Aside? {
+        if let remark {
+            return .problem(remark)
+        }
+
+        guard machine.isEnabled else {
+            return nil
+        }
+
+        return (header.isConnecting ? standing : agent).map(Aside.words)
     }
 
     /// What the checkbox of its details does.
