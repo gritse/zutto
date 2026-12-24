@@ -6,3 +6,4 @@ ZuttoRelay/.swiftpm/
 xcuserdata/
 __pycache__/
 Tools/release/zutto-release
+ZuttoSSH/.swiftpm/
