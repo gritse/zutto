@@ -14,22 +14,11 @@ struct ListedMachineMenu: View {
 
     var body: some View {
         if listed.machine.isEnabled {
-            Button("Reconnect") {
+            MachineConnectingItems(section: listed.header) {
                 send(.reconnect)
-            }
-
-            Button("Log In…") {
+            } logIn: {
                 send(.logIn)
-            }
-            .disabled(listed.header.logInUnavailable != nil)
-
-            if let reason = listed.header.logInUnavailable {
-                Text(reason)
-            }
-
-            Divider()
-
-            Button("Disable") {
+            } disable: {
                 send(.setEnabled(false))
             }
         } else {

@@ -30,22 +30,11 @@ struct MachineHeaderMenu: View {
         // Also for a machine whose agent is not reached: trying it again is what
         // there is to do.
         if section.offersConnecting {
-            Button("Reconnect") {
+            MachineConnectingItems(section: section) {
                 send(.reconnect)
-            }
-
-            Button("Log In…") {
+            } logIn: {
                 send(.logIn)
-            }
-            .disabled(section.logInUnavailable != nil)
-
-            if let reason = section.logInUnavailable {
-                Text(reason)
-            }
-
-            Divider()
-
-            Button("Disable") {
+            } disable: {
                 send(.disable)
             }
         }
