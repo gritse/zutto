@@ -12,7 +12,7 @@ import ZuttoRelay
 extension SessionShell {
     /// Has the view tell the session what it sends, and this when its size or its
     /// colors may be other ones.
-    func wire(_ view: RelayedTerminalView) {
+    func wire(_ view: View) {
         view.refusesTyping = refusesTyping
         view.onInput = { [weak self, weak session] bytes in
             guard self?.refusesTyping != true else {
@@ -37,7 +37,7 @@ extension SessionShell {
     ///   A view answers a hop to the main queue after it was fed
     ///   (`AppleTerminalView.swift` 2139–2155 at `6d86d9f`), so the one that was just
     ///   fed its last output has answers on their way.
-    func unwire(_ view: RelayedTerminalView, keepingInput: Bool) {
+    func unwire(_ view: View, keepingInput: Bool) {
         view.onResize = {}
         view.onRestyle = {}
 

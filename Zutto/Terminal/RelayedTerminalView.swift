@@ -17,7 +17,7 @@ import ZuttoRelay
 /// (`RelayOutput`), also while a tab has no view.
 ///
 /// The view is its own SwiftTerm delegate (`RelayedTerminalView+Delegate.swift`).
-final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal {
+final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal, SessionTerminal {
     var keyPressed: () -> Void = {}
     var returnPressed: () -> Void = {}
     var keyboardTaken: () -> Void = {}

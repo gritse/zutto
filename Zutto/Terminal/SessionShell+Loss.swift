@@ -58,7 +58,7 @@ extension SessionShell {
 
     /// A fresh view for a tab whose session is lost shows what happened, at once: there
     /// is no session to paint it.
-    func showLoss(in fresh: RelayedTerminalView) {
+    func showLoss(in fresh: View) {
         terminal = fresh
 
         tellOfLoss()
@@ -109,7 +109,7 @@ extension SessionShell {
 
         // Broken between words at the view's width: the terminal itself breaks a
         // line that is too long wherever it ends, in the middle of a word.
-        let lines = loss.message(onThisMac: isOnThisMac).wrapped(toWidth: terminal.terminalSize.cols)
+        let lines = wording.lost(loss).wrapped(toWidth: terminal.terminalSize.cols)
 
         terminal.feed(text: "\r\n\(eraseBelow)\(lines.joined(separator: "\r\n"))\r\n")
     }

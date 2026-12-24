@@ -21,14 +21,16 @@ import ZuttoRelay
 // Detach took the view away. And the colors a fresh view told the session are in the
 // paint it reads, because its own attach was asked for after them.
 
-extension SessionShell {
-    private static let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Terminal")
+private let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Terminal")
 
+extension SessionShell {
     /// Has a fresh view show the tab from where the session paints it. Until then the
     /// view the tab has, if any, goes on showing it.
     ///
-    /// - Parameter fresh: A view that is styled already, and was fed nothing.
-    func attach(_ fresh: RelayedTerminalView) {
+    /// - Parameter fresh: A view that is styled already, was fed nothing, and was not
+    ///   laid out: it takes its own size once it is put on screen, after the paint
+    ///   gave it the session's (`SessionTerminal.onResize`).
+    func attach(_ fresh: View) {
         guard isReporting else {
             return
         }
@@ -144,7 +146,7 @@ extension SessionShell {
     /// it was fed, and only if the view is still there by then
     /// (`AppleTerminalView.swift` 2139–2155 at `6d86d9f`). So the view is kept for that
     /// turn, wired to the shell, and then cut off from it for good.
-    private func letGo(of view: RelayedTerminalView) {
+    private func letGo(of view: View) {
         unwire(view, keepingInput: true)
         onLetGo(view)
 
@@ -160,12 +162,12 @@ extension SessionShell {
     /// also says whether the view ended up where the headless terminal was, which
     /// nothing on screen tells. That is asked for and not always done: the view's
     /// whole scrollback is written out for it, on the main actor, at every attach.
-    private func logComparison(of view: RelayedTerminalView, with paint: RelayPaint, readIn took: Duration) {
+    private func logComparison(of view: View, with paint: RelayPaint, readIn took: Duration) {
         let bytes = paint.steps.reduce(0) { $0 + $1.bytes.count }
         let milliseconds = Int(took / .milliseconds(1))
 
         guard comparesRepaints, let fingerprint = view.fingerprint else {
-            Self.logger.notice("The repaint was read (\(bytes) bytes, in \(milliseconds) ms)")
+            logger.notice("The repaint was read (\(bytes) bytes, in \(milliseconds) ms)")
 
             return
         }
@@ -173,7 +175,7 @@ extension SessionShell {
         // A session with another build of SwiftTerm sends no fingerprint: its numbers
         // are not made as this view's are.
         guard let painted = paint.fingerprint else {
-            Self.logger.notice(
+            logger.notice(
                 "The repaint was not compared with the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)"
             )
             return
@@ -182,13 +184,13 @@ extension SessionShell {
         let differences = fingerprint.differences(from: painted).filter { !paint.uncompared.contains($0) }
 
         guard !differences.isEmpty else {
-            Self.logger.notice("The repaint matches the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)")
+            logger.notice("The repaint matches the headless terminal (\(bytes) bytes, read in \(milliseconds) ms)")
             return
         }
 
         let parts = differences.map(\.name).joined(separator: ", ")
 
-        Self.logger.notice(
+        logger.notice(
             "The repaint differs from the headless terminal in \(parts, privacy: .public) (\(bytes) bytes, read in \(milliseconds) ms)"
         )
     }

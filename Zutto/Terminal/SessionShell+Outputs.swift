@@ -31,9 +31,7 @@ extension SessionShell {
 
         case .shellFailedToStart(let reason):
             // The terminal says so, as SwiftTerm's own view does.
-            let message = String(localized: "The shell could not be started: \(reason)")
-
-            show("\r\n\(message)\r\n")
+            show("\r\n\(wording.shellNotStarted(reason))\r\n")
 
         case .shellExited(let code):
             dropWhatAProgramKeptUp()

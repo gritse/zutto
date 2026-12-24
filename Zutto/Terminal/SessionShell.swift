@@ -33,14 +33,14 @@ import ZuttoRelay
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
 /// keyboard does, keeps neither the session nor its shell.
-final class SessionShell: TabShell {
+final class SessionShell<View: SessionTerminal> {
     var onTitle: (String) -> Void = { _ in }
     var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
 
     /// Called with a view the tab no longer shows, for whoever put it on screen to
     /// take it off. What the view still sends reaches the session.
-    var onLetGo: (RelayedTerminalView) -> Void = { _ in }
+    var onLetGo: (View) -> Void = { _ in }
 
     /// Called when a fresh view was painted and took over: `terminal` is that view.
     /// It is called with the title and the status of the program as the paint has
@@ -56,16 +56,19 @@ final class SessionShell: TabShell {
     var onLoss: (SessionLoss) -> Void = { _ in }
 
     /// The tab's terminal view, or `nil` while the tab has none.
-    var terminal: RelayedTerminalView?
+    var terminal: View?
 
     /// A fresh view that waits for its paint: the last one that was to be attached.
-    var waiting: RelayedTerminalView?
+    var waiting: View?
 
     /// How many paints the session was asked for and has not handed over. Each attach
     /// asks for its own, and the view that waits takes over with the last of them.
     var awaitedPaints = 0
 
     let session: any ShellRelaying
+
+    /// What the terminal says to the person, in the app's words.
+    let wording: SessionWording
 
     var whenPrinted: (@MainActor @Sendable () -> Void)?
 
@@ -111,9 +114,11 @@ final class SessionShell: TabShell {
     ///     session is told no size: it has the one its last window told it.
     ///   - session: The session side: for a tab a client that speaks the session
     ///     protocol to it, and in a test a fake.
-    init(terminal: RelayedTerminalView?, session: any ShellRelaying) {
+    ///   - wording: What the terminal says to the person, in the app's words.
+    init(terminal: View?, session: any ShellRelaying, wording: SessionWording) {
         self.terminal = terminal
         self.session = session
+        self.wording = wording
 
         if let terminal {
             wire(terminal)
@@ -224,6 +229,3 @@ final class SessionShell: TabShell {
         session.close()
     }
 }
-
-/// The name a tab on the relay has for its shell.
-typealias RelayedShell = SessionShell
