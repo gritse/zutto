@@ -37,6 +37,13 @@ final class SeenOutputs {
         }
     }
 
+    /// How often the shell said so far that it may be in another folder: once for
+    /// each read of its output that had its script's signal or a report of the
+    /// folder in it.
+    var directoryReports: Int {
+        outputs.filter { $0 == .directoryReported }.count
+    }
+
     /// The status the shell ended with, once it has: `nil` inside for one that the
     /// system did not say.
     var exit: Int32?? {

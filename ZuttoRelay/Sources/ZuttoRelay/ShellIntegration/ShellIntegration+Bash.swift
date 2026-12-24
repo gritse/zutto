@@ -36,9 +36,16 @@ nonisolated extension ShellIntegration {
     /// It sets no title at all when `PROMPT_COMMAND` or `PS0` is read-only, with
     /// `promptvars` off, with the history off, and with a read-only `HISTTIMEFORMAT`
     /// that is not empty.
+    ///
+    /// Its entry in `PROMPT_COMMAND` also writes, before the empty title and in the
+    /// same write, the signal that the shell may be in another folder (`PromptSignal`),
+    /// at every prompt, also where no title can be set; only a read-only
+    /// `PROMPT_COMMAND`, which takes no entry, leaves the shell without it. The piece
+    /// of `PS0` never writes it, nor does a shell that was only handed the entry.
     static let bashScript = #"""
     # Zutto shell integration for bash: names the terminal tab after the command
-    # that runs in it.
+    # that runs in it, and says at each prompt that the shell may be in another
+    # folder.
     #
     # Zutto starts bash with POSIXLY_CORRECT set and ENV naming this file, because
     # that is the only way to load a file without changing the person's own files
@@ -181,6 +188,10 @@ nonisolated extension ShellIntegration {
 
     # Runs first in PROMPT_COMMAND and sends the empty title, before the person's
     # own prompt code and PS1, so that a title they set comes later and wins.
+    # Before the title, in the same write, goes Zutto's own signal, a sequence
+    # with no value: it says that the shell may be in another folder now, and
+    # Zutto then asks the system where it is. It goes out at every prompt, also
+    # where no title can be set.
     # Our entry calls it as  __zutto_prompt "$?"  on the left of &&, for two
     # reasons: the code after it sees the same $? as without us, and a call there
     # never fires an ERR trap or "set -e", whatever happens inside.
@@ -189,7 +200,7 @@ nonisolated extension ShellIntegration {
       builtin set -- "$1" "$-"
       case $2 in *a*) builtin set +a ;; esac
 
-      builtin printf %s "${__zutto[1]}" >&2
+      builtin printf '\e]98886\a%s' "${__zutto[1]}" >&2
       __zutto[6]=1 __zutto[7]=0
 
       # Keep our piece in PS0 even when the person's code replaces PS0. printf -v

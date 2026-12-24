@@ -9,6 +9,10 @@
 /// tab then shows its folder again. A title the person's own setup sets comes after
 /// ours and stays, and so does a program's own.
 ///
+/// At each prompt, before it takes its title down, a script also says that the shell
+/// may be in another folder now (`PromptSignal`), so that the tab's folder is asked
+/// of the system right then: a tab follows `cd` at once. It says no more than that.
+///
 /// A shell is handed nothing on its command line. It finds the script through its
 /// environment, as it is started: zsh through `ZDOTDIR`, the folder of its startup
 /// files, and bash through `ENV`, the file a shell in POSIX mode reads, with

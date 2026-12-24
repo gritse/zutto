@@ -120,13 +120,14 @@ struct ShellIntegrationFilesTests {
     /// every change to a script, on purpose. The pieces are the kinds of text a
     /// string in Swift would have changed.
     @Test func scriptsAreToTheLetterTheTextsThatWereChecked() throws {
-        #expect(ShellIntegration.checksum(of: ShellIntegration.bashScript) == 0x18EA_7425_6A22_6FE4)
-        #expect(ShellIntegration.checksum(of: ShellIntegration.zshScript) == 0xEF53_B0D3_89AC_3B12)
+        #expect(ShellIntegration.checksum(of: ShellIntegration.bashScript) == 0x061E_B973_7877_1C21)
+        #expect(ShellIntegration.checksum(of: ShellIntegration.zshScript) == 0x1CFF_CBBB_AD68_53D2)
 
         let pieces: [IntegratedShell: [String]] = [
             .bash: [
                 #"$'\e]2;\a'"#,
                 #"'\e]2;%s\a'"#,
+                #"printf '\e]98886\a%s' "${__zutto[1]}""#,
                 #"$'\xC2'[$'\x80'-$'\x9F']"#,
                 #"$'\1\2\3\4\5\6\7\10\13"#,
                 #"[!\ -~]"#,
@@ -136,7 +137,7 @@ struct ShellIntegrationFilesTests {
                 "PROMPT_COMMAND %s \\\n    \"${__zutto[2]}",
             ],
             .zsh: [
-                #"print -n "\e]2;\a""#,
+                #"print -n "\e]98886\a\e]2;\a""#,
                 #"printf "\e]2;%s\a""#,
                 #"\builtin \unset "ZDOTDIR""#,
                 #"LC_ALL=C.UTF-8 letter="é""#,
@@ -145,6 +146,10 @@ struct ShellIntegrationFilesTests {
 
         let folder = try TemporaryFolder()
         let scripts = try #require(ShellIntegration.write(under: folder.url.path))
+
+        // The signal's number is written out in both scripts: it is the one the
+        // session's terminal takes.
+        #expect(PromptSignal.bytes == Array("\u{1B}]98886\u{07}".utf8))
 
         for shell in IntegratedShell.allCases {
             let script = ShellIntegration.script(of: shell)

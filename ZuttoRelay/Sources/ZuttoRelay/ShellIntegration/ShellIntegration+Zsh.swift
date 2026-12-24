@@ -15,13 +15,16 @@ nonisolated extension ShellIntegration {
     /// - In a shell with a person at it, it defines its functions in one command,
     ///   under zsh's own options and without aliases, and puts them first in their
     ///   lists at the first prompt, when every startup file has been read.
+    /// - At each prompt it writes the signal that the shell may be in another folder
+    ///   (`PromptSignal`) and, after it and in the same write, the empty title.
     /// - It exports nothing, and leaves no variable behind.
     ///
     /// What is outside that one command is read under whatever options and aliases
     /// the startup files before it left, and is written to read the same under all
     /// of them.
     static let zshScript = #"""
-    # Zutto's shell integration for zsh: names the tab after the command that runs.
+    # Zutto's shell integration for zsh: names the tab after the command that runs, and
+    # says at each prompt that the shell may be in another folder.
     #
     # zsh reads this file where it expects the person's own `.zshenv`: it was started
     # with `ZDOTDIR` naming this file's folder. `/etc/zshenv` was read before it and may
@@ -57,7 +60,10 @@ nonisolated extension ShellIntegration {
     # person's are, and run that way too: zsh puts the person's options back as each of
     # them returns.
     #
-    # `_zutto_precmd`, at the prompt: no title, which leaves the tab its folder's name.
+    # `_zutto_precmd`, at the prompt: Zutto's own signal, a sequence with no value that
+    # says the shell may be in another folder now, upon which Zutto asks the system where
+    # it is; and after it, in the same write, no title, which leaves the tab its folder's
+    # name. The signal is first, so that the folder is asked for before the title goes.
     #
     # `_zutto_title`, as a command starts: its first line as the title, a tab in it as a
     # space, without the blanks around it, 256 characters at most, and only what is a
@@ -78,7 +84,7 @@ nonisolated extension ShellIntegration {
     # may not be changed are left as they are, and nothing of this stays.
     \builtin \emulate "zsh" "-o" "no_aliases" "-c" '
         _zutto_precmd() {
-            builtin print -n "\e]2;\a" > /dev/tty
+            builtin print -n "\e]98886\a\e]2;\a" > /dev/tty
         } 2> /dev/null
 
         _zutto_title() {
