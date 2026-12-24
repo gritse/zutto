@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// The version an agent says, as it is read from another machine, kept and shown.

@@ -7,6 +7,7 @@ import Foundation
 import Testing
 @testable import Zutto
 @testable import ZuttoAgentTestSupport
+@testable import ZuttoClient
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 

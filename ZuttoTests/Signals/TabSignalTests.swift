@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 /// Which signal is the more urgent one, which signal a reason for attention gives, and
 /// which a program's status does.

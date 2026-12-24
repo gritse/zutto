@@ -4,6 +4,7 @@
 //
 
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 // The argument lists `ssh` is started with for a machine's agent, as a test names

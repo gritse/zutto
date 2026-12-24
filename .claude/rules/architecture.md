@@ -111,7 +111,7 @@ A computed property in a view that needs more than one line belongs on the State
 ## 6. Concurrency
 
 - `async`/`await` only. Completion-handler and delegate APIs are wrapped inside the service or effect handler, never above it.
-- The project uses `MainActor` default isolation. Stores, effect handlers, services and views run on the main actor. State, actions, models and reducers are `nonisolated`, so tests and any other context can use them.
+- The project uses `MainActor` default isolation. Stores, effect handlers, services and views run on the main actor. State, actions, models and reducers are `nonisolated`, so tests and any other context can use them. The library `ZuttoClient` has the same default, with complete concurrency checking: what an app hands it through a protocol, its way to a machine (`MachineConnection`) and what its waits go by (`RetryTiming`), is called on the main actor, and the compiler holds the library to that.
 - Events from a long-lived source (terminal delegate callbacks, file watching) become actions sent to the store.
 - An effect returns without waiting for an action: the store takes the next action only when the effects of the one before have returned. What blocks until the person answers, such as `NSApp.terminate` or a modal alert, starts from the run loop (`RunLoop.main.perform`), not from the effect and not from a task.
 - Nobody sends an action and then reads the state for an answer that an effect has yet to give. An answer travels as an action or an effect: the app learns whether it may quit from the `answerQuit` effect, not from the state after `send`.

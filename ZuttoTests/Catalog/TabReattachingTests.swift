@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelayTestSupport
 
 /// The driver of the tabs that attach again a moment later, on a fake clock.

@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// The words that run a machine's agent there, apart from how the machine is reached.

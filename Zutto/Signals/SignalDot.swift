@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// The dot that says what the program in a tab is doing. It is on the tab in front of its
 /// label, and on the corner of a workspace's icon in the sidebar.

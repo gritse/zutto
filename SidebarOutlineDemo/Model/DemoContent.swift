@@ -3,6 +3,8 @@
 //  SidebarOutlineDemo
 //
 
+import ZuttoClient
+
 /// What the demo starts with, chosen on its command line: `-content mixed`.
 nonisolated enum DemoContent: String, CaseIterable, Sendable {
     /// Folders and workspaces mixed, with every kind of folder a drop can come to: with

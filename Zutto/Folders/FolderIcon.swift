@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// The icon of a folder in the sidebar: a grey folder at a workspace's icon's size,
 /// with the most urgent dot of its workspaces on its corner while it is collapsed, as

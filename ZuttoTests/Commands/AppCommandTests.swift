@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 /// The commands by their names in the config, what each one sends to the store, and when it does something.
 struct AppCommandTests {

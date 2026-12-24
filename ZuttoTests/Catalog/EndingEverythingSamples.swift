@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// Windows on their way through "End All Sessions and Quit", for its tests.

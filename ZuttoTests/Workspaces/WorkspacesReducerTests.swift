@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 struct WorkspacesReducerTests {
     // MARK: windowAppeared

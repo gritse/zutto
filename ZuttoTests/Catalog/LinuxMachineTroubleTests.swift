@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// What keeps a Linux machine's agent, `zutto-session` reached through `ssh`, as the

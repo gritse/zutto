@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// The icon of a workspace in the sidebar: a terminal, the symbol the person chose, or
 /// the Claude logo while Claude Code runs in a workspace that has the default icon. The

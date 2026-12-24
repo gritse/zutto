@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// The question before a change of the list of machines that ends a machine's sessions, or

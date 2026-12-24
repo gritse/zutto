@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 /// What the sidebar shows of the workspaces and the machines: whether it groups them,
 /// the groups and their order, collapsing a group to its header, what is wrong with

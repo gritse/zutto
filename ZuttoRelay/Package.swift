@@ -16,10 +16,16 @@ import PackageDescription
 //
 // `ZuttoProtocol` is what both ends say, and the values it is made of: the session
 // protocol, the catalog's, and what travels in them. `ZuttoRelay` depends on it and
-// hands it on, so that whoever imports `ZuttoRelay` has both. It is the one target
-// that also builds for iOS, for an app there to link: it needs nothing of the machine
-// it runs on, has no `#if`, and names nothing of the other targets. `build.sh` builds
-// it for iOS on a Mac (`--check-ios`), as nothing else does.
+// hands it on, so that whoever imports `ZuttoRelay` has both. It also builds for iOS,
+// for an app there to link: it needs nothing of the machine it runs on, has no `#if`,
+// and names nothing of the other targets. `build.sh` builds it for iOS on a Mac
+// (`--check-ios`), as nothing else does.
+//
+// `ZuttoClient` is what an app that shows sessions does with the protocols, below its
+// screens: it follows the agents, has the way to a machine as a protocol, and says
+// what a program's status means. The app links it. It depends on `ZuttoProtocol`
+// alone of these, and is the other target that builds for iOS; it is not built for
+// Linux.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -74,8 +80,8 @@ var dependencies: [Package.Dependency] = [
 let macOnly = isLinuxBuild ? ["Mac"] : []
 
 var targets: [Target] = [
-    // What both ends say, and the values it is made of: the one target that builds
-    // for iOS too, which the package names as a platform for it alone.
+    // What both ends say, and the values it is made of. It builds for iOS too: the
+    // package names iOS as a platform for it and for `ZuttoClient`.
     .target(
         name: "ZuttoProtocol",
         dependencies: [swiftTerm],
@@ -136,6 +142,24 @@ var targets: [Target] = [
         swiftSettings: settings
     ),
 ]
+
+// What an app that shows sessions does below its screens, for the Mac and for iOS. It
+// writes to the system's log, which Linux has not, and is not built there.
+if !isLinuxBuild {
+    products.append(.library(name: "ZuttoClient", targets: ["ZuttoClient"]))
+
+    // The app's default isolation, as its code had in the app, and complete
+    // concurrency checking: what it asks of whoever fills its protocols is asked on
+    // the main actor, and in Swift 5 mode only this checking holds the library itself
+    // to that.
+    targets.append(
+        .target(
+            name: "ZuttoClient",
+            dependencies: ["ZuttoProtocol", swiftTerm],
+            swiftSettings: settings + [.defaultIsolation(MainActor.self), .enableUpcomingFeature("StrictConcurrency")]
+        )
+    )
+}
 
 if isLinuxBuild {
     products.append(.executable(name: "zutto-session", targets: ["ZuttoSession"]))

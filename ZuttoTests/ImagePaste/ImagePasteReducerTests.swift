@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 /// Images pasted into a tab on another machine: where they go, when ⌃V is taken, what
 /// is pasted once they are kept, and what the window says about them.

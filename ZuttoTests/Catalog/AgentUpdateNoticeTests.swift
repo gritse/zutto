@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// The alert that machines in the list need this version of Zutto: set by a machine's

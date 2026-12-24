@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 /// What it means for a tab how a command ended on another machine: the table the app
 /// goes by. Only one row says that a session is gone.

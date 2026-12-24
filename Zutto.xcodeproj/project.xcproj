@@ -83,7 +83,6 @@
         }, {
           "target": "SidebarOutlineDemo",
           "inclusions": [
-            "Attention/Attention.swift",
             "ClaudeCode/ClaudeLogo.swift",
             "Folders/FolderIcon.swift",
             "Helpers/RowPointer/RowPointerCatcher.swift",
@@ -93,8 +92,6 @@
             "Signals/SignalDotCorner.swift",
             "Signals/SignalDotCutout.swift",
             "Signals/TabSignal+Dot.swift",
-            "Signals/TabSignal.swift",
-            "Terminal/ProgramActivity.swift",
             "Workspaces/SidebarRowStyle.swift",
             "Workspaces/WorkspaceColor+Color.swift",
             "Workspaces/WorkspaceColor.swift",
@@ -166,6 +163,9 @@
       "package-product-members": [
         {
           "product-name": "ZuttoRelay",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoClient",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SidebarOutline",
@@ -338,6 +338,9 @@
       "package-product-members": [
         {
           "product-name": "SidebarOutline",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoClient",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

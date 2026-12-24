@@ -7,6 +7,7 @@ import Foundation
 import SwiftUI
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 @testable import ZuttoRelay
 
 /// What the Machines pane shows of each machine, and what its rows change.

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 // How each signal looks as a dot.
 

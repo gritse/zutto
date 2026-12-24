@@ -5,6 +5,7 @@
 
 import Testing
 @testable import Zutto
+@testable import ZuttoClient
 
 // Helpers for reducer tests that check all of what one action did: the whole state
 // afterwards and every effect, in order. A change the test did not name fails it.

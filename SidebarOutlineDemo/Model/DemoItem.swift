@@ -3,6 +3,8 @@
 //  SidebarOutlineDemo
 //
 
+import ZuttoClient
+
 /// An item of the demo's sidebar, a stand-in for a machine's group, a folder or a
 /// workspace of Zutto's. Its id is also its name unless it has another.
 nonisolated struct DemoItem: Identifiable, Equatable, Sendable {

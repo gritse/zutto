@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// A signal as a dot on the bottom trailing corner of an icon, the way a contact's
 /// picture shows whether they are online: the icon is cut away around the dot, on

@@ -13,8 +13,9 @@ Files that belong to one logical group live in a folder named after it, under `Z
 ```
 Zutto/
 ├── App/            the app itself: the entry point, the app delegate, the services it hands the
-│                   window's store, where the app keeps its files, and the link to
-│                   `zutto`, the app's tool, pointed at launch (`ToolLink`)
+│                   window's store, where the app keeps its files, the link to
+│                   `zutto`, the app's tool, pointed at launch (`ToolLink`), and the
+│                   line that hands the library `ZuttoClient` to every file of the app
 ├── Window/         the window's root view, the guard that asks before the window closes,
 │                   the window's sizes (the one it first opens at, the smallest), and
 │                   `WindowSizer` with its view and request, which give it the size the
@@ -38,23 +39,26 @@ Zutto/
 │                   screen of a tab that waits for its Mac, dimmed under that note, and
 │                   what the store does as the sidebar's outline tells it
 │                   (`WorkspacesStore+Sidebar`)
-├── Attention/      why a tab asks for attention, and its sound: the value, the player protocol,
-│                   system player, fake, what keeps a tab that was just heard quiet, and Sounds/,
-│                   the sound files that come with the app
+├── Attention/      the sound of a tab that asks for attention (why it asks is the library
+│                   `ZuttoClient`'s, see "What an app does below its screens"): which
+│                   sound each reason has, the player protocol, system player, fake,
+│                   what keeps a tab that was just heard quiet, and Sounds/, the sound
+│                   files that come with the app
 ├── Catalog/        the catalogs of Zutto Agent in the window, this Mac's and those of the
-│                   machines in the list: the machine a catalog is of, what ties a workspace
-│                   to one, the part of the state, the machine's catalog with what is shown
-│                   of it, its phase, why its agent was not reached and how that is worded,
-│                   when a machine's agent is tried again by itself and how its tries are
-│                   counted, the driver that waits for it and the one that waits for a
-│                   tab (with what they wait on: the protocol, the system's, fake), a machine's tabs while
-│                   it is not reached and when it is again,
-│                   action, effect, reducer with what it hands back, and handler, the
-│                   connection to the agent (the protocol, the one on the agent's socket,
-│                   the one through an app's way to a machine, with `ssh` as the Mac's,
-│                   fake, a line it reads, and how an agent's answer to `hello` and its
-│                   lines are read from any connection), the
-│                   handlers of all machines, a machine's catalog begun and ended, its
+│                   machines in the list, as the window uses them. What follows the
+│                   agents, the catalogs' part of the state with its action, effect,
+│                   reducer and handlers, the connection to an agent and when one is
+│                   tried again, is the library `ZuttoClient`'s (see "What an app does
+│                   below its screens"). Here is what is the Mac's and the window's:
+│                   what ties a workspace to a catalog, the id this Zutto's windows say,
+│                   with which the catalogs' part of the state is made, how why an agent
+│                   was not reached and which agent it is are worded, the release a
+│                   newer agent is taken from, the system's time, which the library's
+│                   waits go by, and the driver that waits for a tab that attaches
+│                   again, a machine's tabs while it is not reached and when it is
+│                   again, the connection to the agent on this Mac's socket (the one
+│                   through `ssh` is made in `Terminal/Remote/`),
+│                   a machine's catalog begun and ended, its
 │                   tabs attached by socket and how many at once, what the tabs
 │                   and a workspace's row hand back to be asked for, the window's
 │                   workspaces and their tabs as the catalog shows them, what is asked
@@ -89,8 +93,9 @@ Zutto/
 │                   Mac's catalog's note says what is wrong. The daemon itself is Zutto
 │                   Agent's (see `ZuttoAgent/` below), and what the two say to each other
 │                   is the package's (`Daemon/`, see "The session side")
-├── Signals/        what the dot on a tab or a workspace says about the program in it: the value,
-│                   how each signal looks, the dot, and the dot on an icon's corner, a
+├── Signals/        the dot on a tab or a workspace, which says what the program in it does
+│                   (what it says, the signal, is the library `ZuttoClient`'s): how each
+│                   signal looks, the dot, and the dot on an icon's corner, a
 │                   workspace's or a folder's, with the hole it sits in
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,
@@ -146,9 +151,11 @@ Zutto/
 │                   of a tab (the protocol, the one its terminal view runs, the one behind
 │                   the relay, which can lose its view and get a fresh one), the wait for a
 │                   shell's first prompt, the settle a tab's title is passed on after
-│                   (`TitleSettle`), the events a terminal reports, the status a
-│                   program reports in it and how it is read from SwiftTerm's records and
-│                   from the session side's, what a tab's terminal view is, with what
+│                   (`TitleSettle`), the events a terminal reports, how the status a
+│                   program reports in it is read from SwiftTerm's records, with its
+│                   samples (the status, and how it is read from the session side's
+│                   records and a catalog's, are the library `ZuttoClient`'s), what a
+│                   tab's terminal view is, with what
 │                   it says when it takes the keyboard and whether it takes it as it
 │                   lands in the window (only a split's focused pane does), the view that
 │                   runs its shell and the one that is fed with bytes, how a view is styled,
@@ -160,30 +167,37 @@ Zutto/
 │                   ended shows, what the session side of a relayed tab is to the
 │                   window (the protocol, the fake, and the client that speaks the session
 │                   protocol to it, with the listener that reads what comes back and
-│                   what the two know about their connection), why a session is gone
-│                   and how that is worded, what starts a tab's session and finds it
+│                   what the two know about their connection), how it is worded why a
+│                   session is gone (why is `ZuttoClient`'s), what starts a tab's session and finds it
 │                   again (the protocol, the launcher, fake, what has a session's
 │                   process started for it: the protocol, the one that starts none on this
 │                   Mac, fake; a session's name, the build it belongs to
-│                   and where its socket is, what a launch hands back, its error), what
+│                   and where its socket is, what a launch hands back; its error is
+│                   `ZuttoClient`'s), what
 │                   starts a program that
 │                   carries the protocol on its standard input and output (its pipes,
 │                   the process and how it ended), the app's log as a session's
 │                   connection writes to it, where a session runs (this Mac, or a
 │                   machine), Remote/, what reaches
 │                   a session there: `ssh` as a service (protocol, the system's, fake),
-│                   its argument lists, the words that run a machine's agent there
-│                   (`AgentCommand`) and where the socket of a machine's shared
+│                   its argument lists, which end with the words that run a machine's
+│                   agent there (`ZuttoClient`'s `AgentCommand`), and where the socket
+│                   of a machine's shared
 │                   connection is, the lines that keep a pasted image there and remove
 │                   it, that connection as a service (protocol, the one over `ssh` with
-│                   its gate for each machine and what keeps images there, fake), an
-│                   app's way to one machine as what follows its agent and what attaches
-│                   a tab ask for it (the protocol, the program run on it, and the Mac's
-│                   of both, over `ssh`), what
+│                   its gate for each machine and what keeps images there, fake), the
+│                   Mac's way to one machine and the program run on it, over `ssh`
+│                   (`SSHMachineConnection`, `SSHProgram`), as what follows a machine's
+│                   agent and what attaches a tab ask for them through `ZuttoClient`'s
+│                   protocols (`MachineConnection`, `MachineProgram`), with the channel
+│                   to a machine's agent made over it (`RemoteAgentChannel+SSH`), what
 │                   attaches a tab to its catalog's session there (the protocol, the
 │                   launcher, fake; the client itself attaches, over that way, in
-│                   `SessionClient+Attaching.swift`), and how the command that carried a tab's connection
-│                   ended and what that means for the tab. The session side itself is
+│                   `SessionClient+Attaching.swift`), how the child process that ran a
+│                   command there ended (`RemoteEnding+Child`), and the hint about the
+│                   local network that goes with a machine `ssh` found no route to
+│                   (`RemoteStatus+Hint`); what the end of such a command means for
+│                   an agent's connection and for a tab is `ZuttoClient`'s. The session side itself is
 │                   the package `ZuttoRelay` (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
 │                   them, the loader protocol, file loader, fake, how
@@ -228,8 +242,9 @@ Zutto/
 │                   lines only shown, what a key press means while keys are recorded, the
 │                   field that records them, what swallows a held key's repeats, and the
 │                   question before keys are taken from what has them
-├── Remotes/        the remote machines the person lists in `remotes.json`: the machine and its
-│                   kind (Linux, or a Mac whose agent keeps its workspaces), its ssh
+├── Remotes/        the remote machines the person lists in `remotes.json`: the machine (its
+│                   kind, Linux or a Mac whose agent keeps its workspaces, is
+│                   `ZuttoClient`'s `RemoteMachineKind`), its ssh
 │                   destination and why one is refused, what reading the file gives and what was
 │                   ignored in it, a change of one machine (`RemotesEdit`) and making it in
 │                   the file's bytes (`RemoteMachinesText`, `JSONPlaces`),
@@ -257,8 +272,7 @@ Zutto/
 │                   the reply as it is typed, the handler that reads, writes and types
 │                   it, and the sheet with its text and what it is presented from
 ├── Folders/        folders of workspaces in the sidebar (0.1.6): a folder as the window
-│                   mirrors it from a catalog, with its samples, a catalog's workspaces in
-│                   the sidebar's order, the window's part of the state (mirrored,
+│                   mirrors it from a catalog, with its samples, the window's part of the state (mirrored,
 │                   collapsed, a workspace's menu), what a group and a folder have in
 │                   their one order, a workspace or a folder, as rows with their ids and
 │                   as the outline's nodes, where a dragged one goes, the rule that
@@ -309,7 +323,7 @@ Zutto/
                     that lets only so many tasks work at once
 ```
 
-Beside `Zutto/`, `ZuttoRelay/` is a local Swift package: what a Zutto and an agent, and a window and a session, say to each other, a library of its own that builds for iOS too (see "What both ends say"), the session side of a tab on the relay (see "The session side"), and what Zutto Agent's program is made of, a library of its own beside them. It is in the project's tree as `{ "path": "ZuttoRelay" }`, with no entry in `"packages"`, and the targets link its products without naming a package: only a package in the tree has its test targets in the schemes. A package that is open as a dependency cannot be opened as part of the tree, so moving from one form to the other needs Xcode quit and `UserInterfaceState.xcuserstate` deleted.
+Beside `Zutto/`, `ZuttoRelay/` is a local Swift package: what a Zutto and an agent, and a window and a session, say to each other, a library of its own that builds for iOS too (see "What both ends say"), what an app that shows sessions does with it below its screens, a library that the app links and that builds for iOS too (see "What an app does below its screens"), the session side of a tab on the relay (see "The session side"), and what Zutto Agent's program is made of, a library of its own beside them. It is in the project's tree as `{ "path": "ZuttoRelay" }`, with no entry in `"packages"`, and the targets link its products without naming a package: only a package in the tree has its test targets in the schemes. A package that is open as a dependency cannot be opened as part of the tree, so moving from one form to the other needs Xcode quit and `UserInterfaceState.xcuserstate` deleted.
 
 Sparkle, which updates the app (see "Updates" in `architecture.md`), is a remote package: the second entry of `"packages"` in `project.xcproj`, at an exact version as SwiftTerm is, and the `Zutto` target alone links its product, a framework that comes built and is embedded in `Contents/Frameworks`. Its pin is in Xcode's `Package.resolved` and nowhere else: `ZuttoRelay/Package.swift` and the package's `Package.resolved` never name it, as the package builds for Linux, and `build.sh` compares only the packages both files name. Neither Zutto Agent nor the tools link it. The framework brings programs of its own (`Autoupdate`, `Updater.app`, and two XPC services for a sandboxed app, which Zutto does not switch on), signed ad hoc as they come: copying the framework into the app signs the framework alone, and only an archive that is exported signs them with the app's identity, so a release is always an exported archive. The release's list of programs, and what it attests, has them.
 
@@ -318,6 +332,8 @@ ZuttoRelay/
 ├── Package.swift
 ├── Sources/
 │   ├── ZuttoProtocol/          the library of what both ends say, and the values it is made of
+│   ├── ZuttoClient/            the library of what an app that shows sessions does below its
+│   │                           screens, for the Mac and for iOS, not for Linux
 │   ├── ZuttoRelay/             the library: the session side, the protocol's server, the process
 │   ├── ZuttoAgent/             the library Zutto Agent's program is made of: the daemon, the catalog, the holders
 │   ├── ZuttoAgentNumber/       Zutto Agent's build number and Zutto's version, compiled into the Linux program
@@ -362,7 +378,7 @@ SidebarOutline/Sources/SidebarOutline/
 - Told that a bar is right below it (`barBelow`), the outline draws the line above the bar, while more rows are further down, as the `List` did.
 - Its tests, `SidebarOutlineTests`, are run by both shared schemes. `Pure/` tests the model against a simple one, with random trees; `Window/` shows an outline in a window no one sees and drags through AppKit's own search for the place (`ShownOutline`, `FakeDrag`); a test of a popover puts its window on the screen, as a popover needs it there (`PopoverOutline`). `FidelityTests` compares the places of its rows with those of a real `List`, and fails when a new macOS moves the `List`'s.
 
-`SidebarOutlineDemo/` is an app that shows the outline with rows made of Zutto's own parts, which are named one by one in the project file as members of its target too, and beside it the `List` it is compared with. `SidebarOutlineUITests/` drags its rows with the real mouse. Neither is part of Zutto: no target depends on them, and only the scheme `SidebarOutlineDemo` builds and tests them, on a Mac whose mouse nobody needs meanwhile.
+`SidebarOutlineDemo/` is an app that shows the outline with rows made of Zutto's own parts, which are named one by one in the project file as members of its target too, and beside it the `List` it is compared with. What those parts take from the library `ZuttoClient`, a row's signal, the demo has by linking its product. `SidebarOutlineUITests/` drags its rows with the real mouse. Neither is part of Zutto: no target depends on them, and only the scheme `SidebarOutlineDemo` builds and tests them, on a Mac whose mouse nobody needs meanwhile.
 
 Beside `Zutto/` too, `ZuttoTool/` holds `main.swift`, the entry point of `zutto`, the command-line tool that comes with the app, and nothing else. Xcode's `zutto-tool` target (product `zutto`, module `ZuttoTool`, the app's default isolation, its own bundle identifier for each configuration) has it as its folder entry, and compiles the files of `Zutto/` the tool needs, `Tool/` and the settings' table with what it names, named one by one in the `Zutto` folder entry's `membership-exceptions` for `zutto-tool` (`inclusions`), so that the tool and the app read settings from one table and one source; a file the tool needs is added there, and none of them may name AppKit, SwiftUI or `ZuttoRelay`. The `Zutto` target depends on it and embeds it with a copy phase of its own, "Embed zutto", in `Contents/Helpers`, beside Zutto Agent. The app points `Application Support/Zutto[.debug]/bin/zutto` at it at every launch, beside `zutto-session` (`ToolLink`, through `StableLink`). The `zutto-tool` target comes before `zutto-session` in `project.xcproj`: `build.sh` reads that target's Swift settings to the end of the list, so every new target goes before `zutto-tool`, and none after `zutto-session`.
 
@@ -386,7 +402,7 @@ The app's tests mirror the app's folders under `ZuttoTests/`. Zutto Agent's test
 
 ## What both ends say
 
-The library `ZuttoProtocol` (`ZuttoRelay/Sources/ZuttoProtocol/`) holds what a Zutto and an agent, and a window and a session, say to each other, and the values those words are made of. It is a target of its own so that an app for iOS can link it: it builds for macOS, Linux and iOS, and is the only target of the package that builds for iOS. Its folders are named as the session side's, so `Wire/`, `Daemon/`, `Daemon/Catalog/` and `Process/` are each in two targets. It has the session protocol but for its server (`Wire/`, without `SessionServer`), the catalog and what is asked, told and answered on the agent's socket (`Daemon/Catalog/`, without the places on a machine, `CatalogPlace` and `AgentSocket`), the line a message is written as with its reader (`DaemonLine`, `DaemonLineReader`), an agent's kind, a bundle's build and Zutto's build as values (`AgentKind`, `ProgramBuild`, `SessionBuild`), the folder in Application Support that a build's agents and its link are in, which a Zutto on another Mac names to reach the agent there (`SessionBuild+SupportFolder`), the words that start the agent (`DaemonProgram`), what `zutto-session connect` says on Linux when it could not start its agent, with how whoever ran it reads why out of that (`AgentStartWords`), what a program exits with (`SessionExitStatus`), what a session's name is and the path of its socket in a folder (`SessionFolder`), waiting with a limit (`TimeLimit`), and the values that travel in a message or are made of one: `TerminalSize`, `WindowColors` and `WindowColor`, `RelayOutput`, `RelayPaint` with its steps, `RelayProgramStatus`, `ShellProcesses`, `ClipboardSelection`, and the fingerprint with what it reads of a terminal's copy (`ScreenFingerprint`, `TerminalContentSnapshot+Paint`). "The session side" below describes each where it is used.
+The library `ZuttoProtocol` (`ZuttoRelay/Sources/ZuttoProtocol/`) holds what a Zutto and an agent, and a window and a session, say to each other, and the values those words are made of. It is a target of its own so that an app for iOS can link it: it builds for macOS, Linux and iOS, the only target of the package that builds for all three (`ZuttoClient`, which depends on it, builds for macOS and iOS). Its folders are named as the session side's, so `Wire/`, `Daemon/`, `Daemon/Catalog/` and `Process/` are each in two targets. It has the session protocol but for its server (`Wire/`, without `SessionServer`), the catalog and what is asked, told and answered on the agent's socket (`Daemon/Catalog/`, without the places on a machine, `CatalogPlace` and `AgentSocket`), the line a message is written as with its reader (`DaemonLine`, `DaemonLineReader`), an agent's kind, a bundle's build and Zutto's build as values (`AgentKind`, `ProgramBuild`, `SessionBuild`), the folder in Application Support that a build's agents and its link are in, which a Zutto on another Mac names to reach the agent there (`SessionBuild+SupportFolder`), the words that start the agent (`DaemonProgram`), what `zutto-session connect` says on Linux when it could not start its agent, with how whoever ran it reads why out of that (`AgentStartWords`), what a program exits with (`SessionExitStatus`), what a session's name is and the path of its socket in a folder (`SessionFolder`), waiting with a limit (`TimeLimit`), and the values that travel in a message or are made of one: `TerminalSize`, `WindowColors` and `WindowColor`, `RelayOutput`, `RelayPaint` with its steps, `RelayProgramStatus`, `ShellProcesses`, `ClipboardSelection`, and the fingerprint with what it reads of a terminal's copy (`ScreenFingerprint`, `TerminalContentSnapshot+Paint`). "The session side" below describes each where it is used.
 
 `ZuttoRelay` depends on it and hands it on (`@_exported import`, in `ZuttoProtocol+Exported.swift`, the one place that says so): whoever imports `ZuttoRelay` has both, so the app, the agent and the tools import nothing more. A re-export does not hand on internal names, so a test that names one imports the library too (`@testable import ZuttoProtocol`). A file that needs the protocol alone imports `ZuttoProtocol`.
 
@@ -399,6 +415,30 @@ It keeps to the session side's rules, and to these:
 - What the package's other targets need of it and the app does not is `package`, never `public`; what only tests need stays internal.
 
 What keeps it so: a use of the session side fails in every build. AppKit builds there on a Mac and fails on Linux. What a Mac and Linux have and iOS lacks, as `FileManager.homeDirectoryForCurrentUser`, fails only in a build for iOS, which neither Xcode's schemes nor the Linux build make: `ZuttoRelay/build.sh` builds the target for iOS on a Mac before it builds for Linux, and `build.sh --check-ios` does that alone (about 20 s from nothing). The same check first looks through the target's files for what no build holds of these rules, an `#if` and an import of another module, as text. `ZuttoRelay` and `ZuttoAgent` do not build for iOS, and are not meant to: an app for iOS that links one does not compile.
+
+## What an app does below its screens
+
+The library `ZuttoClient` (`ZuttoRelay/Sources/ZuttoClient/`) holds what an app that shows sessions does below its screens, where the Mac app and an app for iOS must behave the same: it follows an agent, tries it again, knows the state of the machines, and says what a program's status means. It builds for macOS and iOS, and not for Linux: it writes to the system's log (`os`), which Linux lacks, and nothing there needs it, so the manifest has the target only in a build that is not the one for Linux. The app links its product, and one line hands it to every file of the app (`@_exported import ZuttoClient`, in `Zutto/App/ZuttoClient+Exported.swift`, the one place that says so). `SidebarOutlineDemo` links it too, for what a row's dot says, so the files of the app that the demo compiles as well and that name a type of the library import it themselves (`FolderIcon`, `WorkspaceIcon`, `SignalDot`, `SignalDotCorner`, `TabSignal+Dot`). A re-export does not hand on internal names, so a test that names one imports the library too (`@testable import ZuttoClient`). Its tests are the app's, in `ZuttoTests/`, where they were before the library was.
+
+Its folders:
+
+- `Catalog/`, following the agents: the part of an app's state that mirrors the machines' catalogs (`CatalogState`), by the machine a catalog is of (`CatalogMachine`), the machine's catalog with what is shown of it (`MachineCatalog`), its phase (`CatalogPhase`), why its agent was not reached (`CatalogTrouble`), what an agent said of itself (`AgentGreeting`) and the least agent of a Linux machine (`LinuxAgent`); action, effect and reducer, with what the reducer hands back for the app's own part of the state (`CatalogAction`, `CatalogEffect`, `catalogReduce`, `CatalogChanges`), and what came of asking for the Claude Code sessions to import (`CatalogClaudeAnswer`); when an agent is tried again by itself and how its tries are counted (`CatalogRetry`, `MachineCatalog+Retrying`), the driver that waits for it (`CatalogRetrying`) and what its waits go by (the protocol `RetryTiming`, and `FakeRetryTiming`; the system's is the app's); the handler of one machine with its times, and the handlers of all (`CatalogHandler`, `CatalogHandlers`); the connection to an agent (the protocol `AgentConnecting`, the one through an app's way to a machine, `RemoteAgentChannel`, with what the end of its program says, `FakeAgentChannel`, a line it reads, `AgentLine`, and how an agent's answer to `hello` and its lines are read from any connection); and a catalog's workspaces and folders in the sidebar's order (`Catalog+Listing`).
+- `Machine/`, the way to a machine: what an app fills (`MachineConnection`, and `MachineProgram`, a program run on it), the Mac with `ssh`, in `Zutto/Terminal/Remote/`; the words that run a machine's agent there (`AgentCommand`, with the agent's kind a build reaches, `SessionBuild+AgentKind`); what a machine is (`RemoteMachineKind`); how a program run there ended and what that means for a tab (`RemoteEnding`, `RemoteStatus`); and why no session could be started or reached (`SessionLaunchError`).
+- `Status/`, what a program says of itself and what a tab shows of it: the status and the activity in it (`ProgramStatus`, `ProgramActivity`), read from the session side's records and from a catalog's, with the name Claude Code reports under; why a tab asks for attention (`Attention`); and what its dot says (`TabSignal`), with the rule that gives it from a status and whether its outcome was seen.
+- `Session/`: why a tab's session is gone (`SessionLoss`). What speaks to a session, the client and the shell behind a view, is still the app's, in `Zutto/Terminal/`.
+- `Helpers/`: a text quoted for a shell (`String+ShellQuoted`).
+
+It keeps to these rules:
+
+- It holds what both apps must do the same, below their screens. It makes no view, words nothing for a person, opens no connection to a machine, reads no setting, file or bundle, and knows no window, workspace or tab of an app. Two texts that a person does read are worded there all the same, in English as the log is, as they were before the library was: why a machine was not reached, when an app's way to it says so with an error other than `hostNotReached` (`RemoteAgentChannel.reason(of:)`, which takes the error's words for the log), and what an agent refused a change with when it gave no words ("status N", in `catalogReduce`). What it needs of those is handed in as a value or through one of its protocols: an app's way to a machine (`MachineConnection`, `MachineProgram`), what its waits go by (`RetryTiming`), the id an app's windows say (`CatalogState.zutto`), the app's build kind.
+- A file goes there when the second app needs it, not before. What is worded, drawn or chosen per system stays with each app, even when it is the same today: what the person reads (`CatalogTrouble+Reason`, `SessionLoss+Text`, `AgentGreeting+Text`), how a dot looks, the system's time and its waking (`SystemRetryTiming`), `ssh`. What the library writes to the log it words itself.
+- It depends on `ZuttoProtocol` and SwiftTerm, and never on `ZuttoRelay` or `ZuttoAgent`. It imports Foundation, os, Synchronization, SwiftTerm and `ZuttoProtocol`, and nothing else, and has no `#if`. It does not hand `ZuttoProtocol` on: an app imports both.
+- It has the app's default isolation, `MainActor`, as its code had in the app, so what an app fills its protocols with is called on the main actor. It is built with complete concurrency checking (`StrictConcurrency`, in `Package.swift`), which is what holds the library itself to that: without it, Swift 5 mode says nothing of a call that leaves the main actor.
+- `public` is what an app uses, and nothing more; what only tests need stays internal. A value an app makes has its initializer written out (`CatalogState`, `ConnectedAgent`, `CatalogHandler.Times`). A `public` enum is switched over without a default, as the library and the apps are built together.
+- A fake is beside its protocol, in the library, as the app's fakes are in the app (`FakeAgentChannel`, `FakeRetryTiming`), and is not wrapped in `#if DEBUG`.
+- Four declarations are `public` only for the files of the app that are to follow, `SessionClient+Attaching`, `RelayedShell+Attach` and `RelayedShell+Outputs`: `AgentCommand.attach(_:on:of:)`, `RemoteStatus.loss(ofConnect:greeted:said:on:)`, `RemoteStatus.putsConnectionInDoubt(_:said:)` and `ProgramStatus.init(_:)` from the session side's records. They are internal again once those files are in the library.
+
+What keeps it so: a use of a type of the app, or of the session side, fails in every build, as the library cannot see them.
 
 ## The session side
 
@@ -487,9 +527,9 @@ Create a new file directly in the folder it belongs to. When a new feature start
 
 The Xcode project uses a folder-synced group, so adding, moving or deleting files on disk is enough; the project file needs no edit. `ZuttoAgent/` holds the agent's entry point alone: what the agent does is added to the package's library `ZuttoAgent`.
 
-A file added under one of the package's targets in `ZuttoRelay/Sources/` or `ZuttoRelay/Tests/` is in that target, as SwiftPM finds it; the project file needs no edit. What the app uses of a new declaration of a library is made `public`, and nothing more; what only another target of the package uses of `ZuttoProtocol` is made `package`. `Wire/`, `Daemon/`, `Daemon/Catalog/` and `Process/` are folders of `ZuttoRelay` and of `ZuttoProtocol`: a new file that holds a word of a protocol or a value that travels goes under `Sources/ZuttoProtocol/`, by the rules in "What both ends say", and is put there by hand. Nothing warns of one in the wrong place: git merges a branch that adds a file under `Sources/ZuttoRelay/Wire/` without a word, also one begun before the split, the Mac and Linux build either way, and only an app for iOS misses it. A file added to `ZuttoSession/` is in Xcode's `zutto-session` target, and through the link in the package's program for Linux. AppKit and SwiftUI would build in the package on macOS: the rule in "The session side" keeps them out, and the Linux build does. Xcode builds nothing for Linux, and no scheme builds `ZuttoProtocol` for iOS, so a change under `ZuttoRelay/` or `ZuttoSession/` is built and tested for Linux before it is merged, on a Mac, where the same run builds `ZuttoProtocol` for iOS first: `ZuttoRelay/build.sh x86_64 --tests`, then manual case U-2.
+A file added under one of the package's targets in `ZuttoRelay/Sources/` or `ZuttoRelay/Tests/` is in that target, as SwiftPM finds it; the project file needs no edit. What the app uses of a new declaration of a library is made `public`, and nothing more; what only another target of the package uses of `ZuttoProtocol` is made `package`. A file goes under `Sources/ZuttoClient/` when an app for iOS needs what it does and has to do it as the Mac app does, by the rules in "What an app does below its screens", and stays in `Zutto/` until then. `Wire/`, `Daemon/`, `Daemon/Catalog/` and `Process/` are folders of `ZuttoRelay` and of `ZuttoProtocol`: a new file that holds a word of a protocol or a value that travels goes under `Sources/ZuttoProtocol/`, by the rules in "What both ends say", and is put there by hand. Nothing warns of one in the wrong place: git merges a branch that adds a file under `Sources/ZuttoRelay/Wire/` without a word, also one begun before the split, the Mac and Linux build either way, and only an app for iOS misses it. A file added to `ZuttoSession/` is in Xcode's `zutto-session` target, and through the link in the package's program for Linux. AppKit and SwiftUI would build in the package on macOS: the rule in "The session side" keeps them out, and the Linux build does. Xcode builds nothing for Linux, and no scheme builds `ZuttoProtocol` for iOS, so a change under `ZuttoRelay/` or `ZuttoSession/` is built and tested for Linux before it is merged, on a Mac, where the same run builds `ZuttoProtocol` for iOS first: `ZuttoRelay/build.sh x86_64 --tests`, then manual case U-2.
 
-The Swift settings, the deployment target, the versions, the signing style and the team are the project's, in `project.xcproj`'s own `build-settings`, and every target has them from there; a target writes out only what is its own. `Zutto`, the app, and `Zutto Agent` each add the default isolation, `MainActor`; the tests add none. The package's Swift settings are the app's, in `Package.swift`, without its default isolation, which there only the library `ZuttoAgent` and the program for Linux add. The package's macOS platform is the project's deployment target, macOS 27; it names iOS 27 beside it, for `ZuttoProtocol` alone. The `zutto-session` target has the deployment target from the project, and writes the Swift settings out a second time, the app's default isolation with them, so that its two files mean what the package's program means on Linux: `build.sh` reads them from the tool's target and stops when they differ from what `Package.swift` repeats. `SidebarOutline/Package.swift` repeats them as well, with the default isolation, and nothing compares it with the project's. A change to a Swift setting of the project or of the app is made on the agent and the tool too, and in both packages' `Package.swift`. Its bundle identifier differs between Debug and Release as the app's does. The `Zutto` target's build number is what Sparkle compares to tell a newer version: a whole number, raised with every release and never used twice.
+The Swift settings, the deployment target, the versions, the signing style and the team are the project's, in `project.xcproj`'s own `build-settings`, and every target has them from there; a target writes out only what is its own. `Zutto`, the app, and `Zutto Agent` each add the default isolation, `MainActor`; the tests add none. The package's Swift settings are the app's, in `Package.swift`, without its default isolation, which there only the libraries `ZuttoAgent` and `ZuttoClient` and the program for Linux add; `ZuttoClient` adds complete concurrency checking to it. The package's macOS platform is the project's deployment target, macOS 27; it names iOS 27 beside it, for `ZuttoProtocol` and `ZuttoClient`. The `zutto-session` target has the deployment target from the project, and writes the Swift settings out a second time, the app's default isolation with them, so that its two files mean what the package's program means on Linux: `build.sh` reads them from the tool's target and stops when they differ from what `Package.swift` repeats. `SidebarOutline/Package.swift` repeats them as well, with the default isolation, and nothing compares it with the project's. A change to a Swift setting of the project or of the app is made on the agent and the tool too, and in both packages' `Package.swift`. Its bundle identifier differs between Debug and Release as the app's does. The `Zutto` target's build number is what Sparkle compares to tell a newer version: a whole number, raised with every release and never used twice.
 
 The shared schemes gather no code coverage: their test action has no `shouldAutocreateTestPlan`, whose plan Xcode makes with coverage on and lets the scheme say nothing about, and no `codeCoverageEnabled = "YES"` (Xcode may drop a `"NO"` when it saves a scheme, which is the same). Only the scheme keeps a Release build clean: a scheme that gathers coverage has Xcode instrument every target it builds, the package and SwiftTerm too, in every configuration, whatever the project's build settings say, and such a program writes `default.profraw` into the folder it runs in when it exits. A test run that is to gather coverage asks for it, with `xcodebuild test -enableCodeCoverage YES` and a `-derivedDataPath` of its own, as it leaves instrumented products behind. After a change to a scheme, `nm` of each program in an archive, `grep -c __llvm_prof`, says 0.
 
