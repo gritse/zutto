@@ -235,8 +235,8 @@ struct RemotesQuestionTests {
 
         let entry = "Its entry is taken out of remotes.json, with everything written in it."
 
-        #expect(question(.remove("Work"), endsAtLogout: false).message == entry + " Its sessions keep running. To only hide it, untick it instead.")
-        #expect(question(.remove("Work"), endsAtLogout: nil).message == entry + " To only hide it, untick it instead.")
+        #expect(question(.remove("Work"), endsAtLogout: false).message == entry + " Its sessions keep running. To only hide it, disable it instead.")
+        #expect(question(.remove("Work"), endsAtLogout: nil).message == entry + " To only hide it, disable it instead.")
         #expect(question(.remove("Work"), endsAtLogout: nil, isEnabled: false).message == entry)
     }
 
@@ -252,6 +252,6 @@ struct RemotesQuestionTests {
 
         silent.catalog.machines[M.mac]?.greeting = nil
 
-        #expect(silent.machinesPane.machines.first?.checkboxHelp == "Off: Zutto does not connect to it, and its group leaves the sidebar.")
+        #expect(silent.machinesPane.machines.first?.checkboxHelp == "When off, Zutto doesn’t connect to it, and its group leaves the sidebar.")
     }
 }

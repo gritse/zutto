@@ -56,7 +56,7 @@ nonisolated struct RemotesQuestion: Equatable, Sendable {
             }
 
             if machine.isEnabled {
-                sentences.append(String(localized: "To only hide it, untick it instead."))
+                sentences.append(String(localized: "To only hide it, disable it instead."))
             }
         }
 

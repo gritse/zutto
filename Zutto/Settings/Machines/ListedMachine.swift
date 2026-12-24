@@ -80,7 +80,7 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
 
     /// What the checkbox of its details does.
     var checkboxHelp: String {
-        let off = String(localized: "Off: Zutto does not connect to it, and its group leaves the sidebar.")
+        let off = String(localized: "When off, Zutto doesn’t connect to it, and its group leaves the sidebar.")
 
         return [off, header.sessionsWithoutZutto].compactMap(\.self).joined(separator: " ")
     }
