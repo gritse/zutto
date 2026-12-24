@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 nonisolated extension Catalog {
     /// The workspaces in the order the sidebar lists them: from the top down, a folder's

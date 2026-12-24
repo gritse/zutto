@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// A program run on a machine over its connection (`MachineConnection.run`), which
 /// carries a protocol on its standard input and output: the agent's `connect`, or its

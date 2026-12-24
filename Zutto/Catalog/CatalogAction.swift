@@ -4,7 +4,7 @@
 //
 
 import Foundation
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Everything that can change what the window knows of a machine's catalog.
 nonisolated enum CatalogAction: Equatable, Sendable {

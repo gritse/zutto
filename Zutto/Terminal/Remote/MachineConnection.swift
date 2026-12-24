@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// An app's way to one machine: everything for the machine, its agent's connection and
 /// each of its tabs', rides one connection, on which the agent's program is run. On

@@ -33,4 +33,24 @@ nonisolated enum TabSignal: Comparable, Sendable {
             self = .needsInput
         }
     }
+
+    /// The signal of a tab whose program reports this status: why it asks for
+    /// attention, or else whether it is at work. `nil` while no program reports one.
+    ///
+    /// - Parameter outcomeWasSeen: Whether the person had the tab in front of them
+    ///   since its program finished or failed: it is idle again then. A program that
+    ///   needs input goes on asking.
+    init?(_ status: ProgramStatus?, outcomeWasSeen: Bool) {
+        guard let status else {
+            return nil
+        }
+
+        if let attention = Attention(status.activity), !(attention.endsWhenSeen && outcomeWasSeen) {
+            self.init(attention)
+
+            return
+        }
+
+        self = status.activity == .working ? .working : .idle
+    }
 }

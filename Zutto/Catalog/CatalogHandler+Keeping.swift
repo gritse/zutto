@@ -4,7 +4,7 @@
 //
 
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 // How the handler keeps a connection: connects, follows it to its end, and connects
 // again as its machine's `Times` say.
@@ -38,7 +38,7 @@ extension CatalogHandler {
                 }
 
                 sentAt = [:]
-                logger.notice("The agent on \(self.machine.remoteName ?? "this Mac", privacy: .public) is \(connection.greeting.versionText ?? "of no version it says", privacy: .public)")
+                logger.notice("The agent on \(self.machine.remoteName ?? "this Mac", privacy: .public) is \(Self.version(of: connection.greeting), privacy: .public)")
                 onAction(.connected(machine, seed: seed, build: build, greeting: connection.greeting))
 
                 let followed = await follow(connection.lines)
@@ -60,6 +60,18 @@ extension CatalogHandler {
         }
 
         onAction(.unreachable(machine, trouble))
+    }
+
+    /// Which agent it is, for the log: the release with the build number, or the one
+    /// of them it says. What the person reads of it is each app's to word
+    /// (`AgentGreeting.versionText` on the Mac), and says the same.
+    static func version(of greeting: AgentGreeting) -> String {
+        switch (greeting.version, greeting.agent) {
+        case (let version?, let agent?): "\(version) (\(agent))"
+        case (let version?, nil): version
+        case (nil, let agent?): "build \(agent)"
+        case (nil, nil): "of no version it says"
+        }
     }
 
     /// Why a connection that was made ended: given up for a request or a `ping` left

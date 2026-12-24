@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 nonisolated extension SessionBuild {
     /// The kind of a Linux machine's agent this build kind reaches: a Debug Zutto's

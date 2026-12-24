@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 extension AgentLine {
     /// The lines an agent sends on a connection after its answer to `hello`, read in

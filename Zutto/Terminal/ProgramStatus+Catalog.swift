@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 nonisolated extension ProgramStatus {
     /// The status in what a catalog's agent tells of a session (`CatalogProgramStatus`),

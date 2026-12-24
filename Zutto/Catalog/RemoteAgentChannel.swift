@@ -5,7 +5,7 @@
 
 import Foundation
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The connection to the agent of a machine in the list, through the app's way to the
 /// machine (`MachineConnection`) and the agent's program there, which carries the

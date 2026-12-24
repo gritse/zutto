@@ -5,7 +5,7 @@
 
 import Foundation
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Carries out the side effects of mirroring one machine's catalog: it keeps one
 /// connection to the agent (`AgentConnecting`), sends what the window asks, and

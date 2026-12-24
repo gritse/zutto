@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// A connection to an agent that a test plays. With a catalog it answers as an agent
 /// does: a snapshot and a reply to `subscribe`, and to a change the events

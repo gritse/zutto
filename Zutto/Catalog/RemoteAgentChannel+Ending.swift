@@ -4,7 +4,7 @@
 //
 
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 // What the end of the program that carried a machine's agent says, on the Mac the
 // `ssh` that ran it: why the machine was not reached, as the statuses of the agent's
@@ -64,7 +64,7 @@ extension RemoteAgentChannel {
         case .exited(SessionExitStatus.noSession):
             kind == .mac ? .agentNotRunning : .agentNotStarted(said: AgentStartWords.why(in: RemoteStatus.reason(in: said), name: DaemonProgram.linkName))
 
-        case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
+        case .exited(SessionExitStatus.noAnswer), .exited(CatalogReply.handingOverStatus):
             .handingOver
 
         case .exited(RemoteStatus.sshFailed), .cutShort:

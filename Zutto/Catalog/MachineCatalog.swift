@@ -4,7 +4,7 @@
 //
 
 import Foundation
-import ZuttoRelay
+import ZuttoProtocol
 
 /// What the window knows of one machine's catalog: where it is with the agent, the
 /// catalog as the agent told it, and the changes it asked for that are not answered

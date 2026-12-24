@@ -29,7 +29,7 @@ extension SessionProcessLauncher {
         let path = sockets.path(of: id)
 
         guard path.utf8.count <= SessionSocket.maxPathLength else {
-            throw .pathTooLong(bytes: path.utf8.count)
+            throw .pathTooLong(bytes: path.utf8.count, limit: SessionSocket.maxPathLength)
         }
 
         try await starter.start(socket: path)
@@ -81,7 +81,7 @@ extension SessionProcessLauncher {
     static func launchError(for error: SessionSocketError) -> SessionLaunchError {
         switch error {
         case .pathTooLong(let bytes):
-            .pathTooLong(bytes: bytes)
+            .pathTooLong(bytes: bytes, limit: SessionSocket.maxPathLength)
 
         case .noSession(let code), .failed(_, let code):
             .unreachable(errno: code)

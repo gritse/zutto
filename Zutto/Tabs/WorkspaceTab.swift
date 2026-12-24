@@ -85,19 +85,13 @@ nonisolated struct WorkspaceTab: Identifiable, Equatable, Sendable {
         return attention
     }
 
-    /// What the tab's dot says: why the tab asks for attention, or else whether its
-    /// program is at work. A program that finished or failed is idle again once the
-    /// person has seen the tab. Nil while no program reports a status.
+    /// What the tab's dot says: that a question about the clipboard waits for the
+    /// person, which comes first, or else what its program's status gives
+    /// (`TabSignal.init(_:outcomeWasSeen:)`): why it asks for attention, or whether it
+    /// is at work. A program that finished or failed is idle again once the person has
+    /// seen the tab. Nil while no program reports a status.
     var signal: TabSignal? {
-        if let attention {
-            return TabSignal(attention)
-        }
-
-        guard let status else {
-            return nil
-        }
-
-        return status.activity == .working ? .working : .idle
+        clipboard.asksForAttention ? .needsInput : TabSignal(status, outcomeWasSeen: outcomeWasSeen)
     }
 
     /// The outcome of the tab's program that the person has seen, which is kept

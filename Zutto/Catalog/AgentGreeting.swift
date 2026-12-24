@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// What an agent said of itself in its answer to `hello`, beside the versions of the
 /// protocol it speaks, which `AgentGreeting.read` checks.

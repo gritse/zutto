@@ -88,7 +88,7 @@ struct RelayedShellLossTests {
         (SessionLaunchError.spawn(reason: "its program is not in the app"), "its program is not in the app"),
         (.missingExecutable, "Zutto does not know where its own program is."),
         (.pipes(errno: EMFILE), "Too many open files"),
-        (.pathTooLong(bytes: 110), "Its socket's path is too long."),
+        (.pathTooLong(bytes: 110, limit: SessionSocket.maxPathLength), "Its socket's path is too long."),
         (.startFailed(status: 69, message: "zutto-session: a session listens there already"), "Starting it ended with status 69."),
         (.timedOut, "Starting it took too long."),
         (.unreachable(errno: ECONNREFUSED), "The session could not be reached (Connection refused)."),

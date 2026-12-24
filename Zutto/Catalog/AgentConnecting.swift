@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// A long-lived connection to the Zutto Agent that keeps a machine's catalog, one at a
 /// time: it is made, says `hello` at once, and then carries requests one way and

@@ -186,12 +186,13 @@ struct SessionProcessLauncherTests {
         let program = URL(fileURLWithPath: try SessionSandbox.toolPath())
         let launcher = SessionProcessLauncher(executable: program, sockets: SessionSockets(base: deep), build: .tests)
 
-        guard case .couldNotStart(.pathTooLong(let bytes)) = await lossOfALaunch(with: launcher) else {
+        guard case .couldNotStart(.pathTooLong(let bytes, let limit)) = await lossOfALaunch(with: launcher) else {
             Issue.record("The failure was to be the length of the path")
             return
         }
 
         #expect(bytes > SessionSocket.maxPathLength)
+        #expect(limit == SessionSocket.maxPathLength)
         #expect(!FileManager.default.fileExists(atPath: deep))
     }
 
@@ -329,7 +330,7 @@ struct SessionProcessLauncherTests {
     /// tab looks for its session: it is a loss of its own, which is not read as
     /// "gone" (`SessionLoss.noAnswer`).
     @Test(arguments: [
-        (SessionSocketError.pathTooLong(110), SessionLaunchError.pathTooLong(bytes: 110)),
+        (SessionSocketError.pathTooLong(110), SessionLaunchError.pathTooLong(bytes: 110, limit: SessionSocket.maxPathLength)),
         (.noSession(errno: ENOENT), .unreachable(errno: ENOENT)),
         (.failed(call: "connect", errno: EACCES), .unreachable(errno: EACCES)),
         (.inUse, .unreachable(errno: EADDRINUSE)),

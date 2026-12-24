@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// One line Zutto Agent sends on a connection after its `hello`: an event it tells
 /// whoever subscribed, or the reply to a request.

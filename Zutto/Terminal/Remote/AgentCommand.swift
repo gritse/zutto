@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The words that run a machine's agent there, of the build kind that asks, as the
 /// machine's shell reads them: on a Mac its agent's link, on Linux `zutto-session`,

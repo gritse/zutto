@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Applies an action to what the window knows of the machines' catalogs, and returns
 /// the side effects it calls for, with what the window does about its workspaces in

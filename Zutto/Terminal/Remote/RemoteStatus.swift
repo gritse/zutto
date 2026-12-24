@@ -4,7 +4,7 @@
 //
 
 import Foundation
-import ZuttoRelay
+import ZuttoProtocol
 
 /// What it means for a tab how the command ended that carried its connection to its
 /// session on another machine through `ssh`: the agent's `attach` by the holder's

@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// What came of asking this Mac's agent which Claude Code sessions run outside its
 /// catalog (`claude_sessions`), for the import.

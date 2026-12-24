@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The handlers of every catalog the window mirrors (`CatalogHandler`): this Mac's,
 /// made at once where the app has an agent beside it, and one for each machine in the

@@ -3,8 +3,8 @@
 //  Zutto
 //
 
-import Darwin
-import ZuttoRelay
+import Foundation
+import ZuttoProtocol
 
 /// Why no session could be started for a tab, or reached once it was.
 nonisolated enum SessionLaunchError: Error, Equatable {
@@ -14,8 +14,8 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     case missingExecutable
 
     /// The path of the session's socket has this many bytes, more than an address
-    /// holds: the user's temporary folder is unusually deep.
-    case pathTooLong(bytes: Int)
+    /// holds, which is the limit: the user's temporary folder is unusually deep.
+    case pathTooLong(bytes: Int, limit: Int)
 
     /// The program could not be started, for this reason.
     case spawn(reason: String)
@@ -79,8 +79,8 @@ nonisolated enum SessionLaunchError: Error, Equatable {
         case .missingExecutable:
             "Zutto does not know where its own program is"
 
-        case .pathTooLong(let bytes):
-            "the socket's path is \(bytes) bytes long, and at most \(SessionSocket.maxPathLength) fit"
+        case .pathTooLong(let bytes, let limit):
+            "the socket's path is \(bytes) bytes long, and at most \(limit) fit"
 
         case .spawn(let reason):
             reason

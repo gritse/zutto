@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Side effects of mirroring a machine's catalog.
 nonisolated enum CatalogEffect: Equatable, Sendable {

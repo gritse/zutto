@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 // What the handler does with one connection: hands on what the agent sends, sends a
 // `ping` when the connection is quiet for a while (`Times.heartbeat`), says when it

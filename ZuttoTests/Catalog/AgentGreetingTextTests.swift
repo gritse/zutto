@@ -20,6 +20,19 @@ struct AgentGreetingTextTests {
         #expect(greeting.versionText == text)
     }
 
+    /// The log's words are written apart from the person's, and are the same.
+    @Test(arguments: [
+        (AgentGreeting(agent: 11, version: "0.1.7"), "0.1.7 (11)"),
+        (AgentGreeting(agent: 10), "build 10"),
+        (AgentGreeting(agent: 12000), "build 12000"),
+        (AgentGreeting(version: "0.2-beta.1"), "0.2-beta.1"),
+        (AgentGreeting(), "of no version it says"),
+    ])
+    func theLogNamesAnAgentAsThePersonReadsIt(greeting: AgentGreeting, text: String) {
+        #expect(CatalogHandler.version(of: greeting) == text)
+        #expect(CatalogHandler.version(of: greeting) == greeting.versionText ?? "of no version it says")
+    }
+
     /// Another machine's agent chose the text.
     @Test(arguments: ["", " ", "0.1.7 ", "0.1\n7", "0.1.7\u{1B}[31m", "٠.١.٧", "🙂", String(repeating: "1", count: 33)])
     func whatIsNoVersionIsNone(version: String) {

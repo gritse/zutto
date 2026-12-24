@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 extension AgentGreeting {
     /// Reads an agent's answer to `hello` from a connection, a while at most, and
