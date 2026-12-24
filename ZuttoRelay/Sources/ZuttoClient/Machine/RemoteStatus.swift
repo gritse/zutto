@@ -83,7 +83,7 @@ public nonisolated enum RemoteStatus {
     /// this way: `ssh` itself ended it, and not because the machine's `sshd` refused
     /// one more session, which a connection that works does. The next to need it has
     /// it made anew and not merely asked about (`RemoteConnecting.doubt`).
-    public static func putsConnectionInDoubt(_ ending: RemoteEnding, said: String) -> Bool {
+    static func putsConnectionInDoubt(_ ending: RemoteEnding, said: String) -> Bool {
         isOfSSHItself(ending) && !isSessionRefused(said)
     }
 
@@ -103,7 +103,7 @@ public nonisolated enum RemoteStatus {
     /// - Parameters:
     ///   - greeted: Whether the session had said `hello`.
     ///   - kind: The machine's kind, whose agent's program was run.
-    public static func loss(ofConnect ending: RemoteEnding, greeted: Bool, said: String, on kind: RemoteMachineKind) -> SessionLoss {
+    static func loss(ofConnect ending: RemoteEnding, greeted: Bool, said: String, on kind: RemoteMachineKind) -> SessionLoss {
         guard !greeted else {
             return ending == .exited(SessionExitStatus.done) ? .sessionEnded : .connectionLost
         }

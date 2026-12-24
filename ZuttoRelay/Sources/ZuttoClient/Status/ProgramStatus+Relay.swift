@@ -12,7 +12,7 @@ nonisolated extension ProgramStatus {
     ///
     /// The record without an id is the program itself. The others are tasks it started,
     /// which count when they are blocked.
-    public init?(_ records: [RelayProgramStatus]) {
+    init?(_ records: [RelayProgramStatus]) {
         guard let program = records.first(where: { $0.id.isEmpty }) else {
             return nil
         }

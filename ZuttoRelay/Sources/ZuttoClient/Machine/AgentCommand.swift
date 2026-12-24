@@ -28,7 +28,7 @@ public nonisolated struct AgentCommand: Equatable, Sendable {
 
     /// Carries the session protocol to a holder on the machine, by its socket as the
     /// machine's catalog has it, through the agent's program.
-    public static func attach(_ socket: String, on kind: RemoteMachineKind, of build: SessionBuild) -> AgentCommand {
+    static func attach(_ socket: String, on kind: RemoteMachineKind, of build: SessionBuild) -> AgentCommand {
         AgentCommand([DaemonProgram.attachWord, socket.shellQuoted], on: kind, of: build)
     }
 
