@@ -16,8 +16,10 @@ public nonisolated struct AgentCommand: Equatable, Sendable {
     public let words: [String]
 
     /// The words as the one line the machine's shell is handed, which is what `ssh`
-    /// makes of its last arguments: for whoever reaches the machine without `ssh`.
-    var line: String {
+    /// makes of its last arguments: for whoever reaches the machine without `ssh`, as
+    /// an app that speaks SSH through a library, which is handed one line to run. The
+    /// words are quoted for that shell already, so the line is sent as it is.
+    public var line: String {
         words.joined(separator: " ")
     }
 
