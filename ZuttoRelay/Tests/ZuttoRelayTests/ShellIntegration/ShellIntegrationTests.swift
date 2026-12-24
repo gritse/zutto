@@ -115,6 +115,9 @@ struct ShellIntegrationTests {
         ("/tmp/My $tuff/s", #"/tmp/My \$tuff/s/bash/zutto.bash"#),
         ("/tmp/a`id`/s", #"/tmp/a\`id\`/s/bash/zutto.bash"#),
         (#"/tmp/a\b/s"#, #"/tmp/a\\b/s/bash/zutto.bash"#),
+        // Also with a combining mark after it, which makes it another character to Swift.
+        ("/tmp/a$\u{301}b/s", "/tmp/a\\$\u{301}b/s/bash/zutto.bash"),
+        ("/tmp/a`\u{200D}b/s", "/tmp/a\\`\u{200D}b/s/bash/zutto.bash"),
         ("/tmp/it's \"a\" (b) ~ * # é/s", "/tmp/it's \"a\" (b) ~ * # é/s/bash/zutto.bash"),
     ])
     func bashIsToldAPathItWouldExpandWithBackslashes(scripts: String, told: String) {

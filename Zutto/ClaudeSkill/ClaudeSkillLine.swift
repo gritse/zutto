@@ -35,8 +35,9 @@ nonisolated enum ClaudeSkillLine {
     }
 
     /// The text in single quotes, inside which a shell reads every character as it is:
-    /// a single quote ends the quoting, is written escaped, and starts it again.
+    /// a single quote ends the quoting, is written escaped, and starts it again
+    /// (`String.shellQuoted`).
     static func quoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        text.shellQuoted
     }
 }

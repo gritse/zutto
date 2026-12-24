@@ -36,6 +36,15 @@ struct ClaudeSessionCommandTests {
         #expect(session.command(resuming: false) == "CLAUDE_CONFIG_DIR='/Users/me/.claude-work' claude")
     }
 
+    /// Every single quote of the folder is written escaped, also one with a combining
+    /// mark after it, which is another character to Swift and the same quote to a
+    /// shell.
+    @Test func quoteWithACombiningMarkAfterItIsEscaped() throws {
+        let command = try #require(ClaudeSession(id: Self.id, configFolder: "/tmp/it'\u{301}s").command(resuming: false))
+
+        #expect(command.unicodeScalars.elementsEqual("CLAUDE_CONFIG_DIR='/tmp/it'\\''\u{301}s' claude".unicodeScalars))
+    }
+
     /// Inside single quotes a shell reads every character as it is.
     @Test(arguments: [
         ("/Users/me/My Claude", "'/Users/me/My Claude'"),

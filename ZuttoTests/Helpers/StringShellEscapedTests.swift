@@ -24,6 +24,17 @@ struct StringShellEscapedTests {
         #expect(text.shellEscaped == expected)
     }
 
+    /// A shell goes by Unicode scalars: a character it reads as more than itself is
+    /// escaped also with a combining mark after it, where it is another character to
+    /// Swift.
+    @Test func specialCharacterWithACombiningMarkAfterItGetsABackslash() {
+        #expect("a b\u{301}".shellEscaped == "a\\ b\u{301}")
+        #expect("a \u{301}b".shellEscaped == "a\\ \u{301}b")
+        #expect("it'\u{301}s".shellEscaped == "it\\'\u{301}s")
+        #expect("a;\u{200D}b".shellEscaped == "a\\;\u{200D}b")
+        #expect("$\u{301}x".shellEscaped.unicodeScalars.elementsEqual("\\$\u{301}x".unicodeScalars))
+    }
+
     @Test func lettersBeyondAsciiStayAsTheyAre() {
         #expect("/tmp/Zdjęcie ü.png".shellEscaped == #"/tmp/Zdjęcie\ ü.png"#)
     }

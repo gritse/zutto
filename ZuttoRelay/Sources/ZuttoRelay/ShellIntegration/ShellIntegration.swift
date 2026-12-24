@@ -39,7 +39,7 @@ public nonisolated enum ShellIntegration {
 
     /// What bash expands in `ENV` before it reads the file it names, as in a text in
     /// double quotes: each is written with a backslash before it.
-    private static let expandedByBash: Set<Character> = ["\\", "$", "`"]
+    private static let expandedByBash: Set<Unicode.Scalar> = ["\\", "$", "`"]
 
     /// The options POSIX mode switches on and the bash script switches off again: a
     /// person who asked for one of them in `BASHOPTS` would lose it.
@@ -141,8 +141,20 @@ public nonisolated enum ShellIntegration {
         }
     }
 
-    /// A path as `ENV` names it: bash expands the value before it reads the file.
+    /// A path as `ENV` names it: bash expands the value before it reads the file. By
+    /// Unicode scalars, as bash reads it: with a combining mark after it, one of them
+    /// is another character to Swift.
     static func escapedForBash(_ path: String) -> String {
-        String(path.flatMap { expandedByBash.contains($0) ? ["\\", $0] : [$0] })
+        var escaped = String.UnicodeScalarView()
+
+        for scalar in path.unicodeScalars {
+            if expandedByBash.contains(scalar) {
+                escaped.append("\\")
+            }
+
+            escaped.append(scalar)
+        }
+
+        return String(escaped)
     }
 }

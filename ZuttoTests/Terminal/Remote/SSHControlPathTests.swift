@@ -92,6 +92,14 @@ struct SSHControlPathTests {
         #expect(path.argument.hasPrefix("/tmp/100%%/zutto-ssh/"))
     }
 
+    /// Each percent sign is doubled, also one with a combining mark after it, which
+    /// is another character to Swift.
+    @Test func percentSignWithACombiningMarkAfterItIsDoubled() {
+        let path = SSHControlPath(folder: "/tmp/100%\u{301}/zutto-ssh", name: "0123456789abcdef")
+
+        #expect(path.argument.unicodeScalars.elementsEqual("/tmp/100%%\u{301}/zutto-ssh/0123456789abcdef".unicodeScalars))
+    }
+
     // MARK: The folder
 
     @Test func folderIsMadeForThePersonAlone() throws {

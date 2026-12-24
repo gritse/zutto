@@ -163,7 +163,19 @@ public nonisolated enum ClaudeCodeProgram {
             return nil
         }
 
-        // A single quote ends the quoting, is written escaped, and starts it again.
-        return "'" + folder.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        // A single quote ends the quoting, is written escaped, and starts it again:
+        // each one, by Unicode scalars, as a shell reads them. One with a combining
+        // mark after it is another character to Swift, and the same quote to a shell.
+        var quoted = String.UnicodeScalarView()
+
+        for scalar in folder.unicodeScalars {
+            if scalar == "'" {
+                quoted.append(contentsOf: "'\\''".unicodeScalars)
+            } else {
+                quoted.append(scalar)
+            }
+        }
+
+        return "'" + String(quoted) + "'"
     }
 }

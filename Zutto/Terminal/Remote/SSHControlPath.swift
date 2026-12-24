@@ -75,9 +75,10 @@ nonisolated struct SSHControlPath: Equatable, Sendable {
     }
 
     /// The path as `ssh` is given it. `ssh` reads a percent sign in it as the start
-    /// of something to fill in, so each is doubled.
+    /// of something to fill in, so each is doubled: each one as `ssh` sees it, also
+    /// one with a combining mark after it, which is another character to Swift.
     var argument: String {
-        path.replacingOccurrences(of: "%", with: "%%")
+        path.replacingOccurrences(of: "%", with: "%%", options: .literal)
     }
 
     /// Makes the folder, for the person alone, and sees that it is that: theirs, a
