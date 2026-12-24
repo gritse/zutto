@@ -4,7 +4,8 @@
 //
 
 // Where a new workspace that names no machine goes (⌘N, a "+" without a machine):
-// on the machine of the selected workspace, or on this Mac when none is selected.
+// on the machine of the selected workspace, in the folder that one is in, its last,
+// or at the top level for a loose one; on this Mac when none is selected.
 
 nonisolated extension WorkspacesState {
     /// Whether a new workspace that names no machine can be made now: the selected

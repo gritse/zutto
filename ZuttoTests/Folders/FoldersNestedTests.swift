@@ -141,6 +141,21 @@ struct FoldersNestedTests {
         #expect(state.sidebarOutline == "Infra(Play DNS(Build Work) Notes()) Lab")
     }
 
+    /// ⌘N in a workspace of it asks for one in it, not in the folder it is in.
+    @Test func newWorkspaceFromAWorkspaceInItIsItsLast() {
+        var state = Self.nested()
+
+        workspacesReduce(state: &state, action: .selectWorkspace(3))
+
+        let sent = S.sent(workspacesReduce(state: &state, action: .addWorkspace))
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == Self.dnsID)
+        #expect(state.selectedWorkspace?.catalog?.workspace == sent.first?.workspace)
+        #expect(state.selectedWorkspace?.folder == Self.dnsID)
+        #expect(state.sidebarOutline == "Work Infra(Play DNS(Build ?) Notes()) Lab")
+    }
+
     /// Among what is in its own folder, and not out of it.
     @Test func moveUpAndDownStayInItsFolder() throws {
         var state = Self.nested()

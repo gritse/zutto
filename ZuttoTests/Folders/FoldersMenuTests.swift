@@ -17,6 +17,10 @@ import Testing
 /// Delete Folder, asking nothing first, its workspaces loose where it was. And New
 /// Folder… on the plain sidebar's empty space. On this Mac and on a Mac in the list.
 ///
+/// Beside the menu, the New Workspace that names no folder: ⌘N makes one in the folder
+/// the selected workspace is in, its last, selected and in sight, and a loose one from
+/// a loose one; the header's, which names the machine, makes one at its top level.
+///
 /// The window (`CatalogWindowSamples.foldersWindow()`): Work (1, selected), Lab (2),
 /// and Infra with Play (3) and Build (4), and the empty folder Empty.
 struct FoldersMenuTests {
@@ -159,12 +163,33 @@ struct FoldersMenuTests {
         #expect(state.sidebarSections.first?.folders.first?.workspaces.last?.id == state.selection)
     }
 
+    /// The folder the person collapsed around the selected workspace expands around the
+    /// new one, which is selected.
+    @Test func newWorkspaceFromAWorkspaceInACollapsedFolderExpandsIt() {
+        var state = S.foldersWindow()
+
+        workspacesReduce(state: &state, action: .selectWorkspace(3))
+        state.collapsedFolders = [S.infra]
+
+        #expect(state.selection == 3)
+        #expect(state.collapsedFolders == [S.infra])
+
+        let sent = S.sent(workspacesReduce(state: &state, action: .addWorkspace))
+
+        #expect(sent.count == 2)
+        #expect(sent.first?.folder == S.infraID)
+        #expect(state.collapsedFolders.isEmpty)
+        #expect(state.selectedWorkspace?.catalog?.workspace == sent.first?.workspace)
+        #expect(state.sidebarSections.first?.folders.first?.workspaces.last?.id == state.selection)
+    }
+
     @Test func newWorkspaceFromALooseWorkspaceIsLoose() {
         var state = S.foldersWindow()
         let sent = S.sent(workspacesReduce(state: &state, action: .addWorkspace))
 
         #expect(sent.count == 2)
         #expect(sent.first?.folder == nil)
+        #expect(state.selectedWorkspace?.catalog?.workspace == sent.first?.workspace)
         #expect(state.selectedWorkspace?.folder == nil)
     }
 
@@ -176,12 +201,15 @@ struct FoldersMenuTests {
 
         let effects = workspacesReduce(state: &state, action: .addWorkspace)
         let sent = S.sent(effects, to: L.mac)
+        let macsInfra = try #require(state.sidebarSections.last?.folders.first { $0.id == Self.macInfra })
 
         #expect(sent.count == 2)
         #expect(sent.first?.folder == S.infraID)
         #expect(S.sent(effects, to: .thisMac).isEmpty)
+        #expect(state.selectedWorkspace?.catalog?.workspace == sent.first?.workspace)
         #expect(state.selectedWorkspace?.machine == L.work.id)
         #expect(state.selectedWorkspace?.folder == S.infraID)
+        #expect(macsInfra.workspaces.last?.id == state.selection)
     }
 
     /// The header's New Workspace names the machine, and makes one at its top level.
