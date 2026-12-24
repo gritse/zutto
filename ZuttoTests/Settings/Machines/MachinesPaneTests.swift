@@ -140,6 +140,13 @@ struct MachinesPaneTests {
         #expect(linux.spokenIcon == "Linux, off")
     }
 
+    /// Logging in makes no Zutto newer, and ends with the login where sessions do.
+    @Test func logInIsOfferedOnlyWhereItMayHelp() {
+        #expect(MachineRemark.couldNotConnect.offersLogIn)
+        #expect(!MachineRemark.updateNeeded.offersLogIn)
+        #expect(!MachineRemark.sessionsEndAtLogout.offersLogIn)
+    }
+
     @Test(arguments: [
         (RemotesNotice(ignored: ["a"]), "remotes.json has 1 problem"),
         (RemotesNotice(ignored: ["a", "b", "c"]), "remotes.json has 3 problems"),

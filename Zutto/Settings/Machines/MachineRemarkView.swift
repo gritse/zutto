@@ -28,13 +28,15 @@ struct MachineRemarkView: View {
                         send(.reconnect)
                     }
 
-                    Button("Log In…") {
-                        send(.logIn)
+                    if remark.offersLogIn {
+                        Button("Log In…") {
+                            send(.logIn)
+                        }
+                        .disabled(listed.header.logInUnavailable != nil)
                     }
-                    .disabled(listed.header.logInUnavailable != nil)
                 }
 
-                if let reason = listed.header.logInUnavailable {
+                if remark.offersLogIn, let reason = listed.header.logInUnavailable {
                     Text(reason)
                         .font(.callout)
                         .foregroundStyle(.secondary)

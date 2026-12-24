@@ -33,6 +33,11 @@ nonisolated enum MachineRemark: Equatable, Sendable {
         }
     }
 
+    /// Whether logging in to the machine may help, which it does not where Zutto is too old.
+    var offersLogIn: Bool {
+        self == .couldNotConnect
+    }
+
     /// What stands over the whole of it.
     func title(of name: String) -> String {
         switch self {
