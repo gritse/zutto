@@ -10,6 +10,14 @@
 // are when it says `hello`, then each change, in order with what the window gets. Zutto Agent watches the holders of its catalog so, whether a window is
 // there or not.
 //
+// The title is told to watchers once it has held for a moment, and not again while
+// it is the one they have (`settleTheTitle`): a shell with Zutto's script sets a title
+// as each command starts and takes it down at the prompt, and whoever shows a tab
+// without being its window would otherwise show the name of every short command for
+// a second. A title that waits is told at once when the program reports its status,
+// as a program's title and its status belong together. The window itself gets every
+// title in its own stream, and holds them a moment itself.
+//
 // A watcher alone is told that the shell said it may be in another folder
 // (`RelayOutput.directoryReported`), a word with no value: the agent then looks where
 // the shell is, at once and not at its next look. It is told before the title that
@@ -32,6 +40,13 @@ extension SessionServer {
         for event in watchedNow {
             transport.send(WireFrame.encoded(event.frames))
         }
+
+        // It was told the title as it is at this moment, which may be one that has
+        // not held yet: what that settles to is told it as any other watcher, each
+        // only what it does not have.
+        if let title {
+            titlesTold[number] = title
+        }
     }
 
     /// Takes note of what a watcher is told, and tells every watcher, before the
@@ -41,7 +56,7 @@ extension SessionServer {
         switch output {
         case .titleChanged(let title):
             self.title = title
-            tellWatchersTheTitle()
+            settleTheTitle()
 
             return
 
@@ -65,37 +80,79 @@ extension SessionServer {
         for watcher in watchers.values {
             watcher.send(bytes)
         }
+
+        // A title that came with what a program reports of itself is the program's,
+        // not the name of a command that may be over in a moment: it is told with
+        // the status, as the two were always told together.
+        if case .programStatusChanged = output {
+            tellAHeldTitleNow()
+        }
     }
 
-    /// Tells the watchers the title now, unless one was told within the interval:
-    /// then the title as it is at the interval's end.
-    private func tellWatchersTheTitle() {
-        guard titleWait == nil else {
-            titleWaits = true
+    /// Has the title that was just set told to the watchers once it has held for a
+    /// while (`titleSettle`), and to none that was told it last: the name of a
+    /// command that is over within that while is followed by the title of the prompt,
+    /// which they have, and is told to nobody. A title that keeps changing is told as
+    /// it is a longer while after its first change that was not told
+    /// (`titleInterval`). So a program's title that turns goes on moving for whoever
+    /// only watches when its turn takes that while or longer; one that comes back
+    /// sooner to the frame the watchers have counts from there anew each time, and
+    /// they stay on that frame while it turns, which is as good as any other.
+    ///
+    /// What the window gets is not held: its own titles come in its own stream.
+    private func settleTheTitle() {
+        titleSettling?.cancel()
+        titleSettling = nil
+        titleSettlings += 1
+
+        // Back at what every watcher has, or nobody watches: nothing is left to tell.
+        guard let title, watchers.keys.contains(where: { titlesTold[$0] != title }) else {
+            titleUntoldSince = nil
 
             return
         }
 
-        if let title {
-            let bytes = WireFrame.encoded(SessionEvent.output(.titleChanged(title)).frames)
+        let now = ContinuousClock.now
+        let since = titleUntoldSince ?? now
+        let wait = min(titleSettle, since + titleInterval - now)
 
-            for watcher in watchers.values {
-                watcher.send(bytes)
-            }
-        }
+        titleUntoldSince = since
 
-        titleWait = Task { [weak self, titleInterval] in
-            try? await Task.sleep(for: titleInterval)
-            await self?.titleWaitEnded()
+        titleSettling = Task { [weak self, number = titleSettlings] in
+            try? await Task.sleep(for: wait)
+            await self?.titleSettled(number)
         }
     }
 
-    private func titleWaitEnded() {
-        titleWait = nil
+    /// Tells a title that waits to have held, at once.
+    private func tellAHeldTitleNow() {
+        guard titleSettling != nil else {
+            return
+        }
 
-        if titleWaits {
-            titleWaits = false
-            tellWatchersTheTitle()
+        titleSettling?.cancel()
+        titleSettled(titleSettlings)
+    }
+
+    /// The wait of that number ended: when it is still the one, the title is told
+    /// to every watcher that does not have it.
+    private func titleSettled(_ number: Int) {
+        guard number == titleSettlings else {
+            return
+        }
+
+        titleSettling = nil
+        titleUntoldSince = nil
+
+        guard let title else {
+            return
+        }
+
+        let bytes = WireFrame.encoded(SessionEvent.output(.titleChanged(title)).frames)
+
+        for (watcher, transport) in watchers where titlesTold[watcher] != title {
+            transport.send(bytes)
+            titlesTold[watcher] = title
         }
     }
 
@@ -149,6 +206,8 @@ extension SessionServer {
         guard let watcher = watchers.removeValue(forKey: number) else {
             return
         }
+
+        titlesTold[number] = nil
 
         end(watcher, telling: close)
     }

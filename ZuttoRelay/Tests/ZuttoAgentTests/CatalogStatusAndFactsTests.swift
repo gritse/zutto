@@ -240,6 +240,28 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    /// The agent tells a title a while after it changed, and tells it as it is then:
+    /// one that a holder told and took back within that while is told to no
+    /// subscriber, so the agent's own pause never shows a name that is gone. A status
+    /// that comes meanwhile is told soon, and the title with it, as it is.
+    @Test func titleTakenBackBeforeItWasToldIsToldToNoSubscriber() async throws {
+        let served = try await served()
+
+        await subscribe(served.peer)
+
+        // In one stretch: nothing is told between them.
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .title("make"))
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .title(""))
+        served.daemon.fakeHolding?.whenHeard?(served.socket, .status([CatalogProgramStatus(id: "", state: "working", app: "pi")]))
+
+        await waitUntil { served.peer.events.contains { $0.statuses?[served.session] != nil } }
+
+        #expect(served.peer.events.contains { $0.statuses?[served.session] != nil })
+        #expect(!served.peer.events.contains { $0.titles?[served.session] == "make" })
+
+        await served.daemon.end()
+    }
+
     /// A holder that says its shell may be in another folder, as a shell with Zutto's
     /// script does at each prompt, has that session looked at right then, not at the
     /// next look: the folder is told in a `facts` event for that session alone, and

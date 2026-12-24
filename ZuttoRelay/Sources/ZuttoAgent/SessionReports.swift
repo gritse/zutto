@@ -41,7 +41,11 @@ final class SessionReports {
     /// prompt.
     var statusTelling: Task<Void, Never>?
     var statusPause = Duration.milliseconds(100)
-    var titlePause = Duration.seconds(1)
+
+    /// With the while a holder has a title hold before it tells it
+    /// (`SessionServer.titleSettle`), a second in all from a title being set to its
+    /// being told, as it was before the holder held titles.
+    var titlePause = Duration.milliseconds(800)
 
     /// How long a subscriber's answer waits for the holders' watches to say what
     /// their programs report, so that it comes with the statuses of now: what

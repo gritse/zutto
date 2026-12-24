@@ -35,6 +35,7 @@ struct SessionServerWatchersTests {
 
     private func host(
         processes: ShellProcesses? = atPrompt,
+        titleSettle: Duration = .milliseconds(200),
         titleInterval: Duration = .seconds(1),
         directoryInterval: Duration = .milliseconds(100),
         helloTime: Duration = .seconds(5),
@@ -48,6 +49,7 @@ struct SessionServerWatchersTests {
         let server = SessionServer(
             session: session,
             host: .sample,
+            titleSettle: titleSettle,
             titleInterval: titleInterval,
             directoryInterval: directoryInterval,
             helloTime: helloTime,
@@ -99,8 +101,8 @@ struct SessionServerWatchersTests {
     }
 
     /// A watcher replaces no window: the window goes on, and the watcher is told
-    /// what the program reports, that a window is there, the title and the shell's
-    /// end, nothing else.
+    /// what the program reports, that a window is there, the title, once it has held
+    /// a moment, and the shell's end, nothing else.
     @Test func watcherReplacesNoWindowAndHearsTheStatusTitleAndEnd() async throws {
         let hosted = host()
 
@@ -124,8 +126,8 @@ struct SessionServerWatchersTests {
                 .hello(.session),
                 .output(.programStatusChanged([])),
                 .window("window-1"),
-                .output(.titleChanged("build")),
                 .output(.programStatusChanged([working])),
+                .output(.titleChanged("build")),
                 .output(.shellExited(code: 0)),
             ]
         )
@@ -424,34 +426,205 @@ struct SessionServerWatchersTests {
         #expect(hosted.shell.calls.filter { if case .write = $0 { true } else { false } } == [answered])
     }
 
-    /// Titles that follow each other are told a watcher once an interval, the last
-    /// one winning.
-    @Test func titlesAreToldOnceAnIntervalTheLastWinning() async throws {
-        let hosted = host(titleInterval: .milliseconds(400))
+    // MARK: Titles
+
+    /// The titles a watcher was told, in order.
+    private func titles(toldTo peer: Peer) throws -> [String] {
+        try peer.peer.events().compactMap { event -> String? in
+            if case .output(.titleChanged(let title)) = event { title } else { nil }
+        }
+    }
+
+    /// What the shell printed, piece after piece in this order, on one thread, as one
+    /// shell prints.
+    private func print(inOrder texts: [String], into inbox: RelayInbox) {
+        let pieces = texts.map { Array($0.utf8) }
+
+        Thread.detachNewThread {
+            for piece in pieces {
+                inbox.shellPrinted(piece)
+            }
+        }
+    }
+
+    /// A session at a prompt, whose title is none, with a watcher that was told so
+    /// as it came.
+    private func watchedAtAPrompt(_ hosted: Hosted) async throws -> Peer {
+        print("\u{1B}]2;\u{07}> ", into: hosted.inbox)
+
+        for _ in 0..<1000 where await hosted.server.title != "" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let watcher = connect(to: hosted)
+
+        watcher.peer.send(.hello(.watcher))
+
+        _ = try await events(of: watcher, count: 4)
+
+        return watcher
+    }
+
+    /// A shell with Zutto's script sets a title as each command starts and takes it
+    /// down at the prompt. The name of a command that is over before it held a
+    /// moment is told to no watcher: the title is back at the one they have, and
+    /// nothing waits to be told. The moment is longer than the test, and a status
+    /// printed after the command says when all of it was read, so that how fast the
+    /// machine is decides nothing.
+    @Test func nameOfACommandThatIsOverWithinAMomentIsToldToNoWatcher() async throws {
+        let hosted = host(titleSettle: .seconds(3600), titleInterval: .seconds(7200))
 
         defer {
             hosted.session.close()
         }
 
-        let watcher = await greet(hosted, hello: .watcher)
+        let watcher = try await watchedAtAPrompt(hosted)
 
-        for title in ["one", "two", "three", "four"] {
-            print("\u{1B}]0;\(title)\u{07}", into: hosted.inbox)
+        print(inOrder: ["\u{1B}]2;ls\u{07}", "one two\r\n" + Self.signal + "\u{1B}]2;\u{07}> ", report], into: hosted.inbox)
 
-            try await Task.sleep(for: .milliseconds(30))
-        }
+        await waitUntil(timeout: .seconds(60)) { (try? watcher.peer.events().contains(.output(.programStatusChanged([working])))) == true }
 
-        try await Task.sleep(for: .milliseconds(900))
-
-        let titles = try watcher.peer.events().compactMap { event -> String? in
-            if case .output(.titleChanged(let title)) = event { title } else { nil }
-        }
-
-        #expect(titles == ["one", "four"])
+        #expect(try watcher.peer.events().contains(.output(.programStatusChanged([working]))))
+        #expect(try titles(toldTo: watcher) == [""])
+        #expect(await hosted.server.titleSettling == nil)
 
         watcher.peer.close()
 
         await watcher.serving.value
+    }
+
+    /// A title that holds is told, once: the same one set again, as a prompt's at
+    /// every prompt, is not told again. And the folder is asked for before a name
+    /// is taken down: a watcher hears that the shell may be elsewhere before the
+    /// title that came with it.
+    @Test func titleThatHoldsIsToldOnceAndTakenDownAfterTheFolderWasAskedFor() async throws {
+        let hosted = host(titleSettle: .milliseconds(50))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = try await watchedAtAPrompt(hosted)
+
+        print("\u{1B}]2;sleep 5\u{07}", into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? titles(toldTo: watcher)) == ["", "sleep 5"] }
+
+        print(inOrder: ["\u{1B}]2;sleep 5\u{07}", Self.signal + "\u{1B}]2;\u{07}> "], into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? titles(toldTo: watcher))?.last == "" && (try? titles(toldTo: watcher))?.count == 3 }
+
+        #expect(try titles(toldTo: watcher) == ["", "sleep 5", ""])
+        #expect(try Array(watcher.peer.events().suffix(2)) == [.output(.directoryReported), .output(.titleChanged(""))])
+
+        // The prompt's title again, at the next prompt: nothing to tell.
+        print(inOrder: ["\u{1B}]2;\u{07}> ", report], into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? watcher.peer.events().contains(.output(.programStatusChanged([working])))) == true }
+
+        #expect(try titles(toldTo: watcher) == ["", "sleep 5", ""])
+        #expect(await hosted.server.titleSettling == nil)
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// A title that comes with what a program reports of itself is the program's:
+    /// it is told with the status, at once, and does not wait to have held. The
+    /// while is longer than the test.
+    @Test func titleThatComesWithAProgramsStatusIsToldAtOnce() async throws {
+        let hosted = host(titleSettle: .seconds(3600), titleInterval: .seconds(7200))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = try await watchedAtAPrompt(hosted)
+
+        print(inOrder: ["\u{1B}]2;✳ fix the build\u{07}", report], into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? titles(toldTo: watcher))?.count == 2 }
+
+        #expect(try titles(toldTo: watcher) == ["", "✳ fix the build"])
+        #expect(try Array(watcher.peer.events().suffix(2)) == [.output(.programStatusChanged([working])), .output(.titleChanged("✳ fix the build"))])
+        #expect(await hosted.server.titleSettling == nil)
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// Titles that follow each other without any of them holding, here none for the
+    /// test's time, are told to a watcher in their order, none twice, and the last
+    /// one arrives. Which of those before it are told depends on how they fall into
+    /// the interval, and is not held here; nor is when each is told.
+    @Test func titlesThatFollowEachOtherAreToldInOrderAndTheLastOneArrives() async throws {
+        let hosted = host(titleSettle: .seconds(3600), titleInterval: .milliseconds(200))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = try await watchedAtAPrompt(hosted)
+        let turning = ["one", "two", "three", "four"]
+
+        print(inOrder: turning.map { "\u{1B}]2;\($0)\u{07}" }, into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? titles(toldTo: watcher))?.last == "four" }
+
+        let told = try Array(titles(toldTo: watcher).dropFirst())
+
+        #expect(told.last == "four")
+        #expect(told == turning.filter(told.contains))
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// A watcher that connects is told the title of that moment, also one that has
+    /// not held yet, and then what it settles to: each watcher only what it does not
+    /// have. One that was there before is never told the same title twice.
+    @Test func watcherThatComesWhileATitleHasNotHeldIsToldItAndWhatFollows() async throws {
+        let hosted = host(titleSettle: .milliseconds(50))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let first = try await watchedAtAPrompt(hosted)
+
+        print("\u{1B}]2;ls\u{07}", into: hosted.inbox)
+
+        for _ in 0..<1000 where await hosted.server.title != "ls" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        let second = connect(to: hosted)
+
+        second.peer.send(.hello(.watcher))
+
+        let heard = try await events(of: second, count: 4)
+
+        #expect(heard.last == .output(.titleChanged("ls")))
+
+        print("\u{1B}]2;\u{07}> ", into: hosted.inbox)
+
+        await waitUntil(timeout: .seconds(60)) { (try? titles(toldTo: second)) == ["ls", ""] }
+
+        #expect(try titles(toldTo: second) == ["ls", ""])
+
+        let toldFirst = try titles(toldTo: first)
+
+        #expect(toldFirst.last == "")
+        #expect(zip(toldFirst, toldFirst.dropFirst()).allSatisfy { $0 != $1 })
+
+        first.peer.close()
+        second.peer.close()
+
+        await first.serving.value
+        await second.serving.value
     }
 
     // MARK: Where the shell is

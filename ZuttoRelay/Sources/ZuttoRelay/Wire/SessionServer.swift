@@ -122,14 +122,27 @@ actor SessionServer {
     /// (`SessionServer+Typing.swift`).
     var typing: ShellTyping?
 
-    /// The title watchers were told last is held this long before the next: a shell
-    /// that sets one at every prompt does not wake the agent each time, and the last
-    /// one wins (`SessionServer+Watching.swift`).
+    /// The title each watcher was told last, by its connection's number, which it is
+    /// not told again: none for a watcher that was told no title.
+    var titlesTold: [Int: String] = [:]
+
+    /// A title is told to the watchers once it held this long: a shell that names
+    /// its tab after each command sets one as a command starts and takes it down at
+    /// the prompt, and the name of a command that is over within a moment is never
+    /// told (`SessionServer+Watching.swift`).
+    let titleSettle: Duration
+
+    /// A title that keeps changing, as a program's that turns, is told this long
+    /// after its first change that was not told, at the latest, as it is then. One
+    /// that is back at the title the watchers have before that is told at no time.
     let titleInterval: Duration
 
-    /// Holds the next title back, and whether one waits.
-    var titleWait: Task<Void, Never>?
-    var titleWaits = false
+    /// The wait for a title to hold, with its number, by which a wait that was
+    /// replaced while it ended knows that it is no longer the one, and when the
+    /// first change that was not told came.
+    var titleSettling: Task<Void, Never>?
+    var titleSettlings = 0
+    var titleUntoldSince: ContinuousClock.Instant?
 
     /// That the shell may be in another folder is told watchers at once, and then
     /// not again within this long, however often the shell says so: a program that
@@ -160,12 +173,14 @@ actor SessionServer {
         hello: WireHello = .session,
         host: HostMachine,
         log: SessionLog = .none,
+        titleSettle: Duration = .milliseconds(200),
         titleInterval: Duration = .seconds(1),
         directoryInterval: Duration = .milliseconds(100),
         helloTime: Duration = .seconds(5),
         typingLastChance: Duration = ShellTyping.lastChance,
         onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
     ) {
+        self.titleSettle = titleSettle
         self.titleInterval = titleInterval
         self.directoryInterval = directoryInterval
         self.helloTime = helloTime

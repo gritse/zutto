@@ -86,6 +86,43 @@ struct WorkspacesAgentReportsTests {
         #expect(!effects.contains { if case .tabs(.findClaudeSession) = $0 { true } else { false } })
     }
 
+    /// Where a tab's name comes from decides who keeps the name of a short command
+    /// off it. A tab the window is attached to, selected or not, has its titles from
+    /// its own session, which the window holds a moment before it shows them
+    /// (`TitleSettle`): what its agent tells of its title is not taken. A tab the
+    /// window is not attached to, as every tab it has not shown since it was opened,
+    /// in the same window or another, takes its agent's title as it is told, at
+    /// once: there the session's holder is the one that tells no name that did not
+    /// hold (`SessionServer`).
+    @Test func attachedTabTakesNoTitleFromItsAgentSelectedOrNotAndOneThatIsNotAttachedTakesItAtOnce() throws {
+        var state = CatalogWindowSamples.mirrored(CatalogWindowSamples.twoWorkspaces())
+        let attached = state.workspaces[0].tabs[0].id
+        let other = try #require(state.workspaces.last?.id)
+        let named = CatalogEvent.status([:], titles: [Self.session: "ls"])
+
+        #expect(state.workspaces[0].id != other)
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(attached, .attached(title: nil, status: nil)), in: attached.workspace))
+        workspacesReduce(state: &state, action: .selectWorkspace(attached.workspace))
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, named)))
+
+        #expect(state.workspaces[0].tabs[0].title == nil)
+
+        // Another workspace is selected: the tab is not shown, and still attached.
+        workspacesReduce(state: &state, action: .selectWorkspace(other))
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, named)))
+
+        #expect(state.selection == other)
+        #expect(state.workspaces[0].tabs[0].relay?.phase.isConnected == true)
+        #expect(state.workspaces[0].tabs[0].title == nil)
+
+        // Not attached: the agent's title, as it is told.
+        state.workspaces[0].tabs[0].relay?.phase = .unattached
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .status([:], titles: [Self.session: "make"]))))
+
+        #expect(state.workspaces[0].tabs[0].title == "make")
+    }
+
     /// A tab that is not attached has the agent's title; a session that closed is
     /// forgotten with its reports.
     @Test func tabThatIsNotAttachedHasTheAgentsTitle() {
