@@ -15,8 +15,12 @@ struct ShortTextButton<Details: View>: View {
     @State private var isShowingDetails = false
     @State private var isUnderPointer = false
 
+    @FocusState private var hasKeyboard: Bool
+
     var body: some View {
         Button {
+            // Also for a click of the mouse: it comes back here once the popover is closed.
+            hasKeyboard = true
             isShowingDetails = true
         } label: {
             Text(text)
@@ -25,11 +29,17 @@ struct ShortTextButton<Details: View>: View {
                 .contentShape(.focusEffect, .rect(cornerRadius: 4).inset(by: -2))
         }
         .buttonStyle(.plain)
+        .focused($hasKeyboard)
         .pointerStyle(.link)
         .onHover { isUnderPointer = $0 }
         // The system's orange in the dark. That is too pale for small letters on a light
         // ground, where this is a darker one, with a contrast of 4.7 on the grey of a group.
         .foregroundStyle(Color("ProblemText"))
+        .background {
+            if isShowingDetails {
+                closesWithEscape
+            }
+        }
         .popover(isPresented: $isShowingDetails, arrowEdge: .bottom) {
             details { isShowingDetails = false }
                 // Not the row's small grey letters, which reach in here.
@@ -41,6 +51,18 @@ struct ShortTextButton<Details: View>: View {
                 // terminal, dark letters could not be read on it.
                 .presentationBackground(Color(nsColor: .windowBackgroundColor))
         }
+    }
+
+    /// Escape for a popover with nothing in it for the keyboard, which stays with this window
+    /// then. One with buttons takes the keyboard, and closes by itself.
+    private var closesWithEscape: some View {
+        Button("Close") {
+            isShowingDetails = false
+        }
+        .keyboardShortcut(.cancelAction)
+        .focusable(false)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 }
 
