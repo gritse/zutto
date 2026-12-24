@@ -4,7 +4,7 @@
 //
 
 /// Why a tab asks for attention. The cases are in order of urgency, the least urgent first.
-nonisolated enum Attention: Comparable, Sendable {
+public nonisolated enum Attention: Comparable, Sendable {
     /// Its program finished what it was asked to do.
     case finished
 
@@ -17,13 +17,13 @@ nonisolated enum Attention: Comparable, Sendable {
     /// Whether having the tab in front answers it. A program that finished or failed has
     /// told its news once the person has seen the tab. One that needs input goes on
     /// waiting, so its tab goes on asking until the program moves on.
-    var endsWhenSeen: Bool {
+    public var endsWhenSeen: Bool {
         self != .needsInput
     }
 
     /// What a program that started doing `activity` asks for, or `nil` when it asks for
     /// nothing.
-    init?(_ activity: ProgramActivity) {
+    public init?(_ activity: ProgramActivity) {
         switch activity {
         case .idle, .working:
             return nil

@@ -14,7 +14,7 @@ extension AgentLine {
     /// - Parameter ending: Asked once the connection ended, for why, by whoever
     ///   knows more of that end than the bytes say: the lines then end with it
     ///   (`ended`). Without it, or when it says `nil`, they end with nothing.
-    static func lines(
+    public static func lines(
         of transport: any WireTransport,
         ending: (@MainActor () async -> CatalogTrouble?)? = nil
     ) -> AsyncStream<AgentLine> {

@@ -35,7 +35,7 @@
 ///
 /// Only "the machine answered, and no session listens" is `unreachable` there, and
 /// only a session that ended is `sessionEnded`.
-nonisolated enum SessionLoss: Equatable, Sendable {
+public nonisolated enum SessionLoss: Equatable, Sendable {
     /// No session could be started for the tab, because of this.
     case couldNotStart(SessionLaunchError)
 
@@ -78,7 +78,7 @@ nonisolated enum SessionLoss: Equatable, Sendable {
     /// Whether the session still runs, as far as this side knows, with no way for
     /// this tab to speak to it. Closing such a tab ends the session by its process,
     /// or has the machine it is on asked to, because nothing else can.
-    var leavesASessionNobodyCanSpeakTo: Bool {
+    public var leavesASessionNobodyCanSpeakTo: Bool {
         switch self {
         case .protocolError, .otherVersion, .couldNotReach, .connectionLost, .noAnswer: true
         case .couldNotStart, .unreachable, .sessionEnded, .replaced: false
@@ -89,7 +89,7 @@ nonisolated enum SessionLoss: Equatable, Sendable {
     /// this Mac: the machine, the program there or the connection was the trouble,
     /// and may not be any more. A session that ended, one another Zutto shows and
     /// one that speaks otherwise are as they are.
-    var canBeTriedAgain: Bool {
+    public var canBeTriedAgain: Bool {
         switch self {
         case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer: true
         case .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion: false
@@ -99,7 +99,7 @@ nonisolated enum SessionLoss: Equatable, Sendable {
     /// Whether a new session may take this one's place when a tab finds it so at
     /// launch: the session is known to be gone. Its machine answered and nothing
     /// listens, or it ended. Every other loss leaves a session that may run.
-    var saysTheSessionIsGone: Bool {
+    public var saysTheSessionIsGone: Bool {
         switch self {
         case .unreachable, .sessionEnded: true
         case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer, .protocolError, .replaced, .otherVersion: false

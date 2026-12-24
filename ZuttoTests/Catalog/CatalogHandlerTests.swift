@@ -144,4 +144,20 @@ struct CatalogHandlerTests {
         #expect(run.connections == 1)
         #expect(run.agent.connects == 1)
     }
+
+    /// What a handler waits and tries with when an app says nothing else: the times
+    /// are written out in the one initializer an app makes them with.
+    @Test func timesAreThoseOfThisMacsAgentUnlessSaidOtherwise() {
+        let times = CatalogHandler.Times()
+
+        #expect(times.pause == .milliseconds(500))
+        #expect(times.tries == 30)
+        #expect(times.answer == .seconds(30))
+        #expect(times.reconnects == .always)
+        #expect(times.heartbeat == nil)
+        #expect(times.pingAnswer == .seconds(10))
+        #expect(times.healthy == .seconds(60))
+
+        #expect(CatalogHandler.Times.remoteMachine == CatalogHandler.Times(tries: 1, reconnects: .never, heartbeat: .seconds(5)))
+    }
 }

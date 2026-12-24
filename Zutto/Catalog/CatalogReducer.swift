@@ -21,7 +21,7 @@ import ZuttoProtocol
 /// What the agent tells beside the catalog, what programs report, the titles and
 /// what runs in the sessions, is kept beside the mirror (`takeReports`).
 @discardableResult
-nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
+public nonisolated func catalogReduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
     var changes = reduce(catalog: &catalog, action: action)
 
     // Whatever came of it is of that machine's catalog.
@@ -255,7 +255,7 @@ private nonisolated func takeReports(of event: CatalogEvent, into known: inout M
 
 /// Begins to mirror a machine's catalog, the first time the window asks: its
 /// workspaces come from it from then on, for the life of the window.
-nonisolated func beginCatalog(of machine: CatalogMachine, in catalog: inout CatalogState) -> [CatalogEffect] {
+public nonisolated func beginCatalog(of machine: CatalogMachine, in catalog: inout CatalogState) -> [CatalogEffect] {
     guard catalog.machines[machine] == nil else {
         return []
     }

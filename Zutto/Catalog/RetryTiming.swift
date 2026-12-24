@@ -7,7 +7,7 @@
 /// of a window's tab that attaches again (`TabReattaching`): the time, a wait, and
 /// this Mac waking from sleep. The live one is `SystemRetryTiming`; a test hands in
 /// `FakeRetryTiming`, whose time moves and whose waits end when the test says.
-protocol RetryTiming: AnyObject {
+public protocol RetryTiming: AnyObject {
     /// Called whenever this Mac wakes from sleep.
     var onWake: () -> Void { get set }
 

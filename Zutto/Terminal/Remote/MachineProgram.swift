@@ -8,7 +8,7 @@ import ZuttoProtocol
 /// A program run on a machine over its connection (`MachineConnection.run`), which
 /// carries a protocol on its standard input and output: the agent's `connect`, or its
 /// `attach` to a session.
-nonisolated protocol MachineProgram: Sendable {
+public nonisolated protocol MachineProgram: Sendable {
     /// The program's standard input and output. Closing it ends the program's input.
     var transport: any WireTransport { get }
 

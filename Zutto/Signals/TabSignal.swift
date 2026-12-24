@@ -5,7 +5,7 @@
 
 /// What the dot on a tab says about the program in it. A workspace shows the most urgent
 /// signal among its tabs. The cases are in order of urgency, the least urgent first.
-nonisolated enum TabSignal: Comparable, Sendable {
+public nonisolated enum TabSignal: Comparable, Sendable {
     /// Its program waits for the person, and has nothing new to tell.
     case idle
 
@@ -40,7 +40,7 @@ nonisolated enum TabSignal: Comparable, Sendable {
     /// - Parameter outcomeWasSeen: Whether the person had the tab in front of them
     ///   since its program finished or failed: it is idle again then. A program that
     ///   needs input goes on asking.
-    init?(_ status: ProgramStatus?, outcomeWasSeen: Bool) {
+    public init?(_ status: ProgramStatus?, outcomeWasSeen: Bool) {
         guard let status else {
             return nil
         }

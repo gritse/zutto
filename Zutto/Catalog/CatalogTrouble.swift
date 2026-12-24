@@ -5,7 +5,7 @@
 
 /// Why a machine's agent could not be reached, the last time it was tried: what the
 /// window's note says (`CatalogNote`), and what a machine's standing will say of it.
-nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
+public nonisolated enum CatalogTrouble: Error, Equatable, Sendable {
     /// Nobody listens on the agent's socket, as the system said it.
     case notListening(String)
 
@@ -103,7 +103,7 @@ nonisolated extension CatalogTrouble {
 nonisolated extension CatalogTrouble {
     /// Whether it says that the machine's agent is older than this Zutto, which an
     /// update there mends.
-    var asksForAnUpdateThere: Bool {
+    public var asksForAnUpdateThere: Bool {
         switch self {
         case .olderVersion, .tooOld: true
         default: false

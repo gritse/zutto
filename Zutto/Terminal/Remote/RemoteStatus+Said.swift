@@ -13,7 +13,7 @@ nonisolated extension RemoteStatus {
 
     /// Whether `ssh` said there is no route to the machine: on a Mac, what a refused
     /// Local Network access looks like too.
-    static func saysNoRoute(_ said: String) -> Bool {
+    public static func saysNoRoute(_ said: String) -> Bool {
         said.contains("No route to host")
     }
 }

@@ -4,7 +4,7 @@
 //
 
 /// What a program says it is doing, when it reports its status through the terminal.
-nonisolated enum ProgramActivity: Equatable, Sendable {
+public nonisolated enum ProgramActivity: Equatable, Sendable {
     /// It waits for the person to give it something to do.
     case idle
 

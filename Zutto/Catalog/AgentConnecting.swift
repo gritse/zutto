@@ -10,7 +10,7 @@ import ZuttoProtocol
 /// events and replies the other, until either side ends it. The live ones are
 /// `AgentChannel`, on this Mac's agent socket, and `RemoteAgentChannel`, through
 /// `ssh` to another machine's agent; a test hands in `FakeAgentChannel`.
-protocol AgentConnecting: AnyObject {
+public protocol AgentConnecting: AnyObject {
     /// Connects, says `hello` and checks the answer: the agent must speak a version
     /// of the catalog's protocol the app speaks. Returns what the agent said of
     /// itself, and what it sends from then on, which ends with the connection, and,
@@ -33,14 +33,19 @@ protocol AgentConnecting: AnyObject {
 }
 
 extension AgentConnecting {
-    func giveUp() {
+    public func giveUp() {
         disconnect()
     }
 }
 
 /// A connection to an agent that answered `hello`: what it said of itself, and the
 /// lines it sends after that.
-nonisolated struct ConnectedAgent: Sendable {
+public nonisolated struct ConnectedAgent: Sendable {
     let greeting: AgentGreeting
     let lines: AsyncStream<AgentLine>
+
+    public init(greeting: AgentGreeting, lines: AsyncStream<AgentLine>) {
+        self.greeting = greeting
+        self.lines = lines
+    }
 }

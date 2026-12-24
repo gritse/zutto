@@ -7,7 +7,7 @@ import Foundation
 import ZuttoProtocol
 
 /// Everything that can change what the window knows of a machine's catalog.
-nonisolated enum CatalogAction: Equatable, Sendable {
+public nonisolated enum CatalogAction: Equatable, Sendable {
     /// The person asked to try an agent that could not be reached again, or to connect
     /// anew to a machine in the list, or the agent is known to run now.
     case retry(CatalogMachine)
@@ -48,7 +48,7 @@ nonisolated enum CatalogAction: Equatable, Sendable {
 
 nonisolated extension CatalogAction {
     /// The machine the action is about.
-    var machine: CatalogMachine {
+    public var machine: CatalogMachine {
         switch self {
         case .retry(let machine), .retryDue(let machine), .woke(let machine), .stayedConnected(let machine), .connected(let machine, _, _, _), .told(let machine, _),
              .replied(let machine, _), .unreachable(let machine, _):

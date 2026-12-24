@@ -28,7 +28,7 @@ import ZuttoProtocol
 /// why a connection ended (`RemoteAgentChannel+Ending`): the program's statuses are
 /// its contract. A connection's lines end with that reason when there is one
 /// (`AgentLine.ended`).
-final class RemoteAgentChannel: AgentConnecting {
+public final class RemoteAgentChannel: AgentConnecting {
     let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Remote")
 
     /// The machine's name, for the log.
@@ -60,7 +60,7 @@ final class RemoteAgentChannel: AgentConnecting {
     ///   - name: The machine's name, for the log.
     ///   - connection: The way to the machine, which the agent's program is run on.
     ///   - build: The build kind whose agent is reached.
-    init(
+    public init(
         name: String,
         kind: RemoteMachineKind,
         connection: any MachineConnection,
@@ -76,7 +76,7 @@ final class RemoteAgentChannel: AgentConnecting {
         command = .connect(on: kind, of: build)
     }
 
-    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+    public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
 
         if let error = await connection.whenOpen() {
@@ -126,18 +126,18 @@ final class RemoteAgentChannel: AgentConnecting {
         return ConnectedAgent(greeting: greeting, lines: lines)
     }
 
-    func send(_ request: CatalogRequest) {
+    public func send(_ request: CatalogRequest) {
         transport?.send(DaemonLine.encoded(request))
     }
 
-    func disconnect() {
+    public func disconnect() {
         transport?.close()
         transport = nil
     }
 
     /// The machine's connection it rode answered nothing either: it is in doubt, and
     /// the next try has it proven before it is used (`MachineConnection.doubt`).
-    func giveUp() {
+    public func giveUp() {
         connection.doubt()
         disconnect()
     }

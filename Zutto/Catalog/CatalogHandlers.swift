@@ -10,8 +10,8 @@ import ZuttoProtocol
 /// list, made with a connection to its agent the first time an effect is for it, and
 /// dropped when its connection is ended, with the one driver of what is tried again
 /// later (`CatalogRetrying`). What they report comes through one closure.
-final class CatalogHandlers {
-    var onAction: (CatalogAction) -> Void = { _ in }
+public final class CatalogHandlers {
+    public var onAction: (CatalogAction) -> Void = { _ in }
 
     /// This Mac's handler, or `nil` in an app that has no agent beside it. Such an
     /// app keeps no catalog of this Mac in its state, so nothing is for one; an
@@ -33,7 +33,7 @@ final class CatalogHandlers {
     /// - Parameters:
     ///   - agent: The connection to this Mac's agent, or `nil` where there is none.
     ///   - timing: What the retries wait on, and what says this Mac woke.
-    init(
+    public init(
         agent: (any AgentConnecting)?,
         build: SessionBuild,
         timing: any RetryTiming,
@@ -79,7 +79,7 @@ final class CatalogHandlers {
     ///   the effect is for, as the list has it now, or returns `nil` for a machine the
     ///   list does not have: no connection is made to it. It is asked only when the
     ///   machine has no handler yet and the effect needs one, and never for this Mac.
-    func execute(_ effect: CatalogEffect, agent: () -> (any AgentConnecting)?) {
+    public func execute(_ effect: CatalogEffect, agent: () -> (any AgentConnecting)?) {
         switch effect {
         case .retryLater(let machine, let wait):
             retrying.retry(machine, after: wait)

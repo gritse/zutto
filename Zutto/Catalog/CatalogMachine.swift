@@ -9,7 +9,7 @@
 ///
 /// Two machines may have catalogs with the same ids, as clones of one disk do: every
 /// lookup of a catalog's workspace or session is made within its machine.
-nonisolated enum CatalogMachine: Hashable, Sendable {
+public nonisolated enum CatalogMachine: Hashable, Sendable {
     /// This Mac's agent, reached on its socket.
     case thisMac
 
@@ -17,7 +17,7 @@ nonisolated enum CatalogMachine: Hashable, Sendable {
     case machine(String)
 
     /// The machine a workspace of it has as its machine: `nil` for this Mac.
-    var remoteName: String? {
+    public var remoteName: String? {
         switch self {
         case .thisMac: nil
         case .machine(let name): name

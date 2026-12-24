@@ -10,7 +10,7 @@ import ZuttoProtocol
 /// `Catalog.apply` gives, told to every channel on the same agent that subscribed
 /// (`joined()`), then the reply. Without one it answers nothing by itself, and the
 /// test says what comes (`tell`, `reply`, `end`).
-final class FakeAgentChannel: AgentConnecting {
+public final class FakeAgentChannel: AgentConnecting {
     /// What the channels made on one agent share: its catalog, and who subscribed.
     private final class Agent {
         var catalog: Catalog?
@@ -50,7 +50,7 @@ final class FakeAgentChannel: AgentConnecting {
     private let agent: Agent
     private var continuation: AsyncStream<AgentLine>.Continuation?
 
-    init(connections: [CatalogTrouble?] = [nil], catalog: Catalog? = nil) {
+    public init(connections: [CatalogTrouble?] = [nil], catalog: Catalog? = nil) {
         self.connections = connections
         agent = Agent(catalog: catalog)
     }
@@ -77,7 +77,7 @@ final class FakeAgentChannel: AgentConnecting {
         continuation != nil
     }
 
-    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+    public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
         connects += 1
 
@@ -102,7 +102,7 @@ final class FakeAgentChannel: AgentConnecting {
         return ConnectedAgent(greeting: greeting, lines: lines)
     }
 
-    func send(_ request: CatalogRequest) {
+    public func send(_ request: CatalogRequest) {
         guard continuation != nil else {
             return
         }
@@ -111,7 +111,7 @@ final class FakeAgentChannel: AgentConnecting {
         answer(request)
     }
 
-    func disconnect() {
+    public func disconnect() {
         end()
     }
 

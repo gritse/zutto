@@ -5,20 +5,20 @@
 
 extension CatalogHandler {
     /// How long and how often the handler tries.
-    nonisolated struct Times: Equatable, Sendable {
+    public nonisolated struct Times: Equatable, Sendable {
         /// The pause between two tries to connect.
-        var pause = Duration.milliseconds(500)
+        var pause: Duration
 
         /// How many tries in a row may fail before the agent counts as not reached:
         /// enough to ride out a hand-over, which takes the socket away for a while.
-        var tries = 30
+        var tries: Int
 
         /// How long a request may go unanswered before the connection is given up:
         /// longer than a holder takes to start, which a `create` waits for.
-        var answer = Duration.seconds(30)
+        var answer: Duration
 
         /// When a connection that ended is made again by the handler itself.
-        var reconnects = Reconnecting.always
+        var reconnects: Reconnecting
 
         /// How long the connection may be quiet before a `ping` is sent on it, or
         /// `nil` for none: a connection whose network went says nothing, and looks
@@ -28,19 +28,38 @@ extension CatalogHandler {
         /// How long a `ping` may go unanswered before the connection is given up:
         /// longer than the agent takes for a `create` it answers first, as it answers
         /// one request at a time.
-        var pingAnswer = Duration.seconds(10)
+        var pingAnswer: Duration
 
         /// How long a connection has to stay before it counts as a good one, which
         /// lets the next one that ends be tried again at once (`stayedConnected`).
-        var healthy = Duration.seconds(60)
+        var healthy: Duration
+
+        /// The times of this Mac's agent, on its socket, unless another is said.
+        public init(
+            pause: Duration = .milliseconds(500),
+            tries: Int = 30,
+            answer: Duration = .seconds(30),
+            reconnects: Reconnecting = .always,
+            heartbeat: Duration? = nil,
+            pingAnswer: Duration = .seconds(10),
+            healthy: Duration = .seconds(60)
+        ) {
+            self.pause = pause
+            self.tries = tries
+            self.answer = answer
+            self.reconnects = reconnects
+            self.heartbeat = heartbeat
+            self.pingAnswer = pingAnswer
+            self.healthy = healthy
+        }
 
         /// What another machine's agent is tried with: once, with a heartbeat. Whether
         /// and when it is tried again is the window's (`CatalogRetry`).
-        static let remoteMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
+        public static let remoteMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
     }
 
     /// When a connection that ended is made again by the handler itself.
-    nonisolated enum Reconnecting: Equatable, Sendable {
+    public nonisolated enum Reconnecting: Equatable, Sendable {
         /// Whatever ended it, a limited number of tries in a row: this Mac's agent,
         /// on its socket, which a hand-over takes away for a while.
         case always

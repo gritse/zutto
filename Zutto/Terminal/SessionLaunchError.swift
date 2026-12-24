@@ -7,7 +7,7 @@ import Foundation
 import ZuttoProtocol
 
 /// Why no session could be started for a tab, or reached once it was.
-nonisolated enum SessionLaunchError: Error, Equatable {
+public nonisolated enum SessionLaunchError: Error, Equatable {
     /// Zutto does not know where its own program is, which is what a session on
     /// this Mac is started from. For a program that carries the protocol
     /// (`SessionBridgeLauncher`): no program was named.
@@ -65,7 +65,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
     /// Whether the failure is one of reaching a session on another machine, or of
     /// the program there. Trying again can help with those: the machine comes back,
     /// the person logs in, or copies the program there.
-    var isAboutAnotherMachine: Bool {
+    public var isAboutAnotherMachine: Bool {
         switch self {
         case .hostNotReached, .remoteFailed, .sessionsRefused, .agentMissing, .agentTooOld: true
         case .missingExecutable, .pathTooLong, .spawn, .startFailed, .timedOut, .unreachable, .pipes: false
@@ -74,7 +74,7 @@ nonisolated enum SessionLaunchError: Error, Equatable {
 
     /// The failure in words, for the log. What the tab says to the person is worded
     /// from the value, in `SessionLoss+Text.swift`.
-    var message: String {
+    public var message: String {
         switch self {
         case .missingExecutable:
             "Zutto does not know where its own program is"

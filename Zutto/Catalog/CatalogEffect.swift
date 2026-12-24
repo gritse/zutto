@@ -6,7 +6,7 @@
 import ZuttoProtocol
 
 /// Side effects of mirroring a machine's catalog.
-nonisolated enum CatalogEffect: Equatable, Sendable {
+public nonisolated enum CatalogEffect: Equatable, Sendable {
     /// Connect to the machine's agent and say `hello`, and again whenever the
     /// connection ends. The answer comes back as `connected`, or as `unreachable`
     /// after a few tries.
@@ -27,7 +27,7 @@ nonisolated enum CatalogEffect: Equatable, Sendable {
 
 nonisolated extension CatalogEffect {
     /// The machine whose agent the effect is for.
-    var machine: CatalogMachine {
+    public var machine: CatalogMachine {
         switch self {
         case .connect(let machine), .send(let machine, _), .disconnect(let machine), .retryLater(let machine, _):
             machine

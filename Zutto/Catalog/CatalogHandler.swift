@@ -29,7 +29,7 @@ import ZuttoProtocol
 /// is connected, a `ping` goes out when it was quiet for a while, and a `ping` left
 /// unanswered gives the connection up (`Times.heartbeat`): a network that went says
 /// nothing by itself.
-final class CatalogHandler {
+public final class CatalogHandler {
     var onAction: (CatalogAction) -> Void = { _ in }
 
     let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Catalog")

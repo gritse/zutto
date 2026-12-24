@@ -14,7 +14,7 @@ import ZuttoProtocol
 /// What uses it, the channel to the machine's agent (`RemoteAgentChannel`) and a tab's
 /// client, asks in two steps, so that nothing is run for a tab that closed while the
 /// connection was being made. All of it is called on the main actor.
-protocol MachineConnection: AnyObject {
+public protocol MachineConnection: AnyObject {
     /// Waits until the connection to the machine is there, making it when it is not.
     /// The machine's agent and every one of its tabs may ask at once: they wait for
     /// one try, and whoever asks while it is under way gets what it comes to. A

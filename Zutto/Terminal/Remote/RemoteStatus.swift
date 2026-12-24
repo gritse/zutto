@@ -38,7 +38,7 @@ import ZuttoProtocol
 /// Local Network, which macOS may refuse Zutto's own `ssh`; and "Session open refused
 /// by peer" is the machine's `sshd` refusing one more session on the shared connection
 /// (`MaxSessions`), which puts nothing in doubt.
-nonisolated enum RemoteStatus {
+public nonisolated enum RemoteStatus {
     /// What the machine's shell ends with when it finds a file it may not run.
     static let notRunnable: Int32 = 126
 
@@ -74,7 +74,7 @@ nonisolated enum RemoteStatus {
 
     /// What `ssh` itself ends with when it fails: it did not reach the machine, was
     /// refused there, or had to ask the person something it may not ask.
-    static let sshFailed: Int32 = 255
+    public static let sshFailed: Int32 = 255
 
     /// How many characters of what `ssh` said last are quoted.
     static let longestReason = 200
@@ -83,7 +83,7 @@ nonisolated enum RemoteStatus {
     /// this way: `ssh` itself ended it, and not because the machine's `sshd` refused
     /// one more session, which a connection that works does. The next to need it has
     /// it made anew and not merely asked about (`RemoteConnecting.doubt`).
-    static func putsConnectionInDoubt(_ ending: RemoteEnding, said: String) -> Bool {
+    public static func putsConnectionInDoubt(_ ending: RemoteEnding, said: String) -> Bool {
         isOfSSHItself(ending) && !isSessionRefused(said)
     }
 
@@ -103,7 +103,7 @@ nonisolated enum RemoteStatus {
     /// - Parameters:
     ///   - greeted: Whether the session had said `hello`.
     ///   - kind: The machine's kind, whose agent's program was run.
-    static func loss(ofConnect ending: RemoteEnding, greeted: Bool, said: String, on kind: RemoteMachineKind) -> SessionLoss {
+    public static func loss(ofConnect ending: RemoteEnding, greeted: Bool, said: String, on kind: RemoteMachineKind) -> SessionLoss {
         guard !greeted else {
             return ending == .exited(SessionExitStatus.done) ? .sessionEnded : .connectionLost
         }
@@ -153,7 +153,7 @@ nonisolated enum RemoteStatus {
     /// What `ssh` said last, for the person: the last line that has something on
     /// it, without what would break a line or move the cursor, and cut where it
     /// gets long. Empty when nothing was said.
-    static func reason(in said: String) -> String {
+    public static func reason(in said: String) -> String {
         let lines = said.split(whereSeparator: \.isNewline).map { line in
             String(String.UnicodeScalarView(line.unicodeScalars.filter { $0.properties.generalCategory != .control }))
                 .trimmingCharacters(in: .whitespaces)

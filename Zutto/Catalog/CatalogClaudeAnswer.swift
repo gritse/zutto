@@ -7,7 +7,7 @@ import ZuttoProtocol
 
 /// What came of asking this Mac's agent which Claude Code sessions run outside its
 /// catalog (`claude_sessions`), for the import.
-nonisolated enum CatalogClaudeAnswer: Equatable, Sendable {
+public nonisolated enum CatalogClaudeAnswer: Equatable, Sendable {
     /// The sessions it listed.
     case listed([CatalogClaudeSession])
 

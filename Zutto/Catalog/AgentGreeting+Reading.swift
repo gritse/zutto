@@ -14,7 +14,7 @@ extension AgentGreeting {
     /// older.
     ///
     /// - Returns: What the agent said of itself.
-    static func read(from transport: any WireTransport, within limit: Duration) async throws(CatalogTrouble) -> AgentGreeting {
+    public static func read(from transport: any WireTransport, within limit: Duration) async throws(CatalogTrouble) -> AgentGreeting {
         let first = await DaemonLine.read(from: transport.received, within: limit)
 
         guard case .line(let line) = first else {

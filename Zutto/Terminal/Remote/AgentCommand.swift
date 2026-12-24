@@ -10,10 +10,10 @@ import ZuttoProtocol
 /// of the agent's kind for a Debug Zutto (`AgentKind`). They say nothing of how the
 /// machine is reached: `ssh` takes them as its last arguments
 /// (`SSHCommandLine.agent`), and hands the machine's shell one line of them.
-nonisolated struct AgentCommand: Equatable, Sendable {
+public nonisolated struct AgentCommand: Equatable, Sendable {
     /// The words, each quoted for the machine's shell where it needs it: on a Mac
     /// the link and each word of the agent's, on Linux one word, a line for `sh`.
-    let words: [String]
+    public let words: [String]
 
     /// The words as the one line the machine's shell is handed, which is what `ssh`
     /// makes of its last arguments: for whoever reaches the machine without `ssh`.
@@ -28,7 +28,7 @@ nonisolated struct AgentCommand: Equatable, Sendable {
 
     /// Carries the session protocol to a holder on the machine, by its socket as the
     /// machine's catalog has it, through the agent's program.
-    static func attach(_ socket: String, on kind: RemoteMachineKind, of build: SessionBuild) -> AgentCommand {
+    public static func attach(_ socket: String, on kind: RemoteMachineKind, of build: SessionBuild) -> AgentCommand {
         AgentCommand([DaemonProgram.attachWord, socket.shellQuoted], on: kind, of: build)
     }
 

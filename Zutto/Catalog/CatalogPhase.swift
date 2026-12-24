@@ -13,7 +13,7 @@
 ///     │                                  └──► unreachable ──Retry──┐             │
 ///     └────────────────────────────────────────────────────────────┴─────────────┘
 /// ```
-nonisolated enum CatalogPhase: Equatable, Sendable {
+public nonisolated enum CatalogPhase: Equatable, Sendable {
     /// Connecting to the agent, and waiting for the answer to `subscribe`.
     case connecting
 

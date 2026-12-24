@@ -7,19 +7,19 @@ import ZuttoProtocol
 
 /// What an agent said of itself in its answer to `hello`, beside the versions of the
 /// protocol it speaks, which `AgentGreeting.read` checks.
-nonisolated struct AgentGreeting: Equatable, Sendable {
+public nonisolated struct AgentGreeting: Equatable, Sendable {
     /// Its build number (`CatalogReply.agent`), or `nil` when it does not say.
-    var agent: Int?
+    public var agent: Int?
 
     /// The release it is of (`CatalogReply.agentVersion`), or `nil` when it does not say,
     /// as before 0.1.7, or says what is no version.
-    private(set) var version: String?
+    public private(set) var version: String?
 
     /// Whether the sessions on its machine end once the person logs out there: only
     /// the agent of a Linux machine says so (`CatalogReply.endsAtLogout`).
-    var endsAtLogout = false
+    public var endsAtLogout = false
 
-    init(agent: Int? = nil, version: String? = nil, endsAtLogout: Bool = false) {
+    public init(agent: Int? = nil, version: String? = nil, endsAtLogout: Bool = false) {
         self.agent = agent
         self.version = version.flatMap { Self.isVersion($0) ? $0 : nil }
         self.endsAtLogout = endsAtLogout

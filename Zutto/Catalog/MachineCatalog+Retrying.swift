@@ -40,7 +40,7 @@ nonisolated extension MachineCatalog {
     /// does not through a connection that reached the machine. While a try is made after
     /// the person's Reconnect, and after an end that leaves it open (an agent that
     /// stopped answering), it is not known, and a tab that waits waits on.
-    var isMachineReached: Bool {
+    public var isMachineReached: Bool {
         switch phase {
         case .ready: true
         case .connecting: false
