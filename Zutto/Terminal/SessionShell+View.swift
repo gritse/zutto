@@ -62,7 +62,7 @@ extension SessionShell {
     /// Tells the session the colors in effect while the tab has no view, which tells
     /// them otherwise: a tab that was detached, or found again and not shown yet. The
     /// session takes them only when they are other ones, as what a program set stays.
-    func takeColorsInEffect(_ colors: WindowColors) {
+    public func takeColorsInEffect(_ colors: WindowColors) {
         guard terminal == nil, waiting == nil, isReporting, loss == nil, colors != toldColors else {
             return
         }

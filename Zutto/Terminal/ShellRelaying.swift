@@ -19,7 +19,7 @@ import ZuttoProtocol
 ///
 /// It is called on the main actor, like everything on the side with the window, and no
 /// call waits. What the session side does with a call happens elsewhere.
-protocol ShellRelaying: AnyObject {
+public protocol ShellRelaying: AnyObject {
     /// What the window gets, in the order it happened. One reader takes it.
     var outputs: AsyncStream<RelayOutput> { get }
 

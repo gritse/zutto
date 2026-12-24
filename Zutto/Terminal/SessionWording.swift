@@ -6,7 +6,7 @@
 /// What a session's terminal says to the person, in the words of the app it is in. The
 /// shell (`SessionShell`) knows when each is said and writes it into the terminal, and
 /// words nothing itself.
-struct SessionWording {
+public struct SessionWording {
     /// What the terminal says when its session is gone, for why.
     var lost: (SessionLoss) -> String
 
@@ -14,7 +14,7 @@ struct SessionWording {
     /// gave.
     var shellNotStarted: (String) -> String
 
-    init(lost: @escaping (SessionLoss) -> String, shellNotStarted: @escaping (String) -> String) {
+    public init(lost: @escaping (SessionLoss) -> String, shellNotStarted: @escaping (String) -> String) {
         self.lost = lost
         self.shellNotStarted = shellNotStarted
     }

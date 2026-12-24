@@ -30,7 +30,7 @@ extension SessionShell {
     /// - Parameter fresh: A view that is styled already, was fed nothing, and was not
     ///   laid out: it takes its own size once it is put on screen, after the paint
     ///   gave it the session's (`SessionTerminal.onResize`).
-    func attach(_ fresh: View) {
+    public func attach(_ fresh: View) {
         guard isReporting else {
             return
         }
@@ -66,7 +66,7 @@ extension SessionShell {
 
     /// Leaves the tab without a view, from where the session says. Until then the view
     /// goes on showing the tab.
-    func detach() {
+    public func detach() {
         guard isReporting else {
             return
         }

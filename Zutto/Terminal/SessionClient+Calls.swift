@@ -9,43 +9,43 @@ import ZuttoProtocol
 // them waits: the request is sent, or kept for the connection that is still to come.
 
 extension SessionClient {
-    func start(_ start: ShellStart) {
+    public func start(_ start: ShellStart) {
         send(.start(start))
     }
 
-    func write(_ bytes: ArraySlice<UInt8>) {
+    public func write(_ bytes: ArraySlice<UInt8>) {
         send(.write(Array(bytes)))
     }
 
-    func resize(to size: TerminalSize) {
+    public func resize(to size: TerminalSize) {
         send(.resize(size))
     }
 
-    func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
+    public func restyle(_ colors: WindowColors, ifChanged: Bool = false) {
         send(.restyle(colors, ifChanged: ifChanged))
     }
 
-    func attach() {
+    public func attach() {
         send(.attach)
     }
 
-    func detach() {
+    public func detach() {
         send(.detach)
     }
 
-    func show(_ bytes: [UInt8]) {
+    public func show(_ bytes: [UInt8]) {
         send(.show(bytes))
     }
 
-    func clearProgramStatus() {
+    public func clearProgramStatus() {
         send(.clearProgramStatus)
     }
 
-    func giveBack(_ bytes: Int) {
+    public func giveBack(_ bytes: Int) {
         send(.giveBack(bytes))
     }
 
-    func terminate() {
+    public func terminate() {
         send(.terminate)
     }
 }

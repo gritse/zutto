@@ -37,19 +37,19 @@ import ZuttoProtocol
 /// session in `SessionClient+Connection.swift`, and how one is made for a session on
 /// another machine in `SessionClient+Attaching.swift`, which is why what those files
 /// use here is not private.
-final class SessionClient: ShellRelaying {
-    let outputs: AsyncStream<RelayOutput>
+public final class SessionClient: ShellRelaying {
+    public let outputs: AsyncStream<RelayOutput>
 
     let continuation: AsyncStream<RelayOutput>.Continuation
 
     /// What this side says of itself.
     let hello: WireHello
 
-    let isOnThisMac: Bool
+    public let isOnThisMac: Bool
 
     /// Whether the window takes the connection up again when it ends without a word:
     /// a Mac's catalog's tab.
-    var reconnectsWhenLost = false
+    public internal(set) var reconnectsWhenLost = false
 
     /// This end of the connection to the session, once there is one.
     var transport: (any WireTransport)?
@@ -63,7 +63,7 @@ final class SessionClient: ShellRelaying {
     let state = SessionConnectionState()
 
     /// Whether the window has let go of the session. Nothing is sent after that.
-    private(set) var isClosed = false
+    public private(set) var isClosed = false
 
     /// A client without a connection yet. What it is told waits until it gets one.
     ///
@@ -72,7 +72,7 @@ final class SessionClient: ShellRelaying {
     ///   - isOnThisMac: Whether the session runs on this Mac. Whoever makes the
     ///     client says so: only for a session here is this Mac's system asked about
     ///     the shell's processes.
-    init(hello: WireHello, isOnThisMac: Bool) {
+    public init(hello: WireHello, isOnThisMac: Bool) {
         (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
 
         self.hello = hello
@@ -108,15 +108,15 @@ final class SessionClient: ShellRelaying {
         transport.close()
     }
 
-    var isRunning: Bool {
+    public var isRunning: Bool {
         state.processes != nil
     }
 
-    var processes: ShellProcesses? {
+    public var processes: ShellProcesses? {
         state.processes
     }
 
-    var loss: SessionLoss? {
+    public var loss: SessionLoss? {
         state.loss
     }
 
@@ -126,7 +126,7 @@ final class SessionClient: ShellRelaying {
     /// and then `close`, and quitting is `close` alone.
     ///
     /// A client that has no connection yet tells nobody: what waited is dropped.
-    func close() {
+    public func close() {
         guard !isClosed else {
             return
         }

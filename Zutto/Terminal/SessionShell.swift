@@ -33,30 +33,36 @@ import ZuttoProtocol
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
 /// keyboard does, keeps neither the session nor its shell.
-final class SessionShell<View: SessionTerminal> {
-    var onTitle: (String) -> Void = { _ in }
-    var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
-    var onExit: (Int32?) -> Void = { _ in }
+public final class SessionShell<View: SessionTerminal> {
+    /// Receives the title a program gave the terminal.
+    public var onTitle: (String) -> Void = { _ in }
+
+    /// Receives what the program in the terminal reports with the status protocol, OSC
+    /// 7501, each time that changes. `nil` once no program reports a status.
+    public var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
+
+    /// Called when the shell ended, with its exit code, or `nil` when a signal ended it.
+    public var onExit: (Int32?) -> Void = { _ in }
 
     /// Called with a view the tab no longer shows, for whoever put it on screen to
     /// take it off. What the view still sends reaches the session.
-    var onLetGo: (View) -> Void = { _ in }
+    public var onLetGo: (View) -> Void = { _ in }
 
     /// Called when a fresh view was painted and took over: `terminal` is that view.
     /// It is called with the title and the status of the program as the paint has
     /// them, which is how a tab that found its session again learns them. A view
     /// that only says that the session is gone comes with neither.
-    var onAttach: (String?, ProgramStatus?) -> Void = { _, _ in }
+    public var onAttach: (String?, ProgramStatus?) -> Void = { _, _ in }
 
     /// Called when the tab has no view any more: `terminal` is `nil`.
-    var onDetach: () -> Void = {}
+    public var onDetach: () -> Void = {}
 
     /// Called when the session is gone without the window having let go of it, with
     /// why, after the tab's view has said so, if the tab has one.
-    var onLoss: (SessionLoss) -> Void = { _ in }
+    public var onLoss: (SessionLoss) -> Void = { _ in }
 
     /// The tab's terminal view, or `nil` while the tab has none.
-    var terminal: View?
+    public internal(set) var terminal: View?
 
     /// A fresh view that waits for its paint: the last one that was to be attached.
     var waiting: View?
@@ -96,7 +102,7 @@ final class SessionShell<View: SessionTerminal> {
     /// the view in its app's way, the Mac's with a beep, and what the view answers
     /// by itself, a focus report or an answer to a query, is dropped silently. For
     /// as long as the shell is the tab's: a tab that attaches again lets go of it.
-    var refusesTyping = false {
+    public var refusesTyping = false {
         didSet {
             terminal?.refusesTyping = refusesTyping
         }
@@ -104,7 +110,7 @@ final class SessionShell<View: SessionTerminal> {
 
     /// Whether a view that read a paint is compared with the session's headless
     /// terminal, for the log. It costs a pass over the view's whole scrollback.
-    var comparesRepaints = false
+    public var comparesRepaints = false
 
     /// - Parameters:
     ///   - terminal: The tab's view, for a tab that opens now. A tab that finds its
@@ -114,7 +120,7 @@ final class SessionShell<View: SessionTerminal> {
     ///   - session: The session side: for a tab a client that speaks the session
     ///     protocol to it, and in a test a fake.
     ///   - wording: What the terminal says to the person, in the app's words.
-    init(terminal: View?, session: any ShellRelaying, wording: SessionWording) {
+    public init(terminal: View?, session: any ShellRelaying, wording: SessionWording) {
         self.terminal = terminal
         self.session = session
         self.wording = wording
@@ -144,27 +150,27 @@ final class SessionShell<View: SessionTerminal> {
         }
     }
 
-    var isRunning: Bool {
+    public var isRunning: Bool {
         session.isRunning
     }
 
-    var processes: ShellProcesses? {
+    public var processes: ShellProcesses? {
         session.processes
     }
 
-    var isOnThisMac: Bool {
+    public var isOnThisMac: Bool {
         session.isOnThisMac
     }
 
-    var isShowingAlternateScreen: Bool {
+    public var isShowingAlternateScreen: Bool {
         isAlternateScreen
     }
 
-    var hasProgramStatus: Bool {
+    public var hasProgramStatus: Bool {
         !programStatus.isEmpty
     }
 
-    func start(executable: String, environment: [String], name: String, directory: String) {
+    public func start(executable: String, environment: [String], name: String, directory: String) {
         // The session learns the window's size and colors before the shell prints anything.
         windowResized()
         windowRestyled()
@@ -172,14 +178,14 @@ final class SessionShell<View: SessionTerminal> {
         session.start(ShellStart(executable: executable, environment: environment, name: name, directory: directory))
     }
 
-    func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
+    public func whenShellPrints(_ handler: (@MainActor @Sendable () -> Void)?) {
         whenPrinted = handler
     }
 
     /// The text takes the way of what is typed in the view, so the view's terminal
     /// knows of it as it knows of a key: it ends in `onInput`, and so at the session.
     /// Without a view it is written to the session as it is.
-    func type(_ text: String) {
+    public func type(_ text: String) {
         guard !refusesTyping else {
             return
         }
@@ -195,17 +201,17 @@ final class SessionShell<View: SessionTerminal> {
 
     /// The text goes through the session like the shell's output, so the headless
     /// terminal shows what the view shows, and in the same order.
-    func show(_ text: String) {
+    public func show(_ text: String) {
         session.show(Array(text.utf8))
     }
 
     /// The headless terminal drops it, after everything the shell printed before, and
     /// the session then tells that no program reports a status any more.
-    func clearProgramStatus() {
+    public func clearProgramStatus() {
         session.clearProgramStatus()
     }
 
-    func stopReporting() {
+    public func stopReporting() {
         isReporting = false
         whenPrinted = nil
         waiting = nil
@@ -218,13 +224,13 @@ final class SessionShell<View: SessionTerminal> {
     }
 
     /// The shell is ended first, and only then does the window let go of the session.
-    func terminate() {
+    public func terminate() {
         session.terminate()
         session.close()
     }
 
     /// The window lets go of the session, and the shell runs on.
-    func letGo() {
+    public func letGo() {
         session.close()
     }
 }

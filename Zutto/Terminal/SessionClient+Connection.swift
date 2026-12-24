@@ -35,7 +35,7 @@ extension SessionClient {
     ///     the main actor, though the connection is read off it: what it does about
     ///     the end, as putting what carried the connection in doubt, it does where
     ///     everything else that uses the same is.
-    func connect(
+    public func connect(
         _ transport: any WireTransport,
         helloTimeout: Duration? = nil,
         timeoutLoss: SessionLoss = .protocolError,
@@ -78,7 +78,7 @@ extension SessionClient {
     /// The session is gone, or never came to be, for this reason, and nobody above
     /// let go of it: `outputs` ends, and `loss` says why. The first loss is the one
     /// that counts. On a client that was closed it does nothing.
-    func lose(_ loss: SessionLoss) {
+    public func lose(_ loss: SessionLoss) {
         guard !isClosed else {
             return
         }
@@ -127,7 +127,7 @@ extension SessionClient {
     /// This app told the session to end, by its process and not through the
     /// protocol. The session then ends the connection, which is what was asked for:
     /// the log says so as a notice, where an end nobody here asked for is an error.
-    func sessionWasToldToEnd() {
+    public func sessionWasToldToEnd() {
         state.sessionWasToldToEnd()
     }
 }

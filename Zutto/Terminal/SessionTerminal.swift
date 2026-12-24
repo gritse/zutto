@@ -13,7 +13,7 @@ import ZuttoProtocol
 /// Nothing here makes a view or decides when one shows a session: an app makes its
 /// view when it has somewhere to show it, and hands it to the shell then
 /// (`SessionShell.attach`), before the view was laid out: see `onResize`.
-protocol SessionTerminal: TerminalView {
+public protocol SessionTerminal: TerminalView {
     /// Receives what the view sends to the shell: what is typed and pasted, what the
     /// mouse does in a program that reads it, and the terminal's answers to questions
     /// that reached it.

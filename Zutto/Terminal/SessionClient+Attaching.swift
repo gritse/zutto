@@ -43,7 +43,7 @@ extension SessionClient {
     ///     other window stays.
     ///   - helloTimeout: How long the session has to say `hello` once the program
     ///     runs. A link can be slow.
-    static func attached(
+    public static func attached(
         to socket: String?,
         named name: String,
         on kind: RemoteMachineKind,
