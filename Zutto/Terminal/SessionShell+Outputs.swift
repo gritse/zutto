@@ -5,7 +5,7 @@
 
 import Foundation
 import SwiftTerm
-import ZuttoRelay
+import ZuttoProtocol
 
 // What comes out of the session, each in the order it happened, and what is done with it.
 

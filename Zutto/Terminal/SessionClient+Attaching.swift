@@ -4,7 +4,7 @@
 //
 
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 // Attaching to a session on another machine, by the socket its agent told, through the
 // agent's program there (`attach`) on the app's way to the machine
@@ -97,7 +97,7 @@ extension SessionClient {
         do throws(SessionLaunchError) {
             program = try await connection.run(command)
         } catch {
-            Self.logger.error("No ssh could be started for the session \(name, privacy: .public): \(error.message, privacy: .public)")
+            Self.logger.error("No program could be run to carry the connection to the session \(name, privacy: .public): \(error.message, privacy: .public)")
             lose(.couldNotReach(error))
 
             return

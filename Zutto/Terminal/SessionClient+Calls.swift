@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 // What the window asks of its session, each call as the request it becomes. None of
 // them waits: the request is sent, or kept for the connection that is still to come.

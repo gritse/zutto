@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 // The view of a relayed tab's shell: how it is wired to the session, and what the
 // session is told about it. How a view is taken away and a fresh one attached is in

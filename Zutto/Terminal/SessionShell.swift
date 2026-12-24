@@ -5,7 +5,7 @@
 
 import Foundation
 import SwiftTerm
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The shell of a tab behind the relay, on the side with the window. The shell itself,
 /// its pty and the headless terminal its output goes through are the session side, which
@@ -92,11 +92,10 @@ final class SessionShell<View: SessionTerminal> {
     var loss: SessionLoss?
 
     /// Whether nothing reaches the session from the view, or from `type`, as the
-    /// tab's connection is gone or may be (`TabRelayPhase.reconnecting`): a key is
-    /// refused with a beep by the view (`TerminalKeyMonitor`), and what the view
-    /// answers by itself, a focus report or an answer to a query, is dropped
-    /// silently. For as long as the shell is the tab's: a tab that attaches again
-    /// lets go of it.
+    /// tab's connection is gone or may be, which the app says: a key is refused by
+    /// the view in its app's way, the Mac's with a beep, and what the view answers
+    /// by itself, a focus report or an answer to a query, is dropped silently. For
+    /// as long as the shell is the tab's: a tab that attaches again lets go of it.
     var refusesTyping = false {
         didSet {
             terminal?.refusesTyping = refusesTyping

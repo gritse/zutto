@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Stands in for the session side in tests: it records what it was told and starts no
 /// shell. What the window is to get is handed to it with `emit`.

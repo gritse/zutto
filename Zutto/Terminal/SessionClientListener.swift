@@ -5,7 +5,7 @@
 
 import Foundation
 import os
-import ZuttoRelay
+import ZuttoProtocol
 
 /// Reads what a session sends to its window, off the main actor: it finds the frames in
 /// the bytes, decodes them, and hands on what the session told, in order.

@@ -4,7 +4,7 @@
 //
 
 import Synchronization
-import ZuttoRelay
+import ZuttoProtocol
 
 /// What a session's client and the listener that reads for it both know about their
 /// connection, which is in one of three phases: open, let go of by the window, or lost,

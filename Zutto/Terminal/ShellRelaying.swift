@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The session side of a tab behind the relay, as the side with the window sees it: a
 /// shell on a pty, and the headless terminal its output goes through.
@@ -55,8 +55,7 @@ protocol ShellRelaying: AnyObject {
 
     /// Whether a connection that ends without a word from the session is taken up
     /// again by the window, as a Mac's catalog's tab does once its Mac is reached
-    /// again (`TabRelayPhase.reconnecting`): the tab then says nothing of it in its
-    /// terminal.
+    /// again: the tab then says nothing of it in its terminal.
     var reconnectsWhenLost: Bool { get }
 
     /// Starts the shell, on a pty of the size last told with `resize(to:)`.

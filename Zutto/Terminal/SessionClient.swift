@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 /// The session side of a tab as the window has it when the two speak the session
 /// protocol: every call becomes frames that are sent to the session, and what the

@@ -5,7 +5,7 @@
 
 import os
 import SwiftTerm
-import ZuttoRelay
+import ZuttoProtocol
 
 // Taking the view of a relayed tab's shell away, and attaching a fresh one.
 //
