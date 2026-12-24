@@ -225,7 +225,16 @@ struct RemotesQuestionTests {
     @Test func questionSaysWhatBecomesOfTheSessions() {
         #expect(question(Self.disable, endsAtLogout: true).title == "Disable “Work”?")
         #expect(question(Self.disable, endsAtLogout: true).confirmTitle == "Disable")
+        #expect(question(Self.rename, endsAtLogout: true).title == "Change “Work”?")
         #expect(question(Self.rename, endsAtLogout: true).confirmTitle == "Save")
+
+        // Clearing the checkbox and something else is more than Disable.
+        let both = question(.change("Work", MachineChange(kind: .linux, isEnabled: false)), endsAtLogout: true)
+
+        #expect(both.title == "Change “Work”?")
+        #expect(both.confirmTitle == "Save")
+        #expect(both.message == question(Self.disable, endsAtLogout: true).message)
+
         #expect(question(.remove("Work"), endsAtLogout: false).confirmTitle == "Remove")
 
         for edit in Self.ending {

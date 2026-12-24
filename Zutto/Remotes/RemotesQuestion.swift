@@ -24,10 +24,11 @@ nonisolated struct RemotesQuestion: Equatable, Sendable {
 
     private var name: String { machine.name }
 
+    /// A change of more than the checkbox is not only a Disable.
     var title: String {
         switch edit {
         case .remove: String(localized: "Remove “\(name)” from the list?")
-        case .change(_, let change) where change.isEnabled == false: String(localized: "Disable “\(name)”?")
+        case .change(_, MachineChange(isEnabled: false)): String(localized: "Disable “\(name)”?")
         case .add, .change, .move: String(localized: "Change “\(name)”?")
         }
     }
@@ -36,7 +37,7 @@ nonisolated struct RemotesQuestion: Equatable, Sendable {
     var confirmTitle: String {
         switch edit {
         case .remove: String(localized: "Remove")
-        case .change(_, let change) where change.isEnabled == false: String(localized: "Disable")
+        case .change(_, MachineChange(isEnabled: false)): String(localized: "Disable")
         case .add, .change, .move: String(localized: "Save")
         }
     }
