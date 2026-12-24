@@ -4,20 +4,29 @@
 #
 #   ZuttoMobile/check.sh [--text] [--simulator-if-any]
 #
-# It has three parts, and stops at the first thing that is wrong:
+# It has four parts, and stops at the first thing that is wrong:
 #
-#   1. Without Xcode, on a Mac or on Linux: the app's rules that no build holds, looked
-#      for as text in its files; what build.sh reads of the project's file and compares
-#      with the package (build.sh --check-project); and what the project says of the
-#      app's own target. It then says what the app is built as: the version, the app's
-#      build number, and the catalog versions and the least Linux agent it is compiled
-#      with, which decide whether it works with the Zutto on a machine.
-#   2. Builds the app, Debug, and runs its tests in a Simulator, then reads from the
-#      built app that it says the project's version, its own build number, the Debug
-#      identifier and this checkout's commit.
-#   3. Compiles the app for an iPhone, Release and unsigned, and reads the same from it.
+#   1. Without Xcode, on a Mac or on Linux: the rules of the app and of its SSH package,
+#      ZuttoSSH, that no build holds, looked for as text in their files; what build.sh
+#      reads of the project's file and compares with the package (build.sh
+#      --check-project); what the project says of the app's own target; and that the
+#      project's Package.resolved names every package of ZuttoSSH at the revision the
+#      package's own names. It then says what the app is built as: the version, the
+#      app's build number, and the catalog versions and the least Linux agent it is
+#      compiled with, which decide whether it works with the Zutto on a machine.
+#   2. Builds ZuttoSSH for the Mac, a warning in it being an error, and runs all of its
+#      tests there: those against a server inside the test, and those against the
+#      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
+#      port of 127.0.0.1 with a configuration, host key and authorized_keys of its own
+#      in a temporary folder, and ends. Only a Mac can run the latter.
+#   3. Builds the app, Debug, and runs its tests and ZuttoSSH's in a Simulator, where
+#      the package's tests against a server inside the test run and those against sshd
+#      do not, as the Simulator starts no program; then reads from the built app that it
+#      says the project's version, its own build number, the Debug identifier and this
+#      checkout's commit.
+#   4. Compiles the app for an iPhone, Release and unsigned, and reads the same from it.
 #
-# --text makes the first part alone. --simulator-if-any leaves the second part out
+# --text makes the first part alone. --simulator-if-any leaves the third part out
 # where Xcode has no iPhone Simulator of iOS 27 or later, and says so, on GitHub as a
 # warning on the run; without it that is an error.
 #
@@ -25,7 +34,8 @@
 # list devices` has them, and is the only way to one that is started already, which may
 # have somebody's build in it; without it the first iPhone of the newest iOS that is
 # shut down is taken. ZUTTO_IOS_BUILD is the folder to build in, .build/ZuttoMobile in
-# the repository without it.
+# the repository without it. ZUTTO_SSH_RUNS says how often the package's test of a
+# server that renews its keys is run on the Mac, once without it.
 #
 # Nothing is signed with an identity and no account is needed: in the Simulator the app
 # is signed to run locally, which its tests need, and for an iPhone it is only compiled.
@@ -44,6 +54,9 @@ schemes=Zutto.xcodeproj/xcshareddata/xcschemes
 # The app's code and its tests'.
 app=ZuttoMobile
 tests=ZuttoMobileTests
+
+# The app's SSH package, the only place that knows an SSH library.
+ssh=ZuttoSSH
 
 fail() {
     echo "check.sh: $1" >&2
@@ -91,8 +104,9 @@ check_text() {
     [ -d "$app" ] && [ -d "$tests" ] ||
         fail "$app and $tests are not both in $repository"
 
-    # The app speaks SSH through one library of its own, which alone may name NIO.
-    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+NIO' "$app" "$tests")
+    # The app speaks SSH through one library of its own, which alone may name NIO, a
+    # whole module of it or one declaration (`import struct NIOCore.ByteBuffer`).
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?NIO' "$app" "$tests")
     refuse "no file of the app imports a module of NIO" "$found"
 
     # The session side and the agent's program do not build for iOS, and the app is a
@@ -131,6 +145,46 @@ $files"
         file in view
     ' <(printf '%s\n' "$files") <(printf '%s\n' "$found"))
     refuse "no file that imports SwiftUI names store.state" "$found"
+}
+
+# The rules of the SSH package that no build holds, or that hold the build to them.
+check_ssh_text() {
+    local found
+
+    [ -d "$ssh/Sources/$ssh" ] && [ -d "$ssh/Tests" ] ||
+        fail "$ssh is not in $repository"
+
+    # No type of the SSH library or of NIO is in the package's interface: an import
+    # that says nothing is internal (InternalImportsByDefault), so the compiler refuses
+    # a public declaration that names one. What may be public is what an app has anyway.
+    grep -q 'enableUpcomingFeature("InternalImportsByDefault")' "$ssh/Package.swift" ||
+        fail "$ssh/Package.swift no longer enables InternalImportsByDefault, which keeps the SSH library's types out of the package's interface"
+
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*(public|package)[[:space:]]+import[[:space:]]' "$ssh/Sources")
+    found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*public import CryptoKit[[:space:]]*$' || true)
+    refuse "$ssh hands on no module but CryptoKit, whose keys it is handed (public import)" "$found"
+
+    found=$(found_in '@_exported|@_implementationOnly|@testable' "$ssh/Sources")
+    refuse "$ssh imports plainly: no @_exported, @_implementationOnly or @testable" "$found"
+
+    found=$(found_in '^[[:space:]]*import[[:space:]]' "$ssh/Sources")
+    refuse "every import of $ssh says what it is, internal or public" "$found"
+
+    # It knows nothing of Zutto, and neither do its tests.
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?(Zutto(Protocol|Client|Relay|Agent)|SwiftTerm|SwiftUI|UIKit|AppKit)' "$ssh")
+    refuse "$ssh knows nothing of Zutto, of a terminal or of a screen" "$found"
+
+    # It says nothing by itself: what went wrong is a value its caller words and logs.
+    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|NSLog|os_log|Logger)\(' "$ssh/Sources")
+    refuse "$ssh writes no log and prints nothing" "$found"
+
+    # It has no code for one system alone: it builds for iOS and for the Mac alike.
+    found=$(found_in '^[[:space:]]*#(if|elseif|else|endif)' "$ssh/Sources")
+    refuse "$ssh's library has no #if" "$found"
+
+    # Every package it names is at an exact version.
+    found=$(grep -nE '\.package\(' "$ssh/Package.swift" | grep -vE 'exact: "[0-9][^"]*"' || true)
+    refuse "$ssh/Package.swift takes every package at an exact version" "$found"
 }
 
 # One target's block in the project's file, as build.sh reads it.
@@ -218,7 +272,7 @@ foreign_members() {
 }
 
 check_project() {
-    local versions number name found scheme ids id target other
+    local versions number name found scheme ids id target other allowed
 
     ZuttoRelay/build.sh --check-project
 
@@ -279,6 +333,20 @@ check_project() {
 $found"
     done
 
+    # The app links the SSH package, and nothing of the Mac's does.
+    target_block ZuttoMobile | grep -q "\"product-name\": \"$ssh\"" ||
+        fail "the ZuttoMobile target does not link $ssh"
+
+    while IFS= read -r target; do
+        is_ios "$target" || ! target_block "$target" | grep -q "\"product-name\": \"$ssh" ||
+            fail "the $target target links $ssh, which is the app for iOS's alone"
+    done <<< "$(target_names)"
+
+    grep -qF "{ \"path\": \"$ssh\" }" "$project" ||
+        fail "$ssh is not in the project's tree as { \"path\": \"$ssh\" }: only a package in the tree has its tests in a scheme"
+
+    check_pins
+
     found=$(foreign_members)
 
     [ -z "$found" ] ||
@@ -307,17 +375,86 @@ $found"
         [ -f "$scheme" ] ||
             fail "there is no scheme $(basename "$scheme")"
 
-        # Every reference, wherever on its line it is written.
+        # Every reference, wherever on its line it is written. The scheme with the
+        # tests has the SSH package's too, which the package's own name stands for.
+        allowed=$ids
+
+        if [ "$scheme" = "$schemes/ZuttoMobile.xcscheme" ]; then
+            allowed="$ids ${ssh}Tests"
+
+            grep -qE "BlueprintIdentifier[[:space:]]*=[[:space:]]*\"${ssh}Tests\"" "$scheme" ||
+                fail "the scheme ZuttoMobile does not run ${ssh}Tests, the SSH package's tests"
+        fi
+
         for id in $({ grep -oE 'BlueprintIdentifier[[:space:]]*=[[:space:]]*"[^"]*"' "$scheme" || true; } | sed 's/.*"\(.*\)"$/\1/' | sort -u); do
-            case " $ids " in
+            case " $allowed " in
             *" $id "*) ;;
-            *) fail "the scheme $(basename "$scheme") builds $id, which is neither ZuttoMobile nor ZuttoMobileTests" ;;
+            *) fail "the scheme $(basename "$scheme") builds $id, which is none of: $allowed" ;;
             esac
         done
 
         ! grep -qE 'codeCoverageEnabled[[:space:]]*=[[:space:]]*"YES"|shouldAutocreateTestPlan' "$scheme" ||
             fail "the scheme $(basename "$scheme") gathers code coverage, or has a test plan made for it"
     done
+
+    # No scheme of the Mac's builds the SSH package.
+    for scheme in "$schemes"/*.xcscheme; do
+        case $(basename "$scheme") in
+        ZuttoMobile*) ;;
+        *)
+            ! grep -q "$ssh" "$scheme" ||
+                fail "the scheme $(basename "$scheme") names $ssh, which only the schemes of the app for iOS build"
+            ;;
+        esac
+    done
+}
+
+# The revision of every package a Package.resolved names.
+pins() {
+    awk -F'"' '/"identity"/ { identity = $4 } /"revision"/ { print identity, $4 }' "$1" | LC_ALL=C sort
+}
+
+# The version of every package a Package.resolved names.
+pinned_versions() {
+    awk -F'"' '/"identity"/ { identity = $4 } /"version" :/ { print identity, $4 }' "$1" | LC_ALL=C sort
+}
+
+# A release archives the Mac app with automatic resolution off, and Xcode resolves one
+# graph for the whole project: so the project's Package.resolved has to name every
+# package the SSH package brings, at the revision the package's own Package.resolved
+# names, which is the one its tests ran with. And both have to be at the versions the
+# manifest names, so that a version changed there alone, or in one file alone, is seen
+# here and not at the next release.
+check_pins() {
+    local resolved=Zutto.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+    local missing differing named name version file
+
+    [ -f "$ssh/Package.resolved" ] ||
+        fail "$ssh/Package.resolved is missing: the package's pins are committed"
+
+    missing=$(LC_ALL=C join -v 1 <(pins "$ssh/Package.resolved") <(pins "$resolved") | awk '{ print $1 }' | tr '\n' ' ')
+
+    [ -z "$missing" ] ||
+        fail "Xcode's Package.resolved lacks what $ssh brings, which a release cannot resolve: $missing"
+
+    differing=$(LC_ALL=C join <(pins "$ssh/Package.resolved") <(pins "$resolved") | awk '$2 != $3 { print $1 }' | tr '\n' ' ')
+
+    [ -z "$differing" ] ||
+        fail "Xcode's Package.resolved and $ssh's name other revisions of: $differing"
+
+    named=$(sed -n 's|.*\.package(url: "https://[^"]*/\([^/"]*\)\.git", exact: "\([^"]*\)").*|\1 \2|p' "$ssh/Package.swift")
+
+    [ -n "$named" ] ||
+        fail "$ssh/Package.swift names no package at an exact version that can be read"
+
+    while read -r name version; do
+        for file in "$ssh/Package.resolved" "$resolved"; do
+            pinned_versions "$file" | grep -qxF "$name $version" ||
+                fail "$ssh/Package.swift takes $name at $version, and $file has it at '$(pinned_versions "$file" | sed -n "s/^$name //p")': resolve both again"
+        done
+    done <<< "$named"
+
+    ssh_pins=$(pins "$ssh/Package.resolved" | wc -l | tr -d ' ')
 }
 
 # What the app is compiled with, which decides whether it works with the Zutto on a
@@ -340,6 +477,7 @@ say_what_it_is() {
     echo "check.sh: Zutto $version for iOS, build $build_number, from ${commit:-no checkout}"
     echo "check.sh: it speaks catalog version $catalog, $least_catalog at least, and takes a Linux agent from build $least_agent"
     echo "check.sh: a Debug build is $debug_identifier and reaches the debug agents, a Release build is $release_identifier and reaches the person's"
+    echo "check.sh: $ssh's $ssh_pins packages are in Xcode's Package.resolved at the package's own revisions"
 }
 
 # What commit.sh writes into an app built from this checkout now, by the same steps.
@@ -358,6 +496,7 @@ expected_commit() {
 }
 
 check_text
+check_ssh_text
 check_project
 say_what_it_is
 
@@ -366,7 +505,7 @@ if [ $text_only = yes ]; then
     exit 0
 fi
 
-# 2 and 3. With Xcode.
+# 2 to 4. With Xcode.
 
 [ "$(uname -s)" = Darwin ] ||
     fail "building the app needs a Mac with Xcode: check.sh --text makes the first part alone"
@@ -432,6 +571,47 @@ check_built() {
     echo "check.sh: $(basename "$(dirname "$built")") is $identifier, $version ($build_number), from ${said:-no checkout}"
 }
 
+# 2. The SSH package on the Mac, with the versions its Package.resolved has. What its
+# tests print is kept in a log, of which the failures and the end are shown.
+check_ssh_on_the_mac() {
+    local log=$build/ssh-mac.log
+    local passed known
+
+    echo "== $ssh and its tests on this Mac, with its own sshd"
+
+    if ! ZUTTO_WARNINGS_FAIL=1 xcrun swift test \
+        --only-use-versions-from-resolved-file \
+        --package-path "$ssh" \
+        --scratch-path "$build/$ssh" \
+        > "$log" 2>&1; then
+        grep -E 'error: |recorded an issue|✘' "$log" | sort -u | head -60 >&2 || true
+        tail -20 "$log" >&2
+        fail "$ssh does not build without a warning, or its tests fail: all of it is in $log"
+    fi
+
+    passed=$(sed -n 's/.*Test run with \([0-9][0-9]*\) tests\{0,1\} in .* passed.*/\1/p' "$log" | tail -1)
+    known=$(sed -n 's/.*Test run with .* passed.* with \([0-9][0-9]*\) known issues\{0,1\}.*/\1/p' "$log" | tail -1)
+
+    [ "${passed:-0}" -gt 0 ] ||
+        fail "$ssh's test run passed without a test: $log"
+
+    grep -q 'Suite SystemSSHDTests passed' "$log" ||
+        fail "$ssh's tests against the Mac's sshd did not run: $log"
+
+    echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues"
+
+    # A Mac without a Secure Enclave, a virtual one, leaves those tests out: said, as
+    # such a run did not show that a key of the Secure Enclave logs in.
+    grep -q 'Suite SecureEnclaveTests passed' "$log" ||
+        echo "check.sh:   NOT run: the tests with a key of the Secure Enclave, which this Mac does not have"
+
+    if [ "${known:-0}" -gt 0 ]; then
+        { grep -E 'recorded a known issue' "$log" || true; } | sed 's/^[^T]*Test /check.sh:   known: /' | cut -c1-220 | sort -u
+    fi
+}
+
+check_ssh_on_the_mac
+
 # The Simulator to test in, as a destination: the one that was said, else the first
 # iPhone of the newest iOS, from 27 up, that is shut down. One that is started may have
 # somebody's build in it, which a test run would end and install over, so it is taken
@@ -476,23 +656,42 @@ elif [ -n "$destination" ]; then
 
     xcode simulator test -scheme ZuttoMobile -destination "$destination" -parallel-testing-enabled NO
 
-    passed=$(sed -n 's/.*Test run with \([0-9][0-9]*\) tests\{0,1\} in .* passed.*/\1/p' "$build/simulator.log" | tail -1)
+    # Two bundles ran, the app's tests and the SSH package's, each with a line of its
+    # own, and neither ran no test: a bundle whose tests were all left out passes too.
+    runs=$(sed -n 's/.*Test run with \([0-9][0-9]*\) tests\{0,1\} in .* passed.*/\1/p' "$build/simulator.log")
+    passed=$(printf '%s\n' "$runs" | awk '{ sum += $1 } END { print sum + 0 }')
 
-    [ "${passed:-0}" -gt 0 ] ||
-        fail "the test run passed without a test: $build/simulator.log"
+    [ "$(printf '%s\n' "$runs" | grep -c .)" -ge 2 ] && ! printf '%s\n' "$runs" | grep -qx 0 ||
+        fail "the app's tests and $ssh's did not both run a test and pass: $build/simulator.log"
 
-    echo "check.sh: $passed tests passed"
+    # And every suite of the SSH package that is not the Mac's alone passed there, by
+    # its name: the suites are the test files, each named after its own.
+    for suite in "$ssh"/Tests/"$ssh"Tests/*Tests.swift; do
+        ! grep -q '^#if os(macOS)' "$suite" || continue
+
+        suite=$(basename "$suite" .swift)
+
+        grep -q "Suite $suite passed" "$build/simulator.log" ||
+            fail "$ssh's suite $suite did not run and pass in the Simulator: $build/simulator.log"
+
+        ssh_suites="${ssh_suites:+$ssh_suites, }$suite"
+    done
+
+    [ -n "${ssh_suites:-}" ] ||
+        fail "$ssh has no suite that runs in the Simulator"
+
+    echo "check.sh: $passed tests passed in the Simulator, the app's and $ssh's ($(printf '%s' "$runs" | tr '\n' '+')): $ssh_suites"
 
     check_built "$build/Build/Products/Debug-iphonesimulator/ZuttoMobile.app" "$debug_identifier"
 elif [ $simulator_if_any = yes ]; then
     # Said where nobody can take the run for one that tested: in the output, and on
     # GitHub as a warning on the run itself.
-    left_out="Xcode has no iPhone Simulator of iOS 27 or later here, so the app's tests were NOT run (--simulator-if-any)"
+    left_out="Xcode has no iPhone Simulator of iOS 27 or later here, so the app's tests, and $ssh's in a Simulator, were NOT run (--simulator-if-any)"
 
     echo "check.sh: WARNING: $left_out" >&2
 
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
-        echo "::warning title=The iOS app's tests were not run::$left_out"
+        echo "::warning title=The tests in a Simulator were not run::$left_out"
     fi
 else
     fail "Xcode has no iPhone Simulator of iOS 27 or later to run the app's tests in (xcrun simctl list devices available)"
