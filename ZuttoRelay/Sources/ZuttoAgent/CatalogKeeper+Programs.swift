@@ -128,8 +128,10 @@ extension CatalogKeeper {
     }
 
     /// Whether a listed program is in front of a session, kept with its arguments
-    /// when it is, or `nil` when that cannot be told: the session does not run, or
-    /// the look could not read what is in front.
+    /// when it is, or `nil` when that cannot be told: the session does not run, the
+    /// look could not read what is in front, or the system does not say what the
+    /// program in front was started with, as of another user's (`sudo`), which is
+    /// asked again at the next look.
     private func listedProgramIsInFront(of session: CatalogSession, facts: CatalogFacts) -> Bool? {
         guard session.state == .running, let atPrompt = facts.atPrompt, let pid = facts.pid else {
             return nil
@@ -152,7 +154,11 @@ extension CatalogKeeper {
             return seen.isKept
         }
 
-        let kept = reports.argumentsOf(pid).flatMap { ListedProgram.kept($0, among: settings.restoredPrograms) }
+        guard let arguments = reports.argumentsOf(pid) else {
+            return nil
+        }
+
+        let kept = ListedProgram.kept(arguments, among: settings.restoredPrograms)
 
         reports.programsSeen[session.id] = SessionReports.ProgramSeen(pid: pid, executable: facts.executable, isKept: kept != nil)
 

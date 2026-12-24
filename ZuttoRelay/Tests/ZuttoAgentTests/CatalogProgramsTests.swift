@@ -235,8 +235,9 @@ struct CatalogProgramsTests {
     }
 
     /// What cannot be told is no sign that the program is over: a holder that is
-    /// gone or being ended, and a shell that cannot be read, start no wait, and a
-    /// wait that ends on one forgets nothing.
+    /// gone or being ended, a shell that cannot be read, and a program in front whose
+    /// arguments the system does not say, start no wait, and a wait that ends on one
+    /// forgets nothing.
     @Test func nothingIsForgottenWhileItCannotBeTold() async throws {
         let served = try await served()
         let holder = served.daemon.fakeHolding?.running[served.socket]
@@ -251,6 +252,16 @@ struct CatalogProgramsTests {
         served.front.facts = CatalogFacts(directory: "/tmp")
         served.look()
 
+        #expect(served.keeper.reports.programLeaving.isEmpty)
+
+        // Another user's program, as `sudo`: asked at every look, as it may say later.
+        let reads = served.front.reads
+
+        served.front.facts = CatalogFacts(executable: "/usr/bin/sudo", pid: 900, atPrompt: false)
+        served.look()
+        served.look()
+
+        #expect(served.front.reads == reads + 2)
         #expect(served.keeper.reports.programLeaving.isEmpty)
 
         served.front.facts = Self.prompt
