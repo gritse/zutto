@@ -18,14 +18,14 @@ import PackageDescription
 // protocol, the catalog's, and what travels in them. `ZuttoRelay` depends on it and
 // hands it on, so that whoever imports `ZuttoRelay` has both. It also builds for iOS,
 // for an app there to link: it needs nothing of the machine it runs on, has no `#if`,
-// and names nothing of the other targets. `build.sh` builds it for iOS on a Mac
-// (`--check-ios`), as nothing else does.
+// and names nothing of the other targets.
 //
 // `ZuttoClient` is what an app that shows sessions does with the protocols, below its
 // screens: it follows the agents, has the way to a machine as a protocol, and says
 // what a program's status means. The app links it. It depends on `ZuttoProtocol`
 // alone of these, and is the other target that builds for iOS; it is not built for
-// Linux.
+// Linux. `build.sh` looks through both for what their rules forbid and builds them
+// for iOS on a Mac (`--check-ios`), as nothing else does.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -151,12 +151,19 @@ if !isLinuxBuild {
     // The app's default isolation, as its code had in the app, and complete
     // concurrency checking: what it asks of whoever fills its protocols is asked on
     // the main actor, and in Swift 5 mode only this checking holds the library itself
-    // to that.
+    // to that. What it finds is a warning, which every build says. `build.sh`'s check
+    // that the library builds for iOS sets `ZUTTO_WARNINGS_FAIL`, and a warning in the
+    // library is an error there: the check stops at one, and a build of the app with
+    // another Xcode, which may warn of something new, does not.
+    let warningsFail = Context.environment["ZUTTO_WARNINGS_FAIL"] != nil
+
     targets.append(
         .target(
             name: "ZuttoClient",
             dependencies: ["ZuttoProtocol", swiftTerm],
-            swiftSettings: settings + [.defaultIsolation(MainActor.self), .enableUpcomingFeature("StrictConcurrency")]
+            swiftSettings: settings
+                + [.defaultIsolation(MainActor.self), .enableUpcomingFeature("StrictConcurrency")]
+                + (warningsFail ? [.treatAllWarnings(as: .error)] : [])
         )
     )
 }

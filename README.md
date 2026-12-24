@@ -280,7 +280,7 @@ open Zutto.xcodeproj    # set your team under Signing & Capabilities, then run t
 
 - The "Zutto (scratch)" scheme keeps its settings and sessions in `/tmp/zutto-scratch`, apart from your real ones.
 - A Debug build looks for updates on `127.0.0.1:8377`, where nothing listens unless you serve a feed. A Release build looks where the official one does, and is offered the official release, which then replaces it.
-- `ZuttoRelay/build.sh x86_64` (or `aarch64`) builds `zutto-session` for Linux, on a Mac or on Linux. It needs the swift.org toolchain and its static Linux SDK; the script says which. On a Mac it first checks that the library of the protocols still builds for iOS, where Xcode has an iOS SDK (`build.sh --check-ios` does that alone).
+- `ZuttoRelay/build.sh x86_64` (or `aarch64`) builds `zutto-session` for Linux, on a Mac or on Linux. It needs the swift.org toolchain and its static Linux SDK; the script says which. On a Mac it first checks that the two libraries an app for iOS is to link, the protocols and what an app does below its screens, still build for iOS, where Xcode has an iOS SDK (`build.sh --check-ios` does that alone).
 - The project's rules for code and contributions are in `.claude/rules/`. Claude Code reads them, and so should you.
 
 ## License
