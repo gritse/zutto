@@ -6,7 +6,9 @@
 # build.sh reads of it.
 #
 # Only when started by hand (Actions → iOS → Run workflow, on any branch), a second job:
-# the app's tests in a Simulator and a compile for an iPhone. It asks for the image with
+# the tests of the app's SSH package on the Mac, which start an sshd of their own as the
+# runner's user on a port of 127.0.0.1 and end it, the app's tests and the package's in
+# a Simulator, and a compile for an iPhone. It asks for the image with
 # Xcode 27, by the label release.yml's Mac job asks for too, and that label is not
 # always answered: a job may wait and be cancelled with no runner having taken it. So
 # nothing at a push depends on it. A release is signed on a runner of that label, with
@@ -81,8 +83,9 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available
 
-      # Where this Xcode has no iPhone Simulator of iOS 27 or later, the tests are left
-      # out and the run says so with a warning: it is then no proof that they pass.
+      # Where this Xcode has no iPhone Simulator of iOS 27 or later, the tests in a
+      # Simulator are left out and the run says so with a warning: it is then no proof
+      # that the app's tests pass. The SSH package's tests on the Mac run all the same.
       - name: Check the app
         run: ZuttoMobile/check.sh --simulator-if-any
 
