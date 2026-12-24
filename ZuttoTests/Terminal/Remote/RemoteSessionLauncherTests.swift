@@ -12,7 +12,9 @@ import Testing
 /// The launcher that attaches the tabs of every machine in the list to their holders,
 /// through `ssh` and the agent's `attach`: what a tab has lost when the machine is not
 /// reached, `ssh` fails, nobody listens, nothing answers or the connection is cut, and
-/// what the log calls an error. `ssh` is stood in for by the words it was to run there,
+/// what the log calls an error. What it has lost by every other way `ssh` can end,
+/// before the session's `hello` and after it, with a holder that is played, is in
+/// `RemoteSessionLauncherEndingTests`. `ssh` is stood in for by the words it was to run there,
 /// run here through a real shell (`LinkSSH`), with the tests' program behind the
 /// agent's link, or ended with a status of the test's; the shared connection by
 /// `FakeRemoteConnections`. Its attaching to a holder of a real agent is in

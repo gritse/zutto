@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import Zutto
+@testable import ZuttoProtocol
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
@@ -22,7 +23,9 @@ import Foundation
 ///
 /// What makes or asks about the shared connection succeeds: there is none here. A
 /// test can have a command end with a status, a line on standard output and one on
-/// standard error, by its word, in place of running it.
+/// standard error, by its word, in place of running it, and say more of what it
+/// writes and how it ends (`Scripted`): a session's frames, the end once its input
+/// ends or by a signal, or none that anybody hears of in time.
 @MainActor
 final class LinkSSH: SSHRunning {
     /// How a command ends in place of being run.
@@ -30,6 +33,55 @@ final class LinkSSH: SSHRunning {
         let status: Int32
         var printed = ""
         var said = ""
+
+        /// What it writes to its standard output after the line, byte for byte: a
+        /// session's frames, as its `hello`.
+        var bytes: [UInt8] = []
+
+        /// How it ends once it wrote all that.
+        var ending = Ending.exits
+
+        enum Ending {
+            /// It exits with its status.
+            case exits
+
+            /// It exits with its status once its input ends, as an `ssh` does that
+            /// this end let go of.
+            case exitsWhenItsInputEnds
+
+            /// A signal ends it, as an `ssh` that is killed.
+            case killed
+
+            /// It closes its pipes and stays for half a minute: a program whose end
+            /// nobody hears of in time.
+            case staysBehindClosedPipes
+
+            /// It stays for half a minute and says nothing more, its pipes open: an
+            /// `ssh` that is still there.
+            case staysSilent
+
+            /// The end of the script that plays the command.
+            fileprivate var words: String {
+                switch self {
+                case .exits: #"exit "$3""#
+                case .exitsWhenItsInputEnds: #"cat > /dev/null; exit "$3""#
+                case .killed: "kill -KILL $$"
+                case .staysBehindClosedPipes: "exec sleep 30 <&- >&- 2>&-"
+                case .staysSilent: "exec sleep 30"
+                }
+            }
+        }
+
+        /// The bytes as a format `printf` writes them from, each as its octal number.
+        fileprivate var format: String {
+            let numbers = bytes.map { byte in
+                let octal = String(byte, radix: 8)
+
+                return "\\" + String(repeating: "0", count: 3 - octal.count) + octal
+            }
+
+            return numbers.joined()
+        }
     }
 
     private(set) var calls: [FakeSSH.Call] = []
@@ -120,8 +172,8 @@ final class LinkSSH: SSHRunning {
         let shell = SessionBridgeLauncher(executable: URL(fileURLWithPath: "/bin/sh"), environment: ToolRun.usualEnvironment.merging(["HOME": home]) { _, named in named })
 
         if let scripted = scripted[word] {
-            let script = #"[ -n "$1" ] && printf '%s\n' "$1"; printf '%s\n' "$2" >&2; exit "$3""#
-            let child = try shell.start(["-c", script, "sh", scripted.printed, scripted.said, String(scripted.status)])
+            let script = #"[ -n "$1" ] && printf '%s\n' "$1"; [ -n "$4" ] && printf "$4"; printf '%s\n' "$2" >&2; "# + scripted.ending.words
+            let child = try shell.start(["-c", script, "sh", scripted.printed, scripted.said, String(scripted.status), scripted.format])
 
             bridged.append(child)
 
@@ -141,4 +193,24 @@ final class LinkSSH: SSHRunning {
     func spawn(_ arguments: [String]) {
         calls.append(.spawn(arguments))
     }
+
+    /// Ends the programs a test had stay, once it has seen what it came for.
+    func endWhatStays() {
+        for child in bridged where SystemByHand.isAlive(child.pid) {
+            _ = SystemByHand.kill(child.pid, SIGKILL)
+        }
+    }
+
+    /// What an agent answers `hello` with, as the line a link that is played prints.
+    ///
+    /// - Parameter number: The agent's build number, which a Linux machine's is
+    ///   taken or refused by.
+    static func agentHello(number: Int = LinuxAgent.least) -> String {
+        let reply = CatalogReply.hello(build: nil, pid: 1, executable: "/t/Zutto Agent", order: AgentOrder(number: number, installed: 1000), catalog: "")
+
+        return String(decoding: DaemonLine.encoded(reply).dropLast(), as: UTF8.self)
+    }
+
+    /// What a session says first, as the bytes a holder that is played writes.
+    static let sessionHello = WireFrame.encoded(SessionEvent.hello(.sample).frames)
 }

@@ -10,8 +10,10 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// What the end of `ssh` to a Mac's agent says: the link's statuses before `hello`,
-/// an answer that came and refused, which stays what it is, and which ends put the
-/// shared connection in doubt.
+/// an answer that came and refused, which stays what it is, an `ssh` that cannot be
+/// started, is ended by a signal or says nothing, and which ends put the shared
+/// connection in doubt. What an end after `hello` says is in
+/// `RemoteAgentChannelAfterHelloTests`.
 @MainActor
 struct RemoteAgentChannelEndingTests {
     private static let said = "ssh: connect to host work-mac port 22: Connection refused"
@@ -80,6 +82,75 @@ struct RemoteAgentChannelEndingTests {
         }
 
         #expect(ssh.calls.isEmpty)
+    }
+
+    /// No `ssh` can be started at all: the machine is not reached, for what the
+    /// system said, and the shared connection is as good as it was.
+    @Test func anSSHThatCannotBeStartedIsNotReached() async {
+        let ssh = FakeSSH()
+        let connections = FakeRemoteConnections()
+        let mac = RemoteAgentChannelTests.mac
+        let channel = RemoteAgentChannel(machine: mac, ssh: ssh, connections: connections, commands: SSHCommandLine(for: mac), build: .tests)
+
+        await #expect(throws: CatalogTrouble.notReached("FakeSSH starts no program")) {
+            _ = try await channel.connect()
+        }
+
+        #expect(ssh.calls == [.bridge(SSHCommandLine(for: mac).connectAgent(of: .tests))])
+        #expect(connections.calls == [.whenOpen(mac)])
+    }
+
+    /// A signal ends `ssh` before any answer: the machine is not reached, for what
+    /// `ssh` said last, and the shared connection is in doubt.
+    @Test func aLinkEndedByASignalBeforeHelloIsNotReachedAndInDoubt() async {
+        let made = ending(0)
+
+        made.ssh.scripted[DaemonProgram.connectWord]?.ending = .killed
+
+        await #expect(throws: CatalogTrouble.notReached(Self.said)) {
+            _ = try await RemoteAgentChannelTests.channel(made.ssh, connections: made.connections).connect()
+        }
+
+        #expect(made.connections.calls == [.whenOpen(RemoteAgentChannelTests.mac), .doubt(RemoteAgentChannelTests.mac)])
+    }
+
+    /// The link ends with 0 and no answer, as it does when its own input ended: that
+    /// says nothing, so no answer came, and nothing is in doubt.
+    @Test func aLinkThatEndsWithoutAWordBeforeHelloGaveNoAnswer() async {
+        let made = ending(SessionExitStatus.done, said: "")
+
+        await #expect(throws: CatalogTrouble.noAnswer) {
+            _ = try await RemoteAgentChannelTests.channel(made.ssh, connections: made.connections).connect()
+        }
+
+        #expect(made.connections.calls == [.whenOpen(RemoteAgentChannelTests.mac)])
+    }
+
+    /// No answer in time while `ssh` is still there: no answer came, how `ssh` ends
+    /// is not known in time either, and the shared connection is in doubt.
+    @Test func noHelloInTimeFromAnSSHThatStaysGaveNoAnswerAndIsInDoubt() async {
+        let made = ending(0, said: "")
+        let mac = RemoteAgentChannelTests.mac
+
+        made.ssh.scripted[DaemonProgram.connectWord]?.ending = .staysSilent
+
+        let channel = RemoteAgentChannel(
+            machine: mac,
+            ssh: made.ssh,
+            connections: made.connections,
+            commands: SSHCommandLine(for: mac),
+            build: .tests,
+            helloLimit: .milliseconds(300),
+            endLimit: .milliseconds(300)
+        )
+
+        await #expect(throws: CatalogTrouble.noAnswer) {
+            _ = try await channel.connect()
+        }
+
+        #expect(made.connections.calls == [.whenOpen(mac), .doubt(mac)])
+
+        made.ssh.endWhatStays()
     }
 
     /// Ended because its input did, or not known: nothing said, the handler words it.
