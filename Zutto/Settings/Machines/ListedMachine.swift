@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ZuttoClient
 
 /// A machine as the Machines pane lists it, in use or switched off.
 nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
@@ -21,15 +22,40 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
 
     var id: RemoteMachine.ID { machine.id }
 
-    /// Where it is reached and what it is.
-    var place: String {
-        switch machine.kind {
-        case .mac: String(localized: "\(machine.destination.text) · Mac")
-        case .linux: String(localized: "\(machine.destination.text) · Linux")
+    /// The dot on its icon.
+    nonisolated enum Dot: Equatable, Sendable {
+        case connected
+        case problem
+        case off
+    }
+
+    /// The dot, or `nil` while it is being connected to.
+    var dot: Dot? {
+        guard machine.isEnabled else {
+            return .off
+        }
+
+        return switch header.status {
+        case .ready: .connected
+        case .connecting: nil
+        case .reconnecting, .agentUnreachable: .problem
         }
     }
 
-    /// How it stands with its agent.
+    /// What is wrong with it, in short, or `nil`.
+    var remark: MachineRemark? {
+        guard machine.isEnabled else {
+            return nil
+        }
+
+        return switch header.status {
+        case .ready: header.endsAtLogout == true ? .sessionsEndAtLogout : nil
+        case .connecting: nil
+        case .reconnecting(let trouble), .agentUnreachable(let trouble): MachineRemark(trouble)
+        }
+    }
+
+    /// How it stands with its agent, in words: what the dot shows.
     var standing: String {
         guard machine.isEnabled else {
             return String(localized: "Off")
@@ -43,11 +69,16 @@ nonisolated struct ListedMachine: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// How it stands, with the agent's version while that is known.
+    var standingWithVersion: String {
+        version.map { String(localized: "\(standing) · Agent \($0)") } ?? standing
+    }
+
     var isConnecting: Bool {
         machine.isEnabled && header.isConnecting
     }
 
-    /// What its checkbox does.
+    /// What the checkbox of its details does.
     var checkboxHelp: String {
         let off = String(localized: "Off: Zutto does not connect to it, and its group leaves the sidebar.")
 

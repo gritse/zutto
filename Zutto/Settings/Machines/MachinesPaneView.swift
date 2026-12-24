@@ -14,9 +14,9 @@ struct MachinesPaneView: View {
     /// The machine whose sheet is up, or a new one.
     @State private var draft: MachineDraft?
 
-    /// What the last sheet was sent with: it comes back when the person says no to the
-    /// question about its change.
-    @State private var sent: (edit: RemotesEdit, draft: MachineDraft)?
+    /// The sheet the last change was made in, if it was one: it comes back when the person
+    /// says no to the question about it.
+    @State private var sent: MachineDraft?
 
     /// The machine added last, to be scrolled to once it is in the list.
     @State private var added: RemoteMachine.ID?
@@ -25,86 +25,82 @@ struct MachinesPaneView: View {
         let pane = store.machinesPane
 
         VStack(alignment: .leading, spacing: 12) {
-            Text("Other Macs and Linux machines whose workspaces and tabs Zutto shows beside this Mac’s, reached with your own ssh.")
+            Text("Other Macs and Linux machines whose workspaces are in the sidebar, reached with your own ssh.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
-            ScrollViewReader { list in
-                List {
-                    ForEach(pane.machines) { listed in
-                        ListedMachineRow(listed: listed, isOn: $store[usesMachine: listed.id]) { action in
-                            apply(action, to: listed.machine, in: pane)
+            // Of a file that could not be read it is not known that it lists none.
+            if !pane.machines.isEmpty || pane.hasNoMachines {
+                MachinesGroup(machines: pane.machines, added: added) { machine, target in
+                    change(.move(machine, before: target))
+                } send: { action, listed in
+                    apply(action, to: listed.machine, in: pane)
+                }
+            }
+
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Kept in remotes.json, beside the config. Drag a machine to move it in the sidebar.")
+                        .foregroundStyle(.secondary)
+
+                    if let notice = pane.notice {
+                        ShortTextButton(text: notice.shortText) { _ in
+                            ScrollView {
+                                RemotesNoticeView(notice: notice)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxHeight: 300)
                         }
                     }
-                    .onMove { places, target in
-                        change(pane.edit(moving: places, to: target))
-                    }
                 }
-                .onChange(of: pane.machines.last?.id) { _, last in
-                    if let last, last == added {
-                        list.scrollTo(last)
-                    }
-                }
-            }
-            // With the file's problems under it the window still has to fit a small screen.
-            .frame(height: pane.notice == nil ? 300 : 220)
-            .border(.separator)
-            .overlay {
-                if pane.hasNoMachines {
-                    Text("No machines yet.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Button("Add Machine…") {
-                draft = pane.draft()
-            }
-
-            Text("Kept in remotes.json, beside the config. Drag a machine to give it another place in the sidebar.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
 
-            if let notice = pane.notice {
-                ScrollView {
-                    RemotesNoticeView(notice: notice)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+
+                Button("Add Machine…") {
+                    draft = pane.draft()
                 }
-                .frame(maxHeight: 120)
             }
         }
         .sheet(item: $draft) { draft in
-            MachineSheet(draft: draft, sessionsWithoutZutto: pane.machines[id: draft.original?.id ?? ""]?.header.sessionsWithoutZutto) { edit, draft in
-                sent = edit.map { ($0, draft) }
-                change(edit)
+            MachineSheet(draft: draft, listed: draft.original.flatMap { pane.machines[id: $0.id] }) { edit, draft in
+                change(edit, from: draft)
             }
         }
         .modifier(RemotesQuestionAlert(question: $store.settingsRemotesQuestion) {
             store.send(.remotes(.changeConfirmed))
-        } decline: { question in
-            if let sent, sent.edit == question.edit {
-                draft = sent.draft
-            }
+        } decline: { _ in
+            draft = sent
         })
     }
 
     private func apply(_ action: ListedMachineAction, to machine: RemoteMachine, in pane: MachinesPane) {
         switch action {
-        case .edit: draft = pane.draft(of: machine)
+        case .showDetails: draft = pane.draft(of: machine)
         case .reconnect: store.send(.machine(.machine(machine.id), .reconnect))
         case .logIn: store.send(.machine(.machine(machine.id), .logIn))
+        case .setEnabled(let isEnabled): change(.change(machine.id, MachineChange(isEnabled: isEnabled)))
+        case .remove: change(.remove(machine.id))
         case .moveUp: change(pane.edit(moving: machine.id, by: -1))
         case .moveDown: change(pane.edit(moving: machine.id, by: 1))
         }
     }
 
-    private func change(_ edit: RemotesEdit?) {
+    /// Sends a change of the list, if it is one.
+    ///
+    /// - Parameter draft: The sheet it was made in, which comes back when the person says no
+    ///   to the question about it.
+    private func change(_ edit: RemotesEdit?, from draft: MachineDraft? = nil) {
+        guard let edit else {
+            return
+        }
+
         if case .add(let machine) = edit {
             added = machine.id
         }
 
-        if let edit {
-            store.send(.remotes(.changed(edit)))
-        }
+        sent = draft
+        store.send(.remotes(.changed(edit)))
     }
 }
 

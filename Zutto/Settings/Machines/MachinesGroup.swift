@@ -1,0 +1,91 @@
+//
+//  MachinesGroup.swift
+//  Zutto
+//
+
+import SwiftUI
+
+/// The machines of the Machines pane in one rounded group, as high as its rows up to a limit,
+/// from which on it scrolls. A row is dragged to another place.
+///
+/// Not a `List`: that has insets, lines and a width of its own, which change with its
+/// scroller.
+struct MachinesGroup: View {
+    let machines: [ListedMachine]
+
+    /// The machine added last, to be scrolled to once it is in the list.
+    var added: ListedMachine.ID?
+
+    /// Puts a machine before another, or after the last.
+    let move: (ListedMachine.ID, ListedMachine.ID?) -> Void
+
+    let send: (ListedMachineAction, ListedMachine) -> Void
+
+    /// With half a row to see that there are more.
+    private static let rowsInSight = 6.5
+
+    var body: some View {
+        Group {
+            if machines.isEmpty {
+                Text("No machines yet.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: ListedMachineRow.height)
+            } else {
+                rows
+                    .frame(height: ListedMachineRow.height * min(CGFloat(machines.count), Self.rowsInSight))
+            }
+        }
+        .background(.quinary, in: .rect(cornerRadius: 12))
+        .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private var rows: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(machines) { listed in
+                        ListedMachineRow(listed: listed) { action in
+                            send(action, listed)
+                        }
+                        .overlay(alignment: .bottom) {
+                            if listed.id != machines.last?.id {
+                                Divider()
+                                    .padding(.leading, ListedMachineRow.textInset)
+                                    .padding(.trailing, ListedMachineRow.inset)
+                            }
+                        }
+                    }
+                    .reorderable()
+                }
+                .reorderContainer(for: ListedMachine.self) { difference in
+                    guard let moved = difference.sources.first else {
+                        return
+                    }
+
+                    switch difference.destination.position {
+                    case .before(let target): move(moved, target)
+                    case .end: move(moved, nil)
+                    }
+                }
+            }
+            .onChange(of: machines.last?.id) { _, last in
+                if let last, last == added {
+                    reader.scrollTo(last)
+                }
+            }
+        }
+    }
+}
+
+#Preview("Machines") {
+    MachinesGroup(machines: ListedMachine.samples, move: { _, _ in }, send: { _, _ in })
+        .frame(width: 640)
+        .padding()
+}
+
+#Preview("None") {
+    MachinesGroup(machines: [], move: { _, _ in }, send: { _, _ in })
+        .frame(width: 640)
+        .padding()
+}

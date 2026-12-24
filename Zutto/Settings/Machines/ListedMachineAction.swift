@@ -3,12 +3,13 @@
 //  Zutto
 //
 
-/// What the person does to a machine in its row of the Machines pane, beside switching it
-/// on and off.
+/// What the person does to a machine in its row of the Machines pane.
 nonisolated enum ListedMachineAction: Equatable, Sendable {
-    case edit
+    case showDetails
     case reconnect
     case logIn
+    case setEnabled(Bool)
+    case remove
 
     /// Before the machine above it, or after the one below.
     case moveUp

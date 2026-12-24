@@ -5,106 +5,114 @@
 
 import SwiftUI
 
-/// One machine of the Machines pane: whether it is in use, what it is, how it stands, and
-/// what is wrong with it.
+/// One machine of the Machines pane, as a list of System Settings has its rows: every row is
+/// as high as the others, whatever there is to say. What is too long for it is one click away.
 struct ListedMachineRow: View {
     let listed: ListedMachine
-    @Binding var isOn: Bool
 
     let send: (ListedMachineAction) -> Void
 
+    static let height: CGFloat = 50
+
+    /// From the group's edge to the icon, and from the last button to the other edge.
+    static let inset: CGFloat = 12
+
+    private static let spacing: CGFloat = 12
+
+    private static let infoSize: CGFloat = 16
+
+    /// Where the names begin, and the lines between the rows with them.
+    static let textInset = inset + MachineIcon.size + spacing
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Toggle("Use \(listed.machine.name)", isOn: $isOn)
-                .toggleStyle(.checkbox)
-                .labelsHidden()
-                .help(listed.checkboxHelp)
+        HStack(spacing: Self.spacing) {
+            HStack(spacing: Self.spacing) {
+                MachineIcon(kind: listed.machine.kind, dot: listed.dot)
+                    .help(listed.standing)
+                    .accessibilityElement()
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityLabel(listed.machine.kind == .mac ? "Mac" : "Linux")
+                    .accessibilityValue(listed.standing)
 
-            VStack(alignment: .leading, spacing: 4) {
-                // The button is in the middle of the two lines beside it.
-                HStack {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(listed.machine.name)
-                                .accessibilityActions { moves }
+                lines
+            }
+            .opacity(listed.machine.isEnabled ? 1 : 0.5)
 
-                            Text(listed.place)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
+            Spacer(minLength: 0)
 
-                        Spacer()
-
-                        standing
-                    }
-
-                    Button("Edit…") {
-                        send(.edit)
-                    }
-                    .accessibilityLabel("Edit \(listed.machine.name)…")
+            if listed.needsConnecting {
+                Button("Reconnect") {
+                    send(.reconnect)
                 }
-
-                if let warning = listed.linkedWarning {
-                    Label {
-                        Text(warning)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                            .foregroundStyle(.yellow)
-                    }
-                    .font(.callout)
-                }
-
-                if listed.needsConnecting {
-                    connecting
-                }
-            }
-        }
-        .padding(.vertical, 4)
-        // Else the line under a row begins at its last text, and stays short of the row's end
-        // once the list's scroller has gone.
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-    }
-
-    private var standing: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if listed.isConnecting {
-                    ProgressView()
-                        .controlSize(.mini)
-                }
-
-                Text(listed.standing)
+                .controlSize(.small)
             }
 
-            if let version = listed.version {
-                Text("Agent \(version)")
-                    .font(.callout)
-            }
-        }
-        .foregroundStyle(.secondary)
-    }
-
-    private var connecting: some View {
-        HStack {
-            Button("Reconnect") {
-                send(.reconnect)
-            }
-
-            Button("Log In…") {
-                send(.logIn)
-            }
-            .disabled(listed.header.logInUnavailable != nil)
-
-            if let reason = listed.header.logInUnavailable {
-                Text(reason)
+            Button {
+                send(.showDetails)
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.system(size: Self.infoSize))
                     .foregroundStyle(.secondary)
+                    // The symbol has room beside its circle, which is to end at the inset.
+                    .frame(width: Self.infoSize)
+                    // A click beside the circle counts too.
+                    .padding(6)
+                    .contentShape(.rect)
+                    .padding(-6)
             }
+            .buttonStyle(.plain)
+            .help("Details")
+            .accessibilityLabel("Details of \(listed.machine.name)")
         }
-        .controlSize(.small)
-        .font(.callout)
+        .padding(.horizontal, Self.inset)
+        .frame(height: Self.height)
+        .contentShape(.rect)
+        .onTapGesture(count: 2) {
+            send(.showDetails)
+        }
+        .contextMenu {
+            ListedMachineMenu(listed: listed, send: send)
+        }
+    }
+
+    /// The name, and under it where the machine is reached and what there is to say in short.
+    /// The destination gives way when it is tight.
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(listed.machine.name)
+                .lineLimit(1)
+                .frame(height: 16)
+                .help(listed.machine.name)
+                .accessibilityActions { moves }
+
+            HStack(spacing: 0) {
+                Text(listed.machine.destination.text)
+                    .lineLimit(1)
+                    .help(listed.machine.destination.text)
+
+                if listed.isConnecting {
+                    Text(" · Connecting…")
+                        .fixedSize()
+                }
+
+                if let remark = listed.remark {
+                    Text(" · ")
+                        .fixedSize()
+                        .accessibilityHidden(true)
+
+                    ShortTextButton(text: remark.text) { close in
+                        MachineRemarkView(listed: listed, remark: remark) { action in
+                            close()
+                            send(action)
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(height: 14)
+        }
     }
 
     // Declared in the reverse of the order VoiceOver lists them in (`FolderAccessibilityActions`).
@@ -124,30 +132,7 @@ struct ListedMachineRow: View {
 }
 
 #Preview {
-    List {
-        ListedMachineRow(
-            listed: ListedMachine(machine: .sampleMac(), header: SidebarSection(id: .machine("Work")), version: "0.1.7 (11)"),
-            isOn: .constant(true),
-            send: { _ in }
-        )
-
-        ListedMachineRow(
-            listed: ListedMachine(machine: .sample(name: "Attic", isEnabled: false), header: SidebarSection(id: .machine("Attic"))),
-            isOn: .constant(false),
-            send: { _ in }
-        )
-
-        ListedMachineRow(
-            listed: ListedMachine(machine: .sample(name: "Build box"), header: SidebarSection(id: .machine("Build box"), status: .connecting)),
-            isOn: .constant(true),
-            send: { _ in }
-        )
-
-        ListedMachineRow(
-            listed: ListedMachine(machine: .sample(), header: SidebarSection(id: .machine("Playground"), status: .agentUnreachable(.tooOld))),
-            isOn: .constant(true),
-            send: { _ in }
-        )
-    }
-    .frame(width: 640, height: 320)
+    MachinesGroup(machines: ListedMachine.samples, move: { _, _ in }, send: { _, _ in })
+        .frame(width: 640)
+        .padding()
 }

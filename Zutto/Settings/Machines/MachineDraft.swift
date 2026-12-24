@@ -19,6 +19,9 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
     var destination: String
     var kind: RemoteMachineKind
 
+    /// Whether Zutto uses the machine. A new one is in use.
+    var isEnabled: Bool
+
     var id: RemoteMachine.ID? { original?.id }
 
     /// - Parameter machines: The machines of the list.
@@ -28,6 +31,7 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
         name = original?.name ?? ""
         destination = original?.destination.text ?? ""
         kind = original?.kind ?? .linux
+        isEnabled = original?.isEnabled ?? true
     }
 
     /// The name as it is kept.
@@ -100,7 +104,7 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
             return nil
         }
 
-        return RemoteMachine(name: keptName, destination: destination, isEnabled: original?.isEnabled ?? true, kind: kind)
+        return RemoteMachine(name: keptName, destination: destination, isEnabled: isEnabled, kind: kind)
     }
 
     /// What to change in the list, with only the fields that say something else than they
@@ -121,7 +125,8 @@ nonisolated struct MachineDraft: Identifiable, Equatable, Sendable {
         return .change(original.id, MachineChange(
             name: machine.name == original.name ? nil : machine.name,
             destination: machine.destination == original.destination ? nil : machine.destination,
-            kind: machine.kind == original.kind ? nil : machine.kind
+            kind: machine.kind == original.kind ? nil : machine.kind,
+            isEnabled: machine.isEnabled == original.isEnabled ? nil : machine.isEnabled
         ))
     }
 }

@@ -21,16 +21,6 @@ nonisolated struct MachinesPane: Equatable, Sendable {
         MachineDraft(of: machine, among: machines.map(\.machine))
     }
 
-    /// The change that puts the machines at these places before the one at `target`, or
-    /// after the last: one is dragged at a time.
-    func edit(moving places: IndexSet, to target: Int) -> RemotesEdit? {
-        guard let place = places.first, machines.indices.contains(place) else {
-            return nil
-        }
-
-        return .move(machines[place].id, before: id(at: target))
-    }
-
     /// The change that puts a machine one place up or down, or `nil` at the end.
     func edit(moving id: ListedMachine.ID, by step: Int) -> RemotesEdit? {
         guard let place = machines.firstIndex(id: id), machines.indices.contains(place + step) else {

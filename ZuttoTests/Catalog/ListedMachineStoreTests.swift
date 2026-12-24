@@ -220,28 +220,28 @@ struct ListedMachineStoreTests {
         #expect(!connections.calls.contains(.disconnect(.sample(name: "Other"))))
     }
 
-    /// The checkbox shows what the file says, also after a write that failed.
-    @Test func theCheckboxOfTheSettingsSwitchesTheMachineOffAndOn() async throws {
+    /// The row shows what the file says, also after a write that failed.
+    @Test func disableAndEnableInTheSettingsSwitchTheMachineOffAndOn() async throws {
         await appearWithTheMacReady()
         store.send(.settings(.windowKeyChanged(isKey: true)))
 
-        #expect(store[usesMachine: M.work.id])
+        #expect(store.machinesPane.machines.map(\.dot) == [.connected])
 
-        store[usesMachine: M.work.id] = false
+        store.send(.remotes(.changed(.change(M.work.id, MachineChange(isEnabled: false)))))
 
         #expect(remotes.edits == [.change(M.work.id, MachineChange(isEnabled: false))])
-        #expect(!store[usesMachine: M.work.id])
+        #expect(store.machinesPane.machines.map(\.dot) == [.off])
         #expect(store.state.remotes.offered.isEmpty)
 
-        store[usesMachine: M.work.id] = true
+        store.send(.remotes(.changed(.change(M.work.id, MachineChange(isEnabled: true)))))
 
         #expect(remotes.edits.last == .change(M.work.id, MachineChange(isEnabled: true)))
-        #expect(store[usesMachine: M.work.id])
+        #expect(store.machinesPane.machines.map(\.machine.isEnabled) == [true])
 
         remotes.editError = .cannotEdit
-        store[usesMachine: M.work.id] = false
+        store.send(.remotes(.changed(.change(M.work.id, MachineChange(isEnabled: false)))))
 
-        #expect(store[usesMachine: M.work.id])
+        #expect(store.machinesPane.machines.map(\.machine.isEnabled) == [true])
         #expect(store.settingsFailure == RemoteMachinesError.cannotEdit.message)
         #expect(store.remotesWriteFailure == nil)
     }

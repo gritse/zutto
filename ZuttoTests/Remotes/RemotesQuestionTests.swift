@@ -110,6 +110,18 @@ struct RemotesQuestionTests {
         }
     }
 
+    /// The details' checkbox is saved with the other fields.
+    @Test func savingWithTheCheckboxClearedAsksFirst() throws {
+        var state = window()
+        var draft = state.machinesPane.draft(of: M.work)
+
+        draft.isEnabled = false
+
+        #expect(workspacesReduce(state: &state, action: .remotes(.changed(try #require(draft.edit)))).isEmpty)
+        #expect(state.remotes.question?.edit == Self.disable)
+        #expect(state.remotes.question?.confirmTitle == "Disable")
+    }
+
     // MARK: The answer
 
     @Test func noChangesNothing() {

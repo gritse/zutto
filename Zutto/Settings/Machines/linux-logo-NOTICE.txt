@@ -1,0 +1,6 @@
+The penguin in Assets.xcassets/LinuxLogo.imageset is Tux, the Linux mascot, drawn by Larry
+Ewing (lewing@isc.tamu.edu) with The GIMP, in the one-colour drawing of Simple Icons, which
+is under CC0 1.0. Zutto shows it on a machine of the settings, to say that it runs Linux.
+Linux is a registered trademark of Linus Torvalds.
+
+  linux-logo.svg   Simple Icons' icons/linux.svg

@@ -5,13 +5,13 @@
 
 import SwiftUI
 
-/// The fields of a machine, new or of the list. What is typed is the sheet's own until
-/// Add or Save.
+/// The details of a machine of the list, or the fields of a new one. What is typed and ticked
+/// is the sheet's own until Add or Save.
 struct MachineSheet: View {
     @State var draft: MachineDraft
 
-    /// What becomes of the machine's sessions without Zutto, when that is known.
-    let sessionsWithoutZutto: String?
+    /// The machine as the list has it now, or `nil` for a new one.
+    let listed: ListedMachine?
 
     /// Takes the change to the list, or `nil` when there is none, and the fields as they
     /// are.
@@ -26,16 +26,28 @@ struct MachineSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title)
-                .font(.headline)
+            title
 
             Form {
+                if let listed {
+                    LabeledContent {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Toggle("Use this machine", isOn: $draft.isEnabled)
+
+                            Text(listed.checkboxHelp)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } label: {}
+                }
+
                 MachineSheetField(
                     label: "Name:",
                     prompt: "build-server",
                     text: $draft.name,
                     explanation: draft.renames
-                        ? "Zutto knows a machine by its name. Under a new name its group starts anew in the sidebar: nothing selected, nothing collapsed. \(sessionsWithoutZutto ?? "")"
+                        ? "Zutto knows a machine by its name. Under a new name its group starts anew in the sidebar: nothing selected, nothing collapsed. \(listed?.header.sessionsWithoutZutto ?? "")"
                         : "What the sidebar calls its group.",
                     problem: draft.nameProblem
                 )
@@ -94,8 +106,26 @@ struct MachineSheet: View {
         .onAppear { isTypingName = true }
     }
 
-    private var title: LocalizedStringKey {
-        draft.original.map { "Edit “\($0.name)”" } ?? "New Machine"
+    @ViewBuilder private var title: some View {
+        if let listed {
+            HStack(spacing: 12) {
+                MachineIcon(kind: listed.machine.kind, dot: listed.dot)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(listed.machine.name)
+                        .font(.headline)
+
+                    Text(listed.standingWithVersion)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+            }
+        } else {
+            Text("New Machine")
+                .font(.headline)
+        }
     }
 
     private func finish(with edit: RemotesEdit?) {
@@ -110,9 +140,11 @@ struct MachineSheet: View {
 }
 
 #Preview("New") {
-    MachineSheet(draft: MachineDraft(among: []), sessionsWithoutZutto: nil, change: { _, _ in })
+    MachineSheet(draft: MachineDraft(among: []), listed: nil, change: { _, _ in })
 }
 
-#Preview("Edit") {
-    MachineSheet(draft: MachineDraft(of: .sampleMac(), among: [.sampleMac()]), sessionsWithoutZutto: "Its sessions keep running.", change: { _, _ in })
+#Preview("Details") {
+    let listed = ListedMachine.samples[0]
+
+    MachineSheet(draft: MachineDraft(of: listed.machine, among: [listed.machine]), listed: listed, change: { _, _ in })
 }

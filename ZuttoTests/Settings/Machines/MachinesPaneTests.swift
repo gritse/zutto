@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import SwiftUI
 import Testing
 @testable import Zutto
 @testable import ZuttoClient
@@ -20,6 +19,9 @@ struct MachinesPaneTests {
         .programNotFound, .tooOld, .agentNotStarted(said: "x"),
     ]
 
+    /// Those an update of Zutto, there or here, mends.
+    private static let outdated: [CatalogTrouble] = [.otherVersion, .olderVersion, .tooOld]
+
     private func listed(_ state: WorkspacesState) throws -> ListedMachine {
         try #require(state.machinesPane.machines.first { $0.id == M.work.id })
     }
@@ -32,7 +34,10 @@ struct MachinesPaneTests {
         state.catalog.machines[M.mac]?.greeting = AgentGreeting(agent: 11, version: "0.1.7")
 
         #expect(try listed(state).standing == "Connected")
+        #expect(try listed(state).dot == .connected)
+        #expect(try listed(state).remark == nil)
         #expect(try listed(state).version == "0.1.7 (11)")
+        #expect(try listed(state).standingWithVersion == "Connected · Agent 0.1.7 (11)")
         #expect(try listed(state).warning == nil)
         #expect(try !listed(state).needsConnecting)
 
@@ -41,6 +46,8 @@ struct MachinesPaneTests {
 
         #expect(try listed(state).standing == "Connecting…")
         #expect(try listed(state).isConnecting)
+        #expect(try listed(state).dot == nil)
+        #expect(try listed(state).remark == nil)
         #expect(try listed(state).version == nil)
     }
 
@@ -54,6 +61,8 @@ struct MachinesPaneTests {
             let listed = try listed(state)
 
             #expect(listed.standing == standing)
+            #expect(listed.dot == .problem)
+            #expect(listed.remark == (Self.outdated.contains(trouble) ? .updateNeeded : .couldNotConnect))
             #expect(listed.warning != nil)
             #expect(listed.warning == M.section(state)?.warning)
             #expect(listed.needsConnecting)
@@ -61,6 +70,7 @@ struct MachinesPaneTests {
         }
     }
 
+    /// It is connected to: the dot says so, and the text what there is to know.
     @Test func machineWhoseSessionsEndAtLogoutSaysSoWithoutButtons() throws {
         var state = M.both()
 
@@ -68,6 +78,8 @@ struct MachinesPaneTests {
 
         #expect(try listed(state).warning == M.section(state)?.warning)
         #expect(try listed(state).warning != nil)
+        #expect(try listed(state).dot == .connected)
+        #expect(try listed(state).remark == .sessionsEndAtLogout)
         #expect(try !listed(state).needsConnecting)
     }
 
@@ -77,6 +89,9 @@ struct MachinesPaneTests {
         workspacesReduce(state: &state, action: .remotes(.loaded(RemoteMachineList(machines: [.sampleMac(isEnabled: false)]))))
 
         #expect(try listed(state).standing == "Off")
+        #expect(try listed(state).standingWithVersion == "Off")
+        #expect(try listed(state).dot == .off)
+        #expect(try listed(state).remark == nil)
         #expect(try listed(state).warning == nil)
         #expect(try listed(state).version == nil)
         #expect(try !listed(state).isConnecting)
@@ -92,6 +107,15 @@ struct MachinesPaneTests {
 
         #expect(state.machinesPane.notice != nil)
         #expect(state.machinesPane.notice == state.remotesNotice)
+    }
+
+    @Test(arguments: [
+        (RemotesNotice(ignored: ["a"]), "remotes.json has 1 problem"),
+        (RemotesNotice(ignored: ["a", "b", "c"]), "remotes.json has 3 problems"),
+        (RemotesNotice(failure: "No", ignored: ["a"]), "remotes.json can’t be read"),
+    ])
+    func whatIsWrongWithTheFileIsSaidInOneLine(notice: RemotesNotice, text: String) {
+        #expect(notice.shortText == text)
     }
 
     @Test func fileThatCouldNotBeReadIsNoEmptyOne() {
@@ -116,18 +140,6 @@ struct MachinesPaneTests {
         state.remotes.machines = names.map { .sample(name: $0, isEnabled: false) }
 
         return state.machinesPane
-    }
-
-    /// What a list of rows says is dragged is the same move for the file.
-    @Test(arguments: [0, 1, 2], [0, 1, 2, 3])
-    func draggedRowGoesWhereTheListPutsIt(place: Int, target: Int) throws {
-        let pane = Self.pane("a", "b", "c")
-        let edit = try #require(pane.edit(moving: [place], to: target))
-        var expected = pane.machines
-
-        expected.move(fromOffsets: [place], toOffset: target)
-
-        #expect(try edit.machines(from: pane.machines.map(\.machine)).map(\.name) == expected.map(\.id))
     }
 
     @Test func machineGoesUpAndDownByOneAndNoFurther() {

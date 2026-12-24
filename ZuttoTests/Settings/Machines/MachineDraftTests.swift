@@ -80,6 +80,21 @@ struct MachineDraftTests {
         #expect(draft(of: original) { $0.destination = "there" }.edit == .change("a", MachineChange(destination: try RemoteDestination("there"))))
     }
 
+    /// The checkbox is one of the fields.
+    @Test func savingSwitchesTheMachineOnlyWhenTheCheckboxSaysSo() {
+        let on = Self.machines[0]
+        let off = RemoteMachine.sample(name: "d", isEnabled: false)
+
+        #expect(draft(of: on).isEnabled)
+        #expect(draft(of: on) { $0.isEnabled = false }.edit == .change("a", MachineChange(isEnabled: false)))
+        #expect(draft(of: on) { $0.isEnabled = false; $0.kind = .mac }.edit == .change("a", MachineChange(kind: .mac, isEnabled: false)))
+        #expect(!draft(of: off).isEnabled)
+        #expect(draft(of: off).edit == nil)
+        #expect(draft(of: off) { $0.name = "e" }.edit == .change("d", MachineChange(name: "e")))
+        #expect(draft(of: off) { $0.isEnabled = true }.edit == .change("d", MachineChange(isEnabled: true)))
+        #expect(draft { $0.name = "e"; $0.destination = "there" }.isEnabled)
+    }
+
     @Test func otherNameIsToldAsLongAsItIsOne() {
         let original = Self.machines[0]
 

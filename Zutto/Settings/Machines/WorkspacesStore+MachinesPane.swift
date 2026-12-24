@@ -20,14 +20,4 @@ extension WorkspacesStore {
             }
         }
     }
-
-    /// Whether a machine of the list is in use. Setting it writes that into the file.
-    subscript(usesMachine id: RemoteMachine.ID) -> Bool {
-        get {
-            machinesPane.machines.first { $0.id == id }?.machine.isEnabled ?? false
-        }
-        set {
-            send(.remotes(.changed(.change(id, MachineChange(isEnabled: newValue)))))
-        }
-    }
 }
