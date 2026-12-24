@@ -133,6 +133,50 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    /// A report that says what the session has already is told to nobody: the same
+    /// records again, and the same records in another order, as a program that
+    /// reports again moves its record to the end of the list. A record that changed
+    /// is told, with the list as it is then.
+    @Test func sameRecordsAgainOrInAnotherOrderAreToldToNobody() async throws {
+        let served = try await served()
+
+        await subscribe(served.peer)
+
+        let program = CatalogProgramStatus(id: "", state: "working", app: "claude", entered: ["working": 1000])
+        let task = CatalogProgramStatus(id: "task/1", state: "blocked", entered: ["working": 1500, "blocked": 2000])
+
+        served.keeper.heard(.status([program, task]), on: served.socket)
+
+        await waitUntil { !statuses(told: served.peer).isEmpty }
+
+        served.keeper.heard(.status([program, task]), on: served.socket)
+        served.keeper.heard(.status([task, program]), on: served.socket)
+
+        // Nothing is on its way: a status is told 20 ms after it changed.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(statuses(told: served.peer) == [[served.session: [program, task]]])
+
+        var done = program
+
+        done.state = "done"
+        done.entered?["done"] = 3000
+        served.keeper.heard(.status([task, done]), on: served.socket)
+
+        await waitUntil { statuses(told: served.peer).count == 2 }
+
+        #expect(statuses(told: served.peer).last == [served.session: [task, done]])
+
+        // The same record twice is not the same as once with another.
+        served.keeper.heard(.status([task, task]), on: served.socket)
+
+        await waitUntil { statuses(told: served.peer).count == 3 }
+
+        #expect(statuses(told: served.peer).last == [served.session: [task, task]])
+
+        await served.daemon.end()
+    }
+
     /// A time that is another is news, also when nothing else of the record changed:
     /// a holder's watch that was lost comes back with what the holder says now.
     @Test func recordThatDiffersInItsTimesAloneIsTold() async throws {

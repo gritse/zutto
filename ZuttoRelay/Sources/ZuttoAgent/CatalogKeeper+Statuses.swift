@@ -15,6 +15,10 @@ import ZuttoRelay
 // window closes its tab when its shell exits. When a holder says that its shell may
 // be in another folder, that session is looked at right then (`CatalogKeeper+Facts.swift`).
 //
+// A report that says the records the session has already is told to nobody, in
+// whatever order it lists them: a program that reports again moves its record to the
+// end of the list, which is no news.
+//
 // A holder that ended reported nothing any more, and shows no window, which is told at
 // once, as it is when its session's end is committed; a watch that was lost while its
 // holder runs keeps the status and the title, leaves the window not known, telling
@@ -32,7 +36,7 @@ extension CatalogKeeper {
         switch heard {
         case .status(let told):
             let records = CatalogLimits.kept(told)
-            let isNew = reports.statuses[session.id, default: []] != records
+            let isNew = !Self.areTheSame(reports.statuses[session.id, default: []], records)
 
             if isNew {
                 reports.statuses[session.id] = records.isEmpty ? nil : records
@@ -100,6 +104,25 @@ extension CatalogKeeper {
 
             closeIfItsShellEnded(session)
         }
+    }
+
+    /// Whether two lists say the same records, each as often, in whatever order.
+    private static func areTheSame(_ one: [CatalogProgramStatus], _ other: [CatalogProgramStatus]) -> Bool {
+        guard one.count == other.count else {
+            return false
+        }
+
+        var rest = other
+
+        for record in one {
+            guard let index = rest.firstIndex(of: record) else {
+                return false
+            }
+
+            rest.remove(at: index)
+        }
+
+        return true
     }
 
     /// Keeps whose window shows a session, empty for none, and tells it when it changed.

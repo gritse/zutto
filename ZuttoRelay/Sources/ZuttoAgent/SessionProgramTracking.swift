@@ -16,7 +16,8 @@ protocol SessionProgramTracking: AnyObject {
 
     /// Whether a report has the program of a session looked for.
     ///
-    /// - Parameter isNew: Whether it differs from the report before it.
+    /// - Parameter isNew: Whether it says other records than the session has, a
+    ///   record's time among them: the same records in another order are not new.
     func asks(after records: [CatalogProgramStatus], isNew: Bool, in session: CatalogSession) -> Bool
 
     /// Looks for the program of a session.
