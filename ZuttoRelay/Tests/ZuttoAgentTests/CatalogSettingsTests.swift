@@ -146,6 +146,78 @@ struct CatalogSettingsTests {
         await next.end()
     }
 
+    /// The programs that come back with their tabs are kept as the names they can
+    /// be, in the settings' file, and read by the next agent, which keeps of a file
+    /// somebody edited what it keeps of a tell.
+    @Test func theProgramsAreKeptForTheNextAgent() async throws {
+        let folder = try TemporaryFolder()
+        let first = try ServedCatalog(in: folder)
+        let peer = try await first.peer()
+
+        #expect(first.catalog.keeper.settings.restoredPrograms == [])
+        #expect(await peer.ask(.settings(id: 1, CatalogSettings(restorePrograms: ["lazygit", "/bin/sh", "claude", "btop", "lazygit"])))?.status == SessionExitStatus.done)
+
+        #expect(first.catalog.keeper.settings.restoredPrograms == ["lazygit", "btop"])
+        #expect(Self.text(at: first.place.settings) == #"{"restore_programs":["lazygit","btop"]}"#)
+
+        await first.end()
+
+        let next = try ServedCatalog(in: folder)
+
+        #expect(next.catalog.keeper.settings == CatalogSettings(restorePrograms: ["lazygit", "btop"]))
+
+        await next.end()
+
+        try Data(#"{"restore_programs":["htop","a b","claude"],"resume_claude":false}"#.utf8).write(to: URL(fileURLWithPath: next.place.settings))
+
+        let later = try ServedCatalog(in: folder)
+
+        #expect(later.catalog.keeper.settings == CatalogSettings(resumeClaude: false, restorePrograms: ["htop"]))
+
+        await later.end()
+    }
+
+    /// A tell that says nothing of the programs, as one of the colors alone or of
+    /// another setting, leaves the list as it was, in memory and in the file.
+    @Test func aTellWithoutProgramsLeavesThem() async throws {
+        let served = try ServedCatalog()
+        let peer = try await served.peer()
+
+        _ = await peer.ask(.settings(id: 1, CatalogSettings(restorePrograms: ["lazygit"])))
+
+        #expect(await peer.ask(.settings(id: 2, CatalogSettings(colors: .sample)))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 3, CatalogSettings(resumeClaude: false, shellIntegration: "none")))?.status == SessionExitStatus.done)
+        #expect(await peer.ask(.settings(id: 4, CatalogSettings()))?.status == SessionExitStatus.done)
+
+        #expect(served.catalog.keeper.settings.restoredPrograms == ["lazygit"])
+        #expect(Self.text(at: served.place.settings) == #"{"restore_programs":["lazygit"],"resume_claude":false,"shell_integration":"none"}"#)
+
+        await served.end()
+    }
+
+    /// An empty list is told as one, and takes the programs away; a tell of another
+    /// setting alone does not bring them back.
+    @Test func anEmptyListTakesThemAway() async throws {
+        let folder = try TemporaryFolder()
+        let served = try ServedCatalog(in: folder)
+        let peer = try await served.peer()
+
+        _ = await peer.ask(.settings(id: 1, CatalogSettings(resumeClaude: true, restorePrograms: ["lazygit", "btop"])))
+
+        #expect(await peer.ask(.settings(id: 2, CatalogSettings(restorePrograms: [])))?.status == SessionExitStatus.done)
+
+        #expect(served.catalog.keeper.settings.restoredPrograms == [])
+        #expect(Self.text(at: served.place.settings) == #"{"restore_programs":[],"resume_claude":true}"#)
+
+        await served.end()
+
+        let next = try ServedCatalog(in: folder)
+
+        #expect(next.catalog.keeper.settings.restorePrograms == [])
+
+        await next.end()
+    }
+
     private static func text(at path: String) -> String? {
         FileManager.default.contents(atPath: path).map { String(decoding: $0, as: UTF8.self) }
     }

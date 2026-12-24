@@ -71,6 +71,9 @@ struct CatalogRequestExamplesTests {
         // Whether shells are started with the script that names their tabs, from 0.1.8.
         (#"{"ask":"settings","id":-2,"settings":{"resume_claude":true,"shell_integration":"none"}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, shellIntegration: "none"))),
         (#"{"ask":"settings","id":-2,"settings":{"shell_integration":"detect"}}"#, .settings(id: -2, CatalogSettings(shellIntegration: "detect"))),
+        // The programs that come back with their tabs, from 0.1.9: an empty list is none.
+        (#"{"ask":"settings","id":-2,"settings":{"restore_programs":["lazygit","btop"],"resume_claude":true}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, restorePrograms: ["lazygit", "btop"]))),
+        (#"{"ask":"settings","id":-2,"settings":{"restore_programs":[]}}"#, .settings(id: -2, CatalogSettings(restorePrograms: []))),
         // The colors in effect: this Mac's Zutto tells them beside its settings, a
         // Zutto on another Mac them alone.
         (#"{"ask":"settings","id":-2,"settings":{"colors":\#(colors),"resume_claude":true}}"#, .settings(id: -2, CatalogSettings(resumeClaude: true, colors: windowColors))),

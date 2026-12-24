@@ -11,8 +11,14 @@ import ZuttoRelay
 // asking: they are kept in a file of their own beside the catalog
 // (`CatalogPlace.settings`), not in it, so that they are no change of the catalog and
 // an agent that does not know them leaves them as they are. A file that is missing
-// or cannot be read is the settings as they are when never told (on), and one that
-// cannot be read is written anew at the next tell.
+// or cannot be read is the settings as they are when never told (on, and no program
+// that comes back with its tab), and one that cannot be read is written anew at the
+// next tell.
+//
+// The programs that come back with their tabs (`restore_programs`) are kept as the
+// names they can be (`CatalogLimits.kept(programs:)`), from a tell and from the file
+// alike. A tell without the list leaves it as it was, and one with an empty list
+// takes it away.
 //
 // The colors in effect (`CatalogSettings.colors`) are not written into that file:
 // they are kept in one of their own (`CatalogKeeper+Colors.swift`).
@@ -24,11 +30,13 @@ extension CatalogKeeper {
             return CatalogSettings()
         }
 
-        guard let settings = try? JSONDecoder().decode(CatalogSettings.self, from: data) else {
+        guard var settings = try? JSONDecoder().decode(CatalogSettings.self, from: data) else {
             log.error("The settings in \(path) cannot be read: they are taken as never told")
 
             return CatalogSettings()
         }
+
+        settings.restorePrograms = settings.restorePrograms.map(CatalogLimits.kept(programs:))
 
         return settings
     }
@@ -42,7 +50,10 @@ extension CatalogKeeper {
 
         take(colors: told.colors)
 
-        let changed = settings.taking(CatalogSettings(resumeClaude: told.resumeClaude, shellIntegration: told.shellIntegration))
+        let programs = told.restorePrograms.map(CatalogLimits.kept(programs:))
+        let changed = settings.taking(
+            CatalogSettings(resumeClaude: told.resumeClaude, shellIntegration: told.shellIntegration, restorePrograms: programs)
+        )
 
         guard changed != settings else {
             return .done(id: request.id, revision: catalog.revision)
@@ -60,6 +71,10 @@ extension CatalogKeeper {
             object[CatalogSettings.shellIntegrationKey] = integration
         }
 
+        if let programs {
+            object[CatalogSettings.restoreProgramsKey] = programs
+        }
+
         do {
             try JSONSerialization.data(withJSONObject: object, options: .sortedKeys).write(to: URL(fileURLWithPath: path), options: .atomic)
         } catch {
@@ -70,7 +85,11 @@ extension CatalogKeeper {
 
         settings.resumeClaude = changed.resumeClaude
         settings.shellIntegration = changed.shellIntegration
-        log.notice("The settings are now \(changed.resumesClaude ? "to" : "not to") bring Claude Code sessions back, and \(changed.integratesShells ? "to" : "not to") start shells with the script that names their tabs")
+        settings.restorePrograms = changed.restorePrograms
+
+        let listed = changed.restoredPrograms.isEmpty ? "no programs" : changed.restoredPrograms.joined(separator: ", ")
+
+        log.notice("The settings are now \(changed.resumesClaude ? "to" : "not to") bring Claude Code sessions back, \(changed.integratesShells ? "to" : "not to") start shells with the script that names their tabs, and to bring back \(listed)")
 
         return .done(id: request.id, revision: catalog.revision)
     }

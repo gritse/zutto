@@ -11,12 +11,14 @@
 /// ```
 /// {"resume_claude":false}
 /// {"shell_integration":"none"}
+/// {"restore_programs":["lazygit","btop"]}
 /// {"colors":{"background":{"blue":12336,"green":8224,"red":4112},"foreground":…,"palette":[…]}}
 /// ```
 ///
-/// A setting that is left out is as it was, and one that was never told is on. A
-/// setting that is not known is skipped: an agent from before `colors`, or from before
-/// `shell_integration`, takes the rest.
+/// A setting that is left out is as it was, and one that was never told is on, but
+/// for the programs that come back, of which there are none until a list is told. A
+/// setting that is not known is skipped: an agent from before `colors`, from before
+/// `shell_integration` or from before `restore_programs` takes the rest.
 public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     /// Whether a session's new shell is typed the line that brings its Claude Code
     /// session back (`tab-restore-claude-code-session`).
@@ -39,10 +41,23 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     /// It is text for good, so that a later Zutto can say more than yes and no.
     public var shellIntegration: String?
 
-    public init(resumeClaude: Bool? = nil, colors: WindowColors? = nil, shellIntegration: String? = nil) {
+    /// The programs that come back with their tabs (`tab-restore-programs`), by
+    /// their names: a session that ran one has it typed into its new shell with the
+    /// arguments it had. From 0.1.9. An empty list is none, and says so: it is not
+    /// left out, as a list that is left out is as it was. It is a list of texts for
+    /// good, and the agent keeps of it what `CatalogLimits.kept(programs:)` does.
+    public var restorePrograms: [String]?
+
+    public init(
+        resumeClaude: Bool? = nil,
+        colors: WindowColors? = nil,
+        shellIntegration: String? = nil,
+        restorePrograms: [String]? = nil
+    ) {
         self.resumeClaude = resumeClaude
         self.colors = colors
         self.shellIntegration = shellIntegration
+        self.restorePrograms = restorePrograms
     }
 
     /// Whether a new shell brings Claude Code back: on, unless it was told off.
@@ -55,12 +70,18 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         shellIntegration != Self.noShellIntegration
     }
 
+    /// The programs that come back with their tabs: none, unless a list was told.
+    public var restoredPrograms: [String] {
+        restorePrograms ?? []
+    }
+
     /// These settings, with what another told changed and the rest as it was.
     public func taking(_ told: CatalogSettings) -> CatalogSettings {
         CatalogSettings(
             resumeClaude: told.resumeClaude ?? resumeClaude,
             colors: told.colors ?? colors,
-            shellIntegration: told.shellIntegration ?? shellIntegration
+            shellIntegration: told.shellIntegration ?? shellIntegration,
+            restorePrograms: told.restorePrograms ?? restorePrograms
         )
     }
 
@@ -70,6 +91,9 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
     /// The name of `shellIntegration` in the file and in a request.
     public static let shellIntegrationKey = "shell_integration"
 
+    /// The name of `restorePrograms` in the file and in a request.
+    public static let restoreProgramsKey = "restore_programs"
+
     /// The one word of `shellIntegration` that means no.
     public static let noShellIntegration = "none"
 
@@ -77,5 +101,6 @@ public nonisolated struct CatalogSettings: Codable, Equatable, Sendable {
         case resumeClaude = "resume_claude"
         case colors
         case shellIntegration = "shell_integration"
+        case restorePrograms = "restore_programs"
     }
 }

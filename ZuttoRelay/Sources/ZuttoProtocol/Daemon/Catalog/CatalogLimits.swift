@@ -48,6 +48,12 @@ public nonisolated enum CatalogLimits {
     /// The most bytes of a session's title the agent keeps.
     public static let titleBytes = 96
 
+    /// The most programs that come back with their tabs the agent keeps of what a
+    /// Zutto tells (`CatalogSettings.restorePrograms`), and the most bytes of a
+    /// program's name.
+    public static let restoredPrograms = 32
+    public static let programNameBytes = 64
+
     /// The most Claude Code sessions the answer to `claude_sessions` lists: with
     /// every field at its longest, about 90 KiB.
     public static let claudeSessions = 64
@@ -116,6 +122,40 @@ public nonisolated enum CatalogLimits {
 
         return kept.isEmpty ? nil : kept
     }
+
+    /// Whether a text names a program that can come back with its tab: the name of
+    /// a file alone, without its folder, of ASCII letters, digits and `. _ + - @`, so
+    /// that it is typed into every shell as it is, not beginning with `-`, which a
+    /// shell reads as an option, and neither `.` nor `..`.
+    public static func isProgramName(_ name: String) -> Bool {
+        guard !name.isEmpty, name.utf8.count <= programNameBytes, !name.hasPrefix("-"), name != ".", name != ".." else {
+            return false
+        }
+
+        return name.unicodeScalars.allSatisfy { programNameCharacters.contains($0) }
+    }
+
+    private static let programNameCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-@".unicodeScalars)
+
+    /// The programs that come back with their tabs as the agent keeps them of what
+    /// it was told: those that are names, each once, in their order, as many as are
+    /// kept, and never Claude Code, which has a setting and a way back of its own.
+    public static func kept(programs: [String]) -> [String] {
+        var kept: [String] = []
+
+        for name in programs where isProgramName(name) && name != claudeCode && !kept.contains(name) {
+            kept.append(name)
+
+            if kept.count == restoredPrograms {
+                break
+            }
+        }
+
+        return kept
+    }
+
+    /// The name Claude Code is started by.
+    private static let claudeCode = "claude"
 
     /// What runs in a session, its paths bounded as a directory is.
     public static func kept(_ facts: CatalogFacts) -> CatalogFacts {
