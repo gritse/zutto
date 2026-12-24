@@ -53,6 +53,44 @@ struct WorkspacesAgentReportsTests {
         #expect(state.workspaces[0].tabs[0].status == nil)
     }
 
+    /// When a state of a program began (`entered`) says nothing to the window: a
+    /// report that differs from the one before in its times alone makes no sound and
+    /// marks no tab, whether the tab still asks for attention or the person has seen
+    /// what it came to. The window keeps the record as it was told, and draws nothing
+    /// from the times.
+    @Test(arguments: ["blocked", "done"])
+    func statusThatDiffersInItsTimesAloneMakesNoSoundAndNoMark(state reported: String) {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.isWindowActive = false
+
+        let told: ([String: Int]?) -> WorkspacesAction = { entered in
+            .catalog(.told(.thisMac, .status([Self.session: [CatalogProgramStatus(id: "", state: reported, app: "pi", entered: entered)]])))
+        }
+
+        #expect(Self.sounds(workspacesReduce(state: &state, action: told(nil))) == 1)
+
+        let asking = state.workspaces
+        let timed = workspacesReduce(state: &state, action: told([reported: 1_798_113_600_000]))
+
+        #expect(Self.sounds(timed) == 0)
+        #expect(state.workspaces == asking)
+        #expect(state.workspaces[0].tabs[0].attention != nil)
+
+        // The person has seen it since.
+        state.workspaces[0].tabs[0].outcomeWasSeen = true
+
+        let seen = state.workspaces
+        let timedAgain = workspacesReduce(state: &state, action: told(["working": 1_798_113_000_000, reported: 1_798_113_900_000]))
+        let untimed = workspacesReduce(state: &state, action: told(nil))
+
+        #expect(Self.sounds(timedAgain) == 0)
+        #expect(Self.sounds(untimed) == 0)
+        #expect(state.workspaces == seen)
+        #expect(state.workspaces[0].tabs[0].outcomeWasSeen)
+        #expect(state.catalog.machines[.thisMac]?.statuses[Self.session] == [CatalogProgramStatus(id: "", state: reported, app: "pi")])
+    }
+
     /// What a snapshot tells happened while the window did not hear: the tab is
     /// marked, without a sound.
     @Test func snapshotMarksTheTabWithoutASound() {
