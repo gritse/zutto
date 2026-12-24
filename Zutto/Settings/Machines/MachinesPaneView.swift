@@ -51,6 +51,8 @@ struct MachinesPaneView: View {
                             }
                             .frame(maxHeight: 300)
                         }
+                        // Another popover for another text: the same one would keep its height.
+                        .id(notice.failure.map { [$0] } ?? notice.ignored)
                     }
                 }
                 .font(.callout)
