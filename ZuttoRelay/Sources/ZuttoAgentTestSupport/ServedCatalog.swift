@@ -43,13 +43,15 @@ final class ServedCatalog {
     ///   - copyDaemonIsGone: Whether another copy's daemon is gone now, for the
     ///     reconciler, or `nil` for one that never is.
     ///   - copyGoneAfter: How long it has to be found gone, by two looks.
+    ///   - log: Where the catalog's keeper logs, for a test that reads it.
     init(
         in folder: TemporaryFolder? = nil,
         limits: CatalogServingLimits = patient,
         holders: (@MainActor (String) -> Holders)? = nil,
         scan: (@MainActor (String) -> [HolderProcess]?)? = nil,
         copyDaemonIsGone: (@MainActor (HolderProcess, String) -> Bool)? = nil,
-        copyGoneAfter: Duration = CatalogReconciler.usualCopyGoneAfter
+        copyGoneAfter: Duration = CatalogReconciler.usualCopyGoneAfter,
+        log: SessionLog = .none
     ) throws {
         let folder = try folder ?? TemporaryFolder()
         let (signals, signalled) = AsyncStream.makeStream(of: Int32.self)
@@ -66,7 +68,7 @@ final class ServedCatalog {
         self.holding = holding
 
         let listener = try SessionListener(path: daemonSocket)
-        let opening = DaemonCatalog.open(place, socket: agentSocket, hello: Self.hello(catalog: ""), holding: holding, limits: limits, log: .none)
+        let opening = DaemonCatalog.open(place, socket: agentSocket, hello: Self.hello(catalog: ""), holding: holding, limits: limits, log: log)
 
         guard case .served(let catalog) = opening else {
             listener.close()

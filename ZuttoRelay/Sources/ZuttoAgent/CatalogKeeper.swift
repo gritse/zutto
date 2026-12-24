@@ -111,7 +111,7 @@ final class CatalogKeeper {
         startedWithoutFile = isNew
         settings = Self.readSettings(at: file.place.settings, log: log)
         settings.colors = Self.readColors(at: file.place.colors, log: log)
-        reports.programs = Self.readPrograms(at: file.place.programs, keeping: catalog.sessions, log: log)
+        take(programsRead: Self.readPrograms(at: file.place.programs, log: log))
 
         holding.whenHeard = { [weak self] socket, heard in
             self?.heard(heard, on: socket)

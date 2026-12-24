@@ -118,25 +118,41 @@ nonisolated struct CatalogFile: Sendable {
             throw .cannotMakeFolder(error)
         }
 
-        let written = place.file + ".new"
-
-        if let error = Self.write(Array(data) + [UInt8(ascii: "\n")], to: written) {
-            unlink(written)
-
+        if let error = Self.replace(place.file, in: place.folder, with: Array(data) + [UInt8(ascii: "\n")], keepingOld: true) {
             throw .cannotWrite(error)
         }
+    }
 
-        Self.keep(place.file, as: place.file + ".old")
+    /// Writes bytes over a file of the catalog's folder, as the catalog itself is
+    /// written: into a file beside it, the user's alone from the start, that is
+    /// flushed to the disk and then renamed over it, so that the file is always
+    /// whole, the old or the new. Returns the system's error when it could not.
+    ///
+    /// - Parameter keepingOld: Whether what it replaces is kept beside it as `.old`.
+    static func replace(_ path: String, in folder: String, with bytes: [UInt8], keepingOld: Bool = false) -> Int32? {
+        let written = path + ".new"
 
-        guard rename(written, place.file) == 0 else {
+        if let error = write(bytes, to: written) {
+            unlink(written)
+
+            return error
+        }
+
+        if keepingOld {
+            keep(path, as: path + ".old")
+        }
+
+        guard rename(written, path) == 0 else {
             let error = errno
 
             unlink(written)
 
-            throw .cannotWrite(error)
+            return error
         }
 
-        Self.flush(folder: place.folder)
+        flush(folder: folder)
+
+        return nil
     }
 
     /// Makes a folder, and each folder it is in that is not there, for the user

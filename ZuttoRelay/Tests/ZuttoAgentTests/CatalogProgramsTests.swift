@@ -70,8 +70,8 @@ struct CatalogProgramsTests {
 
     /// A catalog with one session whose holder runs, told the list, and nobody
     /// subscribed.
-    private func served(listing programs: [String] = ["lazygit"], in folder: TemporaryFolder? = nil) async throws -> Served {
-        let daemon = try ServedCatalog(in: folder)
+    private func served(listing programs: [String] = ["lazygit"], in folder: TemporaryFolder? = nil, log: SessionLog = .none) async throws -> Served {
+        let daemon = try ServedCatalog(in: folder, log: log)
         let peer = try await daemon.peer()
         let session = UUID().uuidString
         let front = Front()
@@ -122,6 +122,7 @@ struct CatalogProgramsTests {
         let mode = try FileManager.default.attributesOfItem(atPath: served.daemon.place.programs)[.posixPermissions] as? Int
 
         #expect(mode == 0o600)
+        #expect(!FileManager.default.fileExists(atPath: served.daemon.place.programs + ".new"))
 
         // An interpreter's script is kept with the interpreter in front of it.
         served.front.facts = CatalogFacts(executable: "/usr/bin/python3", pid: 700, atPrompt: false)
@@ -135,18 +136,17 @@ struct CatalogProgramsTests {
     }
 
     /// What a process was started with is read once for it and the program it runs,
-    /// not at every look; a process that runs another program now, as after its
-    /// `exec`, is read again.
+    /// not at every look. One that still has its shell's arguments, the shell's
+    /// child a moment before it runs its program, is asked again at every look.
     @Test func argumentsAreReadOnceForAProcess() async throws {
         let served = try await served()
 
-        // The shell's child before it runs the program: still the shell's program.
         served.front.facts = CatalogFacts(executable: "/bin/zsh", pid: 500, atPrompt: false)
         served.front.arguments[500] = ["-zsh"]
         served.look()
         served.look()
 
-        #expect(served.front.reads == 1)
+        #expect(served.front.reads == 2)
         #expect(served.program == nil)
 
         served.front.facts = Self.lazygit
@@ -155,16 +155,70 @@ struct CatalogProgramsTests {
         served.look()
         served.look()
 
-        #expect(served.front.reads == 2)
+        #expect(served.front.reads == 3)
         #expect(served.program == ["lazygit", "--debug"])
+
+        // Another program that is not listed is read once too.
+        served.front.facts = Self.vim
+        served.look()
+        served.look()
+
+        #expect(served.front.reads == 4)
 
         // A session that runs no listed program, with nothing listed, is not read.
         _ = await served.peer.ask(.settings(id: 4, CatalogSettings(restorePrograms: [])))
         served.keeper.reports.programs = [:]
+        served.look()
+
+        #expect(served.front.reads == 4)
+
+        await served.daemon.end()
+    }
+
+    /// A listed program whose arguments are not kept is said in the log once for its
+    /// process, by its name and without them.
+    @Test func argumentsThatAreNotKeptAreSaidInTheLogWithoutThem() async throws {
+        let lines = LogLines()
+        let served = try await served(log: lines.log)
+
+        served.front.arguments[500] = ["lazygit", "--path", #"C:\repo"#]
+        served.look()
+        served.look()
+
+        #expect(served.program == nil)
+        #expect(lines.lines.filter { $0.contains("runs lazygit with arguments that are not kept") }.count == 1)
+        #expect(!lines.lines.contains { $0.contains("repo") || $0.contains("--path") })
+
+        // A program that is not listed is nothing to say.
         served.front.facts = Self.vim
         served.look()
 
-        #expect(served.front.reads == 2)
+        #expect(lines.lines.filter { $0.contains("not kept") }.count == 1)
+
+        await served.daemon.end()
+    }
+
+    /// A process in front that the system says nothing of is not the program: behind
+    /// another user's, as `sudo`, a program that was quit is forgotten as behind any
+    /// other, and the process is asked again at every look.
+    @Test func aProgramIsForgottenBehindAProcessTheSystemSaysNothingOf() async throws {
+        let served = try await served()
+
+        served.look()
+
+        let reads = served.front.reads
+
+        served.front.facts = CatalogFacts(directory: "/tmp", executable: "/usr/bin/sudo", pid: 900, atPrompt: false)
+        served.look()
+        served.look()
+
+        #expect(served.front.reads == reads + 2)
+        #expect(served.keeper.reports.programLeaving[served.session] != nil)
+        #expect(served.program == ["lazygit", "--debug"])
+
+        await waitUntil { served.program == nil }
+
+        #expect(served.file == "{}")
 
         await served.daemon.end()
     }
@@ -235,9 +289,8 @@ struct CatalogProgramsTests {
     }
 
     /// What cannot be told is no sign that the program is over: a holder that is
-    /// gone or being ended, a shell that cannot be read, and a program in front whose
-    /// arguments the system does not say, start no wait, and a wait that ends on one
-    /// forgets nothing.
+    /// gone or being ended and a shell that cannot be read start no wait, and a wait
+    /// that ends on one forgets nothing.
     @Test func nothingIsForgottenWhileItCannotBeTold() async throws {
         let served = try await served()
         let holder = served.daemon.fakeHolding?.running[served.socket]
@@ -252,16 +305,6 @@ struct CatalogProgramsTests {
         served.front.facts = CatalogFacts(directory: "/tmp")
         served.look()
 
-        #expect(served.keeper.reports.programLeaving.isEmpty)
-
-        // Another user's program, as `sudo`: asked at every look, as it may say later.
-        let reads = served.front.reads
-
-        served.front.facts = CatalogFacts(executable: "/usr/bin/sudo", pid: 900, atPrompt: false)
-        served.look()
-        served.look()
-
-        #expect(served.front.reads == reads + 2)
         #expect(served.keeper.reports.programLeaving.isEmpty)
 
         served.front.facts = Self.prompt
@@ -378,8 +421,36 @@ struct CatalogProgramsTests {
         await served.daemon.end()
     }
 
-    /// The next agent reads the programs of the sessions the catalog has; a file
-    /// that cannot be read is none, and is written anew with the next program.
+    /// A file that cannot be written is said in the log, and takes nothing from what
+    /// is kept in memory: the next change writes it all.
+    @Test func aFileThatCannotBeWrittenIsSaidAndWrittenAtTheNextChange() async throws {
+        let lines = LogLines()
+        let served = try await served(log: lines.log)
+        let inTheWay = served.daemon.place.programs + ".new"
+
+        // A folder where the file is written before it is renamed.
+        try FileManager.default.createDirectory(atPath: inTheWay, withIntermediateDirectories: false)
+        served.look()
+
+        #expect(served.program == ["lazygit", "--debug"])
+        #expect(served.file == nil)
+        #expect(lines.errors.filter { $0.contains("were not kept") }.count == 1)
+        #expect(!lines.lines.contains { $0.contains("--debug") })
+
+        try FileManager.default.removeItem(atPath: inTheWay)
+        served.front.facts = CatalogFacts(directory: "/tmp", executable: "/opt/homebrew/bin/lazygit", pid: 501, atPrompt: false)
+        served.front.arguments[501] = ["lazygit"]
+        served.look()
+
+        #expect(served.file == #"{"\#(served.session)":["lazygit"]}"#)
+
+        await served.daemon.end()
+    }
+
+    /// The next agent reads the programs of the sessions the catalog has, and writes
+    /// the file anew without those of a session that is gone, so that their arguments
+    /// do not stay on the disk; a file that cannot be read is none, and is written
+    /// anew with the next program.
     @Test func aFileThatCannotBeReadIsNoPrograms() async throws {
         let folder = try TemporaryFolder()
         let first = try await served(in: folder)
@@ -395,6 +466,7 @@ struct CatalogProgramsTests {
         let next = try ServedCatalog(in: folder)
 
         #expect(next.catalog.keeper.reports.programs == [first.session: ["lazygit", "--debug"]])
+        #expect(try String(contentsOfFile: place.programs, encoding: .utf8) == #"{"\#(first.session)":["lazygit","--debug"]}"#)
 
         await next.end()
 

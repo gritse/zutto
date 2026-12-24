@@ -18,6 +18,7 @@ import Foundation
 /// lazygit --path 'my repo'    is lazygit   typed: command lazygit --path 'my repo'
 /// python3 tui.py 'two words'  is tui.py    typed: command python3 tui.py 'two words'
 /// /bin/bash ./wrapper.sh      is wrapper.sh  typed: ./wrapper.sh, while it can be run
+/// bash ./wrapper.sh           is wrapper.sh  typed: command bash ./wrapper.sh
 /// vim lazygit                 is none
 /// ```
 ///
@@ -27,9 +28,10 @@ import Foundation
 /// not say.
 public nonisolated enum ListedProgram {
     /// The most arguments a program is kept with, its own name among them, and the
-    /// most bytes they have together, one more counted for each.
+    /// most bytes of the line that starts it again: a terminal whose shell does not
+    /// read yet keeps 1024 bytes of what is typed into it, the line's end among them.
     public static let mostArguments = 64
-    public static let mostBytes = 1024
+    public static let mostLineBytes = 1000
 
     /// The programs that run a script, which is then the program the person means:
     /// each also with a version after its name, as `python3.12`.
@@ -60,19 +62,18 @@ public nonisolated enum ListedProgram {
     }
 
     /// The arguments of a listed program as they are kept, all of them or `nil`,
-    /// never cut: `nil` for a program that is not listed, for more arguments or
-    /// bytes than are kept, and for an argument that cannot be typed into every
-    /// shell as it is: one with a control character, with what the system put where
-    /// it could not read UTF-8 (U+FFFD), or with a backslash, which fish reads
-    /// inside quotes where zsh and bash do not.
+    /// never cut: `nil` for a program that is not listed, for more arguments than are
+    /// kept, for ones whose line would be longer than a line may be, and for an
+    /// argument that cannot be typed into every shell as it is: one with a control
+    /// character, with what the system put where it could not read UTF-8 (U+FFFD),
+    /// or with a backslash, which fish reads inside quotes where zsh and bash do not.
     public static func kept(_ arguments: [String], among programs: [String]) -> [String]? {
-        guard name(in: arguments, among: programs) != nil, arguments.count <= mostArguments else {
+        guard name(in: arguments, among: programs) != nil, arguments.count <= mostArguments, arguments.allSatisfy(canBeTyped) else {
             return nil
         }
 
-        let bytes = arguments.reduce(0) { $0 + $1.utf8.count + 1 }
-
-        guard bytes <= mostBytes, arguments.allSatisfy(canBeTyped) else {
+        // All of them make the longest line they are typed as.
+        guard typed(arguments).utf8.count <= mostLineBytes else {
             return nil
         }
 
@@ -90,10 +91,12 @@ public nonisolated enum ListedProgram {
     /// shell would read it as more than itself.
     ///
     /// A script that an interpreter runs is typed by itself, without the
-    /// interpreter, when the arguments say where it is, with a `/`, and it can be
-    /// run: its first line then chooses the interpreter again, where the system may
-    /// have said the interpreter as a path that an update takes away, as a Mac says
-    /// its python. Otherwise the interpreter is typed as the system said it.
+    /// interpreter, when the system said the interpreter with its whole path, the
+    /// arguments say where the script is, with a `/`, and it can be run: its first
+    /// line then chooses the interpreter again. That is how the system starts a
+    /// script that was run by itself, and how a Mac says its python, with a path
+    /// that an update takes away. Otherwise the interpreter is typed as the system
+    /// said it: one the person chose, as in `bash ./wrapper.sh`, stays.
     ///
     /// - Parameter canRun: Whether the script the arguments name, handed over as they
     ///   say it, is a file that can be run now: whoever knows the folder the new
@@ -104,14 +107,23 @@ public nonisolated enum ListedProgram {
         }
 
         // Kept, and not by its own name: by the script's, the argument after it.
-        if !programs.contains(lastPart(of: first)), kept[1].contains("/"), canRun(kept[1]) {
+        if !programs.contains(lastPart(of: first)), first.hasPrefix("/"), kept[1].contains("/"), canRun(kept[1]) {
             kept.removeFirst()
         }
 
-        let program = kept[0]
+        return typed(kept)
+    }
+
+    /// A program and its arguments as the line that is typed: the program alone, or
+    /// `command` in front of them all.
+    private static func typed(_ arguments: [String]) -> String {
+        guard let program = arguments.first else {
+            return ""
+        }
 
         // A first word with `=` in it would be read as a variable to set.
-        let words = [program.contains("=") ? quoted(program) : word(program)] + kept.dropFirst().map(word)
+        let first = program.contains("=") ? quoted(program) : word(program)
+        let words = [first] + arguments.dropFirst().map(word)
 
         return (words.count == 1 ? words : ["command"] + words).joined(separator: " ")
     }

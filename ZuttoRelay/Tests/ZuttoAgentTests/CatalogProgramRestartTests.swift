@@ -70,6 +70,14 @@ struct CatalogProgramRestartTests {
         }
     }
 
+    /// What the test says is in front of a session, and what the system says its
+    /// process was started with.
+    @MainActor
+    private final class Front {
+        var facts: CatalogFacts?
+        var arguments: [Int32: [String]] = [:]
+    }
+
     private func served(_ count: Int = 2, listing programs: [String] = ["lazygit", "wrapper.sh"], missingFolder: Int? = nil) async throws -> Served {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
@@ -114,8 +122,60 @@ struct CatalogProgramRestartTests {
         #expect(served.holding.shells.suffix(3).map(\.directory) == served.folders)
         #expect(pauses == [LostRestarts.resumeSpacing, LostRestarts.spacing])
 
-        // The program is still kept: it is in front again once its line is typed.
+        // The program is still kept: the start forgets nothing, and what the looks
+        // then find is in `aProgramThatCameBackIsStillKept`.
         #expect(served.keeper.reports.programs[served.sessions[0]] == ["lazygit", "--debug"])
+
+        await served.daemon.end()
+    }
+
+    /// The whole way back. A session that is started again is typed its program's
+    /// line. A look finds its new shell at the prompt, which starts the wait; the
+    /// next finds the shell's child a moment before it runs the program, with the
+    /// shell's own arguments still, which is not the program yet; and then the
+    /// program is in front, before the wait is over, which gives it up. The program
+    /// is still kept.
+    @Test func aProgramThatCameBackIsStillKept() async throws {
+        let served = try await served(1)
+        let session = served.sessions[0]
+        let front = Front()
+
+        served.keeper.reports.programPause = .milliseconds(200)
+        served.keeper.reports.lookAtHolder = { _ in front.facts }
+        served.keeper.reports.argumentsOf = { front.arguments[$0] }
+        served.keep(["lazygit", "--debug"], for: 0)
+        served.lose([0])
+
+        #expect(await served.peer.ask(.restart(id: 30, session: session))?.status == SessionExitStatus.done)
+        #expect(served.typed() == ["command lazygit --debug"])
+
+        let socket = try #require(served.daemon.kept.session(session)?.socket)
+
+        served.holding.running[socket] = HolderProcess(pid: 4321, socket: socket, started: 1, executable: "/t/Zutto Agent")
+
+        // The new shell at its prompt, before the line is typed.
+        front.facts = CatalogFacts(directory: served.folders[0], executable: "/bin/zsh", pid: 400, atPrompt: true)
+        front.arguments = [400: ["-zsh"], 401: ["-zsh"]]
+        served.keeper.lookAtSessions()
+
+        #expect(served.keeper.reports.programLeaving[session] != nil)
+
+        // The line is typed: the shell's child, before it runs the program.
+        front.facts = CatalogFacts(directory: served.folders[0], executable: "/bin/zsh", pid: 401, atPrompt: false)
+        served.keeper.lookAtSessions()
+
+        #expect(served.keeper.reports.programLeaving[session] != nil)
+
+        // The program, in the same process.
+        front.facts = CatalogFacts(directory: served.folders[0], executable: "/opt/homebrew/bin/lazygit", pid: 401, atPrompt: false)
+        front.arguments[401] = ["lazygit", "--debug"]
+        served.keeper.lookAtSessions()
+
+        #expect(served.keeper.reports.programLeaving.isEmpty)
+
+        try await Task.sleep(for: served.keeper.reports.programPause * 3)
+
+        #expect(served.keeper.reports.programs[session] == ["lazygit", "--debug"])
 
         await served.daemon.end()
     }

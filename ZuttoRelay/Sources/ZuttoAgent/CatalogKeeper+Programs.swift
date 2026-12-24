@@ -15,7 +15,8 @@ import ZuttoRelay
 // one object of the sessions' ids, each with its program's arguments, and not in the
 // catalog: no subscriber is told them, and an agent that does not know the file
 // leaves it alone. It is written at once whenever it changes, so that nothing waits
-// to be written when the agent ends.
+// to be written when the agent ends, and as the catalog is (`CatalogFile.replace`):
+// the person's alone from the start, and always whole.
 //
 // A program is kept when a look finds it in front of its session
 // (`CatalogKeeper+Facts.swift`), and what it was started with is read once for a
@@ -25,7 +26,10 @@ import ZuttoRelay
 // longer than a line may take to be typed into a new shell, so that a session that
 // was just started again keeps its program until that runs. Only what can be told
 // counts: a session that is not `running`, a holder that is being ended and a shell
-// that cannot be read say nothing, and nothing is forgotten for them.
+// that cannot be read say nothing, and nothing is forgotten for them. A process in
+// front that says nothing of itself is not the program: another user's (`sudo`), or
+// one that still has its shell's arguments, a moment before it runs its own. It is
+// asked again at every look, and the wait is given up when the program is there.
 //
 // A session that is started again, in any of the three ways, has the line that
 // starts its program again typed into its new shell (`programLine(for:)`, through
@@ -33,9 +37,9 @@ import ZuttoRelay
 // is asked again then, so a program taken off it meanwhile does not come back.
 
 extension CatalogKeeper {
-    /// The programs in their file, those of the sessions the catalog has, or none: a
-    /// file that is missing, or that cannot be read, which the log says.
-    static func readPrograms(at path: String, keeping sessions: [CatalogSession], log: SessionLog) -> [String: [String]] {
+    /// The programs in their file, or none: a file that is missing, or that cannot
+    /// be read, which the log says.
+    static func readPrograms(at path: String, log: SessionLog) -> [String: [String]] {
         guard let data = FileManager.default.contents(atPath: path) else {
             return [:]
         }
@@ -46,15 +50,25 @@ extension CatalogKeeper {
             return [:]
         }
 
-        let ids = Set(sessions.map(\.id))
+        return programs
+    }
 
-        return programs.filter { ids.contains($0.key) }
+    /// Takes the programs their file had at the agent's start: those of the sessions
+    /// the catalog has. With one of another session among them, as of one that was
+    /// closed while no agent ran, the file is written anew, so that no arguments of a
+    /// session that is gone stay on the disk.
+    func take(programsRead read: [String: [String]]) {
+        reports.programs = read.filter { catalog.session($0.key) != nil }
+
+        if reports.programs.count != read.count {
+            writePrograms()
+        }
     }
 
     /// Takes what a look found in front of a session: a listed program is kept, and
     /// one that is no longer in front begins to be forgotten.
     func noteProgram(in session: CatalogSession, facts: CatalogFacts) {
-        switch listedProgramIsInFront(of: session, facts: facts) {
+        switch keepProgramInFront(of: session, facts: facts) {
         case true?:
             reports.programLeaving.removeValue(forKey: session.id)?.cancel()
 
@@ -127,12 +141,15 @@ extension CatalogKeeper {
             && FileManager.default.isExecutableFile(atPath: path)
     }
 
-    /// Whether a listed program is in front of a session, kept with its arguments
-    /// when it is, or `nil` when that cannot be told: the session does not run, the
-    /// look could not read what is in front, or the system does not say what the
-    /// program in front was started with, as of another user's (`sudo`), which is
-    /// asked again at the next look.
-    private func listedProgramIsInFront(of session: CatalogSession, facts: CatalogFacts) -> Bool? {
+    /// Keeps the listed program in front of a session with its arguments, and says
+    /// whether one is in front, or `nil` when that cannot be told: the session does
+    /// not run, or the look could not read what is in front.
+    ///
+    /// A process that does not say what it was started with is not the program, and
+    /// is asked again at the next look: another user's (`sudo`), whose arguments the
+    /// system keeps to itself, and a child of the login shell seen before it runs its
+    /// program, which still has the shell's (`-zsh`).
+    private func keepProgramInFront(of session: CatalogSession, facts: CatalogFacts) -> Bool? {
         guard session.state == .running, let atPrompt = facts.atPrompt, let pid = facts.pid else {
             return nil
         }
@@ -154,8 +171,8 @@ extension CatalogKeeper {
             return seen.isKept
         }
 
-        guard let arguments = reports.argumentsOf(pid) else {
-            return nil
+        guard let arguments = reports.argumentsOf(pid), arguments.first?.unicodeScalars.first != "-" else {
+            return false
         }
 
         let kept = ListedProgram.kept(arguments, among: settings.restoredPrograms)
@@ -163,6 +180,11 @@ extension CatalogKeeper {
         reports.programsSeen[session.id] = SessionReports.ProgramSeen(pid: pid, executable: facts.executable, isKept: kept != nil)
 
         guard let kept else {
+            // Said once for a process, and without its arguments, as everywhere.
+            if let name = ListedProgram.name(in: arguments, among: settings.restoredPrograms) {
+                log.notice("The session \(session.id) runs \(name) with arguments that are not kept: it does not come back with its tab")
+            }
+
             return false
         }
 
@@ -202,7 +224,7 @@ extension CatalogKeeper {
             return
         }
 
-        guard listedProgramIsInFront(of: session, facts: facts) == false, reports.programs.removeValue(forKey: id) != nil else {
+        guard keepProgramInFront(of: session, facts: facts) == false, reports.programs.removeValue(forKey: id) != nil else {
             return
         }
 
@@ -211,8 +233,10 @@ extension CatalogKeeper {
     }
 
     /// Writes the programs of the sessions the catalog has into their file, whole,
-    /// for the person alone to read: the arguments may say more than the log, which
-    /// names no argument, should.
+    /// as the catalog is written (`CatalogFile.replace`), and so for the person alone
+    /// to read at every moment: the arguments may say more than the log, which names
+    /// no argument, should. A file that could not be written is said in the log, and
+    /// the programs stay kept in memory, for the next change to write.
     func writePrograms() {
         guard !isClosed else {
             return
@@ -224,11 +248,14 @@ extension CatalogKeeper {
 
         encoder.outputFormatting = .sortedKeys
 
-        do {
-            try encoder.encode(kept).write(to: URL(fileURLWithPath: path), options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
-        } catch {
-            log.error("The programs that come back with their tabs were not kept: \(path) could not be written (\(error))")
+        let error: Int32? = if let data = try? encoder.encode(kept) {
+            CatalogFile.replace(path, in: file.place.folder, with: Array(data))
+        } else {
+            EINVAL
+        }
+
+        if let error {
+            log.error("The programs that come back with their tabs were not kept: \(path) could not be written (\(String(cString: strerror(error))))")
         }
     }
 }

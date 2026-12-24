@@ -72,9 +72,13 @@ struct ListedProgramTests {
         #expect(ListedProgram.kept(["lazygit", "not UTF-8: \u{FFFD}"], among: Self.listed) == nil)
         #expect(ListedProgram.kept(["lazygit", #"C:\repo"#], among: Self.listed) == nil)
 
-        // 7 bytes and one for the name, then 1016 for the argument and its one.
-        #expect(ListedProgram.kept(["lazygit", String(repeating: "a", count: 1015)], among: Self.listed) != nil)
-        #expect(ListedProgram.kept(["lazygit", String(repeating: "a", count: 1016)], among: Self.listed) == nil)
+        // The line is `command lazygit ` and the argument: 16 bytes and 984 are 1000.
+        #expect(ListedProgram.kept(["lazygit", String(repeating: "a", count: 984)], among: Self.listed) != nil)
+        #expect(ListedProgram.kept(["lazygit", String(repeating: "a", count: 985)], among: Self.listed) == nil)
+
+        // What the quotes add counts: each of these is four bytes in the line.
+        #expect(ListedProgram.kept(["lazygit", String(repeating: "'", count: 245)], among: Self.listed) != nil)
+        #expect(ListedProgram.kept(["lazygit", String(repeating: "'", count: 246)], among: Self.listed) == nil)
 
         #expect(ListedProgram.kept(["lazygit"] + Array(repeating: "a", count: 63), among: Self.listed)?.count == 64)
         #expect(ListedProgram.kept(["lazygit"] + Array(repeating: "a", count: 64), among: Self.listed) == nil)
@@ -113,8 +117,37 @@ struct ListedProgramTests {
 
         #expect(ListedProgram.line(for: ["/bin/bash", "./wrapper.sh"], among: Self.listed, canRun: runs) == "./wrapper.sh")
         #expect(ListedProgram.line(for: ["/opt/Python.app/Contents/MacOS/Python", "/opt/homebrew/bin/tui.py", "--x", "two words"], among: Self.listed, canRun: runs) == "command /opt/homebrew/bin/tui.py --x 'two words'")
-        #expect(ListedProgram.line(for: ["python3", "my tools/tui.py"], among: Self.listed, canRun: runs) == "'my tools/tui.py'")
+        #expect(ListedProgram.line(for: ["/usr/bin/python3", "my tools/tui.py"], among: Self.listed, canRun: runs) == "'my tools/tui.py'")
         #expect(asked == ["./wrapper.sh", "/opt/homebrew/bin/tui.py", "my tools/tui.py"])
+    }
+
+    /// An interpreter the system said by its name alone is one the person typed: it
+    /// stays in front of its script, and nobody is asked whether the script can be
+    /// run.
+    @Test func anInterpreterThePersonChoseStays() {
+        var asked: [String] = []
+
+        let runs: (String) -> Bool = { script in
+            asked.append(script)
+
+            return true
+        }
+
+        #expect(ListedProgram.line(for: ["bash", "./wrapper.sh"], among: Self.listed, canRun: runs) == "command bash ./wrapper.sh")
+        #expect(ListedProgram.line(for: ["python3", "my tools/tui.py", "x"], among: Self.listed, canRun: runs) == "command python3 'my tools/tui.py' x")
+        #expect(ListedProgram.line(for: ["bin/python3", "./tui.py"], among: Self.listed, canRun: runs) == "command bin/python3 ./tui.py")
+        #expect(asked.isEmpty)
+    }
+
+    /// No line is longer than a terminal keeps of what is typed before its shell
+    /// reads: longer ones are not kept, so none is typed.
+    @Test func noLineIsLongerThanATerminalKeeps() throws {
+        let longest = ["lazygit", String(repeating: "a", count: 984)]
+        let line = try #require(ListedProgram.line(for: longest, among: Self.listed) { _ in false })
+
+        #expect(line.utf8.count == ListedProgram.mostLineBytes)
+        #expect(ListedProgram.line(for: ["lazygit", String(repeating: "a", count: 985)], among: Self.listed) { _ in false } == nil)
+        #expect(ListedProgram.mostLineBytes < 1024)
     }
 
     /// A script named without its folder is found by no shell, so its interpreter is

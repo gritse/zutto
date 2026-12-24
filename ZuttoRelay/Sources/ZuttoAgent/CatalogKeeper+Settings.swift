@@ -43,8 +43,10 @@ extension CatalogKeeper {
 
     /// Takes what a `settings` request tells, and writes it when it changes
     /// anything: done, or 74 when the file did not take it, which then changes
-    /// nothing. What it tells is put into the file's object as it is, so that a
-    /// setting this agent does not know, which a newer one wrote, stays.
+    /// nothing. What it tells is put into the file's object, a setting as it is and
+    /// the list of programs as it is kept (`CatalogLimits.kept(programs:)`), beside
+    /// what the object has: a setting this agent does not know, which a newer one
+    /// wrote, stays.
     func take(settingsOf request: CatalogRequest) -> CatalogReply {
         let told = request.settings ?? CatalogSettings()
 

@@ -11,8 +11,8 @@ import Testing
 /// The line that starts a listed program again (`ListedProgram.line`), read by the
 /// real shells of the machine the tests run on, each test only where its shell is
 /// installed: the program the line starts must be handed the arguments the line was
-/// made from, to the letter, also where the person has a function of the program's
-/// name that adds an argument of its own.
+/// made from, to the letter, also where the person has a function or an alias of
+/// the program's name that adds an argument of its own.
 struct ListedProgramShellTests {
     /// Arguments with everything a shell would read as more than itself, and a
     /// single quote with a combining mark or a joiner after it, which is another
@@ -91,6 +91,50 @@ struct ListedProgramShellTests {
 
         // Alone, the program is started as the person starts it.
         #expect(try await handed(by: shell, defining: function, line: alone) == ["[from-the-function]"])
+    }
+
+    /// What the program `lister` prints when an interactive shell, which is the one
+    /// that reads aliases, is handed the line, with an alias of the program's name in
+    /// the file it reads at its start. Only what the program printed counts: without
+    /// a terminal, a shell may say so on its way.
+    private static func handedByAnInteractive(_ shell: String, startFile: String, line: String) async throws -> [String] {
+        let folder = try TemporaryFolder()
+        let program = folder.url.appending(path: "bin/lister")
+
+        try FileManager.default.createDirectory(at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nfor a in \"$@\"; do printf '[%s]\\n' \"$a\"; done\n".utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+        try Data("alias lister='lister from-the-alias'\n".utf8).write(to: folder.url.appending(path: startFile))
+
+        let run = try await ToolRun.result(
+            of: shell,
+            arguments: ["-i", "-c", line],
+            environment: ["HOME": folder.url.path, "PATH": program.deletingLastPathComponent().path + ":/usr/bin:/bin"]
+        )
+
+        #expect(run.status == 0, "\(String(decoding: run.errors, as: UTF8.self))")
+
+        return String(decoding: run.output, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).dropLast().map(String.init)
+    }
+
+    /// An alias applies as a function does: to the program alone, and not behind
+    /// `command`, where it would add its own to the arguments it made.
+    private static func expectTheAlias(readBy shell: String, startFile: String) async throws {
+        let line = try #require(ListedProgram.line(for: ["lister", "from-the-alias", "two words"], among: ["lister"]) { _ in false })
+        let alone = try #require(ListedProgram.line(for: ["lister"], among: ["lister"]) { _ in false })
+
+        #expect(try await handedByAnInteractive(shell, startFile: startFile, line: line) == ["[from-the-alias]", "[two words]"])
+        #expect(try await handedByAnInteractive(shell, startFile: startFile, line: alone) == ["[from-the-alias]"])
+    }
+
+    @Test(.enabled(if: zsh != nil, noZsh))
+    func anAliasInAnInteractiveZshAddsItsArgumentOnce() async throws {
+        try await Self.expectTheAlias(readBy: try #require(Self.zsh), startFile: ".zshrc")
+    }
+
+    @Test(.enabled(if: bash != nil, noBash))
+    func anAliasInAnInteractiveBashAddsItsArgumentOnce() async throws {
+        try await Self.expectTheAlias(readBy: try #require(Self.bash), startFile: ".bashrc")
     }
 
     @Test(.enabled(if: zsh != nil, noZsh))
