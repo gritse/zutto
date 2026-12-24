@@ -5,6 +5,7 @@
 #   ZuttoRelay/build.sh [x86_64|aarch64|all] [--tests]
 #   ZuttoRelay/build.sh --check-xcode
 #   ZuttoRelay/build.sh --check-ios
+#   ZuttoRelay/build.sh --check-project
 #
 # What comes out is in ZuttoRelay/.build/linux/<cpu>/:
 #
@@ -35,6 +36,10 @@
 # Mac nor one for Linux finds what only iOS lacks. Where Xcode has no iOS SDK it looks
 # through them all the same, says that the builds were left out, and builds for Linux.
 # --check-ios does that alone, on a Mac, and fails without the SDK.
+#
+# --check-project makes the comparisons with the project's file and reads what the
+# program is built with, and nothing else: it needs neither Xcode nor a toolchain, on a
+# Mac or on Linux.
 #
 # It sets ZUTTO_LINUX_BUILD, which gives the package the program as a target of its
 # own and Swift Testing as a package (Package.swift says why), and ZUTTO_AGENT_NUMBER,
@@ -181,6 +186,99 @@ check_ios() {
     build_all_for_ios
 }
 
+project="$repository/Zutto.xcodeproj/project.xcproj"
+
+# One target's block in the project's file, from the line with its name to the brace
+# that closes it, and nothing of another target: where the target stands among the
+# others, and what stands after it, changes nothing.
+target_block() {
+    sed -n "/^      \"name\": \"$1\",\$/,/^    }/p" "$project"
+}
+
+# The revision of every package a Package.resolved names.
+pins() {
+    awk -F'"' '/"identity"/ { identity = $4 } /"revision"/ { print identity, $4 }' "$1" | LC_ALL=C sort
+}
+
+# What the package repeats, compared with where it is said first: the project's file
+# and Xcode's Package.resolved. It needs neither Xcode nor a toolchain.
+compare_with_project() {
+    grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
+        fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
+
+    # The tool's target in the project's file, and that target alone.
+    projects=$(target_block zutto-session | { grep '"SWIFT_' || true; } | tr -d ' ,' | sort)
+
+    [ "$projects" = "$SETTINGS" ] ||
+        fail "the Swift settings of zutto-session in project.xcproj are no longer the ones Package.swift repeats: $(echo "$projects" | tr '\n' ' ')"
+
+    # One revision of every package the app and this program both use: SwiftTerm, and what
+    # comes with it.
+
+    resolved="$repository/Zutto.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+    differing=$(LC_ALL=C join <(pins "$resolved") <(pins "$package/Package.resolved") | awk '$2 != $3 { print $1 }' | tr '\n' ' ')
+
+    [ -z "$differing" ] ||
+        fail "Xcode's Package.resolved and the package's name other revisions of: $differing"
+
+    # Package.swift takes SwiftTerm at a tag, as the app does: which revision that is,
+    # is in each Package.resolved, and has to be in both.
+    ours=$(pins "$package/Package.resolved" | sed -n 's/^swiftterm //p')
+    xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
+
+    [ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
+        fail "SwiftTerm is at '$ours' in the package's Package.resolved and at '$xcodes' in Xcode's"
+}
+
+# What the program for Linux is built with, read from the project's file and from
+# Package.swift, and exported for the manifest and for SwiftTerm's build.
+read_numbers() {
+    # Zutto Agent's build number, from its target in the project's file, and from that
+    # target alone, so that a target without one never has the next target's read in its
+    # place: the agent the program is orders by it against another (`AgentOrder`), so a
+    # build without one, or with 0, would never take a catalog over.
+    agent_number=$(target_block "Zutto Agent" |
+        sed -n 's/^ *"CURRENT_PROJECT_VERSION": "\([0-9]*\)",$/\1/p' | head -1)
+
+    [ -n "$agent_number" ] && [ "$agent_number" -gt 0 ] ||
+        fail "Zutto Agent's CURRENT_PROJECT_VERSION in project.xcproj is missing or 0: '$agent_number'"
+
+    export ZUTTO_AGENT_NUMBER=$agent_number
+
+    # Zutto's version, the project's own MARKETING_VERSION, which `zutto-session --version`
+    # prints beside the number. Digits and dots alone, as the C target makes it a text.
+    agent_version=$(sed -n 's/^    "MARKETING_VERSION": "\([0-9.]*\)",$/\1/p' "$project" | head -1)
+
+    [ -n "$agent_version" ] ||
+        fail "the project's MARKETING_VERSION in project.xcproj is missing, or more than digits and dots"
+
+    export ZUTTO_AGENT_VERSION=$agent_version
+
+    # SwiftTerm's tag, the one Package.swift takes it at, told to SwiftTerm's build, which
+    # names the emulator after it in a session's `hello`. That build asks git for the tag,
+    # and on a Mac git is Xcode's, which does not run where the program is built: SwiftPM
+    # hands that build this toolchain as DEVELOPER_DIR, and the tests' build not. So the
+    # program named the emulator without the tag, and other than its tests and a program
+    # built on Linux do.
+    swiftterm_tag=$(sed -n 's/.*\/SwiftTerm", exact: "\([^"]*\)".*/\1/p' "$package/Package.swift")
+
+    [ -n "$swiftterm_tag" ] ||
+        fail "Package.swift takes SwiftTerm at no exact tag"
+
+    export SWIFTTERM_BUILD_TAG=$swiftterm_tag
+}
+
+# --check-project: both of them alone, and what was read. It builds nothing and runs
+# anywhere, so that a change to the project's file is checked without a Mac, and before
+# a tag is pushed.
+check_project() {
+    compare_with_project
+    read_numbers
+
+    echo "build.sh: project.xcproj and the package agree: the Swift settings of zutto-session, and the revisions of the packages both name, SwiftTerm at $ours"
+    echo "build.sh: Zutto $ZUTTO_AGENT_VERSION, Zutto Agent's build $ZUTTO_AGENT_NUMBER, SwiftTerm $SWIFTTERM_BUILD_TAG"
+}
+
 # What was asked for.
 
 cpus=()
@@ -199,7 +297,11 @@ for word in "$@"; do
         check_ios
         exit 0
         ;;
-    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests], build.sh --check-xcode, or build.sh --check-ios" ;;
+    --check-project)
+        check_project
+        exit 0
+        ;;
+    *) fail "usage: build.sh [x86_64|aarch64|all] [--tests], build.sh --check-xcode, build.sh --check-ios, or build.sh --check-project" ;;
     esac
 done
 
@@ -240,44 +342,7 @@ else
     echo "build.sh: no Xcode here to compare Swift $SWIFT_VERSION with (build.sh --check-xcode, on a Mac)"
 fi
 
-grep -q "swift-testing\", exact: \"$SWIFT_VERSION\"" "$package/Package.swift" ||
-    fail "swift-testing in Package.swift is not at $SWIFT_VERSION"
-
-project="$repository/Zutto.xcodeproj/project.xcproj"
-
-# One target's block in the project's file, from the line with its name to the brace
-# that closes it, and nothing of another target: where the target stands among the
-# others, and what stands after it, changes nothing.
-target_block() {
-    sed -n "/^      \"name\": \"$1\",\$/,/^    }/p" "$project"
-}
-
-# The tool's target in the project's file, and that target alone.
-projects=$(target_block zutto-session | { grep '"SWIFT_' || true; } | tr -d ' ,' | sort)
-
-[ "$projects" = "$SETTINGS" ] ||
-    fail "the Swift settings of zutto-session in project.xcproj are no longer the ones Package.swift repeats: $(echo "$projects" | tr '\n' ' ')"
-
-# One revision of every package the app and this program both use: SwiftTerm, and what
-# comes with it.
-
-pins() {
-    awk -F'"' '/"identity"/ { identity = $4 } /"revision"/ { print identity, $4 }' "$1" | LC_ALL=C sort
-}
-
-resolved="$repository/Zutto.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-differing=$(LC_ALL=C join <(pins "$resolved") <(pins "$package/Package.resolved") | awk '$2 != $3 { print $1 }' | tr '\n' ' ')
-
-[ -z "$differing" ] ||
-    fail "Xcode's Package.resolved and the package's name other revisions of: $differing"
-
-# Package.swift takes SwiftTerm at a tag, as the app does: which revision that is,
-# is in each Package.resolved, and has to be in both.
-ours=$(pins "$package/Package.resolved" | sed -n 's/^swiftterm //p')
-xcodes=$(pins "$resolved" | sed -n 's/^swiftterm //p')
-
-[ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
-    fail "SwiftTerm is at '$ours' in the package's Package.resolved and at '$xcodes' in Xcode's"
+compare_with_project
 
 # What an app for iOS links still keeps to its rules and builds for iOS: on a Mac, once
 # the package is known to be the one Xcode has, and before anything here makes it the
@@ -293,39 +358,7 @@ if [ "$(uname -s)" = Darwin ]; then
     fi
 fi
 
-# Zutto Agent's build number, from its target in the project's file, and from that
-# target alone, so that a target without one never has the next target's read in its
-# place: the agent the program is orders by it against another (`AgentOrder`), so a
-# build without one, or with 0, would never take a catalog over.
-agent_number=$(target_block "Zutto Agent" |
-    sed -n 's/^ *"CURRENT_PROJECT_VERSION": "\([0-9]*\)",$/\1/p' | head -1)
-
-[ -n "$agent_number" ] && [ "$agent_number" -gt 0 ] ||
-    fail "Zutto Agent's CURRENT_PROJECT_VERSION in project.xcproj is missing or 0: '$agent_number'"
-
-export ZUTTO_AGENT_NUMBER=$agent_number
-
-# Zutto's version, the project's own MARKETING_VERSION, which `zutto-session --version`
-# prints beside the number. Digits and dots alone, as the C target makes it a text.
-agent_version=$(sed -n 's/^    "MARKETING_VERSION": "\([0-9.]*\)",$/\1/p' "$project" | head -1)
-
-[ -n "$agent_version" ] ||
-    fail "the project's MARKETING_VERSION in project.xcproj is missing, or more than digits and dots"
-
-export ZUTTO_AGENT_VERSION=$agent_version
-
-# SwiftTerm's tag, the one Package.swift takes it at, told to SwiftTerm's build, which
-# names the emulator after it in a session's `hello`. That build asks git for the tag,
-# and on a Mac git is Xcode's, which does not run where the program is built: SwiftPM
-# hands that build this toolchain as DEVELOPER_DIR, and the tests' build not. So the
-# program named the emulator without the tag, and other than its tests and a program
-# built on Linux do.
-swiftterm_tag=$(sed -n 's/.*\/SwiftTerm", exact: "\([^"]*\)".*/\1/p' "$package/Package.swift")
-
-[ -n "$swiftterm_tag" ] ||
-    fail "Package.swift takes SwiftTerm at no exact tag"
-
-export SWIFTTERM_BUILD_TAG=$swiftterm_tag
+read_numbers
 
 # The program as a target of its own, and Swift Testing as a package.
 export ZUTTO_LINUX_BUILD=1
