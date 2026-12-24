@@ -10,10 +10,12 @@ import Foundation
 /// (`DaemonLineReader.longLength`, 2 MiB): with every field at its longest, the
 /// workspaces come to about 120 KiB, the sessions to about 600 KiB and the folders,
 /// each in another, with every workspace in one and the order, to about 60 KiB. Each
-/// text being quotes, which are written twice, with every session's statuses and title
-/// and every session a pane of a split, the fullest snapshot is about 1.02 MiB without
-/// folders and 1.1 MiB with them (`CatalogLimitsTests`), which is why the line is 2 MiB
-/// from 0.1.6. A request over a limit does not fit the catalog, and is answered with 65.
+/// text being quotes, which are written twice, with every session's statuses and title,
+/// each status record with a time of the most digits for every state (0.1.9, about
+/// 150 KiB of it), and every session a pane of a split, the fullest snapshot is about
+/// 1.15 MiB without folders and 1.24 MiB with them (`CatalogLimitsTests`), which is why
+/// the line is 2 MiB from 0.1.6. A request over a limit does not fit the catalog, and is
+/// answered with 65.
 ///
 /// What the agent writes itself, a session's Claude Code session, keeps to the
 /// limits of text too, and so do the statuses and titles it tells in a snapshot.
@@ -92,15 +94,27 @@ public nonisolated enum CatalogLimits {
         return cut
     }
 
-    /// What a program reported, bounded as the agent keeps it.
+    /// What a program reported, bounded as the agent keeps it: of the times its
+    /// states began, those of the states this build knows, each after 1970, so at most
+    /// one for each state, and none where nothing is left.
     public static func kept(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
         records.prefix(statusRecords).map { record in
             CatalogProgramStatus(
                 id: kept(record.id, bytes: statusTextBytes),
                 state: kept(record.state, bytes: statusTextBytes),
-                app: record.app.map { kept($0, bytes: statusTextBytes) }
+                app: record.app.map { kept($0, bytes: statusTextBytes) },
+                entered: kept(entered: record.entered)
             )
         }
+    }
+
+    /// The times a record's states began, by the states' names, as the agent keeps
+    /// them: those of the states this build knows, each after 1970, or `nil` when
+    /// none is left.
+    static func kept(entered times: [String: Int]?) -> [String: Int]? {
+        let kept = (times ?? [:]).filter { RelayProgramStatus.State(rawValue: $0.key) != nil && $0.value > 0 }
+
+        return kept.isEmpty ? nil : kept
     }
 
     /// What runs in a session, its paths bounded as a directory is.

@@ -86,10 +86,36 @@ struct CatalogLimitsTests {
         #expect(CatalogLimits.kept(CatalogFacts(executable: "/bin/zsh", outdated: true)).outdated == true)
     }
 
+    /// Of the times a record's states began, those of the states this build knows
+    /// are kept, each after 1970: at most five, whatever a holder says, and none
+    /// where nothing is left, so that the field is left out.
+    @Test func timesOfKnownStatesAfter1970AreKept() {
+        let times = ["idle": 1, "working": 2, "done": 3, "blocked": 4, "error": Int.max]
+        var said = times
+
+        said["paused"] = 5
+        said[String(repeating: "x", count: 100)] = 6
+
+        let records = [
+            CatalogProgramStatus(id: "", state: "working", app: "claude", entered: said),
+            CatalogProgramStatus(id: "a", state: "done", entered: ["done": 0, "working": -1, "paused": 7]),
+            CatalogProgramStatus(id: "b", state: "idle", entered: [:]),
+            CatalogProgramStatus(id: "c", state: "paused", entered: ["working": 8]),
+        ]
+
+        #expect(CatalogLimits.kept(records) == [
+            CatalogProgramStatus(id: "", state: "working", app: "claude", entered: times),
+            CatalogProgramStatus(id: "a", state: "done"),
+            CatalogProgramStatus(id: "b", state: "idle"),
+            CatalogProgramStatus(id: "c", state: "paused", entered: ["working": 8]),
+        ])
+        #expect(!CatalogSamples.line(CatalogEvent.status(["s": CatalogLimits.kept(Array(records[1...2]))])).contains("entered"))
+    }
+
     /// The fullest catalog, with every session's status and title at their longest,
-    /// as quotes that are written twice, every session a pane of a split, and the
-    /// most folders, each in the one before, with every workspace in one, fits the line
-    /// its snapshot goes in.
+    /// as quotes that are written twice, each record with a time of the most digits
+    /// for every state, every session a pane of a split, and the most folders, each in
+    /// the one before, with every workspace in one, fits the line its snapshot goes in.
     @Test func fullestSnapshotFitsItsLine() {
         let text = String(repeating: "\"", count: CatalogLimits.textBytes)
         let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
@@ -127,11 +153,13 @@ struct CatalogLimitsTests {
         }
         let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions, splits: splits, folders: folders)
         let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
-        let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word) })
+        let entered = ["idle": Int.max, "working": .max, "done": .max, "blocked": .max, "error": .max, "paused": .max]
+        let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word, entered: entered) })
         let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })
         let titles = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, CatalogLimits.kept(text, bytes: CatalogLimits.titleBytes)) })
         let line = CatalogSamples.line(CatalogEvent.snapshot(catalog, statuses: statuses, titles: titles))
 
+        #expect(records.allSatisfy { $0.entered?.count == 5 })
         #expect(line.utf8.count < DaemonLineReader.longLength)
     }
 

@@ -55,6 +55,11 @@ struct SessionEventFramesTests {
             RelayProgramStatus(id: "task/1", state: .done, app: nil),
         ])),
         .output(.programStatusChanged([])),
+        .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .idle, app: "claude", entered: [.working: 1000, .done: 2000, .idle: 3000]),
+            RelayProgramStatus(id: "task/1", state: .blocked, app: nil, entered: [.blocked: Int.max]),
+            RelayProgramStatus(id: "task/2", state: .error, app: nil),
+        ])),
         .output(.alternateScreenChanged(true)),
         .output(.alternateScreenChanged(false)),
         .output(.directoryReported),
@@ -233,6 +238,102 @@ struct SessionEventFramesTests {
         #expect(throws: WireError.self) {
             try Self.events(after: [controlFrame(#"{"program_status":[{"id":""}],"type":"program_status"}"#)])
         }
+    }
+
+    // MARK: When a state began
+
+    private static func status(_ record: String) -> WireFrame {
+        controlFrame(#"{"program_status":[\#(record)],"type":"program_status"}"#)
+    }
+
+    /// A record without times is written as before them, and one from a session
+    /// before them is read as having none.
+    @Test func statusRecordWithoutTimesIsWrittenAndReadAsBefore() throws {
+        let record = RelayProgramStatus(id: "", state: .working, app: "claude")
+        let frame = Self.status(#"{"app":"claude","id":"","state":"working"}"#)
+
+        #expect(SessionEvent.output(.programStatusChanged([record])).frames == [frame])
+        #expect(try Self.events(after: [frame]).last == .output(.programStatusChanged([record])))
+    }
+
+    @Test func statusRecordWithAFieldThisBuildDoesNotKnowIsReadWithItsTimes() throws {
+        let frame = Self.status(#"{"entered":{"working":1000},"history":[{"state":"idle","at":5}],"id":"","state":"working"}"#)
+
+        #expect(try Self.events(after: [frame]).last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .working, app: nil, entered: [.working: 1000]),
+        ])))
+    }
+
+    /// A newer session may say when a state began that this build does not know:
+    /// that time is left out, and the record's others are read.
+    @Test func timeOfAnUnknownStateIsLeftOut() throws {
+        let frame = Self.status(#"{"entered":{"paused":1500,"working":1000},"id":"","state":"working"}"#)
+
+        #expect(try Self.events(after: [frame]).last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .working, app: nil, entered: [.working: 1000]),
+        ])))
+    }
+
+    @Test(arguments: [0, -1, Int.min])
+    func timeThatIsNotAfter1970IsLeftOut(time: Int) throws {
+        let frame = Self.status(#"{"entered":{"done":2000,"working":\#(time)},"id":"","state":"done"}"#)
+
+        #expect(try Self.events(after: [frame]).last == .output(.programStatusChanged([
+            RelayProgramStatus(id: "", state: .done, app: nil, entered: [.done: 2000]),
+        ])))
+    }
+
+    @Test func recordWhoseTimesAreAllLeftOutHasNone() throws {
+        let frames = [
+            Self.status(#"{"entered":{"paused":1500,"working":0},"id":"","state":"working"}"#),
+            Self.status(#"{"entered":{},"id":"","state":"working"}"#),
+        ]
+
+        for frame in frames {
+            #expect(try Self.events(after: [frame]).last == .output(.programStatusChanged([
+                RelayProgramStatus(id: "", state: .working, app: nil),
+            ])))
+        }
+    }
+
+    /// The times are an object of whole numbers for good: anything else there makes
+    /// the message one that cannot be read.
+    @Test(arguments: [
+        #"{"working":"1000"}"#,
+        #"{"working":1000.5}"#,
+        #"{"working":null}"#,
+        #"{"working":9223372036854775808}"#,
+        #"[1000]"#,
+        "1000",
+    ])
+    func timesThatAreNoObjectOfWholeNumbersAreRefused(entered: String) {
+        #expect(throws: WireError.self) {
+            try Self.events(after: [Self.status(#"{"entered":\#(entered),"id":"","state":"working"}"#)])
+        }
+    }
+
+    /// The fullest report a terminal keeps, 256 records with the longest `id` and
+    /// `app` it takes (128 and 32 bytes, of characters that are written as they are),
+    /// each with a time of the most digits for every state, is one message of 89 900
+    /// bytes, far below what a frame may hold, and is read back whole.
+    @Test func fullestStatusWithEveryTimeFitsItsFrame() throws {
+        let entered: [RelayProgramStatus.State: Int] = [.idle: .max, .working: .max, .done: .max, .blocked: .max, .error: .max]
+        let app = String(repeating: "a", count: 32)
+
+        let records = (0..<256).map { index in
+            let number = String(index)
+            let id = number + String(repeating: "i", count: 128 - number.utf8.count)
+
+            return RelayProgramStatus(id: id, state: .blocked, app: app, entered: entered)
+        }
+
+        let frames = SessionEvent.output(.programStatusChanged(records)).frames
+
+        #expect(frames.count == 1)
+        #expect(frames.first?.payload.count == 89_900)
+        #expect(frames.first?.channel == WireChannel.control.rawValue)
+        #expect((frames.first?.payload.count ?? .max) < WireFrame.maxPayload)
+        #expect(try Self.events(after: frames).last == .output(.programStatusChanged(records)))
     }
 
     // MARK: What cannot be read

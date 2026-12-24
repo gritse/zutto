@@ -155,6 +155,16 @@ struct CatalogEventExamplesTests {
             .status([id: [CatalogProgramStatus(id: "", state: "done", app: "claude")]])
         ),
         (#"{"event":"status","statuses":{"\#(id)":[]}}"#, .status([id: []])),
+        // When each state of a record last began (0.1.9), in milliseconds since 1970,
+        // left out of a record whose holder said no time.
+        (
+            #"{"event":"status","statuses":{"\#(id)":[{"app":"claude","entered":{"done":1798113600000,"idle":1798113900000,"working":1798113000000},"id":"","state":"idle"},{"id":"task/1","state":"done"}]}}"#,
+            .status([id: [idleWithTimes, CatalogProgramStatus(id: "task/1", state: "done")]])
+        ),
+        (
+            #"{"catalog_id":"\#(CatalogSamples.catalogID)","event":"snapshot","revision":12,"sessions":[\#(s)],"statuses":{"\#(id)":[{"app":"claude","entered":{"done":1798113600000,"idle":1798113900000,"working":1798113000000},"id":"","state":"idle"}]},"workspaces":[\#(w)]}"#,
+            .snapshot(CatalogSamples.catalog(revision: 12), statuses: [id: [idleWithTimes]])
+        ),
         (
             #"{"event":"status","statuses":{"\#(id)":[]},"titles":{"\#(id)":"vim"}}"#,
             .status([id: []], titles: [id: "vim"])
@@ -162,6 +172,14 @@ struct CatalogEventExamplesTests {
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":""}}"#, .status([:], windows: [id: ""])),
         (#"{"event":"status","statuses":{},"windows":{"\#(id)":"H"}}"#, .status([:], windows: [id: "H"])),
     ]
+
+    /// A record that was working, then done, and is idle now, with when each began.
+    private static let idleWithTimes = CatalogProgramStatus(
+        id: "",
+        state: "idle",
+        app: "claude",
+        entered: ["working": 1_798_113_000_000, "done": 1_798_113_600_000, "idle": 1_798_113_900_000]
+    )
 
     /// The sample catalog with the sample split, at revision 12.
     private static var catalogWithASplit: Catalog {
@@ -183,5 +201,45 @@ struct CatalogEventExamplesTests {
 
         #expect(CatalogSamples.read(CatalogEvent.self, json) == event)
         #expect(CatalogSamples.line(event) == json)
+    }
+
+    // MARK: When a state began
+
+    private static func status(_ record: String) -> CatalogEvent? {
+        CatalogSamples.read(CatalogEvent.self, #"{"event":"status","statuses":{"\#(id)":[\#(record)]}}"#)
+    }
+
+    /// A record of an agent from before the times, and one whose holder said none.
+    @Test func recordWithoutTimesIsReadAsHavingNone() {
+        let record = CatalogProgramStatus(id: "", state: "working", app: "claude")
+
+        #expect(Self.status(#"{"app":"claude","id":"","state":"working"}"#) == CatalogEvent.status([Self.id: [record]]))
+        #expect(record.entered == nil)
+    }
+
+    @Test func recordWithAFieldThisBuildDoesNotKnowIsReadWithItsTimes() {
+        let event = Self.status(#"{"entered":{"working":1000},"history":[{"at":5,"state":"idle"}],"id":"","state":"working"}"#)
+
+        #expect(event == CatalogEvent.status([Self.id: [CatalogProgramStatus(id: "", state: "working", entered: ["working": 1000])]]))
+    }
+
+    /// What an agent says is read as it says it, a state's name this build does not
+    /// know and a time that is none too, as a record's `state` is: what is read from
+    /// the times leaves those out (`CatalogLimits.kept`, as the agent does for what a
+    /// holder says).
+    @Test func timesOfAnUnknownStateAndTimesThatAreNoneAreReadAsSaid() {
+        let event = Self.status(#"{"entered":{"done":0,"error":-5,"paused":1500,"working":1000},"id":"","state":"working"}"#)
+        let said = ["done": 0, "error": -5, "paused": 1500, "working": 1000]
+        let record = CatalogProgramStatus(id: "", state: "working", entered: said)
+
+        #expect(event == CatalogEvent.status([Self.id: [record]]))
+        #expect(CatalogLimits.kept([record]) == [CatalogProgramStatus(id: "", state: "working", entered: ["working": 1000])])
+    }
+
+    /// The times are an object of whole numbers for good: a line with anything else
+    /// there cannot be read.
+    @Test(arguments: [#"{"working":"1000"}"#, #"{"working":1000.5}"#, #"[1000]"#, "1000"])
+    func timesThatAreNoObjectOfWholeNumbersCannotBeRead(entered: String) {
+        #expect(Self.status(#"{"entered":\#(entered),"id":"","state":"working"}"#) == nil)
     }
 }

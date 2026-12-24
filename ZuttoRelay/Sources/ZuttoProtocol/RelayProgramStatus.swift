@@ -32,16 +32,25 @@ public nonisolated struct RelayProgramStatus: Equatable, Sendable {
     /// The name the program gives itself in this record, if it gives one.
     public var app: String?
 
-    public init(id: String, state: State, app: String?) {
+    /// When each state of the record last began, in whole milliseconds since 1970 by
+    /// the wall clock of the machine the session runs on: only the states the record
+    /// has been in, and none where nobody took the time. A session takes the times
+    /// for its watchers (`RelayProgramStatus+Entered.swift`); what the terminal read,
+    /// a window's stream and a paint have none.
+    public var entered: [State: Int]
+
+    public init(id: String, state: State, app: String?, entered: [State: Int] = [:]) {
         self.id = id
         self.state = state
         self.app = app
+        self.entered = entered
     }
 
     /// The record as the headless terminal read it.
     package init(_ record: TerminalProgramStatus) {
         id = record.id
         app = record.app
+        entered = [:]
 
         switch record.state {
         case .idle: state = .idle

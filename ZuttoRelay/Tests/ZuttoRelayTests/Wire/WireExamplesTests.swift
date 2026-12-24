@@ -116,6 +116,20 @@ struct WireExamplesTests {
             ])
         ),
         (#"{"program_status":[],"type":"program_status"}"#, .programStatusChanged([])),
+        // As a watcher is told it: when each state of a record last began, in
+        // milliseconds since 1970, left out of a record that has no time.
+        (
+            #"{"program_status":[{"app":"claude","entered":{"done":1798113600000,"idle":1798113900000,"working":1798113000000},"id":"","state":"idle"},{"id":"task/1","state":"done"}],"type":"program_status"}"#,
+            .programStatusChanged([
+                RelayProgramStatus(
+                    id: "",
+                    state: .idle,
+                    app: "claude",
+                    entered: [.working: 1_798_113_000_000, .done: 1_798_113_600_000, .idle: 1_798_113_900_000]
+                ),
+                RelayProgramStatus(id: "task/1", state: .done, app: nil),
+            ])
+        ),
         (#"{"active":true,"type":"alternate_screen"}"#, .alternateScreenChanged(true)),
         (#"{"type":"directory_reported"}"#, .directoryReported),
     ]
