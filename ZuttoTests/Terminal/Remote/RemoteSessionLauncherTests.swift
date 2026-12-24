@@ -42,7 +42,7 @@ struct RemoteSessionLauncherTests {
 
         launchers.append(launcher)
 
-        return launcher.attach(socket, for: tab, on: mac, saying: .thisZuttoKeepingOthers)
+        return launcher.attach(socket, for: tab, on: mac, takingBack: false)
     }
 
     /// The loss of a tab, once it has one.
@@ -58,6 +58,22 @@ struct RemoteSessionLauncherTests {
         try LinkSSH.link(inHome: home.url.path, to: sandbox.tool)
 
         return LinkSSH(home: home.url.path, agentSocket: "", catalog: "")
+    }
+
+    /// A tab's window names this run of the app in its `hello`, and keeps another
+    /// Zutto's window unless the person takes the session back: the two `hello`s a
+    /// catalog's tab has always said, which the client now makes of what it is told.
+    @Test(arguments: [false, true])
+    func aTabsHelloNamesThisZuttoAndTakesTheSessionBackOnlyWhenToldTo(takingBack: Bool) throws {
+        let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
+        let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
+
+        // A session the catalog does not have: nothing is run for it.
+        let client = try #require(launcher.attach(nil, for: Self.tab, on: Self.mac, takingBack: takingBack) as? SessionClient)
+
+        #expect(client.hello == (takingBack ? .thisZutto : .thisZuttoKeepingOthers))
+        #expect(client.hello.zutto == ThisZutto.id)
+        #expect(ssh.calls.isEmpty)
     }
 
     /// The shared connection cannot be made: the tab could not reach its session,

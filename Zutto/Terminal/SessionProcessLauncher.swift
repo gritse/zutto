@@ -96,7 +96,7 @@ final class SessionProcessLauncher: SessionLaunching {
 
     func launch(for tab: WorkspaceTab.ID) -> LaunchedSession {
         let id = SessionID(build: build, uuid: UUID())
-        let client = SessionClient(isOnThisMac: true)
+        let client = SessionClient(hello: .thisZutto, isOnThisMac: true)
         let name = String(describing: tab)
 
         forgetClosedSessions()

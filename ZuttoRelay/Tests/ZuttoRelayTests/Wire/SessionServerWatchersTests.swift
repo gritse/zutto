@@ -209,7 +209,7 @@ struct SessionServerWatchersTests {
 
         let watcher = await greet(hosted, hello: .watcher)
         let first = await greet(hosted)
-        let second = await greet(hosted, hello: .current.naming(zutto: "H"))
+        let second = await greet(hosted, hello: .current.naming(zutto: "H", keepingOthers: false))
 
         await first.serving.value
 
@@ -237,7 +237,7 @@ struct SessionServerWatchersTests {
         }
 
         let watcher = await greet(hosted, hello: .watcher)
-        let first = await greet(hosted, hello: .current.naming(zutto: "A"))
+        let first = await greet(hosted, hello: .current.naming(zutto: "A", keepingOthers: false))
 
         let refused = connect(to: hosted)
 
@@ -254,7 +254,7 @@ struct SessionServerWatchersTests {
         await first.serving.value
 
         // The person's Take Back: replaces another's.
-        let takeBack = await greet(hosted, hello: .current.naming(zutto: "B"))
+        let takeBack = await greet(hosted, hello: .current.naming(zutto: "B", keepingOthers: false))
 
         await own.serving.value
 
@@ -279,8 +279,8 @@ struct SessionServerWatchersTests {
 
         let watcher = await greet(hosted, hello: .watcher)
         let tooLong = String(repeating: "x", count: WireHello.zuttoBytes + 1)
-        let first = await greet(hosted, hello: .current.naming(zutto: ""))
-        let second = await greet(hosted, hello: .current.naming(zutto: tooLong))
+        let first = await greet(hosted, hello: .current.naming(zutto: "", keepingOthers: false))
+        let second = await greet(hosted, hello: .current.naming(zutto: tooLong, keepingOthers: false))
 
         await first.serving.value
 
@@ -310,7 +310,7 @@ struct SessionServerWatchersTests {
         }
 
         let watcher = await greet(hosted, hello: .watcher)
-        let window = await greet(hosted, hello: .current.naming(zutto: "H"))
+        let window = await greet(hosted, hello: .current.naming(zutto: "H", keepingOthers: false))
 
         await hosted.server.endConnection(.sessionTerminated)
         await window.serving.value

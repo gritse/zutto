@@ -111,7 +111,7 @@ final class TerminalSessions: TerminalSessionManaging {
             return
         }
 
-        let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine, saying: catalogHello(for: tab)))
+        let session = TerminalSession(tab: tab, config: config, rejoining: remote.attach(socket, for: tab, on: machine, takingBack: isTakingBack(tab)))
 
         keep(session, for: tab, sendingImages: true)
         session.reattach()
@@ -154,11 +154,17 @@ final class TerminalSessions: TerminalSessionManaging {
         takingBack.insert(tab)
     }
 
-    /// What the window of a catalog's tab says (this Mac's sessions are all the
-    /// catalog's): it keeps another Zutto's window, but at the person's Take Back,
-    /// once.
+    /// Whether the window of a catalog's tab takes its session from another Zutto's
+    /// window: only at the person's Take Back, once.
+    private func isTakingBack(_ tab: WorkspaceTab.ID) -> Bool {
+        takingBack.remove(tab) != nil
+    }
+
+    /// What the window of a catalog's tab on this Mac says (this Mac's sessions are
+    /// all the catalog's): it keeps another Zutto's window, but at the person's Take
+    /// Back, once.
     private func catalogHello(for tab: WorkspaceTab.ID) -> WireHello {
-        takingBack.remove(tab) != nil ? .thisZutto : .thisZuttoKeepingOthers
+        isTakingBack(tab) ? .thisZutto : .thisZuttoKeepingOthers
     }
 
     func letGo(_ tab: WorkspaceTab.ID) {

@@ -19,8 +19,9 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
     /// Everything the fake was asked, in order.
     private(set) var calls: [Call] = []
 
-    /// What each tab's window said in its `hello` when it was connected last.
-    private(set) var hellos: [WorkspaceTab.ID: WireHello] = [:]
+    /// Whether each tab's window took its session back from another Zutto when it
+    /// was connected last.
+    private(set) var takingBack: [WorkspaceTab.ID: Bool] = [:]
 
     /// The session side each tab was handed last.
     private(set) var sessions: [WorkspaceTab.ID: FakeRelaySession] = [:]
@@ -32,10 +33,10 @@ final class FakeRemoteSessionLauncher: RemoteSessionLaunching {
     /// What a machine that is not reached is lost with.
     static let notReached = SessionLaunchError.hostNotReached(reason: "ssh: connect to host: No route to host")
 
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying {
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, takingBack: Bool) -> any ShellRelaying {
         let side = makeSession(for: tab)
 
-        hellos[tab] = hello
+        self.takingBack[tab] = takingBack
 
         calls.append(.attach(socket, tab, on: machine))
 

@@ -20,20 +20,35 @@ import Testing
 struct SessionClientAttachingTests {
     private static let socket = "/tmp/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91"
 
+    /// What the app that attaches names itself.
+    private static let zutto = "a test's Zutto"
+
     /// A client attached to the suite's session.
     private func attach(through machine: FakeMachineConnection, on kind: RemoteMachineKind = .mac, helloTimeout: Duration = .seconds(20)) -> SessionClient {
         attach(to: Self.socket, through: machine, on: kind, helloTimeout: helloTimeout)
     }
 
-    /// - Parameter socket: The session's socket, or `nil` for a session the catalog
-    ///   does not have.
+    /// - Parameters:
+    ///   - socket: The session's socket, or `nil` for a session the catalog does not
+    ///     have.
+    ///   - takingBack: Whether the session is taken from another Zutto's window.
     private func attach(
         to socket: String?,
         through machine: FakeMachineConnection,
         on kind: RemoteMachineKind = .mac,
+        takingBack: Bool = false,
         helloTimeout: Duration = .seconds(20)
     ) -> SessionClient {
-        SessionClient.attached(to: socket, named: "a test's session", on: kind, through: machine, of: .tests, saying: .sample, helloTimeout: helloTimeout)
+        SessionClient.attached(
+            to: socket,
+            named: "a test's session",
+            on: kind,
+            through: machine,
+            of: .tests,
+            zutto: Self.zutto,
+            takingBack: takingBack,
+            helloTimeout: helloTimeout
+        )
     }
 
     /// The loss of a client, once it has one.
@@ -72,7 +87,7 @@ struct SessionClientAttachingTests {
     }
 
     @Test(arguments: [RemoteMachineKind.mac, .linux])
-    func theAgentsAttachIsRunOnceTheConnectionIsThereAndSaidTheHelloHandedIn(kind: RemoteMachineKind) async throws {
+    func theAgentsAttachIsRunOnceTheConnectionIsThereAndSaysAHelloOfTheZuttoHandedIn(kind: RemoteMachineKind) async throws {
         let machine = FakeMachineConnection()
         let client = attach(through: machine, on: kind)
 
@@ -83,7 +98,7 @@ struct SessionClientAttachingTests {
         await waitUntil { session.frameCount > 0 }
 
         #expect(machine.calls == [.whenOpen, .run(.attach(Self.socket, on: kind, of: .tests))])
-        #expect(try session.requests().first == .hello(.sample))
+        #expect(try session.requests().first == .hello(WireHello.current.naming(zutto: Self.zutto, keepingOthers: true)))
         #expect(client.reconnectsWhenLost)
         #expect(!client.isOnThisMac)
         #expect(client.loss == nil)
@@ -94,6 +109,33 @@ struct SessionClientAttachingTests {
 
         #expect(session.hasEnded)
         #expect(machine.calls.count == 2)
+    }
+
+    /// The `hello` is made here, of what the app names itself and of whether it
+    /// takes the session back: an attach keeps another Zutto's window unless it says
+    /// that it takes the session from it.
+    @Test(arguments: [false, true])
+    func anAttachNamesItsZuttoAndKeepsAnothersWindowUnlessItTakesTheSessionBack(takingBack: Bool) async throws {
+        let machine = FakeMachineConnection()
+        let client = attach(to: Self.socket, through: machine, takingBack: takingBack)
+
+        await waitUntil { machine.programs.count == 1 }
+
+        let session = WirePeer(try #require(machine.programs.first).peer)
+
+        await waitUntil { session.frameCount > 0 }
+
+        guard case .hello(let hello) = try session.requests().first else {
+            Issue.record("The client said no hello first")
+
+            return
+        }
+
+        #expect(hello.zutto == Self.zutto)
+        #expect(hello.keepsOthers == (takingBack ? nil : true))
+        #expect(hello == WireHello.current.naming(zutto: Self.zutto, keepingOthers: !takingBack))
+
+        client.close()
     }
 
     /// The machine is not reached: the tab could not reach its session, for why, and

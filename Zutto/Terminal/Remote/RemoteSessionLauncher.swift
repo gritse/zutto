@@ -57,14 +57,15 @@ final class RemoteSessionLauncher: RemoteSessionLaunching {
         self.commands = commands
     }
 
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying {
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, takingBack: Bool) -> any ShellRelaying {
         SessionClient.attached(
             to: socket,
             named: "\(socket ?? "a session not in the catalog") of \(tab) on \"\(machine.name)\"",
             on: machine.kind,
             through: SSHMachineConnection(machine: machine, ssh: ssh, connections: connections, commands: commands(machine)),
             of: build,
-            saying: hello,
+            zutto: ThisZutto.id,
+            takingBack: takingBack,
             helloTimeout: helloTimeout
         )
     }

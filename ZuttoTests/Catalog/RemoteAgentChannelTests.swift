@@ -109,7 +109,7 @@ struct RemoteAgentChannelTests {
             sandbox.sockets.append(socket)
 
             let launcher = RemoteSessionLauncher(ssh: made.ssh, connections: FakeRemoteConnections(), build: .tests)
-            let attached = launcher.attach(socket, for: Self.tab, on: Self.mac, saying: .thisZuttoKeepingOthers)
+            let attached = launcher.attach(socket, for: Self.tab, on: Self.mac, takingBack: false)
 
             await waitUntil(timeout: .seconds(30)) { (attached.processes?.shell ?? 0) > 0 || attached.loss != nil }
 
@@ -140,7 +140,7 @@ struct RemoteAgentChannelTests {
         let home = try TemporaryFolder()
         let ssh = LinkSSH(home: home.url.path, agentSocket: "", catalog: "")
         let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
-        let attached = launcher.attach("/tmp/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91", for: Self.tab, on: Self.mac, saying: .thisZuttoKeepingOthers)
+        let attached = launcher.attach("/tmp/8F3A1C02-77E4-4B19-9C55-0D2E6A7B8C91", for: Self.tab, on: Self.mac, takingBack: false)
 
         await waitUntil(timeout: .seconds(30)) { attached.loss != nil }
 
@@ -151,7 +151,7 @@ struct RemoteAgentChannelTests {
     @Test func aSocketNotKnownIsLostAsUnreachable() async {
         let ssh = LinkSSH(home: "/nonexistent", agentSocket: "", catalog: "")
         let launcher = RemoteSessionLauncher(ssh: ssh, connections: FakeRemoteConnections(), build: .tests)
-        let attached = launcher.attach(nil, for: Self.tab, on: Self.mac, saying: .thisZuttoKeepingOthers)
+        let attached = launcher.attach(nil, for: Self.tab, on: Self.mac, takingBack: false)
 
         await waitUntil(timeout: .seconds(30)) { attached.loss != nil }
 

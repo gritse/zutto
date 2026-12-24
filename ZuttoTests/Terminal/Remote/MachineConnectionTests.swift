@@ -34,7 +34,7 @@ struct MachineConnectionTests {
             }
         }
 
-        let tab = SessionClient.attached(to: Self.socket, named: "a test's session", on: .mac, through: machine, of: .tests, saying: .sample, helloTimeout: .seconds(20))
+        let tab = SessionClient.attached(to: Self.socket, named: "a test's session", on: .mac, through: machine, of: .tests, zutto: "a test's Zutto", takingBack: false, helloTimeout: .seconds(20))
 
         await waitUntil { machine.programs.count == 1 }
 

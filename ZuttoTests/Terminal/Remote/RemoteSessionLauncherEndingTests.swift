@@ -41,7 +41,7 @@ struct RemoteSessionLauncherEndingTests {
 
         launchers.append(launcher)
 
-        return launcher.attach(socket, for: tab, on: machine ?? mac, saying: .thisZuttoKeepingOthers)
+        return launcher.attach(socket, for: tab, on: machine ?? mac, takingBack: false)
     }
 
     /// `ssh` whose `attach` ends as scripted in place of being run.

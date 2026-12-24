@@ -76,8 +76,9 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
     }
 
     /// The same, said by a window of this Zutto, which keeps the windows of others
-    /// or not.
-    public func naming(zutto: String, keepingOthers: Bool = false) -> WireHello {
+    /// or not. Whoever makes a `hello` says which: one that does not keep them takes
+    /// the session from another Zutto's window.
+    public func naming(zutto: String, keepingOthers: Bool) -> WireHello {
         var hello = self
 
         hello.zutto = zutto

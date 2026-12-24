@@ -317,20 +317,18 @@ struct TerminalSessionsTests {
 
         sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
 
-        #expect(remote.hellos[tab]?.keepsOthers == true)
-        #expect(remote.hellos[tab]?.zutto == ThisZutto.id)
+        #expect(remote.takingBack[tab] == false)
 
         sessions.letGo(tab)
         sessions.takeBack(tab)
         sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
 
-        #expect(remote.hellos[tab]?.keepsOthers == nil)
-        #expect(remote.hellos[tab]?.zutto == ThisZutto.id)
+        #expect(remote.takingBack[tab] == true)
 
         sessions.letGo(tab)
         sessions.attach(tab, socket: "/tmp/s", config: Config(), on: work)
 
-        #expect(remote.hellos[tab]?.keepsOthers == true)
+        #expect(remote.takingBack[tab] == false)
 
         sessions.letGo(tab)
         sessions.rejoin(tab, session: Self.saved, config: Config())

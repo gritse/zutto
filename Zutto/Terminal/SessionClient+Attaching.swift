@@ -34,7 +34,13 @@ extension SessionClient {
     ///     end reads.
     ///   - connection: The app's way to the machine.
     ///   - build: The build kind whose agent is reached.
-    ///   - hello: What this side says of itself.
+    ///   - zutto: Which Zutto attaches: what the app names itself to every session
+    ///     and to the catalogs' state (`CatalogState.zutto`), by which it tells its
+    ///     own window from another's.
+    ///   - takingBack: Whether the session is taken from another Zutto's window that
+    ///     shows it, which only the person asks for. An attach an app makes by
+    ///     itself says `false`: the session then refuses it as replaced, and the
+    ///     other window stays.
     ///   - helloTimeout: How long the session has to say `hello` once the program
     ///     runs. A link can be slow.
     static func attached(
@@ -43,9 +49,11 @@ extension SessionClient {
         on kind: RemoteMachineKind,
         through connection: any MachineConnection,
         of build: SessionBuild,
-        saying hello: WireHello,
+        zutto: String,
+        takingBack: Bool,
         helloTimeout: Duration
     ) -> SessionClient {
+        let hello = WireHello.current.naming(zutto: zutto, keepingOthers: !takingBack)
         let client = SessionClient(hello: hello, isOnThisMac: false)
 
         client.reconnectsWhenLost = true

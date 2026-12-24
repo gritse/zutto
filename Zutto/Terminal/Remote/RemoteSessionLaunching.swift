@@ -16,6 +16,8 @@ import ZuttoRelay
 protocol RemoteSessionLaunching: AnyObject {
     /// Connects to the holder of a machine's catalog's session, by its socket there,
     /// through the agent's program. A socket that is not known (`nil`), and no holder
-    /// listening on it, is lost as `unreachable`. The window says this `hello`.
-    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, saying hello: WireHello) -> any ShellRelaying
+    /// listening on it, is lost as `unreachable`. The window names this run of the
+    /// app, and takes the session from another Zutto's window only when
+    /// `takingBack` says so, as the person's Take Back does.
+    func attach(_ socket: String?, for tab: WorkspaceTab.ID, on machine: RemoteMachine, takingBack: Bool) -> any ShellRelaying
 }
