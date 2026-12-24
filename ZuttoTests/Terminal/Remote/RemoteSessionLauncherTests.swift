@@ -200,7 +200,7 @@ struct RemoteSessionLauncherTests {
             .couldNotReach(.hostNotReached(reason: "ssh: no route")),
         ]
 
-        #expect(wrong.filter(RemoteSessionLauncher.isSomethingWrong) == wrong)
-        #expect(ordinary.filter(RemoteSessionLauncher.isSomethingWrong) == [])
+        #expect(wrong.filter(SessionClient.isSomethingWrong) == wrong)
+        #expect(ordinary.filter(SessionClient.isSomethingWrong) == [])
     }
 }

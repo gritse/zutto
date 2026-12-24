@@ -33,9 +33,10 @@ import ZuttoRelay
 /// stays lost.
 ///
 /// What the window asks of the session, call by call, is in
-/// `SessionClient+Calls.swift`, and how the client gets its connection and loses its
-/// session in `SessionClient+Connection.swift`, which is why what those files use here
-/// is not private.
+/// `SessionClient+Calls.swift`, how the client gets its connection and loses its
+/// session in `SessionClient+Connection.swift`, and how one is made for a session on
+/// another machine in `SessionClient+Attaching.swift`, which is why what those files
+/// use here is not private.
 final class SessionClient: ShellRelaying {
     let outputs: AsyncStream<RelayOutput>
 

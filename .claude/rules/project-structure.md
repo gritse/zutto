@@ -177,10 +177,12 @@ Zutto/
 │                   connection is, the lines that keep a pasted image there and remove
 │                   it, that connection as a service (protocol, the one over `ssh` with
 │                   its gate for each machine and what keeps images there, fake), an
-│                   app's way to one machine as what follows its agent asks for it (the
-│                   protocol, the program run on it, and the Mac's of both, over `ssh`), what
+│                   app's way to one machine as what follows its agent and what attaches
+│                   a tab ask for it (the protocol, the program run on it, and the Mac's
+│                   of both, over `ssh`), what
 │                   attaches a tab to its catalog's session there (the protocol, the
-│                   launcher, fake), and how the command that carried a tab's connection
+│                   launcher, fake; the client itself attaches, over that way, in
+│                   `SessionClient+Attaching.swift`), and how the command that carried a tab's connection
 │                   ended and what that means for the tab. The session side itself is
 │                   the package `ZuttoRelay` (see "The session side")
 ├── Config/         terminal settings: the value, action, effect and reducer for reading
