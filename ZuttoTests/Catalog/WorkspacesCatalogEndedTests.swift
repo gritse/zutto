@@ -160,12 +160,12 @@ struct WorkspacesCatalogEndedTests {
 
         let ready = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 3))))
 
-        #expect(CatalogWindowSamples.sent(ready).contains(.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect"))))
+        #expect(CatalogWindowSamples.sent(ready).contains(.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect", restorePrograms: []))))
 
         let off = Config(values: ["tab-restore-claude-code-session": ["false"]])
         let changed = workspacesReduce(state: &state, action: .config(.loaded(off)))
 
-        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: false, shellIntegration: "detect"))])
+        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: false, shellIntegration: "detect", restorePrograms: []))])
 
         let same = workspacesReduce(state: &state, action: .config(.loaded(off)))
 
@@ -184,7 +184,7 @@ struct WorkspacesCatalogEndedTests {
         let none = Config(values: ["shell-integration": ["none"]])
         let changed = workspacesReduce(state: &state, action: .config(.loaded(none)))
 
-        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "none"))])
+        #expect(CatalogWindowSamples.sent(changed) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "none", restorePrograms: []))])
 
         let same = workspacesReduce(state: &state, action: .config(.loaded(none)))
 
@@ -193,6 +193,6 @@ struct WorkspacesCatalogEndedTests {
         // A value that is neither of the two is no value: the setting is on again.
         let named = workspacesReduce(state: &state, action: .config(.loaded(Config(values: ["shell-integration": ["zsh"]]))))
 
-        #expect(CatalogWindowSamples.sent(named) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect"))])
+        #expect(CatalogWindowSamples.sent(named) == [.settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, shellIntegration: "detect", restorePrograms: []))])
     }
 }

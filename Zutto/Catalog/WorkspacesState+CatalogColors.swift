@@ -19,6 +19,11 @@ import ZuttoRelay
 // appearance going from light to dark, must not say it again: it would undo what the
 // person chose on another Mac without anyone changing anything here. A Mac in the
 // list follows its own Zutto's config.
+//
+// The programs that come back with their tabs (`tab-restore-programs`) are told a
+// Linux machine in the same way, and for the same reason each change is told alone:
+// a change of the shell integration must not say the list again, nor the other way
+// round.
 
 nonisolated extension WorkspacesState {
     /// Takes the colors a terminal is styled with now, and tells them to every agent
@@ -42,7 +47,8 @@ nonisolated extension WorkspacesState {
 
     /// Tells a machine in the list whose agent answers from now on what it is told of
     /// this Mac's settings as it connects: the colors in effect, once they are known,
-    /// and a Linux machine how its shells are started, known or not.
+    /// and a Linux machine how its shells are started and which programs come back,
+    /// known or not.
     func tellSettings(toMachine machine: CatalogMachine) -> [WorkspacesEffect] {
         guard let name = machine.remoteName else {
             return []
@@ -62,9 +68,21 @@ nonisolated extension WorkspacesState {
     /// Tells every Linux machine whose agent answers how its shells are started, and
     /// that alone, after the config changed it.
     func tellLinuxMachinesHowShellsStart() -> [WorkspacesEffect] {
+        tellLinuxMachines(CatalogSettings(shellIntegration: config.shellIntegration))
+    }
+
+    /// Tells every Linux machine whose agent answers the programs that come back with
+    /// their tabs, and them alone, after the config changed the list: an empty one is
+    /// told as one, and takes the list there away.
+    func tellLinuxMachinesThePrograms() -> [WorkspacesEffect] {
+        tellLinuxMachines(CatalogSettings(restorePrograms: config.restoredPrograms))
+    }
+
+    /// Tells every Linux machine whose agent answers one setting, and that alone.
+    private func tellLinuxMachines(_ settings: CatalogSettings) -> [WorkspacesEffect] {
         readyMachines
             .filter { $0.remoteName.flatMap(remotes.machine(named:))?.kind == .linux }
-            .map { .catalog(.send($0, MachineCatalog.settings(ofLinuxMachineWith: config, colors: nil))) }
+            .map { .catalog(.send($0, MachineCatalog.settings(settings))) }
     }
 
     /// The machines in the list whose agents answer, by name.

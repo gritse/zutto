@@ -65,6 +65,7 @@ nonisolated extension SettingsForm {
         case .sound(let attention): sound(for: attention) == other.sound(for: attention)
         case .windowSize: config.windowGrid == other.config.windowGrid
         case .scrollSpeeds: scrollMultiplier == other.scrollMultiplier
+        case .programs: programs == other.programs
         case .editConfigFile: true
         }
     }

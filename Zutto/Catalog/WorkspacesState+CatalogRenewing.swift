@@ -10,8 +10,9 @@ import ZuttoRelay
 // it, adopted by the new one, which says so of each in its facts (`outdated`). The Zutto
 // menu shows the command while one does (`MachineCatalog.outdatedSessions`). One
 // question, asked whatever runs, as for "End All Sessions and Quit…", names how many
-// tabs, what runs in them and ends, that what is on their screens is lost, and whether
-// Claude Code is brought back, as the setting says (`CloseTarget.renewal`). A yes asks
+// tabs, what runs in them and ends, that what is on their screens is lost, whether
+// Claude Code is brought back, as the setting says, and which programs are started
+// again, as the config lists them (`CloseTarget.renewal`). A yes asks
 // this Mac's agent `restart` with `outdated`, while the sessions from before an update
 // are still those of the tabs asked about; the request names none, and which they are
 // is the agent's to say, by its own program, so one left unanswered when the agent
@@ -68,7 +69,12 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let target = CloseTarget.renewal(tabs: tabs, others: thisMacsTabs.count > tabs.count, resumesClaude: config.restoresClaudeSessions)
+        let target = CloseTarget.renewal(
+            tabs: tabs,
+            others: thisMacsTabs.count > tabs.count,
+            resumesClaude: config.restoresClaudeSessions,
+            programs: config.restoredPrograms
+        )
         let effects = askBeforeClosing(target, tabs: tabs, unseen: unseenCatalogTabs(tabs), known: programsInFront(of: tabs), closing: closing)
 
         return effects.map(WorkspacesEffect.closing)
@@ -79,7 +85,7 @@ nonisolated extension WorkspacesState {
     /// What is from before an update is the agent's to say, by its own program: a
     /// newer agent that took the catalog over meanwhile could say every tab is.
     mutating func renewSessions(_ target: CloseTarget) -> [WorkspacesEffect] {
-        guard case .renewal(let tabs, _, _) = target, outdatedTabs == tabs else {
+        guard case .renewal(let tabs, _, _, _) = target, outdatedTabs == tabs else {
             return []
         }
 

@@ -20,7 +20,9 @@ nonisolated extension SettingsPane {
         SettingsGroup(
             SettingsRow(["window-save-state"], label: "At launch:", .toggle("Bring back workspaces and tabs", on: "default", off: "never")),
             SettingsRow(["tab-restore-working-directory"], .toggle("Start restored tabs in the folder they were in")),
-            SettingsRow(["tab-restore-claude-code-session"], .toggle("Bring Claude Code sessions back in their tabs"))
+            SettingsRow(["tab-restore-claude-code-session"], .toggle("Bring Claude Code sessions back in their tabs")),
+            SettingsRow(["tab-restore-programs"], label: "Also bring back:", .programs,
+                        explanation: "Programs that are started again in the tabs that ran them, with the arguments they had.")
         ),
         SettingsGroup(
             SettingsRow(["tab-inherit-working-directory"], label: "Start in the current folder:", .toggle("New tabs")),

@@ -434,20 +434,28 @@ private nonisolated func reduce(
     case .config(let action):
         let resumedClaude = state.config.restoresClaudeSessions
         let shellIntegration = state.config.shellIntegration
+        let programs = state.config.restoredPrograms
         let result = configReduce(config: &state.config, isDark: &state.isDark, openFailure: &state.configOpenFailure, action: action)
         var effects = result.effects.map(WorkspacesEffect.config)
 
         // This Mac's agent has the settings for what it starts by itself: whether a
-        // session it starts again brings Claude Code back, and how every shell starts.
+        // session it starts again brings Claude Code back, which programs come back
+        // with it, and how every shell starts.
         let toldAgent = state.config.restoresClaudeSessions != resumedClaude || state.config.shellIntegration != shellIntegration
+            || state.config.restoredPrograms != programs
 
         if toldAgent, state.catalog.machines[.thisMac]?.phase == .ready {
             effects.append(.catalog(.send(.thisMac, MachineCatalog.settings(of: state.config, colors: state.windowColors))))
         }
 
-        // A Linux machine has no Zutto of its own to say how its shells start.
+        // A Linux machine has no Zutto of its own to say how its shells start, or
+        // which programs come back: each is told alone, as it changed alone.
         if state.config.shellIntegration != shellIntegration {
             effects += state.tellLinuxMachinesHowShellsStart()
+        }
+
+        if state.config.restoredPrograms != programs {
+            effects += state.tellLinuxMachinesThePrograms()
         }
 
         // The layout is saved for as long as the settings say so.

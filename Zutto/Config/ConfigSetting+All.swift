@@ -33,6 +33,8 @@ nonisolated extension ConfigSetting {
                       meaning: "Whether a restored tab starts in the directory its last shell was in."),
         ConfigSetting(key: "tab-restore-claude-code-session", kind: .bool, defaultValue: "true",
                       meaning: "Whether a Claude Code session that runs in a tab comes back in that tab after a relaunch."),
+        ConfigSetting(key: "tab-restore-programs", kind: .programNames, defaultValue: "no programs",
+                      meaning: "The programs that come back with their tabs, as lazygit, btop: a tab that ran one has it started again, with the arguments it had, when its session is started again, as after a restart of the Mac or with Start Again. A program is named as you type it in a shell, without its folder, and a script by its own name, as tui.py. One that ended by itself does not come back, and neither do variables set in front of the command. Not for Claude Code, which has the setting above, and not with background-sessions off. A Linux machine in your list follows the Zutto that connected to it last; a Mac in your list follows its own config."),
         ConfigSetting(key: "tab-inherit-working-directory", kind: .bool, defaultValue: "true",
                       meaning: "Whether a new tab starts in the directory of the selected tab's shell."),
         ConfigSetting(key: "split-inherit-working-directory", kind: .bool, defaultValue: "true",

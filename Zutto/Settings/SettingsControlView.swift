@@ -66,6 +66,9 @@ struct SettingsControlView: View {
         case .scrollSpeeds:
             ScrollSpeedFields(multiplier: $store.settingsScrollMultiplier)
 
+        case .programs:
+            ProgramList(names: $store.settingsPrograms)
+
         case .editConfigFile:
             Button(AppCommand.openConfig.title) {
                 store.perform(.openConfig)

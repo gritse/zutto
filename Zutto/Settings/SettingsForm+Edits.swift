@@ -63,6 +63,18 @@ nonisolated extension SettingsForm {
             .map { .set(key: $0.key, value: ConfigNumber.text($0.usual)) }
     }
 
+    /// The list of the programs that come back was changed: one line with all of them,
+    /// or none for an empty list.
+    func edits(listing names: [String]) -> [ConfigEdit] {
+        let key = "tab-restore-programs"
+
+        guard names != programs else {
+            return []
+        }
+
+        return [names.isEmpty ? .reset(key: key) : .set(key: key, value: names.joined(separator: ", "))]
+    }
+
     /// A speed was typed.
     func edits(scrollingBy multiplier: ScrollMultiplier) -> [ConfigEdit] {
         let multiplier = ScrollMultiplier(precision: multiplier.precision, discrete: multiplier.discrete)

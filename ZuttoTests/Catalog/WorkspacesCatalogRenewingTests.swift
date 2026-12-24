@@ -76,7 +76,7 @@ struct WorkspacesCatalogRenewingTests {
     @Test func theCommandAsksAboutTheOutdatedTabsAlone() throws {
         var state = Self.window()
         let tabs = try [Self.build, Self.test].map { try #require(Self.tab(of: $0, in: state)) }
-        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true, programs: [])
         let known: [WorkspaceTab.ID: String?] = tabs.reduce(into: [:]) { $0[$1] = .some(nil) }
 
         #expect(state.showsRenewSessionsCommand)
@@ -87,7 +87,7 @@ struct WorkspacesCatalogRenewingTests {
 
     @Test func aYesAsksThisMacsAgentToRestartTheOutdatedSessions() throws {
         var state = Self.window(outdated: [Self.build])
-        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true, programs: [])
 
         workspacesReduce(state: &state, action: .renewSessionsRequested)
         workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: [])))
@@ -106,7 +106,7 @@ struct WorkspacesCatalogRenewingTests {
     /// nothing.
     @Test func aYesAfterTheOutdatedTabsChangedAsksNothing() throws {
         var state = Self.window(outdated: [Self.build, Self.test])
-        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: [try #require(Self.tab(of: Self.build, in: state))], others: true, resumesClaude: true, programs: [])
 
         state.closing.confirmation = CloseConfirmation(target: target, processNames: [])
 
@@ -138,7 +138,7 @@ struct WorkspacesCatalogRenewingTests {
     @Test func aNoChangesNothing() throws {
         var state = Self.window()
         let tabs = try [Self.build, Self.test].map { try #require(Self.tab(of: $0, in: state)) }
-        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true)
+        let target = CloseTarget.renewal(tabs: tabs, others: true, resumesClaude: true, programs: [])
 
         workspacesReduce(state: &state, action: .renewSessionsRequested)
         workspacesReduce(state: &state, action: .closing(.runningProcessesChecked(target: target, processNames: ["sleep"])))
@@ -158,7 +158,7 @@ struct WorkspacesCatalogRenewingTests {
         let effects = workspacesReduce(state: &state, action: .renewSessionsRequested)
 
         #expect(effects.contains { effect in
-            if case .closing(.checkRunningProcesses(.renewal(let tabs, false, false), _, _, _)) = effect { tabs.count == 3 } else { false }
+            if case .closing(.checkRunningProcesses(.renewal(let tabs, false, false, _), _, _, _)) = effect { tabs.count == 3 } else { false }
         })
     }
 

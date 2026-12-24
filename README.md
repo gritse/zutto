@@ -66,7 +66,7 @@ Zutto is a terminal made for that way of working: a workspace for each task down
     <td width="33%" valign="top">
       <!-- needs: assets/feature-resume.png, a tab just after login with `claude --resume …` typed and the conversation back -->
       <b>Restart, and Claude Code comes back</b><br />
-      After a restart of your Mac, each tab starts again in its folder at login, and the tabs that ran Claude Code get <code>claude --resume</code> typed for them: the same conversation, no session ids to look up.
+      After a restart of your Mac, each tab starts again in its folder at login, and the tabs that ran Claude Code get <code>claude --resume</code> typed for them: the same conversation, no session ids to look up. Programs you list in the settings, such as lazygit, are started again in their tabs too.
     </td>
   </tr>
 </table>
@@ -157,9 +157,9 @@ What each needs:
 
 ### A Linux machine
 
-On Linux, `zutto-session` is Zutto's agent: the first time a Zutto connects, it starts in the background and keeps the machine's workspaces and tabs. Every Zutto that lists the machine shows the same ones, live, from any Mac. Their sessions keep running when you quit Zutto, when the connection drops, and when you log out there, unless the system ends what a login started (the machine's header then says so: see [below](#keeping-sessions-after-logout-and-starting-at-boot)). After the machine restarts nothing runs until a Zutto connects; then every tab comes back in its folder, and the tabs that ran Claude Code get `claude --resume` typed for them.
+On Linux, `zutto-session` is Zutto's agent: the first time a Zutto connects, it starts in the background and keeps the machine's workspaces and tabs. Every Zutto that lists the machine shows the same ones, live, from any Mac. Their sessions keep running when you quit Zutto, when the connection drops, and when you log out there, unless the system ends what a login started (the machine's header then says so: see [below](#keeping-sessions-after-logout-and-starting-at-boot)). After the machine restarts nothing runs until a Zutto connects; then every tab comes back in its folder, the tabs that ran Claude Code get `claude --resume` typed for them, and the tabs that ran a program you listed (Settings… ▸ General ▸ Also bring back, or `tab-restore-programs`) have it started again. That needs `zutto-session` 0.1.9 or newer there. A Linux machine has no config of its own: it follows the list of the Zutto that connected to it last, so a second Mac with another list, an empty one too, replaces the first one's there.
 
-That line is typed as you would type it, so that your own alias or function for `claude` applies: `claude` must be found by your login shell in a new tab. Where `~/.local/bin`, where Claude Code installs itself, is not on that shell's `PATH` (Alpine, for one), add it in `~/.profile`, or your shell's own login file:
+That line is typed as you would type it, so that your own alias or function for `claude` applies: `claude` must be found by your login shell in a new tab, and so must a program you listed. Where `~/.local/bin`, where Claude Code installs itself, is not on that shell's `PATH` (Alpine, for one), add it in `~/.profile`, or your shell's own login file:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -248,6 +248,8 @@ Closing a tab ends its session. Zutto ▸ End All Sessions and Quit… ends all 
 <summary><b>What exactly survives a restart of my Mac?</b></summary>
 
 No program survives a restart. At login, Zutto Agent starts each tab's shell again in the folder it was in, and types the line that resumes the Claude Code conversation that ran there. Turn that off with `tab-restore-claude-code-session = false`.
+
+Other programs come back when you list them: Settings… ▸ General ▸ Also bring back, or `tab-restore-programs = lazygit, btop` in the config. A tab that ran one has it started again, with the arguments it had. Name a program as you type it in a shell, without its folder, and a script by its own name (`tui.py`). Zutto goes by what the system says is running, so an alias or a function of yours is found as the program it starts. What does not come back: a program that had ended by itself, variables set in front of the command (`LG_X=1 lazygit`), what a function does after its program, a program that rewrites its own arguments (`npm run`), and one that runs as another user (`sudo`, or `top` on a Mac). With arguments, the line is typed behind `command`, as in `command lazygit --debug`, so that an alias that added them does not add them twice; that is what the tab's title and your shell's history then read. Zutto Agent keeps a listed program's arguments in a file that only you can read, and the line it types is in your shell's history, so do not list a program that you start with a password among its arguments. Not with `background-sessions = false`, and a Mac in your list follows its own config.
 </details>
 
 <details>
@@ -265,7 +267,7 @@ Almost nothing. There is no telemetry and no account. Once a day Zutto asks GitH
 <details>
 <summary><b>How do I update?</b></summary>
 
-Zutto tells you when there is a new version, and installs it when you say so; or choose Zutto ▸ Check for Updates…. Your sessions keep running through it. The tabs that were open go on running on the version they were started with; Zutto ▸ Restart Sessions From Before the Update… starts them again on the new one, brings Claude Code back, and ends anything else running in them. `auto-update-channel = beta` gets you versions that are still being tried out. From 0.1.1 or older, download the new release once and replace the app. From 0.1.4 on, and again from 0.1.6, the other machines in your list need the same version too: update Zutto on each Mac and open it once, and install the same version of `zutto-session` on each Linux machine. Until then their workspaces are not shown, and their sessions keep running.
+Zutto tells you when there is a new version, and installs it when you say so; or choose Zutto ▸ Check for Updates…. Your sessions keep running through it. The tabs that were open go on running on the version they were started with; Zutto ▸ Restart Sessions From Before the Update… starts them again on the new one, brings Claude Code and the programs you listed back, and ends anything else running in them. `auto-update-channel = beta` gets you versions that are still being tried out. From 0.1.1 or older, download the new release once and replace the app. From 0.1.4 on, and again from 0.1.6, the other machines in your list need the same version too: update Zutto on each Mac and open it once, and install the same version of `zutto-session` on each Linux machine. Until then their workspaces are not shown, and their sessions keep running.
 </details>
 
 ## Building from source

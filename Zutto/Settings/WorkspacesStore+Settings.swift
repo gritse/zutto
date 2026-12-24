@@ -104,6 +104,16 @@ extension WorkspacesStore {
         }
     }
 
+    /// The programs that come back with their tabs.
+    var settingsPrograms: [String] {
+        get {
+            settingsForm.programs
+        }
+        set {
+            send(.settings(.changed(settingsForm.edits(listing: newValue))))
+        }
+    }
+
     var settingsScrollMultiplier: ScrollMultiplier {
         get {
             settingsForm.scrollMultiplier

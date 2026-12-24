@@ -41,6 +41,9 @@ nonisolated enum SettingsControl: Sendable {
     /// How far the trackpad and the mouse wheel scroll.
     case scrollSpeeds
 
+    /// The list of the programs that come back with their tabs.
+    case programs
+
     /// The button that opens the config file.
     case editConfigFile
 }

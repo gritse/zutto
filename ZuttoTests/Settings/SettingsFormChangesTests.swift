@@ -20,6 +20,44 @@ struct SettingsFormChangesTests {
         form.isChanged(try #require(Self.rows.first { $0.keys.contains(key) }))
     }
 
+    // MARK: The programs that come back
+
+    @Test func listingProgramsWritesOneLine() {
+        #expect(form([:]).edits(listing: ["lazygit", "btop"]) == [.set(key: "tab-restore-programs", value: "lazygit, btop")])
+        #expect(form(["tab-restore-programs": ["lazygit"]]).edits(listing: ["lazygit", "btop"]) == [.set(key: "tab-restore-programs", value: "lazygit, btop")])
+        #expect(form(["tab-restore-programs": ["lazygit, btop"]]).programs == ["lazygit", "btop"])
+
+        // What is written is a change Zutto reads back as the list.
+        let edit = ConfigEdit.set(key: "tab-restore-programs", value: "lazygit, btop")
+
+        #expect(edit.isValid)
+        #expect(form([:], drafts: [edit]).programs == ["lazygit", "btop"])
+    }
+
+    /// No programs is no line: the last name removed takes the line out.
+    @Test func anEmptyListTakesTheLineOut() {
+        #expect(form(["tab-restore-programs": ["lazygit"]]).edits(listing: []) == [.reset(key: "tab-restore-programs")])
+    }
+
+    @Test func theSameListWritesNothing() {
+        #expect(form(["tab-restore-programs": ["lazygit,btop"]]).edits(listing: ["lazygit", "btop"]).isEmpty)
+        #expect(form([:]).edits(listing: []).isEmpty)
+    }
+
+    /// The arrow that takes the line out is there with a line that lists something, or
+    /// one Zutto cannot read, which the row warns of, and not without one.
+    @Test func programsRowIsChangedOnlyWithALine() throws {
+        #expect(try !isChanged("tab-restore-programs", form([:])))
+        #expect(try !isChanged("tab-restore-programs", form(["tab-restore-programs": [""]])))
+        #expect(try isChanged("tab-restore-programs", form(["tab-restore-programs": ["lazygit"]])))
+
+        let unreadable = form(["tab-restore-programs": ["lazygit; /x"]])
+
+        #expect(try isChanged("tab-restore-programs", unreadable))
+        #expect(unreadable.programs.isEmpty)
+        #expect(unreadable.unreadable(["tab-restore-programs"]) == "lazygit; /x")
+    }
+
     // MARK: The arrow
 
     @Test func settingThatIsNotGivenIsNotChanged() {

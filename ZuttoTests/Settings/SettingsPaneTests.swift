@@ -67,7 +67,7 @@ struct SettingsPaneTests {
                 #expect(setting.accepts(ConfigNumber.text(range.lowerBound)), "\(row.id)")
                 #expect(Double(setting.defaultValue).map(range.contains) == true, "\(row.id)")
 
-            case .color, .theme, .font, .palette, .sound, .windowSize, .scrollSpeeds, .editConfigFile:
+            case .color, .theme, .font, .palette, .sound, .windowSize, .scrollSpeeds, .programs, .editConfigFile:
                 break
             }
         }

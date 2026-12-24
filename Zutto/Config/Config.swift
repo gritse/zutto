@@ -57,6 +57,12 @@ nonisolated struct Config: Equatable, Sendable {
     /// session is asked for, kept or resumed, and Claude Code is never run to ask.
     var restoresClaudeSessions: Bool { bool("tab-restore-claude-code-session") }
 
+    /// The programs that come back with their tabs, by their names, from
+    /// `tab-restore-programs`: none, when it is not given or cannot be read. They are
+    /// what an agent is told (`CatalogSettings.restorePrograms`), which starts a
+    /// session's program again with its session.
+    var restoredPrograms: [String] { string("tab-restore-programs").flatMap(ConfigValueKind.programNames) ?? [] }
+
     /// Whether an image pasted into a tab on another machine is sent there and pasted
     /// as its path there (`ImagePasteTrigger`). On unless `remote-image-paste = false`:
     /// then a paste there is what it is on this Mac.

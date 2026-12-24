@@ -59,6 +59,9 @@ nonisolated struct SettingsForm: Equatable, Sendable {
 
     var scrollMultiplier: ScrollMultiplier { config.scrollMultiplier }
 
+    /// The programs that come back with their tabs, in the config's order.
+    var programs: [String] { config.restoredPrograms }
+
     /// The fonts the config names, or the theme's, each once.
     var fonts: [String] {
         config.fontFamilies.reduce(into: []) { fonts, font in

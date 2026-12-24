@@ -36,7 +36,8 @@ nonisolated extension CloseConfirmation {
         case .workspace: String(localized: "Closing this workspace will end what is running in it: \(processes).")
         case .app: String(localized: "Quitting will end what is running: \(processes).")
         case .everything(let otherMachines, let leftovers): endingEverything(processes: processes, otherMachines: otherMachines, leftovers: leftovers)
-        case .renewal(let tabs, let others, let resumesClaude): renewing(processes: processes, tabs: tabs.count, others: others, resumesClaude: resumesClaude)
+        case .renewal(let tabs, let others, let resumesClaude, let programs):
+            renewing(processes: processes, tabs: tabs.count, others: others, resumesClaude: resumesClaude, programs: programs)
         }
     }
 
@@ -73,7 +74,7 @@ nonisolated extension CloseConfirmation {
 
     /// What starting this Mac's sessions from before an update again ends and loses,
     /// what it brings back, and what it leaves.
-    private func renewing(processes: String, tabs: Int, others: Bool, resumesClaude: Bool) -> String {
+    private func renewing(processes: String, tabs: Int, others: Bool, resumesClaude: Bool, programs: [String]) -> String {
         var parts: [String] = []
 
         if tabs == 1 {
@@ -109,6 +110,15 @@ nonisolated extension CloseConfirmation {
             parts.append(String(localized: "Claude Code is brought back in the tabs that ran it; what it was in the middle of is not."))
         } else {
             parts.append(String(localized: "Claude Code is not brought back: tab-restore-claude-code-session is off."))
+        }
+
+        // The list, as the window does not know which tab ran one of them.
+        if programs.count == 1 {
+            parts.append(String(localized: "\(programs[0]) is started again in the tabs that ran it, with the arguments it had."))
+        } else if !programs.isEmpty {
+            let listed = programs.formatted(.list(type: .and))
+
+            parts.append(String(localized: "\(listed) are started again in the tabs that ran them, with the arguments they had."))
         }
 
         if others {

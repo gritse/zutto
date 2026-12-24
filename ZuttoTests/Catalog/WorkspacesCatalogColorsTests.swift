@@ -113,7 +113,7 @@ struct WorkspacesCatalogColorsTests {
         let changed = workspacesReduce(state: &linux, action: .config(.loaded(none)))
 
         #expect(CatalogWindowSamples.sent(changed) == [
-            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none")),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none", restorePrograms: [])),
             .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "none")),
         ])
 
@@ -132,7 +132,7 @@ struct WorkspacesCatalogColorsTests {
         let unchanged = workspacesReduce(state: &mac, action: .config(.loaded(none)))
 
         #expect(CatalogWindowSamples.sent(unchanged) == [
-            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none")),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "none", restorePrograms: [])),
         ])
     }
 
@@ -148,8 +148,106 @@ struct WorkspacesCatalogColorsTests {
         let answered = workspacesReduce(state: &state, action: .catalog(.replied(Self.mac, .done(id: 1, revision: 3))))
 
         #expect(CatalogWindowSamples.sent(answered).filter { $0.ask == CatalogRequest.settingsWord } == [
-            .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "detect")),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "detect", restorePrograms: [])),
         ])
+    }
+
+    // MARK: The programs that come back with their tabs
+
+    private static let listed = Config(values: ["tab-restore-programs": ["lazygit, btop"]])
+
+    /// This Mac's agent is told the list with its other settings, when it answers and
+    /// when the config changes the list, an empty one as one.
+    @Test func thisMacsAgentIsToldThePrograms() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.windowColors = .lightSample
+
+        let changed = workspacesReduce(state: &state, action: .config(.loaded(Self.listed)))
+
+        #expect(CatalogWindowSamples.sent(changed) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "detect", restorePrograms: ["lazygit", "btop"])),
+        ])
+
+        // The same list again, in a config that changed otherwise, tells nothing.
+        let other = Config(values: ["tab-restore-programs": ["lazygit,btop"], "font-size": ["15"]])
+
+        #expect(CatalogWindowSamples.sent(workspacesReduce(state: &state, action: .config(.loaded(other)))).isEmpty)
+
+        let emptied = workspacesReduce(state: &state, action: .config(.loaded(Config())))
+
+        #expect(CatalogWindowSamples.sent(emptied).map(\.settings?.restorePrograms) == [[]])
+        #expect(MachineCatalog.settings(of: Self.listed, colors: nil).settings?.restorePrograms == ["lazygit", "btop"])
+    }
+
+    /// A Linux machine has no Zutto of its own, so it is told the list as it connects,
+    /// with how its shells start.
+    @Test func aLinuxMachineIsToldTheProgramsAsItConnects() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.config = Self.listed
+        state.remotes.machines = [RemoteMachine.sample(name: ListedMachineSamples.work.name)]
+        state.catalog.machines[Self.mac] = MachineCatalog(subscription: 1, asked: 1, seed: ListedMachineSamples.seed, build: .tests)
+        workspacesReduce(state: &state, action: .catalog(.told(Self.mac, .snapshot(CatalogSamples.catalog(revision: 3)))))
+
+        let answered = workspacesReduce(state: &state, action: .catalog(.replied(Self.mac, .done(id: 1, revision: 3))))
+
+        #expect(CatalogWindowSamples.sent(answered).filter { $0.ask == CatalogRequest.settingsWord } == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "detect", restorePrograms: ["lazygit", "btop"])),
+        ])
+    }
+
+    /// When the config changes the list, a Linux machine is told the list alone, and
+    /// an empty one as one: whichever Zutto told last wins there, so nothing else is
+    /// said again with it.
+    @Test func aChangedListTellsLinuxMachinesThatAlone() {
+        var linux = Self.withALinuxMachine()
+
+        linux.windowColors = .lightSample
+
+        let changed = workspacesReduce(state: &linux, action: .config(.loaded(Self.listed)))
+
+        #expect(CatalogWindowSamples.sent(changed) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "detect", restorePrograms: ["lazygit", "btop"])),
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(restorePrograms: ["lazygit", "btop"])),
+        ])
+
+        let emptied = workspacesReduce(state: &linux, action: .config(.loaded(Config())))
+
+        #expect(CatalogWindowSamples.sent(emptied).last == .settings(id: MachineCatalog.settingsID, CatalogSettings(restorePrograms: [])))
+    }
+
+    /// A change of the shell integration alone says nothing of the programs to a Linux
+    /// machine, and a change of the colors neither: it would undo another Mac's list.
+    @Test func aChangeOfShellIntegrationDoesNotTellThePrograms() {
+        var linux = Self.withALinuxMachine()
+
+        linux.config = Self.listed
+
+        let none = Config(values: ["tab-restore-programs": ["lazygit, btop"], "shell-integration": ["none"]])
+        let changed = workspacesReduce(state: &linux, action: .config(.loaded(none)))
+
+        #expect(CatalogWindowSamples.sent(changed).last == .settings(id: MachineCatalog.settingsID, CatalogSettings(shellIntegration: "none")))
+
+        let recolored = workspacesReduce(state: &linux, action: .colorsApplied(.lightSample))
+
+        #expect(CatalogWindowSamples.sent(recolored).last == .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .lightSample)))
+    }
+
+    /// A Mac in the list follows its own Zutto's config: it is told the colors alone,
+    /// as it connects and when this Mac's list changes.
+    @Test func aMacInTheListIsNotToldThePrograms() {
+        var mac = ListedMachineSamples.both()
+
+        mac.windowColors = .lightSample
+
+        let changed = workspacesReduce(state: &mac, action: .config(.loaded(Self.listed)))
+
+        #expect(CatalogWindowSamples.sent(changed) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "detect", restorePrograms: ["lazygit", "btop"])),
+        ])
+
+        #expect(mac.tellSettings(toMachine: Self.mac) == [.catalog(.send(Self.mac, MachineCatalog.settings(colors: .lightSample)))])
     }
 
     /// A Mac in the list is not told its settings, nor colors that are not known yet.

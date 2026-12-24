@@ -27,11 +27,15 @@ nonisolated enum CloseTarget: Equatable, Sendable {
 
     /// This Mac's sessions from before an update, started again under the Zutto Agent
     /// that runs now: "Restart Sessions From Before the Update…". The question says
-    /// how many tabs, whether this Mac has others, which are left, and whether Claude
-    /// Code is brought back, as the setting says.
+    /// how many tabs, whether this Mac has others, which are left, whether Claude
+    /// Code is brought back, as the setting says, and which programs are started
+    /// again.
     ///
-    /// - Parameter tabs: The tabs asked about, whose sessions alone a yes is for.
-    case renewal(tabs: [WorkspaceTab.ID], others: Bool, resumesClaude: Bool)
+    /// - Parameters:
+    ///   - tabs: The tabs asked about, whose sessions alone a yes is for.
+    ///   - programs: The programs that come back with their tabs, as the config lists
+    ///     them: the window does not know which tab ran one.
+    case renewal(tabs: [WorkspaceTab.ID], others: Bool, resumesClaude: Bool, programs: [String])
 
     /// Whether it is every session of this Mac.
     var isEverything: Bool {

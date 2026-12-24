@@ -12,6 +12,10 @@ import ZuttoRelay
 // change, as its sessions shown here follow this Mac's colors. A Linux machine has no
 // Zutto of its own to say how its shells are started, so it is told that too, when it
 // connects and when the config changes that setting, never with a change of the colors.
+// The programs that come back with their tabs (`tab-restore-programs`) are told as that
+// setting is: to this Mac's agent with the others, to a Linux machine when it connects,
+// and to each when the config changes the list, that list alone, an empty one written
+// out. A Mac in the list is never told them: it follows its own Zutto.
 
 nonisolated extension MachineCatalog {
     /// The id of the `settings` the window tells its agent: below every id the
@@ -22,20 +26,33 @@ nonisolated extension MachineCatalog {
     /// The settings the window tells this Mac's agent, as its config has them, with
     /// the colors in effect once they are known.
     static func settings(of config: Config, colors: WindowColors?) -> CatalogRequest {
-        .settings(id: settingsID, CatalogSettings(resumeClaude: config.restoresClaudeSessions, colors: colors, shellIntegration: config.shellIntegration))
+        settings(
+            CatalogSettings(
+                resumeClaude: config.restoresClaudeSessions,
+                colors: colors,
+                shellIntegration: config.shellIntegration,
+                restorePrograms: config.restoredPrograms
+            )
+        )
     }
 
-    /// What a Linux machine is told as it connects, and, without colors, when the
-    /// config changes the setting: the colors in effect once they are known, and
-    /// whether its shells are started with the script that names their tabs, as this
-    /// Mac's config says. A Mac in the list is not told the latter: its own Zutto says.
+    /// What a Linux machine is told as it connects: the colors in effect once they
+    /// are known, whether its shells are started with the script that names their
+    /// tabs, and the programs that come back with their tabs, as this Mac's config
+    /// says. A Mac in the list is told neither of the two: its own Zutto says.
     static func settings(ofLinuxMachineWith config: Config, colors: WindowColors?) -> CatalogRequest {
-        .settings(id: settingsID, CatalogSettings(colors: colors, shellIntegration: config.shellIntegration))
+        settings(CatalogSettings(colors: colors, shellIntegration: config.shellIntegration, restorePrograms: config.restoredPrograms))
     }
 
     /// The colors in effect alone, as a machine in the list is told them: its settings are
     /// its own Zutto's.
     static func settings(colors: WindowColors) -> CatalogRequest {
-        .settings(id: settingsID, CatalogSettings(colors: colors))
+        settings(CatalogSettings(colors: colors))
+    }
+
+    /// Settings as they are told, and no others: what leaves a setting out leaves it
+    /// as the agent has it, so that one that changed is told alone.
+    static func settings(_ settings: CatalogSettings) -> CatalogRequest {
+        .settings(id: settingsID, settings)
     }
 }
