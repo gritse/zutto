@@ -1,0 +1,142 @@
+//
+//  FakeSSHConnector.swift
+//  ZuttoEngine
+//
+
+internal import Synchronization
+internal import ZuttoSSH
+
+/// Plays the machines: it answers each login as it was told, or holds it until it is
+/// told. No network is touched.
+nonisolated final class FakeSSHConnector: SSHConnecting {
+    enum Answer: Sendable {
+        case loggedIn
+        case trouble(SSHTrouble)
+    }
+
+    private struct Held {
+        let number: Int
+        let continuation: CheckedContinuation<Answer, Never>
+    }
+
+    private struct Play {
+        var rule: (@Sendable (SSHServer) -> Answer?)?
+        var answers: [Answer] = []
+        var asked: [SSHServer] = []
+        var keys: [String] = []
+        var held: [Held] = []
+        var cancelled: Set<Int> = []
+        var links: [FakeSSHLink] = []
+    }
+
+    private let play = Mutex(Play())
+
+    /// - Parameter rule: What a login to a server answers; `nil` for one that is held.
+    ///   Without a rule every login is held, but for the answers that wait for one.
+    init(rule: (@Sendable (SSHServer) -> Answer?)? = nil) {
+        play.withLock { $0.rule = rule }
+    }
+
+    /// Every login that was asked, in order.
+    var asked: [SSHServer] {
+        play.withLock { $0.asked }
+    }
+
+    /// The public key each login was asked with, in order.
+    var keys: [String] {
+        play.withLock { $0.keys }
+    }
+
+    /// How many logins are held now.
+    var held: Int {
+        play.withLock { $0.held.count }
+    }
+
+    /// The connections that were handed out, in order.
+    var links: [FakeSSHLink] {
+        play.withLock { $0.links }
+    }
+
+    /// Answers for the logins that are asked next, one each, before any rule.
+    func willAnswer(_ answers: Answer...) {
+        play.withLock { $0.answers += answers }
+    }
+
+    /// Answers the login that is held longest, or the next one that is asked when none
+    /// is held: a login is asked a moment after the store was told to make it.
+    func answer(_ answer: Answer) {
+        let held: Held? = play.withLock { play in
+            guard !play.held.isEmpty else {
+                play.answers.append(answer)
+
+                return nil
+            }
+
+            return play.held.removeFirst()
+        }
+
+        held?.continuation.resume(returning: answer)
+    }
+
+    /// Answers the login that was asked last of those that are held, if any is.
+    func answerNewest(_ answer: Answer) {
+        let held = play.withLock { $0.held.popLast() }
+
+        held?.continuation.resume(returning: answer)
+    }
+
+    func link(to server: SSHServer, as signer: SSHSigner, limits: SSHLimits) async throws(SSHTrouble) -> any SSHLink {
+        let number = play.withLock { play in
+            play.asked.append(server)
+            play.keys.append(signer.publicKey)
+
+            return play.asked.count
+        }
+
+        let answer = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Answer, Never>) in
+                let answer: Answer? = play.withLock { play in
+                    if play.cancelled.contains(number) {
+                        return .trouble(.cancelled)
+                    }
+
+                    if !play.answers.isEmpty {
+                        return play.answers.removeFirst()
+                    }
+
+                    if let answer = play.rule?(server) {
+                        return answer
+                    }
+
+                    play.held.append(Held(number: number, continuation: continuation))
+
+                    return nil
+                }
+
+                if let answer {
+                    continuation.resume(returning: answer)
+                }
+            }
+        } onCancel: {
+            let held = play.withLock { play in
+                play.cancelled.insert(number)
+
+                return play.held.firstIndex { $0.number == number }.map { play.held.remove(at: $0) }
+            }
+
+            held?.continuation.resume(returning: .trouble(.cancelled))
+        }
+
+        switch answer {
+        case .loggedIn:
+            let link = FakeSSHLink()
+
+            play.withLock { $0.links.append(link) }
+
+            return link
+
+        case .trouble(let trouble):
+            throw trouble
+        }
+    }
+}

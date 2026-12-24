@@ -1,0 +1,164 @@
+//
+//  ZuttoStore.swift
+//  ZuttoEngine
+//
+
+internal import Foundation
+public import Observation
+
+/// Everything a screen reads and asks. One for the whole app, handed down with
+/// `.environment(store)`.
+///
+/// Inside it is built as the Mac app's store: one state of values, which only the
+/// reducer changes, and effects that handlers carry out through services. A screen
+/// never reads the state: once the actions of a `send` were taken, the store's objects
+/// are written from it, each property only when its value changed.
+@MainActor @Observable
+public final class ZuttoStore {
+    /// Whether the list of machines is kept on this phone.
+    public internal(set) var storage = Storage.ready
+
+    /// The machines, in the order they were added. It changes when one comes or goes, and for nothing else.
+    public internal(set) var machines: [Machine] = []
+
+    /// This phone's key, whose line goes into `authorized_keys` on a machine.
+    public internal(set) var phoneKey = PhoneKey.making
+
+    /// What the engine knows, for whoever is not a screen: a test.
+    @ObservationIgnored private(set) var state = MobileState()
+
+    /// The actions that were sent while another one was being taken, in the order they came.
+    @ObservationIgnored private var waiting: [MobileAction] = []
+
+    /// Whether an action is being taken right now.
+    @ObservationIgnored private var isTaking = false
+
+    @ObservationIgnored private let kept: KeptHandler
+    @ObservationIgnored private let connections: PhoneConnections
+    @ObservationIgnored private let showing = Showing()
+
+    /// Where a login asks for the host key that is kept now.
+    @ObservationIgnored private let hostKeys: HostKeys
+    @ObservationIgnored private let makeID: () -> UUID
+
+    /// Reads the two files before it returns, so that the first screen shows the
+    /// machines and none has to show that it loads. The keychain is asked behind that,
+    /// and nothing is asked of a machine until the app is in front (`becameActive`).
+    init(services: EngineServices) {
+        let kept = KeptHandler(
+            files: services.files,
+            keychain: services.keychain,
+            keys: services.keys,
+            makeID: services.makeID,
+            today: services.today,
+            timeZone: services.timeZone,
+            deviceName: services.deviceName
+        )
+
+        let hostKeys = HostKeys()
+
+        self.kept = kept
+        self.hostKeys = hostKeys
+        connections = PhoneConnections(
+            ssh: services.ssh,
+            limits: services.limits,
+            signer: { kept.signer },
+            hostKey: { hostKeys.kept($0) }
+        )
+        makeID = services.makeID
+
+        kept.onAction = { [weak self] action in
+            self?.send(.machines(action))
+        }
+
+        connections.onAction = { [weak self] action in
+            self?.send(.connections(action))
+        }
+
+        hostKeys.kept = { [weak self] place in
+            self?.state.machines.hostKey(at: place)
+        }
+
+        send(.launched)
+    }
+
+    /// A store that goes leaves nothing running: its logins are given up, and what
+    /// waits for the keychain is let go.
+    isolated deinit {
+        kept.stop()
+        connections.stop()
+    }
+
+    /// The app is in front. The first time, each machine is logged in to; each time,
+    /// what the phone did not hand out before, as while it was locked, is read again.
+    /// The terminal's target says so for the app's one store; an app never does.
+    package func becameActive() {
+        send(.becameActive)
+    }
+
+    /// The object of an id, as a navigation path holds it; `nil` when it is gone.
+    public func machine(_ id: Machine.ID) -> Machine? {
+        machines.first { $0.id == id }
+    }
+
+    /// Tries one machine again now, also one that waits for the person, as after its key was added there. While this
+    /// phone's key is not handed out yet, it asks for the key again first.
+    public func tryAgain(_ id: Machine.ID) {
+        send(.connections(.tryAgain(id)))
+    }
+
+    /// Sets a list that is broken or a newer app's aside, without deleting it, and begins anew with what can be read.
+    /// A list the phone only does not hand out now is read again, and never set aside.
+    public func startOver() {
+        send(.machines(.startOver))
+    }
+
+    /// Returns once nothing is asked of the keychain any more. For tests.
+    func whenTheKeychainIsQuiet() async {
+        await kept.whenQuiet()
+    }
+
+    /// An id for a new machine.
+    func newMachineID() -> Machine.ID {
+        Machine.ID(rawValue: makeID().uuidString)
+    }
+
+    /// Takes one action at a time: it runs the reducer, then carries out the effects.
+    /// An action that one of those sends waits, and is taken when they are done. All
+    /// of them are taken before the outermost `send` returns, and the objects say what
+    /// came of them by then.
+    ///
+    /// Writing the objects tells whoever observes them, and what they send in answer
+    /// waits as well: it is taken once the objects are written, and they are written
+    /// again after it. So no writing ever starts inside another.
+    func send(_ action: MobileAction) {
+        waiting.append(action)
+
+        guard !isTaking else {
+            return
+        }
+
+        isTaking = true
+
+        defer {
+            isTaking = false
+        }
+
+        repeat {
+            while !waiting.isEmpty {
+                take(waiting.removeFirst())
+            }
+
+            showing.show(state, in: self)
+        } while !waiting.isEmpty
+    }
+
+    private func take(_ action: MobileAction) {
+        for effect in mobileReduce(state: &state, action: action) {
+            switch effect {
+            case .machines(let effect): kept.execute(effect)
+            case .connections(let effect): connections.execute(effect)
+            }
+        }
+    }
+}

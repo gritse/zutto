@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A port is a number from 1 to 65535." : {},
+    "Another machine has this name." : {},
+    "No machine is known by this name." : {},
+    "The connection to the machine was lost." : {},
+    "The machine answered and did not finish the login in time." : {},
+    "The machine answers, and nothing listens on this port." : {},
+    "The machine does not answer." : {},
+    "The machine does not take this iPhone's key for this user. Add the key's line to authorized_keys there." : {},
+    "The machine shows a host key that nobody trusted yet. Compare it with the machine's own before you trust it." : {},
+    "The machine shows an Ed25519 host key where a key of another kind is trusted, as after an update of its SSH server. If that is what happened, remove the machine here and add it again." : {},
+    "The machine shows another host key than the trusted one. If it was set up anew, remove it here and add it again." : {},
+    "This app may not reach the local network. Allow it in Settings, under Privacy & Security, Local Network." : {},
+    "This iPhone is offline." : {},
+    "This iPhone's key cannot be used." : {},
+    "This is no name or address of a machine." : {},
+    "This machine is in the list already, for this user." : {},
+    "What answers on this port is no SSH server this app can speak with." : {}
+  },
+  "version" : "1.0"
+}

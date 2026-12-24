@@ -1,0 +1,78 @@
+// swift-tools-version: 6.2
+
+import PackageDescription
+
+// What Zutto's app for iOS does below its screens. A screen reads objects and calls
+// functions, and never meets SSH, a protocol, a file or the keychain.
+//
+// So far it knows the machines: it keeps them, this phone's key and the machines' host
+// keys, checks what a form holds, and logs in to a machine once over SSH. It follows
+// no agent yet and keeps no connection.
+//
+// `ZuttoEngine` has no SwiftUI, UIKit or AppKit, and builds for iOS and for macOS, so
+// that its tests run on a Mac without a Simulator. `ZuttoTerminal` is for iOS alone,
+// its files inside `#if os(iOS)`: it is to have the terminal's view, and has what the
+// engine can only be handed by UIKit, in the one store an app runs with.
+//
+// The two shared packages are dependencies by path. Both are in the project's tree
+// too, as folders of the project, and Xcode takes each once.
+
+// The app's Swift settings, as in `ZuttoRelay/Package.swift` for `ZuttoClient`: main
+// actor by default, complete concurrency checking. An import that says nothing is
+// internal, so that no type of the shared libraries or of `ZuttoSSH` is in the
+// interface. `ZUTTO_WARNINGS_FAIL` makes a warning an error, which
+// `ZuttoMobile/check.sh` sets. `ZUTTO_SWIFT_6` builds in the Swift 6 language mode
+// instead, to show that the interface means the same in both.
+let warningsFail = Context.environment["ZUTTO_WARNINGS_FAIL"] != nil
+let swift6 = Context.environment["ZUTTO_SWIFT_6"] != nil
+
+// What Swift 6 has switched on by itself may not be asked for again there.
+let beforeSwift6: [SwiftSetting] = [
+    .enableUpcomingFeature("InferSendableFromCaptures"),
+    .enableUpcomingFeature("GlobalActorIsolatedTypesUsability"),
+    .enableUpcomingFeature("DisableOutwardActorInference"),
+    .enableUpcomingFeature("StrictConcurrency"),
+]
+
+let settings: [SwiftSetting] = [
+    .swiftLanguageMode(swift6 ? .v6 : .v5),
+    .enableUpcomingFeature("MemberImportVisibility"),
+    .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    .enableUpcomingFeature("InferIsolatedConformances"),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .defaultIsolation(MainActor.self),
+]
+    + (swift6 ? [] : beforeSwift6)
+    + (warningsFail ? [.treatAllWarnings(as: .error)] : [])
+
+let package = Package(
+    name: "ZuttoEngine",
+    defaultLocalization: "en",
+    platforms: [.macOS("27.0"), .iOS("27.0")],
+    products: [
+        .library(name: "ZuttoEngine", targets: ["ZuttoEngine"]),
+        .library(name: "ZuttoTerminal", targets: ["ZuttoTerminal"]),
+    ],
+    dependencies: [
+        .package(path: "../ZuttoRelay"),
+        .package(path: "../ZuttoSSH"),
+    ],
+    targets: [
+        .target(
+            name: "ZuttoEngine",
+            dependencies: [
+                .product(name: "ZuttoClient", package: "ZuttoRelay"),
+                .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
+                .product(name: "ZuttoSSH", package: "ZuttoSSH"),
+            ],
+            resources: [.process("Resources")],
+            swiftSettings: settings
+        ),
+
+        .target(
+            name: "ZuttoTerminal",
+            dependencies: ["ZuttoEngine"],
+            swiftSettings: settings
+        ),
+    ]
+)
