@@ -14,7 +14,9 @@
 ///     └────────────────────────────────────────────────────────────┴─────────────┘
 /// ```
 public nonisolated enum CatalogPhase: Equatable, Sendable {
-    /// Connecting to the agent, and waiting for the answer to `subscribe`.
+    /// Connecting to the agent, and waiting for the answer to `subscribe`. A machine
+    /// the app left is in it too, with no connection being made, until the app is
+    /// back (`CatalogAction.left`, `returned`).
     case connecting
 
     /// Subscribed: the mirror follows what the agent tells, and changes are asked.

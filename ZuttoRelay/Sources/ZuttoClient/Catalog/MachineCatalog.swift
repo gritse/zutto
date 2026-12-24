@@ -50,6 +50,13 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
     /// events that come before it are not followed, and ask for no other.
     var awaitsSnapshot = false
 
+    /// Whether the app left the machine (`CatalogAction.left`) and is not back at it:
+    /// its agent is not connected to and no other action is taken, whatever arrives,
+    /// until `returned`, which connects only what `left` let go. Never set for a
+    /// machine whose way waits for the person, which the return is not to try, nor
+    /// by an app that is never left, as the Mac's.
+    var isLeft = false
+
     /// Whether the window is to ask for a first workspace, when it shows none: once
     /// each time the agent turns `ready`.
     public var firstWorkspaceDue = false

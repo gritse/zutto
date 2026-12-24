@@ -33,6 +33,13 @@ public nonisolated func catalogReduce(catalog: inout CatalogState, action: Catal
 private nonisolated func reduce(catalog: inout CatalogState, action: CatalogAction) -> CatalogChanges {
     var changes = CatalogChanges()
 
+    // A machine the app left takes no action but the return. Whatever else arrives
+    // is of the connection that was let go or of a wait that was dropped, and nothing
+    // of it may connect, ask or wait while the app is away.
+    if catalog.machines[action.machine]?.isLeft == true, action != .returned(action.machine) {
+        return changes
+    }
+
     switch action {
     case .retry(let machine):
         guard let phase = catalog.machines[machine]?.phase else {
@@ -175,13 +182,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         // asked is no longer what the person wants, and the snapshot settles it.
         // Otherwise it is given up at once.
         if wait == nil || wait == CatalogRetry.longestWait {
-            changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
-            known.pending = [:]
-
-            if known.claudeListing != nil {
-                known.claudeListing = nil
-                changes.claudeSessions = .notReached
-            }
+            giveUpWhatWasAsked(of: &known, into: &changes)
         }
 
         if let wait {
@@ -203,9 +204,63 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         } else if machine != .thisMac, trouble.saysTheMachineIsReached {
             changes.reached = machine
         }
+
+    // The machine is `connecting` again, whatever it was but for one that waits for
+    // the person, and keeps what it showed: the mirror and what the agent told
+    // beside it stay, and the return subscribes from its revision. What was asked is
+    // given up as for a machine that is not tried again by itself: nobody knows how
+    // long the app is away, and after a while it is no longer what the person wants.
+    case .left(let machine):
+        guard var known = catalog.machines[machine] else {
+            return changes
+        }
+
+        changes.effects = [.disconnect(machine)]
+
+        // A machine whose way waits for the person is not left: it stays as it is,
+        // so that the return, which is no try of the person's, does not try it. Its
+        // handler goes all the same, and the person's try makes one anew.
+        if case .unreachable(.needsThePerson) = known.phase {
+            return changes
+        }
+
+        let before = known.view
+
+        giveUpWhatWasAsked(of: &known, into: &changes)
+
+        known.forgetRetries()
+        known.phase = .connecting
+        known.subscription = nil
+        known.awaitsSnapshot = false
+        known.isLeft = true
+        catalog.machines[machine] = known
+        changes.changed = changed(machine, from: before, to: known.view)
+
+    // Only a machine that was left: one that was not is as the app has it, and so
+    // is one that waits for the person, which `left` leaves as it is.
+    case .returned(let machine):
+        guard catalog.machines[machine]?.isLeft == true else {
+            return changes
+        }
+
+        catalog.machines[machine]?.isLeft = false
+        changes.effects = [.connect(machine)]
     }
 
     return changes
+}
+
+/// Gives up what was asked of a machine's agent and not answered: the sessions whose
+/// start was among it are refused, and an import that waits for its list is told that
+/// none comes.
+private nonisolated func giveUpWhatWasAsked(of known: inout MachineCatalog, into changes: inout CatalogChanges) {
+    changes.refused = known.pending.keys.sorted().compactMap { known.pending[$0] }.filter(isStart).compactMap(\.session)
+    known.pending = [:]
+
+    if known.claudeListing != nil {
+        known.claudeListing = nil
+        changes.claudeSessions = .notReached
+    }
 }
 
 /// Takes what the agent tells beside the catalog: a snapshot's statuses and titles
