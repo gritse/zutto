@@ -56,6 +56,8 @@ struct MachinesGroup: View {
                         .overlay(alignment: .bottom) {
                             if listed.id != machines.last?.id {
                                 Divider()
+                                    // As faint as in System Settings.
+                                    .opacity(0.5)
                                     .padding(.leading, ListedMachineRow.textInset)
                                     .padding(.trailing, ListedMachineRow.inset)
                             }
