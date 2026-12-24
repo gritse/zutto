@@ -683,6 +683,11 @@ struct ShellIntegrationTitlesTests {
             await shell.waitForTitle("")
 
             shell.type("\(bash.path) --norc --noprofile")
+
+            // Before the shell inside is typed into: one that is over at once would
+            // have its title and the next prompt's in one read, and never be told.
+            await shell.waitForTitle("\(bash.path) --norc --noprofile")
+
             shell.type("(exit 7)")
             shell.type("echo inside > $HOME/inside; exit 0")
 
@@ -728,6 +733,11 @@ struct ShellIntegrationTitlesTests {
             let inside = "export PS0 PROMPT_COMMAND; \(bash.path) --rcfile $HOME/strict"
 
             shell.type(inside)
+
+            // Before the shell inside is typed into: one that is over at once would
+            // have its title and the next prompt's in one read, and never be told.
+            await shell.waitForTitle(inside)
+
             shell.type("(exit 7)")
             shell.type("echo \"[${__zutto[*]-none}]\" > $HOME/inside; exit 0")
 
