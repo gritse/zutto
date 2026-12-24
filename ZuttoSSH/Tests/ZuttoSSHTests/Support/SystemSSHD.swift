@@ -18,31 +18,49 @@ import ZuttoSSH
 /// of it, also by crashing, the script ends `sshd` and every process it started.
 final class SystemSSHD {
     /// The script: `sshd` in the foreground of nothing, its log in a file, until the
-    /// pipe on standard input closes; then it and all that descends from it are ended
-    /// and the folder is removed. The script itself ignores the signals that end a
-    /// test run from the keyboard, so that it still does so when the test was
-    /// interrupted.
+    /// pipe on standard input closes or the script is told to end (SIGTERM, which
+    /// `stop()` sends one that did not end in time); then it and all that descends
+    /// from it are ended and the folder is removed. The script itself ignores the
+    /// signals that end a test run from the keyboard, so that it still does so when
+    /// the test was interrupted, as its pipe closes then.
     private static let script = """
         #!/bin/sh
-        trap '' HUP INT TERM
-        ( trap - HUP INT TERM; exec /usr/sbin/sshd -D -e -f "$1" 2>> "$2" ) &
+        trap '' HUP INT
+        ( trap - HUP INT; exec /usr/sbin/sshd -D -e -f "$1" 2>> "$2" ) &
         sshd=$!
+        reader=
+        folder=$4
         echo $sshd > "$3"
-        cat > /dev/null
 
+        # Every process below one. The function calls itself, so what it loops
+        # over is its own.
         descendants() {
+            local child
+
             for child in $(pgrep -P "$1"); do
                 descendants "$child"
                 echo "$child"
             done
         }
 
-        started=$(descendants $sshd)
-        kill $sshd $started 2> /dev/null
-        sleep 0.2
-        kill -9 $sshd $started 2> /dev/null
-        wait $sshd 2> /dev/null
-        rm -rf "$4"
+        end() {
+            started=$(descendants $sshd)
+            kill $sshd $started $reader 2> /dev/null
+            sleep 0.2
+            kill -9 $sshd $started 2> /dev/null
+            wait $sshd 2> /dev/null
+            rm -rf "$folder"
+        }
+
+        trap 'end; exit 0' TERM
+
+        # The end of the input is waited for beside the script, so that being told
+        # to end is heard meanwhile.
+        cat <&0 > /dev/null &
+        reader=$!
+        wait $reader
+
+        end
         exit 0
 
         """
