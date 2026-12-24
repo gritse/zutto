@@ -231,7 +231,9 @@ Zutto/
 │                   what a new value changes in the config and whether the config changes
 │                   anything, what there is to choose from (themes, the Mac's fonts and
 │                   sounds), the theme as one or two, a
-│                   side of the window's size, what a number field reads, what the controls bind to, the panes as
+│                   side of the window's size, what a number field reads, the list of the programs
+│                   that come back with their tabs, with the field of its popover and what a
+│                   text typed there gives, what the controls bind to, the panes as
 │                   values (a pane, a group, a row, its control, an option of a menu, all
 │                   of them), and the views: the window's tabs, what opens it, a pane, a
 │                   row with its label, its text and its reset, and the controls;
