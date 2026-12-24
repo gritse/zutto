@@ -1,5 +1,5 @@
 //
-//  RelayedShell+View.swift
+//  SessionShell+View.swift
 //  Zutto
 //
 
@@ -7,9 +7,9 @@ import ZuttoRelay
 
 // The view of a relayed tab's shell: how it is wired to the session, and what the
 // session is told about it. How a view is taken away and a fresh one attached is in
-// `RelayedShell+Attach.swift`.
+// `SessionShell+Attach.swift`.
 
-extension RelayedShell {
+extension SessionShell {
     /// Has the view tell the session what it sends, and this when its size or its
     /// colors may be other ones.
     func wire(_ view: RelayedTerminalView) {

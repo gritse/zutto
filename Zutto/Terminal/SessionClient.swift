@@ -10,7 +10,7 @@ import ZuttoRelay
 /// session sends back becomes `outputs`.
 ///
 /// ```
-/// RelayedShell ──► SessionClient ──► transport ──► session
+/// SessionShell ──► SessionClient ──► transport ──► session
 ///       ▲                                             │
 ///       └── outputs ◄── SessionClientListener ◄───────┘
 /// ```

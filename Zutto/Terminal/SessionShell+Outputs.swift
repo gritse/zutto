@@ -1,5 +1,5 @@
 //
-//  RelayedShell+Outputs.swift
+//  SessionShell+Outputs.swift
 //  Zutto
 //
 
@@ -9,7 +9,7 @@ import ZuttoRelay
 
 // What comes out of the session, each in the order it happened, and what is done with it.
 
-extension RelayedShell {
+extension SessionShell {
     /// Takes one output of the session. A tab that is gone takes none.
     func deliver(_ output: RelayOutput) {
         guard isReporting else {

@@ -1,5 +1,5 @@
 //
-//  RelayedShell.swift
+//  SessionShell.swift
 //  Zutto
 //
 
@@ -24,16 +24,16 @@ import ZuttoRelay
 /// The view is told nothing about the shell, and the session nothing about the view.
 /// So the shell does not need the view: without one it runs on, and the session keeps
 /// what it prints. A view can be taken away, and a fresh one attached, which the
-/// session paints: that is in `RelayedShell+Attach.swift`, and how a view is wired in
-/// `RelayedShell+View.swift`. What is done with each output of the session is in
-/// `RelayedShell+Outputs.swift`, and what happens when the session is gone in
-/// `RelayedShell+Loss.swift`. What those files read and set here is not private for
+/// session paints: that is in `SessionShell+Attach.swift`, and how a view is wired in
+/// `SessionShell+View.swift`. What is done with each output of the session is in
+/// `SessionShell+Outputs.swift`, and what happens when the session is gone in
+/// `SessionShell+Loss.swift`. What those files read and set here is not private for
 /// that reason alone.
 ///
 /// Only this holds the session. The view and the task that reads the session's outputs
 /// do not, so that a view that lives on after its tab, as the last one that had the
 /// keyboard does, keeps neither the session nor its shell.
-final class RelayedShell: TabShell {
+final class SessionShell: TabShell {
     var onTitle: (String) -> Void = { _ in }
     var onProgramStatus: (ProgramStatus?) -> Void = { _ in }
     var onExit: (Int32?) -> Void = { _ in }
@@ -224,3 +224,6 @@ final class RelayedShell: TabShell {
         session.close()
     }
 }
+
+/// The name a tab on the relay has for its shell.
+typealias RelayedShell = SessionShell

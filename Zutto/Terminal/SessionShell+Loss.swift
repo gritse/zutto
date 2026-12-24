@@ -1,5 +1,5 @@
 //
-//  RelayedShell+Loss.swift
+//  SessionShell+Loss.swift
 //  Zutto
 //
 
@@ -14,7 +14,7 @@ import ZuttoRelay
 // else the app shows does: the session is what is gone. So does what takes back what
 // the program in the tab had set: it went without taking it back itself.
 
-extension RelayedShell {
+extension SessionShell {
     /// The session's outputs ended. When the window had not let go of it, the session
     /// is lost: the tab says why, and what its program reported no longer holds.
     func sessionWentAway() {

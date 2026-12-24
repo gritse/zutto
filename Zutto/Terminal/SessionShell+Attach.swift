@@ -1,5 +1,5 @@
 //
-//  RelayedShell+Attach.swift
+//  SessionShell+Attach.swift
 //  Zutto
 //
 
@@ -21,7 +21,7 @@ import ZuttoRelay
 // Detach took the view away. And the colors a fresh view told the session are in the
 // paint it reads, because its own attach was asked for after them.
 
-extension RelayedShell {
+extension SessionShell {
     private static let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Terminal")
 
     /// Has a fresh view show the tab from where the session paints it. Until then the
