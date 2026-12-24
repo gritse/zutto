@@ -68,7 +68,7 @@ public nonisolated enum AgentBridge {
 
     /// What the agent of a Linux machine is called in what `zutto-session connect`
     /// says of it, after its own name: the program's agent.
-    public static let itsAgent = "its agent"
+    public static let itsAgent = AgentStartWords.itsAgent
 
     /// The agent ended the connection before the client did.
     public static let endedByTheAgent = CatalogReply.handingOverStatus

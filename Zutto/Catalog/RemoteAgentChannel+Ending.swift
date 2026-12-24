@@ -62,7 +62,7 @@ extension RemoteAgentChannel {
             .tooOld
 
         case .exited(SessionExitStatus.noSession):
-            kind == .mac ? .agentNotRunning : .agentNotStarted(said: AgentStart.why(in: RemoteStatus.reason(in: said), name: DaemonProgram.linkName))
+            kind == .mac ? .agentNotRunning : .agentNotStarted(said: AgentStartWords.why(in: RemoteStatus.reason(in: said), name: DaemonProgram.linkName))
 
         case .exited(SessionExitStatus.noAnswer), .exited(AgentBridge.endedByTheAgent):
             .handingOver

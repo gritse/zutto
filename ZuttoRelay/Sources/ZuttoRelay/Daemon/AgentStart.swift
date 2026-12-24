@@ -57,20 +57,7 @@ public nonisolated enum AgentStart {
     }
 
     /// What `connect` says, after its name, before why it could not start its agent.
-    public static let notStarted = "\(AgentBridge.itsAgent) could not be started"
-
-    /// Why the agent could not be started, of the line `connect` said last: what
-    /// follows its name and `notStarted`, or what follows its name, or the line as
-    /// it is.
-    public static func why(in line: String, name: String) -> String {
-        var why = Substring(line)
-
-        for prefix in [name + ": ", notStarted + ": "] where why.hasPrefix(prefix) {
-            why = why.dropFirst(prefix.count)
-        }
-
-        return String(why)
-    }
+    public static let notStarted = AgentStartWords.notStarted
 
     /// How long a daemon has to say whether it serves the catalog. It opens the
     /// catalog in a moment; asking another keeper may take a few seconds.
