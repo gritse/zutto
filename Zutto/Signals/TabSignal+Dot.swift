@@ -15,7 +15,7 @@ extension TabSignal {
         self == .idle ? "circle" : "circle.fill"
     }
 
-    /// Orange is for a tab that needs the person, and for nothing else.
+    /// Orange is, among the signals, for a tab that needs the person and for nothing else.
     var color: Color {
         switch self {
         case .idle: .secondary

@@ -8,8 +8,7 @@ import SwiftUI
 /// The machines of the Machines pane in one rounded group, as high as its rows up to a limit,
 /// from which on it scrolls. A row is dragged to another place.
 ///
-/// Not a `List`: that has insets, lines and a width of its own, which change with its
-/// scroller.
+/// Not a `List`, which has insets and lines of its own that change with its scroller.
 struct MachinesGroup: View {
     let machines: [ListedMachine]
 
@@ -24,6 +23,8 @@ struct MachinesGroup: View {
     /// With half a row to see that there are more.
     private static let rowsInSight = 6.5
 
+    private static let cornerRadius: CGFloat = 12
+
     var body: some View {
         Group {
             if machines.isEmpty {
@@ -36,8 +37,8 @@ struct MachinesGroup: View {
                     .frame(height: ListedMachineRow.height * min(CGFloat(machines.count), Self.rowsInSight))
             }
         }
-        .background(.quinary, in: .rect(cornerRadius: 12))
-        .clipShape(.rect(cornerRadius: 12))
+        .background(.quinary, in: .rect(cornerRadius: Self.cornerRadius))
+        .clipShape(.rect(cornerRadius: Self.cornerRadius))
     }
 
     private var rows: some View {
