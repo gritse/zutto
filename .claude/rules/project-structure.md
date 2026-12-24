@@ -51,7 +51,9 @@ Zutto/
 │                   it is not reached and when it is again,
 │                   action, effect, reducer with what it hands back, and handler, the
 │                   connection to the agent (the protocol, the one on the agent's socket,
-│                   the one through `ssh` to a machine, fake, a line it reads), the
+│                   the one through an app's way to a machine, with `ssh` as the Mac's,
+│                   fake, a line it reads, and how an agent's answer to `hello` and its
+│                   lines are read from any connection), the
 │                   handlers of all machines, a machine's catalog begun and ended, its
 │                   tabs attached by socket and how many at once, what the tabs
 │                   and a workspace's row hand back to be asked for, the window's
@@ -174,7 +176,9 @@ Zutto/
 │                   (`AgentCommand`) and where the socket of a machine's shared
 │                   connection is, the lines that keep a pasted image there and remove
 │                   it, that connection as a service (protocol, the one over `ssh` with
-│                   its gate for each machine and what keeps images there, fake), what
+│                   its gate for each machine and what keeps images there, fake), an
+│                   app's way to one machine as what follows its agent asks for it (the
+│                   protocol, the program run on it, and the Mac's of both, over `ssh`), what
 │                   attaches a tab to its catalog's session there (the protocol, the
 │                   launcher, fake), and how the command that carried a tab's connection
 │                   ended and what that means for the tab. The session side itself is

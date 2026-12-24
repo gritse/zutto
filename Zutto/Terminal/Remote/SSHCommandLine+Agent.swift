@@ -27,11 +27,6 @@ nonisolated extension SSHCommandLine {
         common + alive + ["-o", "ControlMaster=no", "--", destination.text] + command.words
     }
 
-    /// Carries the catalog's protocol to the machine's agent (`AgentCommand.connect`).
-    func connectAgent(of build: SessionBuild) -> [String] {
-        agent(.connect(on: kind, of: build))
-    }
-
     /// Carries the session protocol to a holder on the machine, by its socket as the
     /// machine's catalog has it, through the agent's program (`AgentCommand.attach`).
     func attach(_ socket: String, of build: SessionBuild) -> [String] {

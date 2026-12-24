@@ -6,7 +6,7 @@
 import ZuttoRelay
 
 /// What an agent said of itself in its answer to `hello`, beside the versions of the
-/// protocol it speaks, which `AgentChannel.greet` checks.
+/// protocol it speaks, which `AgentGreeting.read` checks.
 nonisolated struct AgentGreeting: Equatable, Sendable {
     /// Its build number (`CatalogReply.agent`), or `nil` when it does not say.
     var agent: Int?
