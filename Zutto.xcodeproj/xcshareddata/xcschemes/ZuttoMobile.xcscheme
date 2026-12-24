@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Zutto.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ZuttoSSHTests"
+               BuildableName = "ZuttoSSHTests"
+               BlueprintName = "ZuttoSSHTests"
+               ReferencedContainer = "container:ZuttoSSH">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

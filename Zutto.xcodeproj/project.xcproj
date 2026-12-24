@@ -117,6 +117,7 @@
     { "kind": "folder", "path": "SidebarOutlineUITests", "target-membership": [ "SidebarOutlineUITests" ] },
     { "kind": "folder", "path": "ZuttoAgent", "target-membership": [ "Zutto Agent" ] },
     { "path": "ZuttoRelay" },
+    { "path": "ZuttoSSH" },
     { "kind": "folder", "path": "ZuttoSession", "target-membership": [ "zutto-session" ] },
     { "kind": "folder", "path": "ZuttoTool", "target-membership": [ "zutto-tool" ] },
     { "kind": "folder", "path": "ZuttoTests", "target-membership": [ "ZuttoTests" ] },
@@ -418,6 +419,9 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "ZuttoProtocol",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "product-name": "ZuttoSSH",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
