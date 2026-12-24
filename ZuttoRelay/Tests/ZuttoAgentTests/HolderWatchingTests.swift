@@ -13,8 +13,9 @@ import Testing
 /// The agent as the watcher of its holders (`WireFeature.watch`), with real daemons
 /// and holders whose shell is `cat`: what a program in a session reports (OSC 7501,
 /// any program's) reaches every subscriber in a `status` event and in a snapshot,
-/// also of a daemon started again, while the session's window stays; a holder that
-/// takes no watcher is not dialled.
+/// with when each state began as the holder took it, also of a daemon started
+/// again, which tells the same times, while the session's window stays; a holder
+/// that takes no watcher is not dialled.
 @Suite(.serialized)
 @MainActor
 struct HolderWatchingTests {
@@ -41,8 +42,15 @@ struct HolderWatchingTests {
         peer.events.last { $0.event == CatalogEvent.statusWord && $0.statuses?[session] != nil }?.statuses?[session]
     }
 
-    /// A program's report reaches the subscribers, with the title, and a Zutto that
-    /// subscribes later has both in its snapshot. The window is not replaced.
+    /// Records without their times, which are the holder's clock's.
+    private static func untimed(_ records: [CatalogProgramStatus]?) -> [CatalogProgramStatus]? {
+        records?.map { CatalogProgramStatus(id: $0.id, state: $0.state, app: $0.app) }
+    }
+
+    /// A program's report reaches the subscribers, with the title and with when its
+    /// state began, and a Zutto that subscribes later has all of it in its snapshot.
+    /// The next state has its own time, and the one before keeps its. The window is
+    /// not replaced.
     @Test func reportReachesSubscribersWhileTheWindowStays() async throws {
         let folder = try TemporaryFolder.short()
         let catalog = try TemporaryFolder()
@@ -58,21 +66,32 @@ struct HolderWatchingTests {
 
             await waitUntil(timeout: .seconds(20)) { Self.status(of: session.id, in: peer) != nil }
 
-            #expect(Self.status(of: session.id, in: peer) == [CatalogProgramStatus(id: "", state: "working", app: "pi")])
+            let working = Self.status(of: session.id, in: peer)
+            let began = try #require(working?.first?.entered?["working"])
+
+            #expect(Self.untimed(working) == [CatalogProgramStatus(id: "", state: "working", app: "pi")])
+            #expect(working?.first?.entered == ["working": began])
+            // Milliseconds since 1970, of a year from 2023 to 5138.
+            #expect((1_700_000_000_000..<100_000_000_000_000).contains(began))
             #expect(peer.events.contains { $0.titles?[session.id] == "pi at work" })
             #expect(window.loss == nil)
 
             let later = try await CatalogSessions.subscriber(of: daemon)
             let snapshot = try #require(later.events.first)
 
-            #expect(snapshot.statuses?[session.id] == [CatalogProgramStatus(id: "", state: "working", app: "pi")])
+            #expect(snapshot.statuses?[session.id] == working)
             #expect(snapshot.titles?[session.id] == "pi at work")
 
             window.write(Self.report("done", app: "pi"))
 
             await waitUntil(timeout: .seconds(20)) { Self.status(of: session.id, in: peer)?.first?.state == "done" }
 
-            #expect(Self.status(of: session.id, in: peer)?.first?.state == "done")
+            let done = Self.status(of: session.id, in: peer)?.first
+
+            #expect(done?.state == "done")
+            #expect(done?.entered?.count == 2)
+            #expect(done?.entered?["working"] == began)
+            #expect(done?.entered?["done"] != nil)
             #expect(window.loss == nil)
 
             window.close()
@@ -81,7 +100,8 @@ struct HolderWatchingTests {
     }
 
     /// A daemon started again watches the holders it adopts: what their programs
-    /// reported is in its snapshot.
+    /// reported is in its snapshot, with the times the daemon before it told, as they
+    /// are the holder's.
     @Test func daemonStartedAgainHasTheStatusOfTheHoldersItAdopts() async throws {
         let folder = try TemporaryFolder.short()
         let catalog = try TemporaryFolder()
@@ -89,10 +109,18 @@ struct HolderWatchingTests {
         try await SessionSandbox.run { sandbox in
             let socket = folder.url.path + "/d"
             let first = try await sandbox.startDaemon(catalog: catalog.url.path, socket: socket)
-            let session = try await CatalogSessions.newSession(try await CatalogSessions.subscriber(of: first), in: folder, sandbox)
+            let peer = try await CatalogSessions.subscriber(of: first)
+            let session = try await CatalogSessions.newSession(peer, in: folder, sandbox)
             let window = try await Self.window(on: session.socket, sandbox)
 
             window.write(Self.report("blocked", app: "claude"))
+
+            await waitUntil(timeout: .seconds(20)) { Self.status(of: session.id, in: peer) != nil }
+
+            let told = try #require(Self.status(of: session.id, in: peer))
+
+            #expect(Self.untimed(told) == [CatalogProgramStatus(id: "", state: "blocked", app: "claude")])
+            #expect(told.first?.entered?.keys.sorted() == ["blocked"])
 
             SystemByHand.kill(first.pid, SIGKILL)
             _ = await first.exitStatus()
@@ -113,14 +141,14 @@ struct HolderWatchingTests {
                 try await Task.sleep(for: .milliseconds(500))
             }
 
-            #expect(snapshot?.statuses?[session.id] == [CatalogProgramStatus(id: "", state: "blocked", app: "claude")])
+            #expect(snapshot?.statuses?[session.id] == told)
             #expect(window.loss == nil)
 
             window.close()
 
-            let peer = try await CatalogSessions.subscriber(of: second)
+            let again = try await CatalogSessions.subscriber(of: second)
 
-            _ = await peer.ask(.close(id: 4, session: session.id))
+            _ = await again.ask(.close(id: 4, session: session.id))
         }
     }
 

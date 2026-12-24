@@ -6,10 +6,11 @@
 import ZuttoRelay
 
 // What the holders tell the agent as their watcher (`HolderStatusWatch`): what the
-// program in each session reported of itself, the title, bounded as the snapshot
-// needs (`CatalogLimits.kept`), and whose window shows it, kept in memory, put in
-// a snapshot, and told in `status` events, the changes of a moment gathered in one, a
-// title alone after a longer while;
+// program in each session reported of itself, with when each state of a record began
+// (`entered`, handed on as the watch says it, and nothing here decided by it), the
+// title, bounded as the snapshot needs (`CatalogLimits.kept`), and whose window shows
+// it, kept in memory, put in a snapshot, and told in `status` events, the changes of a
+// moment gathered in one, a title alone after a longer while;
 // and the end of a shell, which closes its session once its holder ended too, as a
 // window closes its tab when its shell exits. When a holder says that its shell may
 // be in another folder, that session is looked at right then (`CatalogKeeper+Facts.swift`).

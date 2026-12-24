@@ -92,6 +92,70 @@ struct CatalogStatusAndFactsTests {
         await served.daemon.end()
     }
 
+    private func statuses(told peer: CatalogPeer) -> [[String: [CatalogProgramStatus]]] {
+        peer.events.compactMap { $0.event == CatalogEvent.statusWord ? $0.statuses : nil }.filter { !$0.isEmpty }
+    }
+
+    /// When each state of a record began is told as the holder's watch says it, in
+    /// the event and in a later snapshot: the times of the states this build knows,
+    /// each after 1970.
+    @Test func timesAStateBeganAreInTheEventAndInALaterSnapshot() async throws {
+        let served = try await served()
+
+        await subscribe(served.peer)
+
+        let said = ["working": 1_798_113_000_000, "done": 1_798_113_600_000, "paused": 1_798_113_300_000, "idle": 0]
+        let kept = CatalogProgramStatus(id: "", state: "done", app: "claude", entered: ["working": 1_798_113_000_000, "done": 1_798_113_600_000])
+
+        served.keeper.heard(.status([CatalogProgramStatus(id: "", state: "done", app: "claude", entered: said)]), on: served.socket)
+
+        await waitUntil { !statuses(told: served.peer).isEmpty }
+
+        #expect(statuses(told: served.peer) == [[served.session: [kept]]])
+
+        let later = try await served.daemon.peer()
+
+        await subscribe(later)
+
+        #expect(later.events.first?.statuses == [served.session: [kept]])
+
+        // The next state, with its time: the earlier times are still there.
+        var idle = kept
+
+        idle.state = "idle"
+        idle.entered?["idle"] = 1_798_113_900_000
+        served.keeper.heard(.status([idle]), on: served.socket)
+
+        await waitUntil { statuses(told: served.peer).count == 2 }
+
+        #expect(statuses(told: served.peer).last == [served.session: [idle]])
+
+        await served.daemon.end()
+    }
+
+    /// A time that is another is news, also when nothing else of the record changed:
+    /// a holder's watch that was lost comes back with what the holder says now.
+    @Test func recordThatDiffersInItsTimesAloneIsTold() async throws {
+        let served = try await served()
+
+        await subscribe(served.peer)
+
+        let timed = CatalogProgramStatus(id: "", state: "done", app: "claude", entered: ["done": 2000])
+        let untimed = CatalogProgramStatus(id: "", state: "done", app: "claude")
+
+        served.keeper.heard(.status([timed]), on: served.socket)
+
+        await waitUntil { statuses(told: served.peer).count == 1 }
+
+        served.keeper.heard(.status([untimed]), on: served.socket)
+
+        await waitUntil { statuses(told: served.peer).count == 2 }
+
+        #expect(statuses(told: served.peer) == [[served.session: [timed]], [served.session: [untimed]]])
+
+        await served.daemon.end()
+    }
+
     /// Whose window shows a session is told at once when one comes; that none does
     /// only once it has held a while, so a window back in time tells nothing. A later
     /// snapshot has it.

@@ -15,6 +15,21 @@ import ZuttoRelay
 /// (`HolderProcess.isWatchable`): an older one took any connection as a window that
 /// replaces the one before. One that says in its `hello` that it does not watch after
 /// all is let go, and what runs in it stays unknown.
+///
+/// A holder says with each record when its states began (`entered`), and those times
+/// are handed on as they are. One from before them says none: for its records the
+/// watch takes the times itself, with the function a holder uses (`timed(after:now:)`),
+/// from the reports it heard and this machine's clock, which is the holder's. It never
+/// does so for the first report of a watch, which is no change it heard: what such a
+/// holder's program was doing by then has no time, until its state changes. And it
+/// hears only what such a holder tells, the last list of each of its terminal's reads,
+/// where a holder that takes the times itself sees every report. So of several reports
+/// in one read a state the program went into and left again has no time here; the
+/// state it went back to keeps the time it had; and a record that was cleared and
+/// reported again within that read keeps all of its times. Such a time can be too old.
+/// Times taken here are this watch's alone: the next watch of the holder, after this
+/// one was lost and may have missed a change, begins without them, and what its first
+/// report says takes their place.
 @MainActor
 final class HolderStatusWatch {
     /// What the holder told.
@@ -47,8 +62,16 @@ final class HolderStatusWatch {
 
     /// Dials the holder, and hands on what it tells from here on, then `over`.
     ///
+    /// - Parameter wallClock: Says the moment by the wall clock, in milliseconds
+    ///   since 1970, or `nil` when it is not known, for a holder that says no times. A
+    ///   test hands in its own.
     /// - Returns: `nil` when nothing listens there now: nothing is heard.
-    init?(holder: HolderProcess, log: SessionLog, heard: @escaping @MainActor (Heard) -> Void) {
+    init?(
+        holder: HolderProcess,
+        log: SessionLog,
+        wallClock: @escaping @Sendable () -> Int? = Platform.wallClockMilliseconds,
+        heard: @escaping @MainActor (Heard) -> Void
+    ) {
         let socket = holder.socket
         let descriptor: Int32
 
@@ -70,7 +93,7 @@ final class HolderStatusWatch {
         transport.send(WireFrame.encoded(WindowRequest.hello(.watcher).frames))
 
         Task { [transport] in
-            await Self.read(transport, of: socket, log: log, heard: heard)
+            await Self.read(transport, of: socket, log: log, wallClock: wallClock, heard: heard)
             transport.close()
             heard(.over)
         }
@@ -88,14 +111,24 @@ final class HolderStatusWatch {
         transport.close()
     }
 
+    /// A record as the agent tells it, with the times it has.
+    private static func status(_ record: RelayProgramStatus) -> CatalogProgramStatus {
+        CatalogProgramStatus(id: record.id, state: record.state.rawValue, app: record.app, entered: record.enteredByName)
+    }
+
     private static func read(
         _ transport: DescriptorTransport,
         of socket: String,
         log: SessionLog,
+        wallClock: @Sendable () -> Int?,
         heard: @MainActor (Heard) -> Void
     ) async {
         var reader = WireFrameReader()
         var decoder = SessionEventDecoder()
+
+        // What the program reported as it was handed on last, with its times: none
+        // before the watch's first report.
+        var told: [RelayProgramStatus]?
 
         for await chunk in transport.received {
             do throws(WireError) {
@@ -109,7 +142,14 @@ final class HolderStatusWatch {
                         }
 
                     case .output(.programStatusChanged(let records)):
-                        heard(.status(records.map { CatalogProgramStatus(id: $0.id, state: $0.state.rawValue, app: $0.app) }))
+                        var timed = records
+
+                        if let told {
+                            timed = records.timed(after: told, now: wallClock())
+                        }
+
+                        told = timed
+                        heard(.status(timed.map(Self.status)))
 
                     case .output(.titleChanged(let title)):
                         heard(.title(title))

@@ -65,6 +65,71 @@ struct CatalogHandoverTests {
         }
     }
 
+    /// When each state of a session's program began is its holder's to say, so an
+    /// update loses none of it: the agent that takes the catalog over tells the times
+    /// the one before it told.
+    @Test func newerAgentTellsTheTimesTheOlderOneTold() async throws {
+        let copies = try AgentCopies()
+        let older = try copies.program("1")
+        let newer = try copies.program("2")
+
+        try await SessionSandbox.run { sandbox in
+            _ = try await copies.startDaemon(older, socket: "d1", agent: 1, in: sandbox)
+
+            let (peer, _) = try await copies.subscriber()
+            let session = try await copies.newSession(peer, sandbox)
+            let window = HolderWindow(transport: try sandbox.transport(to: session.holder.socket), hello: .current)
+
+            let status: (CatalogPeer) -> [CatalogProgramStatus]? = { peer in
+                peer.events.last { $0.statuses?[session.id] != nil }?.statuses?[session.id]
+            }
+
+            window.resize(to: .sample)
+
+            await waitUntil(timeout: .seconds(20)) { (window.processes?.shell ?? 0) > 0 }
+
+            // What `cat` prints back of a line typed into it.
+            for state in ["working", "done"] {
+                window.write(Array("\u{1B}]7501;state=\(state):app=pi\u{07}\n".utf8)[...])
+
+                await waitUntil(timeout: .seconds(20)) { status(peer)?.first?.state == state }
+            }
+
+            let told = try #require(status(peer))
+
+            #expect(told.first?.state == "done")
+            #expect(told.first?.entered?.keys.sorted() == ["done", "working"])
+
+            _ = try await copies.startDaemon(newer, socket: "d2", agent: 2, in: sandbox)
+
+            await waitUntil(timeout: .seconds(30)) { peer.hasEnded }
+
+            var snapshot: CatalogEvent?
+
+            // The newer one adopts the holder at its first look, and watches it.
+            for _ in 0..<60 {
+                snapshot = try await copies.subscriber().peer.events.first
+
+                if snapshot?.statuses?[session.id] != nil {
+                    break
+                }
+
+                try await Task.sleep(for: .milliseconds(500))
+            }
+
+            #expect(snapshot?.statuses?[session.id] == told)
+            #expect(window.loss == nil)
+
+            window.close()
+
+            let (again, _) = try await copies.subscriber()
+
+            #expect(await again.ask(.close(id: 4, session: session.id))?.status == SessionExitStatus.done)
+
+            await waitUntil(timeout: .seconds(30)) { !sandbox.isAlive(session.holder.pid) }
+        }
+    }
+
     /// A lower number, or the same number in a copy installed before.
     @Test(arguments: [1, 2])
     func olderAgentLeavesTheCatalogAndEndsWithZero(agent: Int) async throws {
