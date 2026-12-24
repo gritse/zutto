@@ -127,6 +127,16 @@ struct MachinesPaneTests {
         #expect(state.machinesPane.notice == state.remotesNotice)
     }
 
+    /// What was ignored is of the file read before.
+    @Test func ofAFileThatCannotBeReadOnlyThatIsSaid() {
+        var state = M.both()
+
+        state.remotes.problems = [.duplicateName("Work")]
+        state.remotes.failure = "No"
+
+        #expect(state.machinesPane.notice == RemotesNotice(failure: "No"))
+    }
+
     @Test func iconIsSpokenWithHowTheMachineStands() throws {
         var state = M.both()
 

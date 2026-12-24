@@ -92,7 +92,7 @@ struct LinuxAgentGreetingTests {
         let warning = M.section(state)?.warning
 
         #expect(state.catalog.machines[M.mac]?.phase == .ready)
-        #expect(warning?.contains("Sessions on Work end when your last login there ends, Zutto's own connection included.") == true)
+        #expect(warning?.contains("Sessions on Work end when your last login there ends, Zutto’s own connection included.") == true)
         #expect(warning?.contains("Keeping sessions after logout, and starting at boot") == true)
 
         state.catalog.machines[M.mac]?.phase = .unreachable(.noReply)

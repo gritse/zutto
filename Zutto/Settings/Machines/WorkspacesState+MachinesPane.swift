@@ -19,6 +19,12 @@ nonisolated extension WorkspacesState {
             )
         }
 
-        return MachinesPane(machines: machines, notice: remotesNotice)
+        return MachinesPane(machines: machines, notice: remotesNotice.map(notice(of:)))
+    }
+
+    /// Of a file that cannot be read only that is said: what was ignored is of the file read
+    /// before it.
+    private func notice(of notice: RemotesNotice) -> RemotesNotice {
+        notice.failure == nil ? notice : RemotesNotice(failure: notice.failure)
     }
 }

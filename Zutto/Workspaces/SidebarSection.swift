@@ -63,7 +63,7 @@ nonisolated struct SidebarSection: Identifiable, Equatable, Sendable {
             return nil
         }
 
-        return String(localized: "Sessions on \(name) end when your last login there ends, Zutto's own connection included. Zutto's README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
+        return String(localized: "Sessions on \(name) end when your last login there ends, Zutto’s own connection included. Zutto’s README says how to keep them, in “Keeping sessions after logout, and starting at boot”.")
     }
 
     /// What becomes of the machine's sessions once Zutto is not connected to it, or `nil`
