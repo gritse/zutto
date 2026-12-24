@@ -36,6 +36,7 @@ struct SessionServerWatchersTests {
     private func host(
         processes: ShellProcesses? = atPrompt,
         titleInterval: Duration = .seconds(1),
+        directoryInterval: Duration = .milliseconds(100),
         helloTime: Duration = .seconds(5),
         typingLastChance: Duration = .seconds(5)
     ) -> Hosted {
@@ -48,6 +49,7 @@ struct SessionServerWatchersTests {
             session: session,
             host: .sample,
             titleInterval: titleInterval,
+            directoryInterval: directoryInterval,
             helloTime: helloTime,
             typingLastChance: typingLastChance
         ) { event in
@@ -446,6 +448,154 @@ struct SessionServerWatchersTests {
         }
 
         #expect(titles == ["one", "four"])
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    // MARK: Where the shell is
+
+    /// The signal of a shell's script at a prompt, as it travels.
+    private static let signal = String(decoding: PromptSignal.bytes, as: UTF8.self)
+
+    /// How often an event says that the shell may be in another folder.
+    private func directoryReports(to peer: Peer) throws -> Int {
+        try peer.peer.events().filter { $0 == .output(.directoryReported) }.count
+    }
+
+    /// A watcher is told that the shell may be in another folder, also while no
+    /// window is there, and before the title that the same output took down: the
+    /// agent looks where the shell is before anyone shows the folder in the title's
+    /// place.
+    @Test func watcherHearsThatTheShellMayBeElsewhereBeforeTheTitleThatCameWithIt() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print("\r\n" + Self.signal + "\u{1B}]2;\u{07}> ", into: hosted.inbox)
+
+        let heard = try await events(of: watcher, count: 5)
+
+        #expect(heard == [
+            .hello(.session),
+            .output(.programStatusChanged([])),
+            .window(""),
+            .output(.directoryReported),
+            .output(.titleChanged("")),
+        ])
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// A window is told nothing of it: it gets the bytes, which its own terminal
+    /// passes over, and the title, and has the folder from its agent.
+    @Test func windowIsNotToldThatTheShellMayBeElsewhere() async throws {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let window = await greet(hosted)
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(Self.signal + "\u{1B}]7;file://host/tmp\u{07}\u{1B}]2;after\u{07}", into: hosted.inbox)
+
+        await waitUntil { (try? window.peer.events().contains(.output(.titleChanged("after")))) == true }
+        await waitUntil { (try? directoryReports(to: watcher)) == 1 }
+
+        #expect(try window.peer.events().contains(.output(.titleChanged("after"))))
+        #expect(try directoryReports(to: window) == 0)
+        #expect(try directoryReports(to: watcher) == 1)
+
+        window.peer.send(.close)
+        watcher.peer.send(.close)
+
+        await window.serving.value
+        await watcher.serving.value
+    }
+
+    /// A program that floods the terminal with reports has the agent look at its
+    /// shell seldom: the first is told at once, and of everything that follows
+    /// within the interval nothing is told while it lasts. The interval is longer
+    /// than the test, and a title printed after the flood says when all of it was
+    /// read, so that how fast the machine is decides nothing.
+    @Test func floodOfReportsWithinTheIntervalIsToldOnce() async throws {
+        let hosted = host(directoryInterval: .seconds(3600))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(Self.signal, into: hosted.inbox)
+
+        await waitUntil { (try? directoryReports(to: watcher)) == 1 }
+
+        #expect(try directoryReports(to: watcher) == 1)
+
+        let flood = Array((Self.signal + "\u{1B}]7;file://host/tmp\u{07}").utf8)
+        let after = Array("\u{1B}]2;after the flood\u{07}".utf8)
+        let inbox = hosted.inbox
+
+        // One after the other, as one shell prints them.
+        Thread.detachNewThread {
+            for _ in 0..<20 {
+                inbox.shellPrinted(flood)
+            }
+
+            inbox.shellPrinted(after)
+        }
+
+        await waitUntil(timeout: .seconds(60)) { (try? watcher.peer.events().contains(.output(.titleChanged("after the flood")))) == true }
+
+        #expect(try watcher.peer.events().contains(.output(.titleChanged("after the flood"))))
+        #expect(try directoryReports(to: watcher) == 1)
+
+        watcher.peer.close()
+
+        await watcher.serving.value
+    }
+
+    /// What is said after the first is not lost: it is told once more, at the
+    /// interval's end when it came within it, and no further time for it; after
+    /// that the next one is told again. Whether the second came within the
+    /// interval or, on a slow machine, after it, it is told once either way.
+    @Test func reportAfterTheFirstIsToldOnceMore() async throws {
+        let hosted = host(directoryInterval: .milliseconds(300))
+
+        defer {
+            hosted.session.close()
+        }
+
+        let watcher = await greet(hosted, hello: .watcher)
+
+        print(Self.signal, into: hosted.inbox)
+
+        await waitUntil { (try? directoryReports(to: watcher)) == 1 }
+
+        print(Self.signal, into: hosted.inbox)
+
+        await waitUntil { (try? directoryReports(to: watcher)) == 2 }
+
+        // Longer than the interval: nothing more is told for the two.
+        try await Task.sleep(for: .milliseconds(900))
+
+        #expect(try directoryReports(to: watcher) == 2)
+
+        print(Self.signal, into: hosted.inbox)
+
+        await waitUntil { (try? directoryReports(to: watcher)) == 3 }
+
+        #expect(try directoryReports(to: watcher) == 3)
 
         watcher.peer.close()
 

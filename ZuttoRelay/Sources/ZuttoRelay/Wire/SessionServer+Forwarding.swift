@@ -32,6 +32,12 @@ extension SessionServer {
         noteTheShellsEnd(with: output)
         noteForTyping(output)
 
+        // For the watchers alone: a window has the folder from its agent, which
+        // looks where the shell is when it hears this.
+        if case .directoryReported = output {
+            return
+        }
+
         if case .windowConnected = output {
             awaitedWindows = max(awaitedWindows - 1, 0)
         }

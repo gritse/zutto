@@ -78,4 +78,16 @@ public nonisolated enum RelayOutput: Equatable, Sendable {
 
     /// A full-screen program took the terminal, on a screen of its own, or gave it back.
     case alternateScreenChanged(Bool)
+
+    /// The shell said that it may be in another folder now: its script's signal at a
+    /// prompt (`PromptSignal`), or a report of the folder by the person's setup or a
+    /// program, OSC 7. Which folder is not said, and what a report named is never
+    /// read here: whoever hears this asks the system where the shell is. Of several
+    /// in what the shell printed at once, this is one, and it comes before a title
+    /// set in the same output, so that a title that is taken down at a prompt never
+    /// uncovers the folder from before.
+    ///
+    /// It is for the session's watchers alone, and no window is told it
+    /// (`SessionServer`): a window has the folder from its agent.
+    case directoryReported
 }

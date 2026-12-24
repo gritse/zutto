@@ -132,6 +132,7 @@ public nonisolated struct SessionEventDecoder {
 
         case .alternateScreen: return try .output(.alternateScreenChanged(Self.body(message.active, of: kind)))
         case .window: return try .window(Self.body(message.zutto, of: kind))
+        case .directoryReported: return .output(.directoryReported)
         }
     }
 

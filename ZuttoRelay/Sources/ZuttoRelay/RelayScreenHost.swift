@@ -39,6 +39,10 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     private var hasNewTitle = false
     private var hasNewProgramStatus = false
 
+    /// Whether the shell said since it was last taken that it may be in another
+    /// folder: its script's signal at a prompt, or a report of the folder, OSC 7.
+    private var hasDirectoryReport = false
+
     /// Hands over what the terminal sent since the last time, and forgets it.
     func takeSent() -> [UInt8] {
         defer {
@@ -66,6 +70,27 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
         }
 
         return hasNewProgramStatus ? programStatus : nil
+    }
+
+    /// Whether the shell said since the last time that it may be in another folder.
+    /// However often it said so, it is one.
+    func takeDirectoryReport() -> Bool {
+        defer {
+            hasDirectoryReport = false
+        }
+
+        return hasDirectoryReport
+    }
+
+    /// The shell's script said that the shell is at a prompt (`PromptSignal`).
+    func promptSignalled() {
+        hasDirectoryReport = true
+    }
+
+    /// The person's setup or a program reported a folder, OSC 7. The terminal keeps
+    /// what was reported, for a paint; nothing here reads it.
+    func hostCurrentDirectoryUpdated(source: Terminal) {
+        hasDirectoryReport = true
     }
 
     func send(source: Terminal, data: ArraySlice<UInt8>) {

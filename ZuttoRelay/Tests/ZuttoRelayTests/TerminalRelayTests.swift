@@ -131,6 +131,47 @@ struct TerminalRelayTests {
         #expect(second.dropFirst() == [.titleChanged("Москва")])
     }
 
+    /// A shell's script says at each prompt that the shell may be in another folder,
+    /// in the same write as it takes its title down. That comes out after the output
+    /// and before the title: whoever shows the folder where the title was has been
+    /// told to look by then. However many came in one read, it is said once.
+    @Test func promptSignalIsToldAfterItsOutputAndBeforeTheTitleThatCameWithIt() async {
+        let relay = TerminalRelay()
+        let signal = PromptSignal.bytes
+        let printed = signal + Array("\u{1B}]2;\u{07}> ".utf8)
+        let twice = signal + Array("text".utf8) + signal
+
+        let (first, answers) = await relay.take(.shellPrinted(printed))
+        let (second, _) = await relay.take(.shellPrinted(twice))
+        let (third, _) = await relay.take(.shellPrinted(Array("text".utf8)))
+
+        #expect(first == [.shellPrinted(printed, read: printed.count), .directoryReported, .titleChanged("")])
+        #expect(answers.isEmpty)
+        #expect(second == [.shellPrinted(twice, read: twice.count), .directoryReported])
+        #expect(third == [.shellPrinted(Array("text".utf8), read: 4)])
+    }
+
+    /// A folder that the person's own setup or a program reports, OSC 7, says the
+    /// same, with a value or without one, and what it names is not told: nothing
+    /// here reads it. A tab without a window's terminal is told all the same.
+    @Test func reportedFolderSaysThatTheShellMayBeElsewhereAndNotWhere() async {
+        let relay = TerminalRelay()
+        let full = bytes("\u{1B}]7;file://host/Users/me/work\u{07}")
+        let empty = bytes("\u{1B}]7;\u{07}")
+
+        let (first, _) = await relay.take(.shellPrinted(full))
+        let (second, _) = await relay.take(.shellPrinted(empty))
+
+        #expect(first == [.shellPrinted(full, read: full.count), .directoryReported])
+        #expect(second == [.shellPrinted(empty, read: empty.count), .directoryReported])
+
+        _ = await relay.take(.windowDetached)
+
+        let hidden = await relay.take(.shellPrinted(PromptSignal.bytes))
+
+        #expect(hidden.outputs == [.shellPrinted([], read: PromptSignal.bytes.count), .directoryReported])
+    }
+
     @Test func titleIsToldOnceAndAgainWhenItIsSetAgain() async {
         let relay = TerminalRelay()
         let title = Array("\u{1B}]2;same\u{07}".utf8)

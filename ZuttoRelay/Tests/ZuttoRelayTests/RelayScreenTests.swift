@@ -524,6 +524,65 @@ struct RelayScreenTests {
         #expect(read("x", on: screen) == ("x", ""))
     }
 
+    // MARK: Where the shell is
+
+    /// The signal of a shell's script at a prompt, as it travels.
+    private static let signal = String(decoding: PromptSignal.bytes, as: UTF8.self)
+
+    /// The signal is a sequence of Zutto's own, with no value, which no terminal
+    /// knows. The headless terminal hears it, once however often it came, and
+    /// nothing of it shows, answers or stays. What the person's own setup reported
+    /// of the folder, which a terminal resolves a printed path against, is what it
+    /// was: the signal names no folder, and so takes none away.
+    @Test func promptSignalIsHeardAndAFolderThePersonsSetupReportedStays() {
+        let screen = screen()
+        let reported = "file://host/tmp/a%20b"
+
+        #expect(read("\u{1B}]7;\(reported)\u{07}", on: screen) == ("\u{1B}]7;\(reported)\u{07}", ""))
+        #expect(screen.host.takeDirectoryReport())
+        #expect(!screen.host.takeDirectoryReport())
+
+        #expect(read("a" + Self.signal + Self.signal + "b", on: screen) == ("a" + Self.signal + Self.signal + "b", ""))
+        #expect(screen.host.takeDirectoryReport())
+        #expect(!screen.host.takeDirectoryReport())
+
+        #expect(screen.terminal.hostCurrentDirectory == reported)
+        #expect(screen.title == nil)
+
+        let plain = self.screen()
+
+        _ = read("\u{1B}]7;\(reported)\u{07}ab", on: plain)
+
+        #expect(ViewlessTerminal(of: screen).differences(from: ViewlessTerminal(of: plain)).isEmpty)
+    }
+
+    /// A window's terminal reads the same bytes. One that takes the signal, as this
+    /// build's does, and one that does not know it, as an older Zutto's, both show
+    /// nothing of it and are left as they were. A paint is built from what the
+    /// terminal keeps, so the signal is in none, and the folder the person's setup
+    /// reported is in it as before.
+    @Test func terminalThatDoesNotKnowThePromptSignalShowsNothingOfItAndAPaintHasNone() {
+        let reported = "\u{1B}]7;file://host/tmp\u{07}"
+        let older = ViewlessTerminal()
+        let plain = ViewlessTerminal()
+
+        #expect(older.feed(reported + "one" + Self.signal + "\u{1B}]2;\u{07}two\r\n" + Self.signal) == "")
+        #expect(plain.feed(reported + "one\u{1B}]2;\u{07}two\r\n") == "")
+
+        #expect(older.differences(from: plain).isEmpty)
+        #expect(older.screen == plain.screen)
+        #expect(older.terminal.hostCurrentDirectory == "file://host/tmp")
+
+        let screen = screen()
+
+        _ = read(reported + "one" + Self.signal + "two", on: screen)
+
+        let paint = ViewlessTerminal(of: screen).paintText()
+
+        #expect(!paint.contains("\(PromptSignal.code)"))
+        #expect(paint.contains("file://host/tmp"))
+    }
+
     // MARK: The shell's end
 
     @Test func endOfTheShellSendsNothing() {

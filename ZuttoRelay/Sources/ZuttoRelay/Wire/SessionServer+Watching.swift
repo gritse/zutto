@@ -10,6 +10,11 @@
 // are when it says `hello`, then each change, in order with what the window gets. Zutto Agent watches the holders of its catalog so, whether a window is
 // there or not.
 //
+// A watcher alone is told that the shell said it may be in another folder
+// (`RelayOutput.directoryReported`), a word with no value: the agent then looks where
+// the shell is, at once and not at its next look. It is told before the title that
+// came in the same output, and no window is told it.
+//
 // Of what a watcher sends, only `close` and `restyle` are read: its colors are in
 // `SessionServer+WatcherColors.swift`.
 
@@ -42,6 +47,11 @@ extension SessionServer {
 
         case .programStatusChanged(let records):
             programStatus = records
+
+        case .directoryReported:
+            tellWatchersOfTheDirectory()
+
+            return
 
         case .shellExited, .shellFailedToStart:
             break
@@ -86,6 +96,38 @@ extension SessionServer {
         if titleWaits {
             titleWaits = false
             tellWatchersTheTitle()
+        }
+    }
+
+    /// Tells the watchers that the shell may be in another folder now, unless they
+    /// were told within the interval: then once more at the interval's end, for
+    /// everything said meanwhile. The first is told at once, as the folder is to be
+    /// there before a title that is taken down uncovers it.
+    private func tellWatchersOfTheDirectory() {
+        guard directoryWait == nil else {
+            directoryWaits = true
+
+            return
+        }
+
+        let bytes = WireFrame.encoded(SessionEvent.output(.directoryReported).frames)
+
+        for watcher in watchers.values {
+            watcher.send(bytes)
+        }
+
+        directoryWait = Task { [weak self, directoryInterval] in
+            try? await Task.sleep(for: directoryInterval)
+            await self?.directoryWaitEnded()
+        }
+    }
+
+    private func directoryWaitEnded() {
+        directoryWait = nil
+
+        if directoryWaits {
+            directoryWaits = false
+            tellWatchersOfTheDirectory()
         }
     }
 

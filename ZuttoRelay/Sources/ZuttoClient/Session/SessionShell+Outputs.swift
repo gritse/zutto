@@ -47,6 +47,11 @@ extension SessionShell {
         case .alternateScreenChanged(let isAlternate):
             isAlternateScreen = isAlternate
 
+        // For a session's watchers: no window is told it, and one that were would
+        // have nothing to do, as the folder comes from the agent.
+        case .directoryReported:
+            break
+
         case .painted(let paint):
             attachWaitingView(reading: paint)
 

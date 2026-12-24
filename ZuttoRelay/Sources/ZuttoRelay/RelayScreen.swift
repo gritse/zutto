@@ -73,8 +73,16 @@ nonisolated final class RelayScreen {
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 
     /// A terminal of the size a window's terminal has before it is laid out.
+    ///
+    /// It takes the signal of the shell's script at a prompt, which no terminal
+    /// knows (`PromptSignal`): the terminal then shows and keeps nothing of it, and
+    /// the host is told.
     init() {
         terminal = Terminal(delegate: host, options: TerminalOptions.default)
+
+        terminal.registerOscHandler(code: PromptSignal.code) { [weak host] _ in
+            host?.promptSignalled()
+        }
     }
 
     /// How many columns and rows the terminal has.

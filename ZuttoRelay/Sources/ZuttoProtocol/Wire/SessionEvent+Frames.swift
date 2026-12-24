@@ -60,6 +60,9 @@ nonisolated extension SessionEvent {
 
         case .alternateScreenChanged(let isActive):
             message(.alternateScreen) { $0.active = isActive }
+
+        case .directoryReported:
+            message(.directoryReported)
         }
     }
 

@@ -117,6 +117,7 @@ struct WireExamplesTests {
         ),
         (#"{"program_status":[],"type":"program_status"}"#, .programStatusChanged([])),
         (#"{"active":true,"type":"alternate_screen"}"#, .alternateScreenChanged(true)),
+        (#"{"type":"directory_reported"}"#, .directoryReported),
     ]
 
     @Test(arguments: fromTheSession.indices)

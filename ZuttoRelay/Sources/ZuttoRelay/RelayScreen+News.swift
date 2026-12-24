@@ -7,7 +7,8 @@ import SwiftTerm
 
 // What the headless terminal learns from the output, which the window is told: the
 // title, what programs report about themselves, and whether a full-screen program has
-// the terminal.
+// the terminal. And what the session's watchers are told: that the shell said it may
+// be in another folder.
 
 nonisolated extension RelayScreen {
     /// The title a program gave the terminal, or `nil` when none did.
@@ -30,8 +31,16 @@ nonisolated extension RelayScreen {
     /// What the terminal learned since this was last asked, for the window to be told:
     /// a title, what programs report about themselves, and whether a full-screen
     /// program has the terminal. Empty when nothing of it is new.
+    ///
+    /// That the shell may be in another folder comes first: a shell's script says so
+    /// at a prompt in the same breath as it takes its title down, and whoever shows
+    /// the folder in the title's place is to have the new one by then.
     func takeNews() -> [RelayOutput] {
         var news: [RelayOutput] = []
+
+        if host.takeDirectoryReport() {
+            news.append(.directoryReported)
+        }
 
         if let title = host.takeNewTitle() {
             news.append(.titleChanged(title))

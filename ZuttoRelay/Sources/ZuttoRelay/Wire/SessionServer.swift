@@ -131,6 +131,16 @@ actor SessionServer {
     var titleWait: Task<Void, Never>?
     var titleWaits = false
 
+    /// That the shell may be in another folder is told watchers at once, and then
+    /// not again within this long, however often the shell says so: a program that
+    /// floods the terminal with reports has the agent look at its shell this often
+    /// at most (`SessionServer+Watching.swift`).
+    let directoryInterval: Duration
+
+    /// Holds the next such word back, and whether one waits.
+    var directoryWait: Task<Void, Never>?
+    var directoryWaits = false
+
     /// How long a connection has to say `hello`, and how many may wait to: one that
     /// does not is ended, and one beyond is not served.
     let helloTime: Duration
@@ -151,11 +161,13 @@ actor SessionServer {
         host: HostMachine,
         log: SessionLog = .none,
         titleInterval: Duration = .seconds(1),
+        directoryInterval: Duration = .milliseconds(100),
         helloTime: Duration = .seconds(5),
         typingLastChance: Duration = ShellTyping.lastChance,
         onEvent: @escaping @Sendable (SessionServerEvent) -> Void = { _ in }
     ) {
         self.titleInterval = titleInterval
+        self.directoryInterval = directoryInterval
         self.helloTime = helloTime
         self.typingLastChance = typingLastChance
         self.session = session
