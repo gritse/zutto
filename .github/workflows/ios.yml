@@ -2,13 +2,14 @@
 # way on a Mac.
 #
 # At each push to main, on ubuntu-latest: the part that needs no Xcode
-# (check.sh --text), the app's rules as text and the project's file, with what
-# build.sh reads of it.
+# (check.sh --text), the rules of the app, of its SSH package, of its engine and of the
+# engine's test app as text, and the project's file, with what build.sh reads of it.
 #
 # Only when started by hand (Actions → iOS → Run workflow, on any branch), a second job:
-# the tests of the app's SSH package on the Mac, which start an sshd of their own as the
-# runner's user on a port of 127.0.0.1 and end it, the app's tests and the package's in
-# a Simulator, and a compile for an iPhone. It asks for the image with
+# the tests of the app's SSH package and of its engine on the Mac, which start an sshd of
+# their own as the runner's user on a port of 127.0.0.1 and end it, the app's tests and the
+# packages' in a Simulator, the tests the engine's test app hosts, and a compile of both
+# apps for an iPhone. It asks for the image with
 # Xcode 27, by the label release.yml's Mac job asks for too, and that label is not
 # always answered: a job may wait and be cancelled with no runner having taken it. So
 # nothing at a push depends on it. A release is signed on a runner of that label, with
@@ -85,12 +86,13 @@ jobs:
 
       # Where this Xcode has no iPhone Simulator of iOS 27 or later, the tests in a
       # Simulator are left out and the run says so with a warning: it is then no proof
-      # that the app's tests pass. The SSH package's tests on the Mac run all the same.
+      # that the app's tests pass. The tests of the SSH package and of the engine on the
+      # Mac run all the same.
       - name: Check the app
         run: ZuttoMobile/check.sh --simulator-if-any
 
-      # The logs of both builds, when one of them failed: the script shows only the
-      # errors and the end of the one that did.
+      # The logs of every build and test run, when one of them failed: the script shows
+      # only the errors and the end of the one that did.
       - name: Keep the logs of a check that failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

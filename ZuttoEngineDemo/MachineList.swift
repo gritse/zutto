@@ -1,0 +1,57 @@
+//
+//  MachineList.swift
+//  ZuttoEngineDemo
+//
+
+import SwiftUI
+import ZuttoEngine
+
+/// The machines, each with where it stands, and the way to the form and to this
+/// phone's key.
+struct MachineList: View {
+    @Environment(ZuttoStore.self) private var store
+    @State private var isAdding = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                StorageNotice(storage: store.storage) {
+                    store.startOver()
+                }
+
+                Section("Machines") {
+                    if store.machines.isEmpty {
+                        Text("No machine yet")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    ForEach(store.machines) { machine in
+                        NavigationLink(value: Route.machine(machine.id)) {
+                            MachineRow(machine: machine)
+                        }
+                    }
+                }
+
+                Section {
+                    NavigationLink("This Phone's Key", value: Route.phoneKey)
+                }
+            }
+            .animation(.default, value: store.machines)
+            .navigationTitle("Machines")
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .machine(let id): MachinePage(id: id)
+                case .phoneKey: PhoneKeyPage()
+                }
+            }
+            .toolbar {
+                Button("Add") {
+                    isAdding = true
+                }
+            }
+            .sheet(isPresented: $isAdding) {
+                MachineForm(editing: nil)
+            }
+        }
+    }
+}

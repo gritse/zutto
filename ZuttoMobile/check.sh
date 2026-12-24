@@ -6,25 +6,34 @@
 #
 # It has four parts, and stops at the first thing that is wrong:
 #
-#   1. Without Xcode, on a Mac or on Linux: the rules of the app and of its SSH package,
-#      ZuttoSSH, that no build holds, looked for as text in their files; what build.sh
-#      reads of the project's file and compares with the package (build.sh
-#      --check-project); what the project says of the app's own target; and that the
-#      project's Package.resolved names every package of ZuttoSSH at the revision the
-#      package's own names. It then says what the app is built as: the version, the
-#      app's build number, and the catalog versions and the least Linux agent it is
-#      compiled with, which decide whether it works with the Zutto on a machine.
+#   1. Without Xcode, on a Mac or on Linux: the rules of the app, of its SSH package,
+#      ZuttoSSH, of its engine, ZuttoEngine, and of the engine's test app,
+#      ZuttoEngineDemo, that no build holds, looked for as text in their files; what
+#      build.sh reads of the project's file and compares with the package (build.sh
+#      --check-project); what the project says of the app's own target and of the test
+#      app's; and that the project's Package.resolved names every package of ZuttoSSH
+#      and of ZuttoEngine at the revision the package's own names. It then says what
+#      the app is built as: the version, the app's build number, and the catalog
+#      versions and the least Linux agent it is compiled with, which decide whether it
+#      works with the Zutto on a machine.
 #   2. Builds ZuttoSSH for the Mac, a warning in it being an error, and runs all of its
 #      tests there: those against a server inside the test, and those against the
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
 #      port of 127.0.0.1 with a configuration, host key and authorized_keys of its own
-#      in a temporary folder, and ends. Only a Mac can run the latter.
-#   3. Builds the app, Debug, and runs its tests and ZuttoSSH's in a Simulator, where
-#      the package's tests against a server inside the test run and those against sshd
-#      do not, as the Simulator starts no program; then reads from the built app that it
-#      says the project's version, its own build number, the Debug identifier and this
-#      checkout's commit.
-#   4. Compiles the app for an iPhone, Release and unsigned, and reads the same from it.
+#      in a temporary folder, and ends. Only a Mac can run the latter. Then the same
+#      for ZuttoEngine: its tests on fakes, and those that log in for real, to an sshd
+#      of their own started the same way (ZuttoEngine/Tools/test-sshd.sh); and it
+#      builds the engine once more in the Swift 6 language mode.
+#   3. Builds the app, Debug, and runs its tests, ZuttoSSH's and ZuttoEngine's in a
+#      Simulator, where the packages' tests against a server inside the test or on
+#      fakes run and those against sshd do not, as the Simulator starts no program;
+#      then reads from the built app that it says the project's version, its own build
+#      number, the Debug identifier and this checkout's commit. Then the engine's test
+#      app with the tests it hosts, which are there for what only an app has, the
+#      keychain. Its UI tests are built and not run: they drive the app against an
+#      sshd somebody started for them.
+#   4. Compiles the app for an iPhone, Release and unsigned, and reads the same from it,
+#      and compiles the engine's test app for an iPhone.
 #
 # --text makes the first part alone. --simulator-if-any leaves the third part out
 # where Xcode has no iPhone Simulator of iOS 27 or later, and says so, on GitHub as a
@@ -57,6 +66,13 @@ tests=ZuttoMobileTests
 
 # The app's SSH package, the only place that knows an SSH library.
 ssh=ZuttoSSH
+
+# The app's engine: everything below the screens. And its very plain test app, with
+# the tests that drive it.
+engine=ZuttoEngine
+demo=ZuttoEngineDemo
+demo_tests=ZuttoEngineDemoTests
+demo_ui_tests=ZuttoEngineDemoUITests
 
 fail() {
     echo "check.sh: $1" >&2
@@ -187,6 +203,120 @@ check_ssh_text() {
     refuse "$ssh/Package.swift takes every package at an exact version" "$found"
 }
 
+# An import of one of these modules, whatever it says before the word and whether it
+# takes the module whole or one declaration of it.
+import_of() {
+    echo '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?('"$1"')([^A-Za-z0-9_]|$)'
+}
+
+# The rules of the engine that no build holds, and of the test app that uses it as an
+# app does.
+check_engine_text() {
+    local found files sentence catalog=$engine/Sources/$engine/Resources/Localizable.xcstrings
+
+    [ -d "$engine/Sources/$engine" ] && [ -d "$engine/Sources/ZuttoTerminal" ] && [ -d "$engine/Tests" ] ||
+        fail "$engine is not in $repository with its two libraries and its tests"
+
+    [ -d "$demo" ] && [ -d "$demo_tests" ] && [ -d "$demo_ui_tests" ] ||
+        fail "$demo, $demo_tests and $demo_ui_tests are not all in $repository"
+
+    # The engine has nothing of a screen, so that its tests run on a Mac in seconds,
+    # and speaks SSH through the SSH package alone.
+    found=$(found_in "$(import_of 'SwiftUI|UIKit|AppKit|NIO[A-Za-z0-9_]*')" "$engine/Sources/$engine")
+    refuse "$engine imports neither SwiftUI, UIKit, AppKit nor a module of NIO" "$found"
+
+    # No type of the shared libraries, of the SSH package or of the terminal library
+    # is in the interface: an import that says nothing is internal
+    # (InternalImportsByDefault), so the compiler refuses a public declaration that
+    # names one, and no file hands one of those modules on.
+    grep -q 'enableUpcomingFeature("InternalImportsByDefault")' "$engine/Package.swift" ||
+        fail "$engine/Package.swift no longer enables InternalImportsByDefault, which keeps the shared libraries' types out of the engine's interface"
+
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*(public|package)[[:space:]]+import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?(Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO)' "$engine/Sources")
+    refuse "$engine hands on no module of the shared libraries, of $ssh or of the terminal library (public import)" "$found"
+
+    found=$(found_in '@_exported|@_implementationOnly|@testable' "$engine/Sources")
+    refuse "$engine imports plainly: no @_exported, @_implementationOnly or @testable" "$found"
+
+    found=$(found_in '^[[:space:]]*import[[:space:]]' "$engine/Sources")
+    refuse "every import of $engine says what it is, internal or public" "$found"
+
+    found=$(found_in 'ZuttoRelay|ZuttoAgent' "$engine/Sources" "$engine/Tests")
+    refuse "$engine names neither ZuttoRelay nor ZuttoAgent, which do not build for iOS" "$found"
+
+    # Only the person takes a session from another Zutto, in one place.
+    found=$(found_in 'takingBack:[[:space:]]*true' "$engine/Sources")
+    files=$(printf '%s\n' "$found" | sed -n 's/^\([^:]*\):.*/\1/p' | sort -u)
+
+    [ "$(printf '%s' "$files" | grep -c . || true)" -le 1 ] ||
+        fail "takingBack: true is written in one file of $engine, and is in:
+$files"
+
+    # Leaving never ends a session.
+    found=$(found_in '\.terminate\(' "$engine/Sources")
+    refuse "nothing in $engine calls terminate on a session's client" "$found"
+
+    # One place keeps things.
+    found=$(found_in 'SecItem|SecureEnclave|SecKey|SecAccessControl' "$engine/Sources")
+    found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/Kept/" || true)
+    refuse "the keychain and the Secure Enclave are named in $engine's Kept alone" "$found"
+
+    found=$(found_in 'UserDefaults|@AppStorage' "$engine/Sources")
+    refuse "$engine keeps nothing in the user defaults" "$found"
+
+    # The log is the system's.
+    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|NSLog)\(' "$engine/Sources")
+    refuse "$engine prints nothing (Logger)" "$found"
+
+    # The engine is one code for the iPhone, the Simulator and the Mac its tests run
+    # on, but for two things. The Simulator's software key, in place of the Secure
+    # Enclave's, is compiled for the Simulator alone, so that an iPhone never falls
+    # back to it. And the phone's own services are made for iOS alone, in one file: on
+    # a Mac the folder they keep their files in is the Mac app's own. The other library
+    # is for iOS alone, each file as a whole.
+    found=$(found_in '^[[:space:]]*#(if|elseif)' "$engine/Sources/$engine")
+    found=$(printf '%s\n' "$found" |
+        grep -vE "^$engine/Sources/$engine/Kept/[^:]*:[0-9]+:[[:space:]]*#if targetEnvironment\(simulator\)[[:space:]]*\$" |
+        grep -vE "^$engine/Sources/$engine/State/ZuttoStore\+Live\.swift:[0-9]+:#if os\(iOS\)[[:space:]]*\$" || true)
+    refuse "$engine has no #if but targetEnvironment(simulator) in its Kept, and os(iOS) around the phone's own services in State/ZuttoStore+Live.swift" "$found"
+
+    # And nothing outside that file names the folder in Application Support.
+    found=$(found_in 'applicationSupportDirectory|EngineServices\.live|\.live\(deviceName' "$engine/Sources/$engine")
+    found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/State/ZuttoStore+Live.swift:" || true)
+    refuse "the phone's own services are made in $engine's State/ZuttoStore+Live.swift alone" "$found"
+
+    found=$(found_in '^[[:space:]]*#(if|elseif)' "$engine/Sources/ZuttoTerminal")
+    found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*#if os\(iOS\)[[:space:]]*$' || true)
+    refuse "ZuttoTerminal has no #if but os(iOS)" "$found"
+
+    # A sentence of the engine's is in its string catalog, under itself as its key.
+    [ -f "$catalog" ] ||
+        fail "$engine has no string catalog at $catalog"
+
+    while IFS= read -r sentence; do
+        [ -n "$sentence" ] || continue
+
+        grep -qF "    \"$sentence\" : " "$catalog" ||
+            fail "$catalog lacks the engine's sentence: $sentence"
+    done <<< "$({ grep -rhoE --include='*.swift' '\.engine\("([^"\\]|\\.)*"\)' "$engine/Sources/$engine" || true; } | sed 's/^\.engine("//; s/")$//' | sort -u)"
+
+    # The test app uses the engine as an app does: of Zutto's code it imports the
+    # engine's two libraries, and nothing below them.
+    found=$(found_in "$(import_of 'Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$demo" "$demo_tests" "$demo_ui_tests")
+    refuse "$demo imports $engine and ZuttoTerminal alone of Zutto's code" "$found"
+
+    found=$(found_in 'ZuttoRelay|ZuttoAgent' "$demo" "$demo_tests" "$demo_ui_tests")
+    refuse "$demo names neither ZuttoRelay nor ZuttoAgent" "$found"
+
+    # Only the tests the app hosts reach inside the engine, for what needs an app: the
+    # keychain. The app itself and the tests that drive it use what is public.
+    found=$(found_in '@testable' "$demo" "$demo_ui_tests")
+    refuse "$demo and $demo_ui_tests import plainly, as an app does" "$found"
+
+    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|NSLog)\(' "$demo")
+    refuse "$demo prints nothing" "$found"
+}
+
 # One target's block in the project's file, as build.sh reads it.
 target_block() {
     sed -n "/^      \"name\": \"$1\",\$/,/^    }/p" "$project"
@@ -230,7 +360,7 @@ dependencies_of() {
 # Whether a target is one of the app for iOS.
 is_ios() {
     case $1 in
-    ZuttoMobile | ZuttoMobileTests) return 0 ;;
+    ZuttoMobile | ZuttoMobileTests | "$demo" | "$demo_tests" | "$demo_ui_tests") return 0 ;;
     *) return 1 ;;
     esac
 }
@@ -240,23 +370,29 @@ is_ios() {
 # folder that is a member of a target of the app for iOS. Each entry of the tree is read
 # whole, whether it is written on one line or on many.
 foreign_members() {
-    awk -v names="$(target_names | tr '\n' '|')" '
+    awk -v names="$(target_names | tr '\n' '|')" -v ios="ZuttoMobile|ZuttoMobileTests|$demo|$demo_tests|$demo_ui_tests" '
         function judge(entry,    path, count, list, i, other) {
             if (!match(entry, /"path": "[^"]*"/)) return
 
             path = substr(entry, RSTART + 9, RLENGTH - 10)
+            count = split(names, list, "|")
 
-            if (path == "ZuttoMobile" || path == "ZuttoMobileTests") {
-                count = split(names, list, "|")
-
+            if (index("|" ios "|", "|" path "|")) {
                 for (i = 1; i <= count; i++) {
                     other = list[i]
 
                     if (other != "" && other != path && index(entry, "\"" other "\""))
                         print "the folder " path " has files in the target " other
                 }
-            } else if (index(entry, "\"ZuttoMobile\"") || index(entry, "\"ZuttoMobileTests\"")) {
-                print path " has files in a target of the app for iOS"
+
+                return
+            }
+
+            for (i = 1; i <= count; i++) {
+                other = list[i]
+
+                if (other != "" && index("|" ios "|", "|" other "|") && index(entry, "\"" other "\""))
+                    print path " has files in " other ", a target of the app for iOS"
             }
         }
 
@@ -272,7 +408,7 @@ foreign_members() {
 }
 
 check_project() {
-    local versions number name found scheme ids id target other allowed
+    local versions number name found scheme ids demo_ids id target other allowed product
 
     ZuttoRelay/build.sh --check-project
 
@@ -345,6 +481,56 @@ $found"
     grep -qF "{ \"path\": \"$ssh\" }" "$project" ||
         fail "$ssh is not in the project's tree as { \"path\": \"$ssh\" }: only a package in the tree has its tests in a scheme"
 
+    # The engine is in the tree as the SSH package is. The test app links its two
+    # libraries and nothing else, as it is there to use the engine as an app does; the
+    # app links them beside what it had; and nothing of the Mac's links them.
+    grep -qF "{ \"path\": \"$engine\" }" "$project" ||
+        fail "$engine is not in the project's tree as { \"path\": \"$engine\" }: only a package in the tree has its tests in a scheme"
+
+    for name in ZuttoMobile "$demo"; do
+        for product in "$engine" ZuttoTerminal; do
+            target_block "$name" | grep -q "\"product-name\": \"$product\"" ||
+                fail "the $name target does not link $product"
+        done
+    done
+
+    found=$(target_block "$demo" | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -vxE "$engine|ZuttoTerminal" || true)
+
+    [ -z "$found" ] ||
+        fail "the $demo target links more than $engine and ZuttoTerminal:
+$found"
+
+    for name in "$demo_tests" "$demo_ui_tests"; do
+        [ -z "$(target_block "$name" | grep '"product-name"' || true)" ] ||
+            fail "the $name target links a library: the tests the test app hosts get the engine through it, and those that drive it need none"
+    done
+
+    while IFS= read -r target; do
+        is_ios "$target" || ! target_block "$target" | grep -qE "\"product-name\": \"($engine|ZuttoTerminal)\"" ||
+            fail "the $target target links $engine or ZuttoTerminal, which are the app for iOS's alone"
+    done <<< "$(target_names)"
+
+    # The test app stands beside the app on a phone, under an identifier of its own
+    # that says `debug` in every configuration, so that it reaches the debug agents
+    # alone, and is offered on the iPhone alone, as the app is.
+    demo_identifier=$(setting "$demo" PRODUCT_BUNDLE_IDENTIFIER)
+
+    case .$demo_identifier. in
+    *.debug.*) ;;
+    *) fail "the identifier of the $demo target, '$demo_identifier', has no part 'debug': the test app would reach the person's agents" ;;
+    esac
+
+    [ "$demo_identifier" != "$debug_identifier" ] && [ "$demo_identifier" != "$release_identifier" ] ||
+        fail "the $demo target has the app's identifier, '$demo_identifier': it would take the app's place on a phone, with its key and its machines"
+
+    [ -z "$(target_block "$demo" | grep -F '"PRODUCT_BUNDLE_IDENTIFIER[' || true)" ] ||
+        fail "the $demo target has an identifier for one configuration: it has one, with 'debug' in it, for all"
+
+    for name in SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD SUPPORTS_MACCATALYST SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD; do
+        [ "$(setting "$demo" "$name")" = NO ] ||
+            fail "$name of the $demo target is '$(setting "$demo" "$name")', not NO"
+    done
+
     check_pins
 
     found=$(foreign_members)
@@ -367,23 +553,32 @@ $found"
         done <<< "$(dependencies_of "$target")"
     done <<< "$(target_names)"
 
-    # The app's schemes build the app and its tests alone, and gather no code coverage.
+    # The app's schemes build the app and its tests alone, the test app's the test app
+    # and its tests alone, and none gathers code coverage.
     ids=$(target_block ZuttoMobile | sed -n 's/^      "id": "\(.*\)",$/\1/p')
     ids="$ids $(target_block ZuttoMobileTests | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
+    demo_ids=$(target_block "$demo" | sed -n 's/^      "id": "\(.*\)",$/\1/p')
+    demo_ids="$demo_ids $(target_block "$demo_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
+    demo_ids="$demo_ids $(target_block "$demo_ui_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
 
-    for scheme in "$schemes/ZuttoMobile.xcscheme" "$schemes/ZuttoMobile (Release).xcscheme"; do
+    for scheme in "$schemes/ZuttoMobile.xcscheme" "$schemes/ZuttoMobile (Release).xcscheme" "$schemes/$demo.xcscheme"; do
         [ -f "$scheme" ] ||
             fail "there is no scheme $(basename "$scheme")"
 
         # Every reference, wherever on its line it is written. The scheme with the
-        # tests has the SSH package's too, which the package's own name stands for.
+        # tests has the SSH package's and the engine's too, which each package's own
+        # names stand for.
         allowed=$ids
 
         if [ "$scheme" = "$schemes/ZuttoMobile.xcscheme" ]; then
-            allowed="$ids ${ssh}Tests"
+            allowed="$ids ${ssh}Tests ${engine}Tests ZuttoTerminalTests"
 
-            grep -qE "BlueprintIdentifier[[:space:]]*=[[:space:]]*\"${ssh}Tests\"" "$scheme" ||
-                fail "the scheme ZuttoMobile does not run ${ssh}Tests, the SSH package's tests"
+            for name in "${ssh}Tests" "${engine}Tests" ZuttoTerminalTests; do
+                grep -qE "BlueprintIdentifier[[:space:]]*=[[:space:]]*\"$name\"" "$scheme" ||
+                    fail "the scheme ZuttoMobile does not run $name, a package's tests"
+            done
+        elif [ "$scheme" = "$schemes/$demo.xcscheme" ]; then
+            allowed=$demo_ids
         fi
 
         for id in $({ grep -oE 'BlueprintIdentifier[[:space:]]*=[[:space:]]*"[^"]*"' "$scheme" || true; } | sed 's/.*"\(.*\)"$/\1/' | sort -u); do
@@ -397,13 +592,13 @@ $found"
             fail "the scheme $(basename "$scheme") gathers code coverage, or has a test plan made for it"
     done
 
-    # No scheme of the Mac's builds the SSH package.
+    # No scheme of the Mac's builds the SSH package or the engine.
     for scheme in "$schemes"/*.xcscheme; do
         case $(basename "$scheme") in
-        ZuttoMobile*) ;;
+        ZuttoMobile* | "$demo.xcscheme") ;;
         *)
-            ! grep -q "$ssh" "$scheme" ||
-                fail "the scheme $(basename "$scheme") names $ssh, which only the schemes of the app for iOS build"
+            ! grep -qE "$ssh|$engine|ZuttoTerminal" "$scheme" ||
+                fail "the scheme $(basename "$scheme") names $ssh or $engine, which only the schemes of the app for iOS build"
             ;;
         esac
     done
@@ -455,6 +650,34 @@ check_pins() {
     done <<< "$named"
 
     ssh_pins=$(pins "$ssh/Package.resolved" | wc -l | tr -d ' ')
+
+    # The engine names no package but the two beside it, by their folders: what its
+    # tests are built with is what those two bring, at the revisions Xcode has.
+    found=$(grep -nE '\.package\(' "$engine/Package.swift" | grep -vE '\.package\(path: "\.\./(ZuttoRelay|ZuttoSSH)"\)' || true)
+
+    [ -z "$found" ] ||
+        fail "$engine/Package.swift names a package beside ZuttoRelay and $ssh by their folders:
+$found"
+
+    [ -f "$engine/Package.resolved" ] ||
+        fail "$engine/Package.resolved is missing: the package's pins are committed"
+
+    missing=$(LC_ALL=C join -v 1 <(pins "$engine/Package.resolved") <(pins "$resolved") | awk '{ print $1 }' | tr '\n' ' ')
+
+    [ -z "$missing" ] ||
+        fail "Xcode's Package.resolved lacks what $engine's tests are built with: $missing"
+
+    differing=$(LC_ALL=C join <(pins "$engine/Package.resolved") <(pins "$resolved") | awk '$2 != $3 { print $1 }' | tr '\n' ' ')
+
+    [ -z "$differing" ] ||
+        fail "Xcode's Package.resolved and $engine's name other revisions of: $differing"
+
+    missing=$(LC_ALL=C join -v 1 <(pins "$ssh/Package.resolved") <(pins "$engine/Package.resolved") | awk '{ print $1 }' | tr '\n' ' ')
+
+    [ -z "$missing" ] ||
+        fail "$engine/Package.resolved lacks what $ssh brings: $missing"
+
+    engine_pins=$(pins "$engine/Package.resolved" | wc -l | tr -d ' ')
 }
 
 # What the app is compiled with, which decides whether it works with the Zutto on a
@@ -478,6 +701,8 @@ say_what_it_is() {
     echo "check.sh: it speaks catalog version $catalog, $least_catalog at least, and takes a Linux agent from build $least_agent"
     echo "check.sh: a Debug build is $debug_identifier and reaches the debug agents, a Release build is $release_identifier and reaches the person's"
     echo "check.sh: $ssh's $ssh_pins packages are in Xcode's Package.resolved at the package's own revisions"
+    echo "check.sh: the $engine_pins packages $engine's tests are built with are in Xcode's Package.resolved at the same revisions"
+    echo "check.sh: the engine's test app is $demo_identifier, beside the app on a phone"
 }
 
 # What commit.sh writes into an app built from this checkout now, by the same steps.
@@ -497,6 +722,7 @@ expected_commit() {
 
 check_text
 check_ssh_text
+check_engine_text
 check_project
 say_what_it_is
 
@@ -612,6 +838,55 @@ check_ssh_on_the_mac() {
 
 check_ssh_on_the_mac
 
+# The engine on the Mac, with the versions its Package.resolved has: its tests on
+# fakes, and those that log in to an sshd of their own. Then the engine alone in the
+# Swift 6 language mode, a warning being an error in both.
+check_engine_on_the_mac() {
+    local log=$build/engine-mac.log
+    local passed
+
+    echo "== $engine and its tests on this Mac, with an sshd of their own"
+
+    if ! ZUTTO_WARNINGS_FAIL=1 xcrun swift test \
+        --only-use-versions-from-resolved-file \
+        --package-path "$engine" \
+        --scratch-path "$build/$engine" \
+        > "$log" 2>&1; then
+        grep -E 'error: |recorded an issue|✘' "$log" | sort -u | head -60 >&2 || true
+        tail -20 "$log" >&2
+        fail "$engine does not build without a warning, or its tests fail: all of it is in $log"
+    fi
+
+    passed=$(sed -n 's/.*Test run with \([0-9][0-9]*\) tests\{0,1\} in .* passed.*/\1/p' "$log" | awk '{ sum += $1 } END { print sum + 0 }')
+
+    [ "$passed" -gt 0 ] ||
+        fail "$engine's test run passed without a test: $log"
+
+    grep -q 'Suite RealLoginTests passed' "$log" ||
+        fail "$engine's tests against an sshd of their own did not run: $log"
+
+    grep -q 'Suite DeviceKeysTests passed' "$log" ||
+        fail "$engine's test that no software key is used outside the Simulator did not run: $log"
+
+    echo "check.sh: $passed tests of $engine passed on this Mac"
+
+    log=$build/engine-swift6.log
+
+    if ! ZUTTO_WARNINGS_FAIL=1 ZUTTO_SWIFT_6=1 xcrun swift build \
+        --only-use-versions-from-resolved-file \
+        --package-path "$engine" \
+        --scratch-path "$build/$engine-swift6" \
+        > "$log" 2>&1; then
+        grep -E 'error: ' "$log" | sort -u | head -60 >&2 || true
+        tail -20 "$log" >&2
+        fail "$engine does not build without a warning in the Swift 6 language mode: all of it is in $log"
+    fi
+
+    echo "check.sh: $engine builds in the Swift 6 language mode too"
+}
+
+check_engine_on_the_mac
+
 # The Simulator to test in, as a destination: the one that was said, else the first
 # iPhone of the newest iOS, from 27 up, that is shut down. One that is started may have
 # somebody's build in it, which a test run would end and install over, so it is taken
@@ -652,17 +927,18 @@ destination=$(simulator) || destination=
 if [ "$destination" = started ]; then
     fail "every iPhone Simulator of iOS 27 or later here is started, perhaps with somebody's build in it: say which one to use with ZUTTO_IOS_SIMULATOR, by its name or its id (xcrun simctl list devices available)"
 elif [ -n "$destination" ]; then
-    echo "== The app and its tests, Debug, in the Simulator ($destination)"
+    echo "== The app and its tests, Debug, in the Simulator ($destination), with $ssh's and $engine's"
 
     xcode simulator test -scheme ZuttoMobile -destination "$destination" -parallel-testing-enabled NO
 
-    # Two bundles ran, the app's tests and the SSH package's, each with a line of its
-    # own, and neither ran no test: a bundle whose tests were all left out passes too.
+    # Four bundles ran, the app's tests, the SSH package's and the engine's two, each
+    # with a line of its own, and none ran no test: a bundle whose tests were all left
+    # out passes too.
     runs=$(sed -n 's/.*Test run with \([0-9][0-9]*\) tests\{0,1\} in .* passed.*/\1/p' "$build/simulator.log")
     passed=$(printf '%s\n' "$runs" | awk '{ sum += $1 } END { print sum + 0 }')
 
-    [ "$(printf '%s\n' "$runs" | grep -c .)" -ge 2 ] && ! printf '%s\n' "$runs" | grep -qx 0 ||
-        fail "the app's tests and $ssh's did not both run a test and pass: $build/simulator.log"
+    [ "$(printf '%s\n' "$runs" | grep -c .)" -ge 4 ] && ! printf '%s\n' "$runs" | grep -qx 0 ||
+        fail "the app's tests, $ssh's and $engine's two bundles did not each run a test and pass: $build/simulator.log"
 
     # And every suite of the SSH package that is not the Mac's alone passed there, by
     # its name: the suites are the test files, each named after its own.
@@ -680,9 +956,45 @@ elif [ -n "$destination" ]; then
     [ -n "${ssh_suites:-}" ] ||
         fail "$ssh has no suite that runs in the Simulator"
 
-    echo "check.sh: $passed tests passed in the Simulator, the app's and $ssh's ($(printf '%s' "$runs" | tr '\n' '+')): $ssh_suites"
+    # And every suite of the engine's that is not the Mac's alone, the terminal
+    # library's among them.
+    engine_suites=
+
+    for suite in "$engine"/Tests/*/*Tests.swift; do
+        ! grep -qE '^#if (os\(macOS\)|!targetEnvironment\(simulator\))' "$suite" || continue
+
+        suite=$(basename "$suite" .swift)
+
+        grep -q "Suite $suite passed" "$build/simulator.log" ||
+            fail "$engine's suite $suite did not run and pass in the Simulator: $build/simulator.log"
+
+        engine_suites="${engine_suites:+$engine_suites, }$suite"
+    done
+
+    echo "check.sh: $passed tests passed in the Simulator, the app's, $ssh's and $engine's ($(printf '%s' "$runs" | tr '\n' '+')): $ssh_suites, $engine_suites"
 
     check_built "$build/Build/Products/Debug-iphonesimulator/ZuttoMobile.app" "$debug_identifier"
+
+    echo "== The engine's test app in the Simulator, with the tests it hosts"
+
+    xcode demo test -scheme "$demo" -destination "$destination" -parallel-testing-enabled NO -only-testing:"$demo_tests"
+
+    demo_suites=
+
+    for suite in "$demo_tests"/*Tests.swift; do
+        suite=$(basename "$suite" .swift)
+
+        grep -q "Suite $suite passed" "$build/demo.log" ||
+            fail "$demo_tests's suite $suite did not run and pass in the Simulator: $build/demo.log"
+
+        demo_suites="${demo_suites:+$demo_suites, }$suite"
+    done
+
+    [ -d "$build/Build/Products/Debug-iphonesimulator/$demo.app/PlugIns/$demo_tests.xctest" ] &&
+        [ -d "$build/Build/Products/Debug-iphonesimulator/$demo_ui_tests-Runner.app" ] ||
+        fail "the build left the test app without the tests it hosts, or without the tests that drive it"
+
+    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests was built and NOT run, as it needs an sshd started for it ($engine/Tools/test-sshd.sh)"
 elif [ $simulator_if_any = yes ]; then
     # Said where nobody can take the run for one that tested: in the output, and on
     # GitHub as a warning on the run itself.
@@ -702,5 +1014,12 @@ echo "== The app for an iPhone, Release, unsigned"
 xcode iphone build -scheme "ZuttoMobile (Release)" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 
 check_built "$build/Build/Products/Release-iphoneos/ZuttoMobile.app" "$release_identifier"
+
+echo "== The engine's test app for an iPhone, Release, unsigned"
+
+xcode demo-iphone build -scheme "$demo" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+
+[ -d "$build/Build/Products/Release-iphoneos/$demo.app" ] ||
+    fail "the build left no $demo.app for an iPhone"
 
 echo "check.sh: the app is as it has to be"

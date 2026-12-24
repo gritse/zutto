@@ -50,6 +50,28 @@
                ReferencedContainer = "container:ZuttoSSH">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ZuttoEngineTests"
+               BuildableName = "ZuttoEngineTests"
+               BlueprintName = "ZuttoEngineTests"
+               ReferencedContainer = "container:ZuttoEngine">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ZuttoTerminalTests"
+               BuildableName = "ZuttoTerminalTests"
+               BlueprintName = "ZuttoTerminalTests"
+               ReferencedContainer = "container:ZuttoEngine">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
