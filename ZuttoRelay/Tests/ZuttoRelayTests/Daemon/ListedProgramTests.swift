@@ -12,6 +12,12 @@ import Testing
 struct ListedProgramTests {
     private static let listed = ["lazygit", "tui.py", "wrapper.sh"]
 
+    /// The line for arguments whose script, if they name one, cannot be run by
+    /// itself.
+    private static func line(for arguments: [String], among programs: [String]) -> String? {
+        ListedProgram.line(for: arguments, among: programs) { _ in false }
+    }
+
     @Test func aProgramIsMatchedByTheLastPartOfItsFirstArgument() {
         #expect(ListedProgram.name(in: ["lazygit"], among: Self.listed) == "lazygit")
         #expect(ListedProgram.name(in: ["/opt/homebrew/bin/lazygit", "--debug"], among: Self.listed) == "lazygit")
@@ -78,18 +84,63 @@ struct ListedProgramTests {
     /// alias for it applies; one with arguments has `command` in front, so that
     /// neither adds its own to them again.
     @Test func aProgramAloneIsTypedBareAndOneWithArgumentsBehindCommand() {
-        #expect(ListedProgram.line(for: ["lazygit"], among: Self.listed) == "lazygit")
-        #expect(ListedProgram.line(for: ["/opt/homebrew/bin/lazygit"], among: Self.listed) == "/opt/homebrew/bin/lazygit")
-        #expect(ListedProgram.line(for: ["/Users/me/my tools/lazygit"], among: Self.listed) == "'/Users/me/my tools/lazygit'")
-        #expect(ListedProgram.line(for: ["a=b/lazygit"], among: Self.listed) == "'a=b/lazygit'")
+        #expect(Self.line(for: ["lazygit"], among: Self.listed) == "lazygit")
+        #expect(Self.line(for: ["/opt/homebrew/bin/lazygit"], among: Self.listed) == "/opt/homebrew/bin/lazygit")
+        #expect(Self.line(for: ["/Users/me/my tools/lazygit"], among: Self.listed) == "'/Users/me/my tools/lazygit'")
+        #expect(Self.line(for: ["a=b/lazygit"], among: Self.listed) == "'a=b/lazygit'")
 
-        #expect(ListedProgram.line(for: ["lazygit", "--debug"], among: Self.listed) == "command lazygit --debug")
-        #expect(ListedProgram.line(for: ["python3", "tui.py", "two words"], among: Self.listed) == "command python3 tui.py 'two words'")
-        #expect(ListedProgram.line(for: ["/bin/bash", "./wrapper.sh"], among: Self.listed) == "command /bin/bash ./wrapper.sh")
+        #expect(Self.line(for: ["lazygit", "--debug"], among: Self.listed) == "command lazygit --debug")
+        #expect(Self.line(for: ["python3", "tui.py", "two words"], among: Self.listed) == "command python3 tui.py 'two words'")
+        #expect(Self.line(for: ["/bin/bash", "./wrapper.sh"], among: Self.listed) == "command /bin/bash ./wrapper.sh")
 
         // What cannot be kept is not typed either, also when a file said it.
-        #expect(ListedProgram.line(for: ["lazygit", "two\nlines"], among: Self.listed) == nil)
-        #expect(ListedProgram.line(for: [], among: Self.listed) == nil)
+        #expect(Self.line(for: ["lazygit", "two\nlines"], among: Self.listed) == nil)
+        #expect(Self.line(for: [], among: Self.listed) == nil)
+    }
+
+    /// A script that the arguments name with its folder, and that can be run, is
+    /// typed by itself, with what came after it: its first line chooses the
+    /// interpreter again, whose path, as a Mac says its python, an update may take
+    /// away.
+    @Test func aScriptThatCanBeRunIsTypedWithoutItsInterpreter() {
+        var asked: [String] = []
+
+        let runs: (String) -> Bool = { script in
+            asked.append(script)
+
+            return true
+        }
+
+        #expect(ListedProgram.line(for: ["/bin/bash", "./wrapper.sh"], among: Self.listed, canRun: runs) == "./wrapper.sh")
+        #expect(ListedProgram.line(for: ["/opt/Python.app/Contents/MacOS/Python", "/opt/homebrew/bin/tui.py", "--x", "two words"], among: Self.listed, canRun: runs) == "command /opt/homebrew/bin/tui.py --x 'two words'")
+        #expect(ListedProgram.line(for: ["python3", "my tools/tui.py"], among: Self.listed, canRun: runs) == "'my tools/tui.py'")
+        #expect(asked == ["./wrapper.sh", "/opt/homebrew/bin/tui.py", "my tools/tui.py"])
+    }
+
+    /// A script named without its folder is found by no shell, so its interpreter is
+    /// typed, as the system said it, and nobody is asked whether it can be run; and a
+    /// program kept by its own name is no script, whatever comes after it.
+    @Test func aScriptNamedWithoutItsFolderIsTypedWithItsInterpreter() {
+        var asked: [String] = []
+
+        let runs: (String) -> Bool = { script in
+            asked.append(script)
+
+            return true
+        }
+
+        #expect(ListedProgram.line(for: ["python3", "tui.py", "two words"], among: Self.listed, canRun: runs) == "command python3 tui.py 'two words'")
+        #expect(ListedProgram.line(for: ["/opt/Python.app/Contents/MacOS/Python", "tui.py"], among: Self.listed, canRun: runs) == "command /opt/Python.app/Contents/MacOS/Python tui.py")
+        #expect(ListedProgram.line(for: ["lazygit", "./wrapper.sh"], among: Self.listed, canRun: runs) == "command lazygit ./wrapper.sh")
+        #expect(ListedProgram.line(for: ["wrapper.sh", "./tui.py"], among: Self.listed, canRun: runs) == "command wrapper.sh ./tui.py")
+        #expect(asked.isEmpty)
+    }
+
+    /// A script that can no longer be run, as one that was removed or lost its right
+    /// to, is typed with its interpreter, as before.
+    @Test func aScriptThatCanNoLongerBeRunIsTypedWithItsInterpreter() {
+        #expect(ListedProgram.line(for: ["/bin/bash", "./wrapper.sh", "a b"], among: Self.listed) { _ in false } == "command /bin/bash ./wrapper.sh 'a b'")
+        #expect(ListedProgram.line(for: ["/usr/bin/python3", "/opt/homebrew/bin/tui.py"], among: Self.listed) { _ in false } == "command /usr/bin/python3 /opt/homebrew/bin/tui.py")
     }
 
     @Test func wordsAreQuotedOnlyWhereAShellWouldReadThem() {
@@ -118,8 +169,8 @@ struct ListedProgramTests {
     /// The list is asked when the line is made: a program taken off it meanwhile
     /// does not come back.
     @Test func aProgramTakenOffTheListHasNoLine() {
-        #expect(ListedProgram.line(for: ["lazygit", "--debug"], among: ["btop"]) == nil)
-        #expect(ListedProgram.line(for: ["python3", "tui.py"], among: ["lazygit"]) == nil)
-        #expect(ListedProgram.line(for: ["lazygit"], among: []) == nil)
+        #expect(Self.line(for: ["lazygit", "--debug"], among: ["btop"]) == nil)
+        #expect(Self.line(for: ["python3", "tui.py"], among: ["lazygit"]) == nil)
+        #expect(Self.line(for: ["lazygit"], among: []) == nil)
     }
 }

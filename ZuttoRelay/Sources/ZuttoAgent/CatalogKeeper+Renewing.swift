@@ -32,8 +32,9 @@ import ZuttoRelay
 // 5. unless the keeper closed, every session is being ended, or the session was closed
 //    meanwhile, it is started again as a lost one is at a start
 //    (`CatalogKeeper+Restarting.swift`): the new holder in its directory, typed the line
-//    that brings Claude Code back as the settings say, and `session_restarted` once it
-//    listens. One whose holder does not start stays ended, with Start Again;
+//    that brings back what ran in it, Claude Code as the settings say or else its
+//    listed program, and `session_restarted` once it listens. One whose holder does
+//    not start stays ended, with Start Again;
 // 6. the facts are looked at once, so that `outdated` goes at once, and the same pause
 //    as between two lost sessions follows, longer after a line was typed.
 //

@@ -4,8 +4,9 @@
 //
 
 // A line the session types into a shell it started by itself, once the shell shows
-// its first prompt: the command that resumes a Claude Code session, which Zutto
-// Agent hands a holder it restarts (`HolderShell.input`).
+// its first prompt: the command that resumes a Claude Code session, or that starts
+// a listed program again, which Zutto Agent hands a holder it restarts
+// (`HolderShell.input`).
 //
 // A shell does not say when it is ready. It is taken to be at its prompt when it has
 // printed something and then nothing more for a while, the prompt being the last
@@ -16,7 +17,8 @@
 // chance, with a program still in front, the line is given up and the log says so.
 //
 // The line is on the holder's command line, which every process of the Mac can
-// read: it is never a secret, only a command such as `claude --resume <id>`.
+// read: it is never a secret, only a command such as `claude --resume <id>`, or a
+// listed program with the arguments its own command line showed already.
 
 /// What the shell is to be typed, and the two waits that end in typing it.
 nonisolated struct ShellTyping: Sendable {

@@ -9,6 +9,11 @@ import ZuttoRelay
 /// it back in a new shell of the session: Claude Code's session (`ClaudeTracking`) is
 /// the only one so far. The keeper decides when to look and writes what is found
 /// (`CatalogKeeper+Tracking.swift`); it knows nothing of the program itself.
+///
+/// The programs a person listed to come back with their tabs are no tracker: they
+/// are found by the looks at what runs in a session, with no report and nothing to
+/// ask, and kept beside the catalog (`CatalogKeeper+Programs.swift`). The keeper
+/// types their line where a tracker has none (`CatalogKeeper.lineThatBringsBack`).
 @MainActor
 protocol SessionProgramTracking: AnyObject {
     /// How long after a report the program is looked for.

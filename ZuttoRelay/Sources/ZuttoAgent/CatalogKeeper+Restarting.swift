@@ -25,9 +25,11 @@ import ZuttoRelay
 // attaches to a socket nobody serves yet: a holder that runs for an ended session,
 // should the agent end meanwhile, is adopted and its session restarted at the next
 // agent's look (`CatalogReconciler+Verdict`). Its shell starts in the session's
-// directory, when that is there, and is typed the line that brings its Claude Code
-// session back unless the settings say not to (`CatalogKeeper+Settings`); in a
-// directory that is gone, it starts in the home folder and is typed nothing.
+// directory, when that is there, and is typed the line that brings back what ran in
+// it (`lineThatBringsBack`): its Claude Code session, unless the settings say not to
+// (`CatalogKeeper+Settings`), or else the listed program it ran
+// (`CatalogKeeper+Programs.swift`); in a directory that is gone, it starts in the
+// home folder and is typed nothing.
 
 extension CatalogKeeper {
     /// Starts the sessions of these ids again, one after the other, those still
@@ -80,10 +82,7 @@ extension CatalogKeeper {
 
         if let directory = session.directory, Self.isFolder(directory) {
             shell.directory = directory
-
-            if settings.resumesClaude {
-                shell.input = await reports.tracking.resumeLine(for: session)
-            }
+            shell.input = await lineThatBringsBack(session)
         }
 
         // Asked again after the wait for the line: a session closed meanwhile, or

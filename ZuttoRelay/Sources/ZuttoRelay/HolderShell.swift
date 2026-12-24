@@ -25,7 +25,8 @@ public nonisolated struct HolderShell: Equatable, Sendable {
     public var program: String?
 
     /// A line the shell is typed once it shows its first prompt, as the command that
-    /// resumes a Claude Code session, or `nil`. One line, without control characters.
+    /// resumes a Claude Code session or starts a listed program again
+    /// (`ListedProgram`), or `nil`. One line, without control characters.
     public var input: String?
 
     /// The folder of the link to `zutto`, the app's tool, which the shell is told

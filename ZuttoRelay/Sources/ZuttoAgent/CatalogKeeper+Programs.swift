@@ -26,6 +26,11 @@ import ZuttoRelay
 // was just started again keeps its program until that runs. Only what can be told
 // counts: a session that is not `running`, a holder that is being ended and a shell
 // that cannot be read say nothing, and nothing is forgotten for them.
+//
+// A session that is started again, in any of the three ways, has the line that
+// starts its program again typed into its new shell (`programLine(for:)`, through
+// `CatalogKeeper+Tracking.swift`), unless Claude Code's line is typed there. The list
+// is asked again then, so a program taken off it meanwhile does not come back.
 
 extension CatalogKeeper {
     /// The programs in their file, those of the sessions the catalog has, or none: a
@@ -94,6 +99,32 @@ extension CatalogKeeper {
         if reports.programs.removeValue(forKey: id) != nil {
             writePrograms()
         }
+    }
+
+    /// The line that starts the listed program a session ran again, typed into its
+    /// new shell, or `nil`: for a session that has none kept, for a program that is
+    /// not listed any more, and in a directory that is not there, as the new shell
+    /// then starts at home, where the program was not started.
+    ///
+    /// A script is typed by itself when it can be run from where the new shell
+    /// starts (`ListedProgram.line`): asked now and not when it was kept, as the file
+    /// may be gone by now.
+    func programLine(for session: CatalogSession) -> String? {
+        guard let arguments = reports.programs[session.id], let directory = session.directory, Self.isFolder(directory) else {
+            return nil
+        }
+
+        return ListedProgram.line(for: arguments, among: settings.restoredPrograms) { script in
+            Self.canRun(script.hasPrefix("/") ? script : directory + "/" + script)
+        }
+    }
+
+    /// Whether a path is a file that can be run, and no folder.
+    private static func canRun(_ path: String) -> Bool {
+        var isFolder: ObjCBool = false
+
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue
+            && FileManager.default.isExecutableFile(atPath: path)
     }
 
     /// Whether a listed program is in front of a session, kept with its arguments

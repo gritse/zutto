@@ -75,8 +75,8 @@ struct ListedProgramShellTests {
     }
 
     private static func expectTheArguments(readBy shell: String, defining function: String) async throws {
-        let line = try #require(ListedProgram.line(for: arguments, among: ["lister"]))
-        let alone = try #require(ListedProgram.line(for: ["lister"], among: ["lister"]))
+        let line = try #require(ListedProgram.line(for: arguments, among: ["lister"]) { _ in false })
+        let alone = try #require(ListedProgram.line(for: ["lister"], among: ["lister"]) { _ in false })
 
         // With arguments, the function is passed over: it made them, and would add
         // its own again.

@@ -17,6 +17,7 @@ import Foundation
 /// /opt/homebrew/bin/lazygit   is lazygit   typed: /opt/homebrew/bin/lazygit
 /// lazygit --path 'my repo'    is lazygit   typed: command lazygit --path 'my repo'
 /// python3 tui.py 'two words'  is tui.py    typed: command python3 tui.py 'two words'
+/// /bin/bash ./wrapper.sh      is wrapper.sh  typed: ./wrapper.sh, while it can be run
 /// vim lazygit                 is none
 /// ```
 ///
@@ -87,10 +88,27 @@ public nonisolated enum ListedProgram {
     /// `command` in front, which passes over both: they made these arguments, and
     /// would add theirs a second time. An argument is in single quotes wherever a
     /// shell would read it as more than itself.
-    public static func line(for arguments: [String], among programs: [String]) -> String? {
-        guard let kept = kept(arguments, among: programs), let program = kept.first else {
+    ///
+    /// A script that an interpreter runs is typed by itself, without the
+    /// interpreter, when the arguments say where it is, with a `/`, and it can be
+    /// run: its first line then chooses the interpreter again, where the system may
+    /// have said the interpreter as a path that an update takes away, as a Mac says
+    /// its python. Otherwise the interpreter is typed as the system said it.
+    ///
+    /// - Parameter canRun: Whether the script the arguments name, handed over as they
+    ///   say it, is a file that can be run now: whoever knows the folder the new
+    ///   shell starts in says, as it may be said from there.
+    public static func line(for arguments: [String], among programs: [String], canRun: (String) -> Bool) -> String? {
+        guard var kept = kept(arguments, among: programs), let first = kept.first else {
             return nil
         }
+
+        // Kept, and not by its own name: by the script's, the argument after it.
+        if !programs.contains(lastPart(of: first)), kept[1].contains("/"), canRun(kept[1]) {
+            kept.removeFirst()
+        }
+
+        let program = kept[0]
 
         // A first word with `=` in it would be read as a variable to set.
         let words = [program.contains("=") ? quoted(program) : word(program)] + kept.dropFirst().map(word)
