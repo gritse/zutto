@@ -338,14 +338,39 @@ struct TabReducerTests {
 
         tab.doubts[Self.one] = .message("ls")
 
-        expect(.leftInDoubt(Self.one, .keys), on: &tab)
+        expect(.endAnswered(attach: 1, Self.one, inDoubt: .keys), on: &tab)
 
-        expect(.leftInDoubt(Self.one, .message("pwd")), on: &tab) {
+        expect(.endAnswered(attach: 1, Self.one, inDoubt: .message("pwd")), on: &tab) {
             $0.doubts[Self.one] = .message("pwd")
         }
 
         expect(.doubtDealtWith(Self.one), on: &tab) {
             $0.doubts[Self.one] = nil
+        }
+    }
+
+    /// The machine is asked how the program of an attach ended that was let go of
+    /// with something typed that is not settled, and the state knows it until the
+    /// answer is in: nothing is in doubt when the machine says that the program
+    /// read everything.
+    @Test func theStateKnowsWhichAnswersAreAwaited() {
+        var tab = Self.open(.unattached, attach: nil, picture: true, attaches: 2)
+
+        expect(.endAsked(attach: 1), on: &tab) {
+            $0.asked = [1]
+        }
+
+        expect(.endAsked(attach: 2), on: &tab) {
+            $0.asked = [1, 2]
+        }
+
+        expect(.endAnswered(attach: 1, Self.one, inDoubt: nil), on: &tab) {
+            $0.asked = [2]
+        }
+
+        expect(.endAnswered(attach: 2, Self.one, inDoubt: .keys), on: &tab) {
+            $0.asked = []
+            $0.doubts[Self.one] = .keys
         }
     }
 
@@ -355,11 +380,11 @@ struct TabReducerTests {
     @Test func whatIsInDoubtIsKeptByTheTabWhetherOrNotItIsOpen() {
         var tab = Self.open(.reconnecting(hasView: true), attach: nil, picture: true, attaches: 1)
 
-        expect(.leftInDoubt(Self.other, .keys), on: &tab) {
+        expect(.endAnswered(attach: 2, Self.other, inDoubt: .keys), on: &tab) {
             $0.doubts[Self.other] = .keys
         }
 
-        expect(.leftInDoubt(Self.one, .message("ls")), on: &tab) {
+        expect(.endAnswered(attach: 1, Self.one, inDoubt: .message("ls")), on: &tab) {
             $0.doubts[Self.one] = .message("ls")
         }
 

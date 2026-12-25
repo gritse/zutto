@@ -156,13 +156,21 @@ public final class TabTerminal: Identifiable {
         return store?.tabs.send(to: id) { session, shell in
             holdsControl = false
 
-            if !message.isEmpty {
-                session.sending(message)
-                shell.paste(message)
+            // Return alone is a key.
+            guard !message.isEmpty else {
+                shell.press(.enter, with: [])
+
+                return
             }
 
-            if pressingReturn {
-                shell.press(.enter, with: [])
+            // The Return of a message is the message's, and no key of its own: it
+            // has no moment apart from the message's.
+            session.sending(message) {
+                shell.paste(message)
+
+                if pressingReturn {
+                    shell.press(.enter, with: [])
+                }
             }
         } ?? false
     }

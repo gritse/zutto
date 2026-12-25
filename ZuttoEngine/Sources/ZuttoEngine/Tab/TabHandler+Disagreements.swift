@@ -39,6 +39,10 @@ extension TabHandler {
             }
         }
 
+        if Set(verdicts.keys) != state.asked {
+            found.append("the attaches whose end the machine is asked about are \(verdicts.keys.sorted()), and the state has \(state.asked.sorted())")
+        }
+
         if Set(makers.keys) != Set(state.surfaces.map(\.id)) {
             found.append("the surfaces that brought a view maker are \(makers.keys.sorted()), and those in sight \(state.surfaces.map(\.id))")
         }

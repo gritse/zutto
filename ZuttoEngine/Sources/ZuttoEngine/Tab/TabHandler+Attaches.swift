@@ -22,7 +22,7 @@ extension TabHandler {
             return
         }
 
-        let session = TabSession(attach: number, client: clients.client(for: asked))
+        let session = TabSession(attach: number, client: clients.client(for: asked), times: times, proof: proof, now: { [timing] in timing.now })
         let shell = maker.shell(for: session)
 
         session.onRefused = { [weak self] in
@@ -38,7 +38,10 @@ extension TabHandler {
                 return
             }
 
-            let unconfirmed = session.unconfirmed
+            // A session that spoke last settles what it printed after. A connection
+            // that went without its word settles nothing that was typed a moment
+            // before, whatever was printed since.
+            let unconfirmed = loss.isTheSessionsWord ? session.unconfirmed : session.unsettled
 
             session.confirm()
             onAction(.lost(attach: number, loss, unconfirmed: unconfirmed))
@@ -86,7 +89,7 @@ extension TabHandler {
             return
         }
 
-        let unconfirmed = attach.session.unconfirmed
+        let unsettled = attach.session.unsettled
 
         attach.isLetGo = true
         attach.session.confirm()
@@ -97,18 +100,26 @@ extension TabHandler {
             inputTaker = nil
         }
 
-        // What was typed and not followed by anything the session printed is taken
-        // to have arrived if the machine says that the program of the closed attach
-        // ended the ordinary way (`TabClientMaking.endedInOrder`). Otherwise it is in
-        // doubt, and told by the tab, whether or not it is still open.
-        if let unconfirmed {
-            Task { [clients, times, tab = attach.tab] in
-                if await !clients.endedInOrder(attach: number, within: times.ending) {
-                    onAction(.leftInDoubt(tab, unconfirmed))
-                }
+        // What was typed and is not settled is taken to have arrived if the machine
+        // says that the program of the closed attach ended the ordinary way
+        // (`TabClientMaking.endedInOrder`). Otherwise it is in doubt, and told by
+        // the tab, whether or not it is still open. The state is told that the
+        // machine is asked, as an app that is left waits for the answer before it
+        // gives its time back.
+        if let unsettled {
+            verdicts[number] = Task { [clients, times, tab = attach.tab] in
+                let isInOrder = await clients.endedInOrder(attach: number, within: times.ending)
 
                 clients.forget(attach: number)
+
+                guard verdicts.removeValue(forKey: number) != nil else {
+                    return
+                }
+
+                onAction(.endAnswered(attach: number, tab, inDoubt: isInOrder ? nil : unsettled))
             }
+
+            onAction(.endAsked(attach: number))
         } else {
             clients.forget(attach: number)
         }

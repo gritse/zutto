@@ -62,7 +62,16 @@ final class PhoneTabClients: TabClientMaking {
         // After a close here the machine says the program's status, or nothing in
         // time. `done` is the ordinary end: of a program that read to the end of
         // what it was sent, and of one whose session ended first.
-        return await program.ending(within: time).how == .exited(SessionExitStatus.done)
+        let how = await program.ending(within: time).how
+
+        // A machine that said nothing may not have been reached by what was typed,
+        // which is still on its way then: its link has to prove itself at once,
+        // and is given up if it does not, so that nothing of it arrives later.
+        if case .exited = how {} else {
+            askers[attach]?.doubt()
+        }
+
+        return how == .exited(SessionExitStatus.done)
     }
 
     func forget(attach: Int) {

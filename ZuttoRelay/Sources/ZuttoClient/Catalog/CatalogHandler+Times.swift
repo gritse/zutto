@@ -56,6 +56,13 @@ extension CatalogHandler {
         /// What another machine's agent is tried with: once, with a heartbeat. Whether
         /// and when it is tried again is the window's (`CatalogRetry`).
         public static let remoteMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
+
+        /// How long a connection whose network went can look open before the handler
+        /// gives it up: the quiet before its `ping` and the wait for the answer. `nil`
+        /// without a heartbeat, as nothing finds such a connection out.
+        public var silenceUntilGivenUp: Duration? {
+            heartbeat.map { $0 + pingAnswer }
+        }
     }
 
     /// When a connection that ended is made again by the handler itself.

@@ -46,4 +46,9 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// Whether the app is there. Until it was in front, and while it is left, nothing
     /// is asked of a machine.
     var presence = Presence.notYet
+
+    /// What the time the system gave the app that was left is still held for: the
+    /// links to close, and then the machines' answers of how the programs of
+    /// attaches ended. It is given back behind both, or when the system ends it.
+    var timeHeldFor = BackgroundTimeHold.nothing
 }

@@ -52,9 +52,13 @@ nonisolated enum TabAction: Equatable, Sendable {
     /// closes it, or says how it ended.
     case shellEnded(attach: Int)
 
-    /// What was typed into an attach that the app's leaving closed is in doubt: its
-    /// machine did not say in time that it read everything.
-    case leftInDoubt(WorkspaceTab.ID, DoubtfulInput)
+    /// An attach was let go of with something typed that is not settled, and its
+    /// machine is asked how its program ended.
+    case endAsked(attach: Int)
+
+    /// The machine answered, or did not in time: what was typed into the attach is
+    /// in doubt, unless the machine said that its program read everything.
+    case endAnswered(attach: Int, WorkspaceTab.ID, inDoubt: DoubtfulInput?)
 
     /// The wait before the tab attaches again is over.
     case attachDue(WorkspaceTab.ID)

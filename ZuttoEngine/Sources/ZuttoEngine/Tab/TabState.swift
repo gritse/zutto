@@ -26,6 +26,12 @@ nonisolated struct TabState: Equatable, Sendable {
     /// until the person dealt with it or the tab is gone.
     var doubts: [WorkspaceTab.ID: DoubtfulInput] = [:]
 
+    /// The attaches that were let go of with something typed that is not settled,
+    /// whose machine is asked how their program ended: each is answered within
+    /// `TabTimes.ending`. An app that is left gives its time back only behind these
+    /// answers, so that what they say is in the state before it is halted.
+    var asked: Set<Int> = []
+
     /// The surface that has the terminal.
     var host: Int? {
         surfaces.last?.id

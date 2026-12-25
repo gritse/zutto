@@ -903,6 +903,9 @@ struct StoreTabTests {
         // With a modifier it is a key as any.
         #expect(terminal.press(.pageUp, with: .shift))
         #expect(client.written == "<pageDown><pageUp>")
+
+        // The session answers, a while later.
+        bench.timing.elapse(TabTimes().answer)
         try prints(1)
 
         // The connection goes: the picture stays, and still scrolls.
@@ -1123,18 +1126,153 @@ struct StoreTabTests {
         #expect(client.written == "the first<enter>the second<enter>")
     }
 
-    @Test func whatTheSessionPrintedAfterIsNotInDoubt() async throws {
+    /// What the session printed a while after is its answer.
+    @Test func whatTheSessionPrintedAWhileAfterIsNotInDoubt() async throws {
         let (_, _, terminal, _) = try await opened()
         let (shell, client) = try attach(1)
 
         #expect(terminal.send("a message"))
         #expect(terminal.type("q"))
+        bench.timing.elapse(TabTimes().answer)
         try prints(1)
 
         client.lose(.connectionLost)
         shell.onLost()
 
         #expect(terminal.doubtfulInput == nil)
+    }
+
+    /// How long a link that stopped carrying takes to be found out follows the
+    /// proof's time the connections were given: with a longer one, what a print
+    /// followed at once is still in doubt when the usual time is over.
+    @Test func whatWasTypedIsSettledByTheProofsTimeTheConnectionsWereGiven() async throws {
+        bench.times.proof = .seconds(10)
+
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.type("q"))
+        try prints(1)
+        bench.timing.elapse(TabTimes().foundOut(proof: ConnectionTimes().proof))
+
+        client.lose(.connectionLost)
+        shell.onLost()
+
+        #expect(terminal.doubtfulInput == .keys)
+    }
+
+    /// Keys behind a message have a moment of their own. A message that was answered
+    /// by the time a key is echoed is settled, and the key is what is in doubt when
+    /// the connection goes: the message does not go back into the box, to be sent a
+    /// second time. One the session printed nothing after stays the message.
+    @Test(arguments: [true, false])
+    func aKeyBehindAMessageKeepsItInDoubtOnlyWhileTheMessageIsUnsettledItself(isAnswered: Bool) async throws {
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.send("deploy"))
+
+        if isAnswered {
+            try prints(1)
+        }
+
+        bench.timing.elapse(TabTimes().answer)
+        #expect(terminal.press(.up))
+
+        if isAnswered {
+            try prints(1)
+        }
+
+        client.lose(.connectionLost)
+        shell.onLost()
+
+        #expect(terminal.doubtfulInput == (isAnswered ? .keys : .message("deploy")))
+        #expect(client.written == "deploy<enter><up>")
+    }
+
+    /// A print that comes right after what was typed may have been on its way, as a
+    /// spinner's next frame: when the connection goes without the session's word,
+    /// what was typed is in doubt all the same. Where the session spoke last, as
+    /// one that another Zutto took, what it printed after counts.
+    @Test(arguments: [SessionLoss.connectionLost, .replaced])
+    func whatTheSessionPrintedRightAfterSettlesNothingWhenTheConnectionGoes(loss: SessionLoss) async throws {
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.send("deploy"))
+        try prints(1)
+
+        client.lose(loss)
+        shell.onLost()
+
+        #expect(terminal.doubtfulInput == (loss == .connectionLost ? .message("deploy") : nil))
+    }
+
+    /// The same when the app is left right behind such a print: the machine is
+    /// asked how the attach ended, and what was typed is in doubt unless it says
+    /// that its side read everything. Without that question it would be thrown
+    /// away with the link that is given up, and nobody told.
+    @Test(arguments: [true, false])
+    func whatWasTypedRightBeforeAPrintAndLeavingIsInDoubtUnlessTheMachineReadIt(endsInOrder: Bool) async throws {
+        let (store, _, terminal, _) = try await opened()
+
+        bench.tabClients.endsInOrder = endsInOrder
+
+        #expect(terminal.send("deploy"))
+        try prints(1)
+        store.enteredBackground()
+
+        #expect(await eventually { bench.tabClients.forgotten == [1] })
+        #expect(await eventually { store.state.tab.asked.isEmpty })
+        #expect(terminal.doubtfulInput == (endsInOrder ? nil : .message("deploy")))
+    }
+
+    /// An app that is left gives its time back only behind the machine's answer, so
+    /// that what is in doubt is known before the system halts it.
+    @Test func leavingWaitsForTheMachinesAnswerBeforeItGivesItsTimeBack() async throws {
+        let (store, _, terminal, _) = try await opened()
+
+        bench.tabClients.holdsItsAnswers = true
+
+        #expect(terminal.type("make"))
+        store.enteredBackground()
+
+        #expect(store.state.tab.asked == [1])
+        #expect(await eventually { bench.ssh.open == 0 && bench.tabClients.awaited == 1 })
+        await settle()
+
+        // The links are closed, and the time is still held.
+        #expect(bench.background.isHeld)
+        #expect(bench.background.ended == 0)
+        #expect(store.state.timeHeldFor == .answers)
+
+        bench.tabClients.answer(false)
+
+        #expect(await eventually { bench.background.ended == 1 })
+        #expect(terminal.doubtfulInput == .keys)
+        #expect(store.state.tab.asked.isEmpty)
+        #expect(store.state.timeHeldFor == .nothing)
+    }
+
+    /// When the system says that the time ends, nothing is waited for.
+    @Test func whenTheSystemEndsTheTimeNoAnswerIsWaitedFor() async throws {
+        let (store, _, terminal, _) = try await opened()
+
+        bench.tabClients.holdsItsAnswers = true
+
+        #expect(terminal.type("make"))
+        store.enteredBackground()
+        #expect(await eventually { bench.tabClients.awaited == 1 })
+
+        bench.background.runOut()
+
+        #expect(bench.background.ended == 1)
+        #expect(store.state.timeHeldFor == .nothing)
+
+        // The answer that comes later is still taken, while the app is not halted.
+        bench.tabClients.answer(false)
+
+        #expect(await eventually { terminal.doubtfulInput == .keys })
     }
 
     /// Typed right before the app is left: it arrived when the machine says that

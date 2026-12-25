@@ -37,7 +37,12 @@ final class TabHandler {
 
     let clients: any TabClientMaking
     let times: TabTimes
-    private let timing: any RetryTiming
+    let timing: any RetryTiming
+
+    /// How long a link that is doubted has to prove itself, as the machines'
+    /// connections were given it: a part of how long a link that stopped carrying
+    /// takes to be found out (`TabTimes.foundOut`).
+    let proof: Duration
 
     /// What makes the views of each surface in sight, as the surface brought it.
     private(set) var makers: [Int: any TerminalShowing] = [:]
@@ -51,16 +56,21 @@ final class TabHandler {
     /// The attach that takes what is typed.
     var inputTaker: Int?
 
+    /// The attaches that were let go of with something typed that is not settled,
+    /// whose machine is asked how their program ended.
+    var verdicts: [Int: Task<Void, Never>] = [:]
+
     /// The waits under way: before an attach, and until one is slow. Each ends with
     /// what made it needless: the wait before an attach with the next attach, and an
     /// attach's own with its paint or its end.
     private var reattaching: Task<Void, Never>?
     private var slowing: [Int: Task<Void, Never>] = [:]
 
-    init(clients: any TabClientMaking, timing: any RetryTiming, times: TabTimes) {
+    init(clients: any TabClientMaking, timing: any RetryTiming, times: TabTimes, proof: Duration) {
         self.clients = clients
         self.timing = timing
         self.times = times
+        self.proof = proof
     }
 
     func execute(_ effect: TabEffect) {
@@ -138,6 +148,8 @@ final class TabHandler {
             letGo(number)
         }
 
+        // What the machine still says of an attach reaches nobody.
+        verdicts = [:]
         dropPicture()
         makers = [:]
     }

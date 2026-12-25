@@ -131,8 +131,14 @@ nonisolated func tabReduce(
 
         return (effects, nil, nil)
 
+    case .endAsked(let attach):
+        tab.asked.insert(attach)
+
+        return ([], nil, nil)
+
     // Whether or not the tab is still open: its surface may have gone meanwhile.
-    case .leftInDoubt(let id, let input):
+    case .endAnswered(let attach, let id, let input):
+        tab.asked.remove(attach)
         tab.doubt(input, in: id)
 
         return ([], nil, nil)

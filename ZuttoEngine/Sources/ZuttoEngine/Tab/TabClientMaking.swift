@@ -21,6 +21,9 @@ protocol TabClientMaking: AnyObject {
     /// It is the best word there is, and no proof that the program in the session
     /// read what was typed: the same is said when the session's side ended first,
     /// and when what was passed on did not leave within the program's own limit.
+    ///
+    /// When the machine said nothing in time, the attach's link is put in doubt,
+    /// so that it proves itself or is given up.
     func endedInOrder(attach: Int, within time: Duration) async -> Bool
 
     /// The attach is over: nothing is kept of it.

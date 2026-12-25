@@ -21,6 +21,28 @@ final class FakeTabClients: TabClientMaking {
     /// Whether the machine says of a closed attach's program that it read everything.
     var endsInOrder = true
 
+    /// Whether the machine takes its time to say so, until the test has it answer
+    /// (`answer`), and who waits for that.
+    var holdsItsAnswers = false
+    private var waiting: [CheckedContinuation<Bool, Never>] = []
+
+    /// How many wait for the machine's answer.
+    var awaited: Int {
+        waiting.count
+    }
+
+    /// The machine answers whoever waits: that the program read everything, or
+    /// nothing in time.
+    func answer(_ inOrder: Bool) {
+        let answered = waiting
+
+        waiting = []
+
+        for asker in answered {
+            asker.resume(returning: inOrder)
+        }
+    }
+
     func client(for attach: TabAttach) -> any ShellRelaying {
         attaches.append(attach)
 
@@ -32,7 +54,11 @@ final class FakeTabClients: TabClientMaking {
     }
 
     func endedInOrder(attach: Int, within time: Duration) async -> Bool {
-        endsInOrder
+        guard holdsItsAnswers else {
+            return endsInOrder
+        }
+
+        return await withCheckedContinuation { waiting.append($0) }
     }
 
     func forget(attach: Int) {

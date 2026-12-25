@@ -61,13 +61,16 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
     // that nothing is made from now on; the open tab's session is told `close`, so
     // that other Zuttos see it free; the agents are let go of, each with a word
     // that it reads before its connection ends; and then the links are closed, each
-    // once what was sent on it has left.
+    // once what was sent on it has left. The time is given back once the links are
+    // closed and the machines said how the programs of the attaches that were let
+    // go of ended, or did not in their time: what is in doubt is known by then.
     case .enteredBackground:
         guard state.presence == .there else {
             return []
         }
 
         state.presence = .away
+        state.timeHeldFor = .links
         state.connections.leave()
 
         let leaving = state.tab.open.map { state.tab.leave(state.facts(of: $0.id)) } ?? []
@@ -77,7 +80,11 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             + state.leaveAgents()
             + [.connections(.closeLinks)]
 
+    // Each link is reset before the time is given back, as the app may be halted
+    // right behind that (`PhoneConnections.closeLinksNow`).
     case .backgroundTimeEnds:
+        state.timeHeldFor = .nothing
+
         return [.connections(.closeLinksNow), .presence(.giveBackBackgroundTime)]
 
     case .networkChanged(let now):
@@ -146,6 +153,12 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         let (effects, machineToTry, sessionToStart) = tabReduce(tab: &state.tab, action: action) { before.facts(of: $0) }
         var result = effects.map(MobileEffect.tab)
 
+        // The last answer the closed links waited for is in.
+        if state.timeHeldFor == .answers, state.tab.asked.isEmpty {
+            state.timeHeldFor = .nothing
+            result.append(.presence(.giveBackBackgroundTime))
+        }
+
         if let sessionToStart {
             result += state.askToStart(sessionToStart)
         }
@@ -193,9 +206,17 @@ private nonisolated func reduceConnections(state: inout MobileState, action: Con
     )
 
     // The links the app let go of are closed: the time the system gave it is
-    // given back.
+    // given back, behind the answers that are still awaited of the machines.
     if areLinksClosed {
-        return [.presence(.giveBackBackgroundTime)]
+        guard state.timeHeldFor == .links, !state.tab.asked.isEmpty else {
+            state.timeHeldFor = .nothing
+
+            return [.presence(.giveBackBackgroundTime)]
+        }
+
+        state.timeHeldFor = .answers
+
+        return []
     }
 
     // Whoever has a machine tried again while this phone's key is still awaited

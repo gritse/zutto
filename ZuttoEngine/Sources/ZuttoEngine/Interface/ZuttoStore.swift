@@ -132,7 +132,8 @@ public final class ZuttoStore {
         tabs = TabHandler(
             clients: services.tabClients ?? PhoneTabClients(connections: connections, build: services.agents, hello: services.tabTimes.hello),
             timing: services.timing,
-            times: services.tabTimes
+            times: services.tabTimes,
+            proof: services.times.proof
         )
 
         build = services.build
