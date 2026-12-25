@@ -60,17 +60,30 @@ final class RealAgent {
         return added
     }
 
+    /// What a session of the agent runs in place of the account's shell, as a
+    /// script, or `nil` for the program that only reports and stays.
+    private let sessionScript: String?
+
     /// Starts the server and the agent, and installs the agent's program in the
     /// server's home folder.
-    init() async throws {
+    ///
+    /// - Parameters:
+    ///   - sessionScript: What a session runs, as a script: for a test that types
+    ///     into a real shell.
+    ///   - tabTimes: How long the open tab waits.
+    init(sessions sessionScript: String? = nil, tabTimes: TabTimes = TabTimes()) async throws {
+        self.sessionScript = sessionScript
         sshd = try TestSSHD()
 
-        store = ZuttoStore(services: .real(
+        var services = EngineServices.real(
             keeping: sshd.kept,
             limits: SSHLimits(connecting: .seconds(5), login: .seconds(5)),
             background: background,
             network: network
-        ))
+        )
+
+        services.tabTimes = tabTimes
+        store = ZuttoStore(services: services)
 
         // After every action the state and what carries it out say the same.
         store.afterSend = { [weak store] in
@@ -196,14 +209,14 @@ final class RealAgent {
             return
         }
 
-        try """
+        try (sessionScript ?? """
             #!/bin/sh
             printf '\\033]2;building\\007'
             printf '\\033]7501;state=blocked:app=claude-code\\007'
             set -m
             sleep 86400
 
-            """.write(to: shell, atomically: false, encoding: .utf8)
+            """).write(to: shell, atomically: false, encoding: .utf8)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shell.path)
 
@@ -319,6 +332,72 @@ final class RealAgent {
         #expect(await eventually { machine.hostKeyQuestion != nil })
 
         store.trust(try #require(machine.hostKeyQuestion))
+    }
+
+    /// A second phone: a store of its own, with a key and an installation's id of
+    /// its own, which the server takes too and which has trusted the server's key.
+    /// Its machine is connected when this returns.
+    func anotherPhone() async throws -> (store: ZuttoStore, machine: Machine) {
+        guard case .ready(let own) = store.phoneKey else {
+            throw TestSSHD.Failure(what: "the store has no key: \(store.phoneKey)")
+        }
+
+        let kept = folder.appending(path: "another-phone", directoryHint: .isDirectory)
+
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+
+        let other = ZuttoStore(services: .real(
+            keeping: kept,
+            limits: SSHLimits(connecting: .seconds(5), login: .seconds(5))
+        ))
+
+        other.becameActive()
+        await other.whenTheKeychainIsQuiet()
+
+        guard case .ready(let line) = other.phoneKey else {
+            throw TestSSHD.Failure(what: "the second store has no key: \(other.phoneKey)")
+        }
+
+        try sshd.authorize([own, line])
+
+        var draft = MachineDraft()
+
+        draft.name = "A Linux machine"
+        draft.host = "127.0.0.1"
+        draft.port = String(sshd.port)
+        draft.user = sshd.user
+        draft.system = .linux
+
+        let id = try #require(other.add(draft))
+        let machine = try #require(other.machine(id))
+
+        #expect(await eventually { machine.hostKeyQuestion != nil })
+        other.trust(try #require(machine.hostKeyQuestion))
+        #expect(await eventually { machine.standing == .connected })
+
+        return (other, machine)
+    }
+
+    /// The processes that hold a session of this test's agent, by the session's id
+    /// on their command lines.
+    func holders(of session: String) -> [pid_t] {
+        let process = Process()
+        let pipe = Pipe()
+
+        process.executableURL = URL(filePath: "/usr/bin/pgrep")
+        process.arguments = ["-f", "serve .*\(folder.lastPathComponent).*\(session)"]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+
+        guard (try? process.run()) != nil else {
+            return []
+        }
+
+        let said = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+
+        process.waitUntilExit()
+
+        return said.split(whereSeparator: \.isNewline).compactMap { pid_t($0) }
     }
 
     /// Adds the machine and waits until it is connected to the agent.
