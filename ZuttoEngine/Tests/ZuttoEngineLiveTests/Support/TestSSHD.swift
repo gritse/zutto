@@ -74,6 +74,40 @@ nonisolated final class TestSSHD: Sendable {
         folder.appending(path: "kept", directoryHint: .isDirectory)
     }
 
+    /// The home folder of whoever logs in: the server's own, and empty, so that the
+    /// machine has no Zutto and nothing of the person's until a test puts it there.
+    var home: URL {
+        folder.appending(path: "home", directoryHint: .isDirectory)
+    }
+
+    /// Where a Linux machine's agent is looked for, in the home folder.
+    private var agent: URL {
+        home.appending(path: ".local/bin/zutto-session")
+    }
+
+    /// Installs Zutto's agent on the machine, as a person does on a Linux machine: a
+    /// link to the program in `~/.local/bin`.
+    func install(agent program: URL) throws {
+        try uninstallAgent()
+        try FileManager.default.createDirectory(at: agent.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: agent, withDestinationURL: program)
+    }
+
+    /// Installs a script in the agent's place, which the machine's shell runs.
+    func install(agentScript script: String) throws {
+        try uninstallAgent()
+        try FileManager.default.createDirectory(at: agent.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try script.write(to: agent, atomically: false, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: agent.path)
+    }
+
+    /// Takes the agent away again.
+    func uninstallAgent() throws {
+        if (try? agent.checkResourceIsReachable()) == true || (try? FileManager.default.destinationOfSymbolicLink(atPath: agent.path)) != nil {
+            try FileManager.default.removeItem(at: agent)
+        }
+    }
+
     /// The user a test logs in as: the one `sshd` runs as.
     var user: String {
         NSUserName()

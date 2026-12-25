@@ -13,6 +13,12 @@
 # configuration, before the script's own: the first line that sets an option counts,
 # so a test has a server that takes one program a connection with "MaxSessions 1".
 #
+# Whoever logs in has <folder>/home as their home folder, which is empty: so the
+# machine a test reaches has nothing of the person's own, no program in their
+# ~/.local/bin and no Zutto of theirs, and has what the test puts there, as Zutto's
+# agent in <folder>/home/.local/bin. What such an agent keeps elsewhere, and whether it
+# runs on, is its own: whoever starts one ends it.
+#
 # Once sshd listens it says so in one line, "listening <port> <fingerprint>", the
 # fingerprint being the host key's as ssh-keygen prints it, and its process is named
 # in <folder>/sshd.pid, under which a test finds its connections. It then runs until its
@@ -41,6 +47,7 @@ shift 2
 trap '' HUP INT
 
 mkdir -m 700 "$folder" || exit 73
+mkdir -m 700 "$folder/home" || exit 73
 
 if ! ssh-keygen -q -t ed25519 -N "" -C "" -f "$folder/host_ed25519"; then
     rm -rf "$folder"
@@ -60,6 +67,7 @@ ListenAddress 127.0.0.1
 HostKey $folder/host_ed25519
 PidFile none
 AuthorizedKeysFile $folder/authorized_keys
+SetEnv HOME=$folder/home
 PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no

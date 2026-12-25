@@ -117,7 +117,7 @@ struct RealLoginTests {
         store.tryAgain(id)
 
         #expect(machine.standing == .connecting(.reaching))
-        #expect(await eventually { machine.standing == .connected })
+        #expect(await eventually { machine.standing == .loggedInWithoutZutto })
         #expect(sshd.log.contains("Accepted publickey for \(sshd.user)"))
         #expect(store.storage == .ready)
 
@@ -170,8 +170,8 @@ struct RealLoginTests {
         let id = try #require(store.add(draft(port: try TestSSHD.freePort())))
         let machine = try #require(store.machine(id))
 
-        #expect(await eventually { machine.standing != .connecting(.reaching) })
-        #expect(machine.standing == .troubled(Trouble(.nothingListens)))
+        // It is tried again by itself, after a wait.
+        #expect(await eventually { machine.standing == .troubled(Trouble(.nothingListens, isTriedAgain: true)) })
     }
 
     @Test func aNameNobodyKnowsIsSaidSo() async throws {
@@ -182,8 +182,7 @@ struct RealLoginTests {
         let id = try #require(store.add(draft))
         let machine = try #require(store.machine(id))
 
-        #expect(await eventually { machine.standing != .connecting(.reaching) })
-        #expect(machine.standing == .troubled(Trouble(.unknownName)))
+        #expect(await eventually { machine.standing == .troubled(Trouble(.unknownName, isTriedAgain: true)) })
     }
 
     @Test func aNewKeyOfThePhonesIsRefusedUntilItsLineIsThere() async throws {
@@ -197,7 +196,7 @@ struct RealLoginTests {
 
         store.trust(try #require(machine.hostKeyQuestion))
 
-        #expect(await eventually { machine.standing == .connected })
+        #expect(await eventually { machine.standing == .loggedInWithoutZutto })
 
         store.makeNewPhoneKey()
         await store.whenTheKeychainIsQuiet()
@@ -210,7 +209,7 @@ struct RealLoginTests {
         try sshd.authorize([second])
         store.tryAgain(id)
 
-        #expect(await eventually { machine.standing == .connected })
+        #expect(await eventually { machine.standing == .loggedInWithoutZutto })
     }
 
     @Test func twoUsersOfOneMachineShareTheHostKey() async throws {
@@ -235,7 +234,7 @@ struct RealLoginTests {
         // One answer is enough for both: the other user is refused, and no longer asked about the key.
         store.trust(try #require(first.hostKeyQuestion))
 
-        #expect(await eventually { first.standing == .connected && second.standing == .troubled(Trouble(.loginRefused)) })
+        #expect(await eventually { first.standing == .loggedInWithoutZutto && second.standing == .troubled(Trouble(.loginRefused)) })
         #expect(second.hostKey == first.hostKey)
         #expect(second.hostKeyQuestion == nil)
 

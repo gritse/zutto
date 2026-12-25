@@ -86,7 +86,7 @@ struct RealConnectionTests {
 
         store.trust(try #require(machine.hostKeyQuestion))
 
-        #expect(await eventually { machine.standing == .connected })
+        #expect(await eventually { machine.standing == .loggedInWithoutZutto })
 
         return Connected(sshd: sshd, store: store, machine: machine, background: background, network: network)
     }
@@ -159,7 +159,7 @@ struct RealConnectionTests {
 
         // One try, and one login on the machine, for all four.
         #expect(made.sshd.logins == 2)
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
 
         // Each runs a program of its own on the one link, and each has its own input and output.
         var programs: [any MachineProgram] = []
@@ -199,7 +199,7 @@ struct RealConnectionTests {
 
         // Nothing is in doubt, and the program that rides the link goes on.
         #expect(made.phase == .open)
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(await echo("two\n", through: first) == "two\n")
         #expect(made.sshd.logins == 1)
 
@@ -244,13 +244,15 @@ struct RealConnectionTests {
         agent.doubt()
 
         #expect(made.phase == .doubted)
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(await eventually { made.phase == .unproven })
 
         let took = ContinuousClock.now - doubted
 
         #expect(took > .milliseconds(2500) && took < .seconds(5), "the proof took \(took)")
-        #expect(made.machine.standing == .troubled(Trouble(.noAnswer)))
+
+        // The machine has no Zutto, and nothing tries again: that lasts, whatever happened to the link since.
+        #expect(made.machine.standing == .loggedInWithoutZutto)
 
         // The program was closed here with its link: nothing is known of it, and it is no cut.
         #expect(await program.ending(within: .seconds(1)).how == .unknown)
@@ -264,7 +266,7 @@ struct RealConnectionTests {
         made.sshd.signalConnections(SIGCONT)
         made.store.tryAgain(made.id)
 
-        #expect(await eventually { made.machine.standing == .connected })
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(made.sshd.logins == 2)
     }
 
@@ -288,7 +290,7 @@ struct RealConnectionTests {
 
         #expect(took > .milliseconds(800) && took < .seconds(3), "running took \(took)")
         #expect(await eventually { made.phase == .unproven })
-        #expect(made.machine.standing == .troubled(Trouble(.noAnswer)))
+        #expect(made.machine.standing == .loggedInWithoutZutto)
     }
 
     /// A doubt of a machine that answers costs one question, and ends nothing.
@@ -305,12 +307,12 @@ struct RealConnectionTests {
         // The proof is under way at once, and the machine's answer ends it.
         #expect(made.phase == .doubted)
         #expect(await eventually { made.phase == .open })
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(await echo("after\n", through: program) == "after\n")
         #expect(made.sshd.logins == 1)
     }
 
-    @Test func aServerThatEndsTheConnectionIsATroubleAtOnce() async throws {
+    @Test func aServerThatEndsTheConnectionIsKnownAtOnce() async throws {
         let made = try await connected()
         let agent = try made.asker()
 
@@ -322,7 +324,15 @@ struct RealConnectionTests {
 
         made.sshd.signalConnections(SIGKILL)
 
-        #expect(await eventually(within: .seconds(5)) { made.machine.standing == .troubled(Trouble(.connectionLost)) })
+        #expect(await eventually(within: .seconds(5)) {
+            if case .failed(.ended) = made.phase {
+                true
+            } else {
+                false
+            }
+        })
+
+        #expect(made.machine.standing == .loggedInWithoutZutto)
 
         guard case .failed(.ended(let end)) = made.phase else {
             Issue.record("the connection is \(String(describing: made.phase))")
@@ -345,7 +355,7 @@ struct RealConnectionTests {
 
         #expect(await agent.whenOpen() == nil)
         #expect(made.sshd.logins == 2)
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
     }
 
     /// A program that is ended on the machine without a status is cut short, and its
@@ -441,7 +451,7 @@ struct RealConnectionTests {
 
         made.store.becameActive()
 
-        #expect(await eventually { made.machine.standing == .connected })
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(made.sshd.logins == 2)
 
         // Whoever asked before asks again, and rides the new link.
@@ -501,7 +511,7 @@ struct RealConnectionTests {
         let made = try await connected(times: ConnectionTimes(idle: .seconds(1)))
 
         #expect(await eventually(within: .seconds(5)) { made.phase == .resting })
-        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
         #expect(await eventually(within: .seconds(5)) { made.sshd.connections.isEmpty })
 
         let agent = try made.asker()
