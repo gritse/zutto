@@ -6,8 +6,9 @@
 import SwiftUI
 import ZuttoEngine
 
-/// The machines, each with where it stands, the way to the form and to this phone's
-/// key, and what this app is. Pulled down, it has every machine tried again.
+/// The machines, each with where it stands, the tabs with news of all of them, the way
+/// to the form and to this phone's key, and what this app is. Pulled down, it has
+/// every machine tried again.
 struct MachineList: View {
     @Environment(ZuttoStore.self) private var store
     @State private var isAdding = false
@@ -32,6 +33,8 @@ struct MachineList: View {
                     }
                 }
 
+                NewsSection(counts: store.counts, tabs: store.tabsWithNews)
+
                 Section {
                     NavigationLink("This Phone's Key", value: Route.phoneKey)
                 }
@@ -46,6 +49,7 @@ struct MachineList: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .machine(let id): MachinePage(id: id)
+                case .tab(let id): TabPage(id: id)
                 case .phoneKey: PhoneKeyPage()
                 }
             }

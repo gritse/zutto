@@ -129,6 +129,7 @@ final class DemoUITests: XCTestCase {
         keep("09 machine, connected", of: app)
 
         try leaveAndReturn(in: app, serverLog: URL(filePath: keys).deletingLastPathComponent().appending(path: "sshd.log"))
+        try followTheList(in: app, asked: URL(filePath: asked))
 
         // Edited to a port nothing listens on, it says so; the host key of the place it left goes with it.
         tapOnPage("Edit…", in: app)
@@ -235,6 +236,107 @@ final class DemoUITests: XCTestCase {
         XCTAssertEqual(logins(in: serverLog), 3)
         XCTAssertEqual(connections(in: serverLog), 1)
         keep("09e the link stays while the agent rides it", of: app)
+    }
+
+    /// The live list, on the machine's page: what another Zutto does on the machine
+    /// shows here, a workspace and a tab opened, a tab named, moved and closed, and
+    /// what the program in a tab reports; a tab's page says its facts; and the first
+    /// screen counts the tabs and lists those with news.
+    @MainActor
+    private func followTheList(in app: XCUIApplication, asked: URL) throws {
+        let workspace = "A0000000-0000-4000-8000-000000000001"
+        let first = "50000000-0000-4000-8000-000000000001"
+        let second = "50000000-0000-4000-8000-000000000002"
+        let counts = app.descendants(matching: .any)["machine counts"].firstMatch
+
+        // Zutto there has nothing open, which is known, and is not "nothing yet".
+        XCTAssertTrue(app.staticTexts["No workspace there"].waitForExistence(timeout: 10))
+        wait(for: "0 tabs", in: counts)
+        keep("09f the list, nothing open there", of: app)
+
+        // A workspace and a tab are opened there. The program in the tab reports that it needs the person.
+        try ask(#"{"ask":"create","id":1,"workspace":"\#(workspace)","number":1,"name":"Work"}"#, in: asked)
+        try ask(#"{"ask":"create","id":2,"session":"\#(first)","workspace":"\#(workspace)","name":"build"}"#, in: asked)
+
+        let build = app.descendants(matching: .any)["tab build"].firstMatch
+
+        XCTAssertTrue(app.descendants(matching: .any)["workspace Work"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(build.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["No workspace there"].exists)
+        wait(for: "needs you", in: build)
+        wait(for: "Claude Code", in: build)
+        wait(for: "1 tab, 1 needs you", in: counts)
+        keep("09g a workspace and a tab opened there, which needs the person", of: app)
+
+        // A second tab, without a name: it is called by its terminal's title.
+        try ask(#"{"ask":"create","id":3,"session":"\#(second)","workspace":"\#(workspace)"}"#, in: asked)
+
+        let building = app.descendants(matching: .any)["tab building"].firstMatch
+
+        XCTAssertTrue(building.waitForExistence(timeout: 20))
+        wait(for: "2 tabs, 2 needs you", in: counts)
+        XCTAssertLessThan(build.frame.minY, building.frame.minY)
+        keep("09h a second tab, called by its title", of: app)
+
+        // The first is named anew there.
+        try ask(#"{"ask":"rename","id":4,"session":"\#(first)","name":"tests"}"#, in: asked)
+
+        let tests = app.descendants(matching: .any)["tab tests"].firstMatch
+
+        XCTAssertTrue(tests.waitForExistence(timeout: 20))
+        XCTAssertFalse(build.exists)
+        keep("09i the first tab was renamed there", of: app)
+
+        // The second is moved before it.
+        try ask(#"{"ask":"move","id":5,"session":"\#(second)","workspace":"\#(workspace)","index":0}"#, in: asked)
+        waitUntil("the second tab is above the first", timeout: 20) { building.frame.minY < tests.frame.minY }
+        keep("09j the second tab was moved before the first", of: app)
+
+        // A tab's page: what the engine says of it.
+        tests.tap()
+        XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
+        wait(for: "needs you", in: app.descendants(matching: .any)["fact Signal"].firstMatch)
+        wait(for: "yes", in: app.descendants(matching: .any)["fact Claude Code"].firstMatch)
+        wait(for: "running", in: app.descendants(matching: .any)["fact Session"].firstMatch)
+        wait(for: "sleep", in: app.descendants(matching: .any)["fact Running"].firstMatch)
+        wait(for: "Work", in: app.descendants(matching: .any)["fact Workspace"].firstMatch)
+        wait(for: "This Mac", in: app.descendants(matching: .any)["fact Machine"].firstMatch)
+        keep("09k a tab's facts", of: app)
+        goBack(in: app)
+
+        // The second is closed there: it is gone from the list, and from the counts.
+        try ask(#"{"ask":"close","id":6,"session":"\#(second)"}"#, in: asked)
+        waitUntil("the second tab is gone", timeout: 20) { !building.exists }
+        wait(for: "1 tab, 1 needs you", in: counts)
+        keep("09l the second tab was closed there", of: app)
+
+        // The first screen: the tabs of all machines, and those with news.
+        goBack(in: app)
+        wait(for: "1 tab, 1 needs you", in: app.descendants(matching: .any)["all counts"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["tab tests"].firstMatch.waitForExistence(timeout: 10))
+        keep("09m the first screen, with the counts and the tabs with news", of: app)
+
+        app.descendants(matching: .any)["machine This Mac"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 10))
+
+        // The workspace is closed there, with its tab: nothing is open again.
+        try ask(#"{"ask":"close","id":7,"workspace":"\#(workspace)"}"#, in: asked)
+        XCTAssertTrue(app.staticTexts["No workspace there"].waitForExistence(timeout: 20))
+        wait(for: "0 tabs", in: counts)
+        keep("09n the workspace was closed there", of: app)
+    }
+
+    /// Has another Zutto ask the machine's agent for something: a request as a line,
+    /// written where the agent's script reads them.
+    private func ask(_ request: String, in asked: URL) throws {
+        let file = try FileHandle(forWritingTo: asked)
+
+        defer {
+            try? file.close()
+        }
+
+        try file.seekToEnd()
+        try file.write(contentsOf: Data((request + "\n").utf8))
     }
 
     /// How many logins the machine took so far, as its log says.

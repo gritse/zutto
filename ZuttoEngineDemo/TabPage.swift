@@ -1,0 +1,73 @@
+//
+//  TabPage.swift
+//  ZuttoEngineDemo
+//
+
+import SwiftUI
+import ZuttoEngine
+
+/// Everything the engine says of one tab. The tab is looked up by its id, as a
+/// navigation path holds it: one that went shows that it is gone.
+struct TabPage: View {
+    @Environment(ZuttoStore.self) private var store
+
+    let id: WorkspaceTab.ID
+
+    var body: some View {
+        if let tab = store.tab(id) {
+            List {
+                Section("Tab") {
+                    fact("Label", tab.label)
+                    fact("Name", tab.name ?? "none")
+                    fact("Folder", tab.directory ?? "not said")
+                    fact("Workspace", store.workspace(tab.workspace)?.label ?? "gone")
+                    fact("Machine", store.machine(id.machine)?.name ?? "gone")
+                }
+
+                Section("Its Program") {
+                    fact("Signal", tab.signal?.words ?? "none")
+
+                    if let since = tab.signalSince {
+                        LabeledContent("Since") {
+                            Text(since, style: .relative)
+                        }
+                    }
+
+                    fact("Claude Code", tab.runsClaudeCode ? "yes" : "no")
+                    fact("Session", phase(tab.phase))
+                    fact("Running", running(tab.running))
+                }
+            }
+            .navigationTitle(tab.label)
+        } else {
+            Text("This tab is gone.")
+                .accessibilityIdentifier("tab gone")
+        }
+    }
+
+    /// A row that is one element to whoever reads the screen, a test among them.
+    private func fact(_ title: String, _ value: String) -> some View {
+        LabeledContent(title, value: value)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("fact " + title)
+    }
+
+    private func phase(_ phase: WorkspaceTab.Phase) -> String {
+        // `WorkspaceTab.Phase` is a closed enum: every case is listed.
+        switch phase {
+        case .starting: "starting"
+        case .running: "running"
+        case .ended(let ending): "ended: " + String(localized: ending.explanation)
+        }
+    }
+
+    private func running(_ running: WorkspaceTab.Running) -> String {
+        // `Running` grows: what this app does not know is said as not known.
+        switch running {
+        case .nothing: "nothing"
+        case .prompt: "a shell at its prompt"
+        case .program(let name): name
+        default: "not known"
+        }
+    }
+}

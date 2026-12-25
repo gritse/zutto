@@ -6,8 +6,9 @@
 import SwiftUI
 @_spi(ZuttoEngineDemo) import ZuttoEngine
 
-/// One machine: what it is, where the app stands with it, which Zutto is there, its connection,
-/// its host keys, what is wrong with it and what can be done about that.
+/// One machine: what it is, where the app stands with it, its workspaces and tabs as
+/// Zutto there tells them, which Zutto that is, its connection, its host keys, what is wrong
+/// with it and what can be done about that.
 struct MachinePage: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +43,24 @@ struct MachinePage: View {
                     Section("The Host Key It Shows Now") {
                         HostKeyRows(key: changed)
                         Text("Nothing trusts this key. If the machine was set up anew, remove it here and add it again.")
+                    }
+                }
+
+                Section("Workspaces and Tabs") {
+                    // "Nothing yet" is not "empty": the list is not known until Zutto there told it.
+                    if let items = machine.items {
+                        CountsLine(counts: machine.counts)
+                            .accessibilityIdentifier("machine counts")
+
+                        if items.isEmpty {
+                            Text("No workspace there")
+                                .foregroundStyle(.secondary)
+                        }
+
+                        ItemRows(items: items)
+                    } else {
+                        Text("Not known yet")
+                            .foregroundStyle(.secondary)
                     }
                 }
 
