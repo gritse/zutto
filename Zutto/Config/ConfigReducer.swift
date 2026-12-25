@@ -55,11 +55,12 @@ private nonisolated func reduce(
 
     case .loaded(let loaded):
         // A file that is there and could not be read says nothing: the settings stay
-        // as they were, and are marked, so that no agent is told them as read.
+        // as they were, and are marked, so that no agent is told them as read. They
+        // are applied again, as the appearance may be another now.
         guard !loaded.couldNotBeRead else {
             config.couldNotBeRead = true
 
-            return []
+            return [.apply(config)]
         }
 
         config = loaded

@@ -24,10 +24,11 @@ nonisolated struct Config: Equatable, Sendable {
     /// Which key each command is on: the defaults with every `keybind` line applied.
     let keybindings: Keybindings
 
-    /// Whether the config file was there and could not be read when these settings
-    /// were to be read anew. They are then not what the person's config says now: the
-    /// window keeps what it had, and no agent is told them (`MachineCatalog.settings`),
-    /// so that a file that cannot be read for a moment empties no list an agent keeps.
+    /// Whether the config could not be read when these settings were to be read anew,
+    /// though it is there, or a link leads to where it should be. They are then not
+    /// what the person's config says now: the window keeps what it had, and no agent
+    /// is told them (`MachineCatalog.settings`), so that a file that cannot be read
+    /// for a moment empties no list an agent keeps.
     var couldNotBeRead = false
 
     /// What a loader gives for a file that is there and cannot be read: nothing to go

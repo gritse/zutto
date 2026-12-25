@@ -193,7 +193,8 @@ struct WorkspacesCatalogColorsTests {
 
         let unread = workspacesReduce(state: &state, action: .config(.loaded(.unread)))
 
-        #expect(unread.isEmpty)
+        #expect(CatalogWindowSamples.sent(unread).isEmpty)
+        #expect(unread == [.config(.apply(state.config))])
         #expect(state.config.restoredPrograms == ["lazygit", "btop"])
         #expect(state.config.couldNotBeRead)
         #expect(MachineCatalog.settings(of: state.config, colors: .lightSample).settings == CatalogSettings(colors: .lightSample))

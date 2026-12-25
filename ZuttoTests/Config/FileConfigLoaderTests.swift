@@ -73,6 +73,42 @@ final class FileConfigLoaderTests {
         #expect(!loader.load(isDark: false).couldNotBeRead)
     }
 
+    /// The folder of the config can be what cannot be read: a link to nowhere, as a
+    /// folder of settings on a drive that is away, or one that may not be entered.
+    /// Neither is an empty config.
+    @Test func configInAFolderThatCannotBeReachedIsNoEmptyConfig() throws {
+        let away = FileConfigLoader(directory: directory.appending(path: "linked"))
+
+        try FileManager.default.createSymbolicLink(atPath: directory.path + "/linked", withDestinationPath: directory.path + "/not-there")
+
+        #expect(away.load(isDark: false) == .unread)
+
+        // The link's folder is there again: its config is read, and none is the defaults.
+        try FileManager.default.createDirectory(atPath: directory.path + "/not-there", withIntermediateDirectories: false)
+
+        #expect(away.load(isDark: false) == Config())
+
+        try Data("tab-restore-programs = lazygit\n".utf8).write(to: directory.appending(path: "not-there/config"))
+
+        #expect(away.load(isDark: false).restoredPrograms == ["lazygit"])
+
+        let closed = directory.appending(path: "closed")
+        let inside = FileConfigLoader(directory: closed)
+
+        try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: false)
+        try Data("tab-restore-programs = lazygit\n".utf8).write(to: closed.appending(path: "config"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed.path)
+        }
+
+        #expect(inside.load(isDark: false) == .unread)
+
+        // A folder that is not there at all is no config, as for a new person.
+        #expect(FileConfigLoader(directory: directory.appending(path: "nowhere/at/all")).load(isDark: false) == Config())
+    }
+
     @Test func nothingBelowTheReferenceMarkerIsRead() throws {
         try write("font-size = 15\n\n\(ConfigReference.marker)\nfont-size = 30\nwindow-padding-x = 2\n", to: "config")
 

@@ -98,14 +98,19 @@ struct FileConfigLoader: ConfigLoading {
     /// Reads the lines that set something, above the settings reference, and gathers the
     /// values each key is given, in the order they are written. A missing file reads as
     /// empty, and bytes that are not UTF-8 as U+FFFD (`ConfigText`). `nil` for a file
-    /// that is there and cannot be read, also a link to one that is not there, as to a
-    /// drive that is not connected yet: that is no empty config.
+    /// that could not be read for any other reason than that it is not there, as one
+    /// in a folder that may not be entered, and for one that is not there because a
+    /// link on the way to it leads nowhere, as a folder of settings on a drive that
+    /// is away: that is no empty config.
     private static func read(_ file: URL) -> [String: [String]]? {
-        guard let data = try? Data(contentsOf: file) else {
-            // The link itself is asked, not what it leads to.
-            let isThere = (try? FileManager.default.attributesOfItem(atPath: file.path)) != nil
+        let data: Data
 
-            return isThere ? nil : [:]
+        do {
+            data = try Data(contentsOf: file)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return hasLinkToNowhere(onTheWayTo: file) ? nil : [:]
+        } catch {
+            return nil
         }
 
         let text = ConfigText.decode(data)
@@ -121,6 +126,28 @@ struct FileConfigLoader: ConfigLoading {
         }
 
         return values
+    }
+
+    /// Whether the file itself, or a folder on the way to it, is a link that leads
+    /// nowhere. Where nothing is, nothing further on is either.
+    private static func hasLinkToNowhere(onTheWayTo file: URL) -> Bool {
+        var path = ""
+
+        for part in file.pathComponents where part != "/" {
+            path += "/" + part
+
+            var status = stat()
+
+            guard lstat(path, &status) == 0 else {
+                return false
+            }
+
+            if status.st_mode & S_IFMT == S_IFLNK, stat(path, &status) != 0 {
+                return true
+            }
+        }
+
+        return false
     }
 
     // MARK: The log
