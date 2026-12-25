@@ -10,10 +10,20 @@ import ZuttoProtocol
 /// `Catalog.apply` gives, told to every channel on the same agent that subscribed
 /// (`joined()`), then the reply. Without one it answers nothing by itself, and the
 /// test says what comes (`tell`, `reply`, `end`).
+///
+/// Beside its catalog it keeps what an agent tells and does not keep there: what the
+/// programs in its sessions report, their titles and what runs in them (`statuses`,
+/// `titles`, `facts`). Its snapshot says them, the facts in an event right after it,
+/// as an agent's do, so a snapshot takes nothing away that the agent told before; and
+/// what happens there meanwhile is told to everyone who subscribed (`happen`).
 public final class FakeAgentChannel: AgentConnecting {
-    /// What the channels made on one agent share: its catalog, and who subscribed.
+    /// What the channels made on one agent share: its catalog, what it tells beside
+    /// it, and who subscribed.
     private final class Agent {
         var catalog: Catalog?
+        var statuses: [String: [CatalogProgramStatus]] = [:]
+        var titles: [String: String] = [:]
+        var facts: [String: CatalogFacts] = [:]
         var subscribers: [FakeAgentChannel] = []
 
         init(catalog: Catalog?) {
@@ -65,6 +75,53 @@ public final class FakeAgentChannel: AgentConnecting {
     var catalog: Catalog? {
         get { agent.catalog }
         set { agent.catalog = newValue }
+    }
+
+    /// What the programs in the agent's sessions report, by session.
+    var statuses: [String: [CatalogProgramStatus]] {
+        get { agent.statuses }
+        set { agent.statuses = newValue }
+    }
+
+    /// The titles of the agent's sessions' terminals, by session.
+    var titles: [String: String] {
+        get { agent.titles }
+        set { agent.titles = newValue }
+    }
+
+    /// What runs in the agent's sessions, by session.
+    var facts: [String: CatalogFacts] {
+        get { agent.facts }
+        set { agent.facts = newValue }
+    }
+
+    /// Something happens on the agent's machine that its catalog does not keep: a
+    /// program reports, a title changes (`status`), or what runs in a session does
+    /// (`facts`). The agent keeps it for its next snapshot and tells everyone who
+    /// subscribed, as it tells a change. An event of another kind is only told.
+    func happen(_ event: CatalogEvent) {
+        switch event.event {
+        case CatalogEvent.statusWord:
+            for (session, records) in event.statuses ?? [:] {
+                agent.statuses[session] = records.isEmpty ? nil : records
+            }
+
+            for (session, title) in event.titles ?? [:] {
+                agent.titles[session] = title.isEmpty ? nil : title
+            }
+
+        case CatalogEvent.factsWord:
+            for (session, facts) in event.facts ?? [:] {
+                agent.facts[session] = facts == CatalogFacts() ? nil : facts
+            }
+
+        default:
+            break
+        }
+
+        for subscriber in agent.subscribers {
+            subscriber.tell(event)
+        }
     }
 
     /// Another Zutto's connection to the same agent.
@@ -166,7 +223,20 @@ public final class FakeAgentChannel: AgentConnecting {
                 agent.subscribers.append(self)
             }
 
-            tell(.snapshot(catalog))
+            let sessions = Set(catalog.sessions.map(\.id))
+
+            tell(.snapshot(
+                catalog,
+                statuses: agent.statuses.filter { sessions.contains($0.key) },
+                titles: agent.titles.filter { sessions.contains($0.key) }
+            ))
+
+            let facts = agent.facts.filter { sessions.contains($0.key) }
+
+            if !facts.isEmpty {
+                tell(.facts(facts))
+            }
+
             reply(.done(id: request.id, revision: catalog.revision))
 
             return
