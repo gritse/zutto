@@ -1,0 +1,63 @@
+//
+//  TerminalSurface.swift
+//  ZuttoTerminal
+//
+
+#if os(iOS)
+
+public import SwiftUI
+public import ZuttoEngine
+
+/// The terminal itself. In sight its tab is attached, out of sight it is let go; its frame decides the grid, in
+/// whole rows from its top, with the style's background below them. It has no key row and no notice of its own: a
+/// screen lays its own over and beside it, on what `TabTerminal` says.
+///
+/// | What happens | What follows |
+/// |---|---|
+/// | The surface is pushed | Its tab attaches |
+/// | A swipe back that is not finished | Nothing is let go, nothing attaches below |
+/// | Popped | Let go |
+/// | A sheet or a full-screen cover over it | Stays attached; the keyboard comes back to it afterwards, unless a text field took it meanwhile |
+/// | Its own screen is a sheet or a cover | As any screen: attached, and it takes the keyboard |
+/// | A screen pushed on top | Let go; attaches again when it is back in sight |
+/// | Rotation, the keyboard coming and going | One change of size when the movement ends; until then the terminal keeps its size, its last rows in sight |
+/// | A frame of less than one row or two columns | No size is told: the session keeps the one it has |
+/// | The same surface is handed another `TabTerminal` | Lets the old one go, attaches the new |
+/// | Two surfaces for one tab | The one that came into sight last has the terminal; nothing is attached twice |
+/// | The app is left | The session is told that this screen lets go; the last picture stays, covered |
+///
+/// A screen that wants its tab let go under a full-screen cover takes the surface out of its view while the cover
+/// is up.
+public struct TerminalSurface: UIViewControllerRepresentable {
+    private let terminal: TabTerminal
+    private let style: TerminalStyle
+
+    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard) {
+        self.terminal = terminal
+        self.style = style
+    }
+
+    public func makeUIViewController(context: Context) -> UIViewController {
+        let controller = SurfaceController(terminal: terminal, style: style)
+
+        controller.openLink = { [openURL = context.environment.openURL] url in
+            openURL(url)
+        }
+
+        return controller
+    }
+
+    public func updateUIViewController(_ controller: UIViewController, context: Context) {
+        guard let controller = controller as? SurfaceController else {
+            return
+        }
+
+        controller.openLink = { [openURL = context.environment.openURL] url in
+            openURL(url)
+        }
+
+        controller.show(terminal, style: style)
+    }
+}
+
+#endif

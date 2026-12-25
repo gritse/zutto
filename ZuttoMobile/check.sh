@@ -314,6 +314,15 @@ $files"
     found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/State/ZuttoStore+Live.swift:" || true)
     refuse "the phone's own services are made in $engine's State/ZuttoStore+Live.swift alone" "$found"
 
+    # A terminal view is made in one place, which asks whether the app is in front: a
+    # view made while the app counts as in the background is handed to a terminal
+    # that draws nothing.
+    found=$(found_in '(^|[^A-Za-z0-9_])PhoneTerminalView\(' "$engine/Sources/ZuttoTerminal")
+
+    [ "$(printf '%s' "$found" | grep -c . || true)" -eq 1 ] ||
+        fail "a terminal view is made in one place of ZuttoTerminal, and PhoneTerminalView( is written in:
+$found"
+
     found=$(found_in '^[[:space:]]*#(if|elseif)' "$engine/Sources/ZuttoTerminal")
     found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*#if os\(iOS\)[[:space:]]*$' || true)
     refuse "ZuttoTerminal has no #if but os(iOS)" "$found"
@@ -338,7 +347,7 @@ $files"
     refuse "$demo names neither ZuttoRelay nor ZuttoAgent" "$found"
 
     # Only the tests the app hosts reach inside the engine, for what needs an app: the
-    # keychain. The app itself and the tests that drive it use what is public.
+    # keychain, and a window in which a view takes the keyboard. The app itself and the tests that drive it use what is public.
     found=$(found_in '@testable' "$demo" "$demo_ui_tests")
     refuse "$demo and $demo_ui_tests import plainly, as an app does" "$found"
 
@@ -692,13 +701,25 @@ check_pins() {
 
     ssh_pins=$(pins "$ssh/Package.resolved" | wc -l | tr -d ' ')
 
-    # The engine names no package but the two beside it, by their folders: what its
-    # tests are built with is what those two bring, at the revisions Xcode has.
-    found=$(grep -nE '\.package\(' "$engine/Package.swift" | grep -vE '\.package\(path: "\.\./(ZuttoRelay|ZuttoSSH)"\)' || true)
+    # The engine names the two packages beside it, by their folders, and the terminal
+    # library, whose view its other library has: at the tag ZuttoRelay takes it at,
+    # as the two are one package in every build. What its tests are built with is
+    # what those bring, at the revisions Xcode has.
+    found=$(grep -nE '\.package\(' "$engine/Package.swift" |
+        grep -vE '\.package\(path: "\.\./(ZuttoRelay|ZuttoSSH)"\)' |
+        grep -vE '\.package\(url: "[^"]*/SwiftTerm", exact: "[^"]*"\)' || true)
 
     [ -z "$found" ] ||
-        fail "$engine/Package.swift names a package beside ZuttoRelay and $ssh by their folders:
+        fail "$engine/Package.swift names a package beside ZuttoRelay and $ssh by their folders, and the terminal library at an exact tag:
 $found"
+
+    local relays engines
+
+    relays=$(sed -n 's/.*\.package(url: "\([^"]*\/SwiftTerm\)", exact: "\([^"]*\)").*/\1 \2/p' ZuttoRelay/Package.swift)
+    engines=$(sed -n 's/.*\.package(url: "\([^"]*\/SwiftTerm\)", exact: "\([^"]*\)").*/\1 \2/p' "$engine/Package.swift")
+
+    [ -n "$engines" ] && [ "$engines" = "$relays" ] ||
+        fail "$engine/Package.swift takes the terminal library at '$engines', and ZuttoRelay/Package.swift at '$relays': the engine takes it where ZuttoRelay does"
 
     [ -f "$engine/Package.resolved" ] ||
         fail "$engine/Package.resolved is missing: the package's pins are committed"
@@ -1046,7 +1067,7 @@ elif [ -n "$destination" ]; then
         [ -d "$build/Build/Products/Debug-iphonesimulator/$demo_ui_tests-Runner.app" ] ||
         fail "the build left the test app without the tests it hosts, or without the tests that drive it"
 
-    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests, which leaves the app and comes back, was built and NOT run, as it needs an sshd and Zutto's agent started for it ($engine/Tools/test-sshd.sh, test-agent.sh)"
+    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests, which leaves the app and comes back, was built and NOT run, as it needs an sshd and Zutto's agent started for it ($engine/Tools/test-sshd.sh, test-agent.sh; test-terminal.sh starts both for the terminal's tests)"
 elif [ $simulator_if_any = yes ]; then
     # Said where nobody can take the run for one that tested: in the output, and on
     # GitHub as a warning on the run itself.

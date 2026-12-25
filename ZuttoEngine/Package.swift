@@ -9,13 +9,14 @@ import PackageDescription
 // phone's key and the machines' host keys, checks what a form holds, and keeps one SSH
 // connection for each machine while the app is in front. Over it it follows Zutto's
 // agent on each machine, through the shared library: it says where the app stands
-// with a machine, and shows each machine's folders, workspaces and tabs, live.
+// with a machine, shows each machine's folders, workspaces and tabs, live, and
+// attaches the one tab that is open to its session.
 //
 // `ZuttoEngine` has no SwiftUI, UIKit or AppKit, and builds for iOS and for macOS, so
 // that its tests run on a Mac without a Simulator. `ZuttoTerminal` is for iOS alone,
-// its files inside `#if os(iOS)`: it is to have the terminal's view, and has what the
-// engine can only be handed by UIKit, in the one store an app runs with: what the
-// phone is called, when the app is in front and when it was left.
+// its files inside `#if os(iOS)`: it has the terminal's view, and what the engine can
+// only be handed by UIKit, in the one store an app runs with: what the phone is
+// called, when the app is in front and when it was left.
 //
 // The two shared packages are dependencies by path. Both are in the project's tree
 // too, as folders of the project, and Xcode takes each once.
@@ -59,6 +60,10 @@ let package = Package(
     dependencies: [
         .package(path: "../ZuttoRelay"),
         .package(path: "../ZuttoSSH"),
+
+        // The terminal library, at the tag `ZuttoRelay` takes it at, which
+        // `ZuttoMobile/check.sh` compares: the two are one package in every build.
+        .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.14"),
     ],
     targets: [
         .target(
@@ -72,9 +77,16 @@ let package = Package(
             swiftSettings: settings
         ),
 
+        // The terminal's view is SwiftTerm's, and what stands between it and a
+        // session is the shared library's shell.
         .target(
             name: "ZuttoTerminal",
-            dependencies: ["ZuttoEngine"],
+            dependencies: [
+                "ZuttoEngine",
+                .product(name: "ZuttoClient", package: "ZuttoRelay"),
+                .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
+            ],
             swiftSettings: settings
         ),
 
@@ -96,7 +108,13 @@ let package = Package(
 
         .testTarget(
             name: "ZuttoTerminalTests",
-            dependencies: ["ZuttoTerminal", "ZuttoEngine"],
+            dependencies: [
+                "ZuttoTerminal",
+                "ZuttoEngine",
+                .product(name: "ZuttoClient", package: "ZuttoRelay"),
+                .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
+                .product(name: "SwiftTerm", package: "SwiftTerm"),
+            ],
             swiftSettings: settings
         ),
 

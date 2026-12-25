@@ -1,0 +1,352 @@
+//
+//  PhoneTerminalView.swift
+//  ZuttoTerminal
+//
+
+#if os(iOS)
+
+internal import SwiftTerm
+internal import SwiftUI
+internal import Synchronization
+internal import UIKit
+internal import ZuttoClient
+internal import ZuttoEngine
+internal import ZuttoProtocol
+
+/// The terminal view of a tab on the phone: SwiftTerm's view as its own delegate,
+/// which hands what it sends to its session's shell (`SessionShell`) and says what
+/// only a view knows: its size whenever its grid changes, who has the keyboard, and
+/// what it answers by itself, which is no typing.
+///
+/// Its grid and its session's size change together or not at all. The library
+/// gives the terminal the grid of the view's bounds whenever their size changes,
+/// and that rewraps lines, cuts rows and moves the cursor, which coming back to the
+/// old size does not undo: a program whose session heard of no change draws nothing
+/// again. So nothing sets the view's frame but its surface, once its layout stood
+/// still, and the session is told the new size in the same turn.
+///
+/// It has no key row of its own: SwiftTerm's goes. A screen has its own, on the
+/// engine's `press` and `type`.
+final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTerminal {
+    var onInput: (ArraySlice<UInt8>) -> Void = { _ in }
+    var onResize: () -> Void = {}
+    var onRestyle: () -> Void = {}
+
+    /// The engine refuses and counts what is typed where every attach's typing ends,
+    /// so the view has nothing to say of it.
+    var refusesTyping = false
+
+    private(set) var windowColors: WindowColors?
+
+    /// Receives what the terminal answers by itself: a report of the focus, an
+    /// answer to a program's question.
+    var onAnswer: (ArraySlice<UInt8>) -> Void = { _ in }
+
+    /// Called with the columns and rows, once they stand still.
+    var onGrid: (_ columns: Int, _ rows: Int) -> Void = { _, _ in }
+
+    /// Called when the view took the keyboard, or lost it.
+    var onFocus: (Bool) -> Void = { _ in }
+
+    /// Called with an `http` or `https` link the person tapped.
+    var onLink: (URL) -> Void = { _ in }
+
+    /// Whether a change of the grid is told as it comes. It is not while one thing
+    /// changes the grid in steps (`changingItsSizeOnce`).
+    var tellsEachSize = true
+
+    /// The style and the appearance the view has.
+    private var applied: (style: TerminalStyle, isDark: Bool)?
+
+    /// What a paste that is being handed to the terminal has sent so far, or `nil`
+    /// while none is. The terminal sends from wherever it is called, under its lock.
+    private let pasted = Mutex<[UInt8]?>(nil)
+
+    /// A view in a size, styled, before anything is fed to it. The font is set
+    /// before the first layout: one set later queues a size of its own.
+    init(size: CGSize, style: TerminalStyle, isDark: Bool) {
+        super.init(frame: CGRect(origin: .zero, size: size), font: style.font)
+
+        terminalDelegate = self
+
+        // No key row above the keyboard, and no corrections: a screen has its own
+        // keys, and a shell takes what is typed as it is typed.
+        inputAccessoryView = nil
+        autocorrectionType = .no
+        autocapitalizationType = .none
+        smartQuotesType = .no
+        smartDashesType = .no
+        smartInsertDeleteType = .no
+        spellCheckingType = .no
+
+        // What the element is called; what it says is the library's, the screen's text.
+        accessibilityLabel = TabSession.label
+
+        apply(style, isDark: isDark)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("not made from a file")
+    }
+
+    /// Gives the view a style and an appearance, if it has another: as when the
+    /// appearance turns dark, and when the surface's style changed while the view
+    /// waited for its paint.
+    ///
+    /// Colours that stay are not set again, as when the font alone changed: setting
+    /// them takes back what a program set for itself, here and, told on, in the
+    /// session.
+    ///
+    /// - Returns: Whether the view has another font now, and so cells of another
+    ///   size.
+    @discardableResult
+    func apply(_ style: TerminalStyle, isDark: Bool) -> Bool {
+        guard applied?.style != style || applied?.isDark != isDark else {
+            return false
+        }
+
+        applied = (style, isDark)
+
+        let palette = isDark ? style.dark : style.light
+        let hasAnotherFont = font != style.font
+
+        if hasAnotherFont {
+            font = style.font
+        }
+
+        let ansi = palette.ansi.map(\.forTheTerminal)
+        let cursor = palette.cursor.forTheTerminal
+
+        let colors = WindowColors(
+            foreground: WindowColor(palette.text.forTheTerminal),
+            background: WindowColor(palette.background.forTheTerminal),
+            palette: ansi.count == 16 ? ansi.map(WindowColor.init) : [],
+            cursor: WindowColor(cursor)
+        )
+
+        let before = windowColors
+        let areOtherColors = colors != before
+
+        if areOtherColors {
+            if ansi.count == 16 {
+                installColors(ansi)
+            }
+
+            // The background is the library's to draw, in its layer, under cells it
+            // leaves clear: the view's own `backgroundColor` stays as it is, as UIKit
+            // takes a view with an opaque one for opaque, and such a view's cells
+            // come out black.
+            nativeBackgroundColor = UIColor(palette.background)
+            nativeForegroundColor = UIColor(palette.text)
+            setDefaultCursorColor(cursor)
+        }
+
+        selectedTextBackgroundColor = UIColor(palette.selection)
+        keyboardAppearance = isDark ? .dark : .light
+        updateColorScheme(isDark ? .dark : .light, notify: false)
+
+        guard areOtherColors else {
+            return hasAnotherFont
+        }
+
+        windowColors = colors
+        onRestyle()
+
+        if before != nil {
+            notifyColorScheme()
+        }
+
+        return hasAnotherFont
+    }
+
+    /// What the terminal answers by itself goes its own way, apart from what is
+    /// typed. It is called under the terminal's lock, from wherever the view is fed,
+    /// and handed on a turn later, as the view hands on what it sends.
+    ///
+    /// A paste comes this way too, as the terminal writes it, in brackets when the
+    /// program asked: it is the person's, and is gathered for whoever hands it over.
+    nonisolated override func send(source: Terminal, data: ArraySlice<UInt8>) {
+        let bytes = Array(data)
+
+        let isPasted = pasted.withLock { gathered in
+            guard gathered != nil else {
+                return false
+            }
+
+            gathered?.append(contentsOf: bytes)
+
+            return true
+        }
+
+        guard !isPasted else {
+            return
+        }
+
+        Task { @MainActor [weak self] in
+            self?.onAnswer(bytes[...])
+        }
+    }
+
+    /// Pastes text as one paste: what the terminal sends for it reaches the session
+    /// as one write, the way everything typed goes, before this returns.
+    func paste(text: String) {
+        handingOverAPaste {
+            pasteText(text)
+        }
+    }
+
+    /// The system's paste, as from the menu over a selection or a keyboard's ⌘V.
+    override func paste(_ sender: Any?) {
+        handingOverAPaste {
+            super.paste(sender)
+        }
+    }
+
+    private func handingOverAPaste(_ hand: () -> Void) {
+        pasted.withLock { $0 = [] }
+        hand()
+
+        let bytes = pasted.withLock { gathered in
+            defer {
+                gathered = nil
+            }
+
+            return gathered ?? []
+        }
+
+        if !bytes.isEmpty {
+            onInput(bytes[...])
+        }
+    }
+
+    /// The element says no value. UIKit's own for a view that takes text is what
+    /// the input system holds of it, which here is what was typed since the last
+    /// Return, in clear, also where the screen shows none of it, as a password. What
+    /// is on the screen is read line by line, the library's way.
+    ///
+    /// Not closed by this: the input system itself is still handed that text, as the
+    /// context of its word bar (`text(in:)`), which only the terminal library can
+    /// change, as it keeps it for the keyboard's repeat of delete and for composing.
+    override var accessibilityValue: String? {
+        get {
+            nil
+        }
+
+        set {}
+    }
+
+    /// No word is offered in the text itself as it is typed: a shell's line is no
+    /// prose.
+    @objc var inlinePredictionType: UITextInlinePredictionType {
+        .no
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let took = super.becomeFirstResponder()
+
+        if took {
+            onFocus(true)
+        }
+
+        return took
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let left = super.resignFirstResponder()
+
+        if left {
+            onFocus(false)
+        }
+
+        return left
+    }
+
+    /// Gives the terminal the grid of the view's own bounds again, after a paint
+    /// that ended in another one: a view that was laid out before takes its grid from
+    /// its bounds only when their size changes. Until this calls the terminal
+    /// library's own way of doing so, such a view keeps the paint's grid until its
+    /// bounds change.
+    func takeGridOfBounds() {}
+
+    // MARK: TerminalViewDelegate
+
+    /// The view's terminal has another grid: the session is told in the same turn,
+    /// so the two never differ. Whoever gives the view its size has waited for it to
+    /// stand still (`SurfaceController`).
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
+        if tellsEachSize {
+            tellSize()
+        }
+    }
+
+    /// The bell is silent for now: a screen may want it later.
+    func bell(source: TerminalView) {}
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) {
+        onInput(data)
+    }
+
+    func setTerminalTitle(source: TerminalView, title: String) {}
+
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
+
+    func scrolled(source: TerminalView, position: Double) {}
+
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
+
+    /// Only `http` and `https` links open, and only as the app's own way of opening
+    /// a link has it.
+    func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) {
+        guard let url = URL(string: request.link), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            return
+        }
+
+        onLink(url)
+    }
+
+    /// A program may write the clipboard.
+    func clipboardCopy(source: TerminalView, content: Data) {
+        UIPasteboard.general.string = String(decoding: content, as: UTF8.self)
+    }
+
+    /// And never read it.
+    func clipboardRead(source: TerminalView, selection: String) -> Data? {
+        nil
+    }
+
+    func clipboardRead(source: TerminalView) -> Data? {
+        nil
+    }
+}
+
+extension TerminalStyle {
+    /// The font a terminal is drawn in: the one named, when the app has it, else
+    /// the system's monospaced.
+    var font: UIFont {
+        if let fontName, let font = UIFont(name: fontName, size: fontSize) {
+            return font
+        }
+
+        return UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+    }
+}
+
+extension SwiftUI.Color {
+    /// A colour of a style as the terminal takes it, sixteen bits a component.
+    var forTheTerminal: SwiftTerm.Color {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+
+        UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: nil)
+
+        func component(_ value: CGFloat) -> UInt16 {
+            UInt16((min(max(value, 0), 1) * 65535).rounded())
+        }
+
+        return SwiftTerm.Color(red: component(red), green: component(green), blue: component(blue))
+    }
+}
+
+#endif

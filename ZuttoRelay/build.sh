@@ -228,6 +228,20 @@ compare_with_project() {
 
     [ -n "$ours" ] && [ "$ours" = "$xcodes" ] ||
         fail "SwiftTerm is at '$ours' in the package's Package.resolved and at '$xcodes' in Xcode's"
+
+    # The engine of the app for iOS takes SwiftTerm too, for its terminal's view: at the
+    # same tag and the same revision, as the two packages are one in every build.
+    engine="$repository/ZuttoEngine"
+
+    [ -f "$engine/Package.swift" ] && [ -f "$engine/Package.resolved" ] ||
+        fail "ZuttoEngine/Package.swift or its Package.resolved is missing: the engine takes SwiftTerm where this package does, and the two are compared"
+
+    tag=$(sed -n 's/.*\/SwiftTerm", exact: "\([^"]*\)".*/\1/p' "$package/Package.swift")
+    engines_tag=$(sed -n 's/.*\/SwiftTerm", exact: "\([^"]*\)".*/\1/p' "$engine/Package.swift")
+    engines=$(pins "$engine/Package.resolved" | sed -n 's/^swiftterm //p')
+
+    [ -n "$tag" ] && [ "$tag" = "$engines_tag" ] && [ "$ours" = "$engines" ] ||
+        fail "SwiftTerm is at '$tag' ($ours) in Package.swift and at '$engines_tag' ($engines) in ZuttoEngine's"
 }
 
 # What the program for Linux is built with, read from the project's file and from
