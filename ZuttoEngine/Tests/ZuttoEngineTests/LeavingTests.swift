@@ -45,7 +45,9 @@ struct LeavingTests {
 
         #expect(bench.ssh.asked.count == 1)
         #expect(bench.reports == [.trying, .opened])
-        #expect(bench.timing.waiting == 0)
+
+        // A wait that was given up is gone a few turns of the main actor later, which other tests share.
+        #expect(await eventually { bench.timing.waiting == 0 })
     }
 
     /// Before the app was in front the first time, nothing is made either, though
