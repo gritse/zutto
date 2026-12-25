@@ -4,10 +4,10 @@
 //
 
 import SwiftUI
-import ZuttoEngine
+@_spi(ZuttoEngineDemo) import ZuttoEngine
 
-/// One machine: what it is, where the app stands with it, its host keys, what is
-/// wrong with it and what can be done about that.
+/// One machine: what it is, where the app stands with it, its connection, its host
+/// keys, what is wrong with it and what can be done about that.
 struct MachinePage: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +16,11 @@ struct MachinePage: View {
 
     @State private var isEditing = false
     @State private var isRemoving = false
+
+    /// The harmless command: whether one runs, what came of the last, and how many were run.
+    @State private var isRunning = false
+    @State private var outcome: String?
+    @State private var runs = 0
 
     var body: some View {
         if let machine = store.machine(id) {
@@ -57,6 +62,23 @@ struct MachinePage: View {
                         Button("Remove", role: .destructive) {
                             store.remove(id)
                         }
+                    }
+                }
+
+                ConnectionSection(
+                    number: machine.connectionNumber,
+                    phase: machine.connectionPhase,
+                    isAppThere: machine.isAppThere,
+                    outcome: outcome,
+                    runs: runs,
+                    isRunning: isRunning
+                ) {
+                    isRunning = true
+
+                    Task {
+                        outcome = await store.runHarmlessCommand(on: id)
+                        runs += 1
+                        isRunning = false
                     }
                 }
 

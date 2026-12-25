@@ -21,9 +21,10 @@
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
 #      port of 127.0.0.1 with a configuration, host key and authorized_keys of its own
 #      in a temporary folder, and ends. Only a Mac can run the latter. Then the same
-#      for ZuttoEngine: its tests on fakes, and those that log in for real, to an sshd
-#      of their own started the same way (ZuttoEngine/Tools/test-sshd.sh); and it
-#      builds the engine once more in the Swift 6 language mode.
+#      for ZuttoEngine: its tests on fakes, and those that log in and keep a machine's
+#      connection for real, to an sshd of their own started the same way
+#      (ZuttoEngine/Tools/test-sshd.sh); and it builds the engine once more in the
+#      Swift 6 language mode.
 #   3. Builds the app, Debug, and runs its tests, ZuttoSSH's and ZuttoEngine's in a
 #      Simulator, where the packages' tests against a server inside the test or on
 #      fakes run and those against sshd do not, as the Simulator starts no program;
@@ -237,6 +238,27 @@ check_engine_text() {
 
     found=$(found_in '@_exported|@_implementationOnly|@testable' "$engine/Sources")
     refuse "$engine imports plainly: no @_exported, @_implementationOnly or @testable" "$found"
+
+    # What the engine has for its test app alone is marked for it (@_spi), in one
+    # folder, and nothing else is marked so. Only the test app's folders import it: no
+    # app, and no file of the engine's own or of its tests, which reach it as they
+    # reach everything else.
+    found=$(found_in '@_spi' "$engine/Sources")
+    found=$(printf '%s\n' "$found" | grep -vE "^$engine/Sources/$engine/TestApp/[^:]*:[0-9]+:@_spi\\(ZuttoEngineDemo\\)[[:space:]]*\$" || true)
+    refuse "$engine marks for one importer only what is its test app's, in its TestApp folder and on a line of its own: @_spi(ZuttoEngineDemo)" "$found"
+
+    # The mark is on a declaration: on the line above an import it would mark the
+    # import, which the engine's own files never do.
+    found=$({ grep -rn -A1 --include='*.swift' '@_spi' "$engine/Sources" || true; } |
+        { grep -E -- '-[0-9]+-[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' || true; })
+    refuse "$engine imports nothing that is marked for one importer (@_spi above an import)" "$found"
+
+    found=$(found_in '@_spi' "$app" "$tests" "$ssh" "$engine/Tests")
+    refuse "only $demo imports what the engine has for its test app (@_spi)" "$found"
+
+    found=$(found_in '@_spi' "$demo" "$demo_tests" "$demo_ui_tests")
+    found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*@_spi\(ZuttoEngineDemo\) import ZuttoEngine[[:space:]]*$' || true)
+    refuse "$demo imports of what is marked for one importer only the engine's own for it: @_spi(ZuttoEngineDemo) import ZuttoEngine" "$found"
 
     found=$(found_in '^[[:space:]]*import[[:space:]]' "$engine/Sources")
     refuse "every import of $engine says what it is, internal or public" "$found"
@@ -843,7 +865,7 @@ check_ssh_on_the_mac
 # Swift 6 language mode, a warning being an error in both.
 check_engine_on_the_mac() {
     local log=$build/engine-mac.log
-    local passed
+    local passed suite
 
     echo "== $engine and its tests on this Mac, with an sshd of their own"
 
@@ -862,8 +884,10 @@ check_engine_on_the_mac() {
     [ "$passed" -gt 0 ] ||
         fail "$engine's test run passed without a test: $log"
 
-    grep -q 'Suite RealLoginTests passed' "$log" ||
-        fail "$engine's tests against an sshd of their own did not run: $log"
+    for suite in RealLoginTests RealConnectionTests; do
+        grep -q "Suite $suite passed" "$log" ||
+            fail "$engine's tests against an sshd of their own did not run ($suite): $log"
+    done
 
     grep -q 'Suite DeviceKeysTests passed' "$log" ||
         fail "$engine's test that no software key is used outside the Simulator did not run: $log"
@@ -994,7 +1018,7 @@ elif [ -n "$destination" ]; then
         [ -d "$build/Build/Products/Debug-iphonesimulator/$demo_ui_tests-Runner.app" ] ||
         fail "the build left the test app without the tests it hosts, or without the tests that drive it"
 
-    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests was built and NOT run, as it needs an sshd started for it ($engine/Tools/test-sshd.sh)"
+    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests, which leaves the app and comes back, was built and NOT run, as it needs an sshd started for it ($engine/Tools/test-sshd.sh)"
 elif [ $simulator_if_any = yes ]; then
     # Said where nobody can take the run for one that tested: in the output, and on
     # GitHub as a warning on the run itself.

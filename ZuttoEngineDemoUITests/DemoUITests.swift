@@ -13,8 +13,10 @@ import XCTest
 /// for `xcodebuild`: `ZUTTO_SSHD_PORT`, `ZUTTO_SSHD_USER`, `ZUTTO_SSHD_FINGERPRINT`,
 /// the host key's as the script printed it, and `ZUTTO_SSHD_KEYS`, the path of its
 /// `authorized_keys`, into which the test writes the app's key as a person would on
-/// the machine. `ZUTTO_FREE_PORT` is a port nothing listens on. With `ZUTTO_SHOTS`, a
-/// folder, it keeps a picture of each screen there. Without a port it is skipped.
+/// the machine; the server's log is read beside it, for the logins it took and the
+/// connections it closed. `ZUTTO_FREE_PORT` is a port nothing listens on. With
+/// `ZUTTO_SHOTS`, a folder, it keeps a picture of each screen there. Without a port it
+/// is skipped.
 ///
 /// It begins with an app that was never run: with no machine, and with the key that
 /// the first launch makes.
@@ -113,6 +115,8 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 30))
         keep("09 machine, connected", of: app)
 
+        try leaveAndReturn(in: app, serverLog: URL(filePath: keys).deletingLastPathComponent().appending(path: "sshd.log"))
+
         // Edited to a port nothing listens on, it says so; the host key of the place it left goes with it.
         app.buttons["Edit…"].tap()
         XCTAssertTrue(app.textFields["port"].waitForExistence(timeout: 10))
@@ -156,6 +160,109 @@ final class DemoUITests: XCTestCase {
         app.buttons["Remove"].tap()
         XCTAssertTrue(app.staticTexts["No machine yet"].waitForExistence(timeout: 10))
         keep("13 list, after the machine was removed", of: app)
+    }
+
+    /// The machine's one connection, on the machine's page while it is connected: a
+    /// program is run on it, the app is left and comes back, and what the machine's
+    /// own log says is compared: one login for each time the app came back and no
+    /// more, and no connection of the phone left while the app is away.
+    @MainActor
+    private func leaveAndReturn(in app: XCUIApplication, serverLog: URL) throws {
+        let phase = app.descendants(matching: .any)["connection phase"].firstMatch
+        let presence = app.descendants(matching: .any)["presence"].firstMatch
+        let connection = app.descendants(matching: .any)["connection number"].firstMatch
+        let outcome = app.staticTexts["command outcome"]
+        let ran = ": cat sent the line back and ended: status 0"
+
+        // The link is there, and a harmless command runs on it, as a machine's agent will be run.
+        XCTAssertTrue(phase.waitForExistence(timeout: 10))
+        wait(for: "open", in: phase)
+        wait(for: "there", in: presence)
+
+        let number = connection.label
+
+        XCTAssertEqual(logins(in: serverLog), 1)
+        app.buttons["Run a Harmless Command"].tap()
+        XCTAssertTrue(outcome.waitForExistence(timeout: 10))
+        wait(for: "Run 1" + ran, in: outcome)
+        XCTAssertEqual(logins(in: serverLog), 1)
+        keep("09a connection, a command ran on it", of: app)
+
+        // Left: within the engine's two seconds the machine has no connection of the phone's, and none is made
+        // while the app is away.
+        XCUIDevice.shared.press(.home)
+        waitUntil("the machine has no connection of the phone's left", timeout: 5) { self.connections(in: serverLog) == 0 }
+        keep("09b the app was left", of: app)
+        sleep(4)
+        XCTAssertEqual(logins(in: serverLog), 1)
+        XCTAssertEqual(connections(in: serverLog), 0)
+
+        // Back: the same connection, by its number, is made again, with one login.
+        app.activate()
+        wait(for: "open", in: phase)
+        XCTAssertTrue(app.staticTexts["Connected"].exists)
+        wait(for: "there", in: presence)
+        XCTAssertEqual(connection.label, number)
+        XCTAssertEqual(logins(in: serverLog), 2)
+        XCTAssertEqual(connections(in: serverLog), 1)
+        keep("09c back, connected again", of: app)
+
+        app.buttons["Run a Harmless Command"].tap()
+        wait(for: "Run 2" + ran, in: outcome)
+        XCTAssertEqual(logins(in: serverLog), 2)
+
+        // Left and back within a second: the machine took one more login, and has one connection again. What the
+        // page says is looked at only after that, as it said the same before the app was left.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        waitUntil("the machine took one more login", timeout: 15) { self.logins(in: serverLog) == 3 }
+        waitUntil("the machine has one connection of the phone's", timeout: 10) { self.connections(in: serverLog) == 1 }
+        wait(for: "open", in: phase)
+        XCTAssertEqual(logins(in: serverLog), 3)
+        keep("09d left and back within a second", of: app)
+
+        // Nothing rides the connection, so the engine lets it go after half a minute. The machine stays connected,
+        // and whoever asks next has the link made again.
+        wait(for: "resting", in: phase, timeout: 45)
+        XCTAssertTrue(app.staticTexts["Connected"].exists)
+        waitUntil("the machine has no connection of the phone's left", timeout: 5) { self.connections(in: serverLog) == 0 }
+        keep("09e the link was let go after half a minute", of: app)
+
+        app.buttons["Run a Harmless Command"].tap()
+        wait(for: "Run 3" + ran, in: outcome)
+        wait(for: "open", in: phase)
+        XCTAssertEqual(logins(in: serverLog), 4)
+        keep("09f the link was made again for the command", of: app)
+    }
+
+    /// How many logins the machine took so far, as its log says.
+    private func logins(in log: URL) -> Int {
+        count("Accepted publickey for ", in: log)
+    }
+
+    /// How many connections the machine has now: those it took, less those it says it closed. A connection that
+    /// ended before its login is said otherwise, and is in neither number.
+    private func connections(in log: URL) -> Int {
+        logins(in: log) - count("Closing connection to ", in: log)
+    }
+
+    private func count(_ words: String, in log: URL) -> Int {
+        ((try? String(contentsOf: log, encoding: .utf8)) ?? "").components(separatedBy: words).count - 1
+    }
+
+    /// Waits until something holds.
+    private func waitUntil(_ what: String, timeout: TimeInterval, _ holds: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+
+        while !holds() {
+            guard Date() < end else {
+                XCTFail("not within \(timeout) s: \(what)")
+
+                return
+            }
+
+            usleep(50000)
+        }
     }
 
     /// Goes back to the screen before. The button has an arrow and no words.
