@@ -7,51 +7,36 @@ import ZuttoRelay
 
 // What the person moves of a catalog's: its workspaces and folders to another place in
 // its one order, and tabs to another of its workspaces. Asked and shown as every change to
-// a catalog is (`WorkspacesState+CatalogEditing`).
+// a catalog is (`WorkspacesState+CatalogEditing`). Which `move`s a move is, is the
+// catalog's to say (`MachineCatalog+Changes`): the window finds the catalog's ids of
+// its rows and tabs, and the workspaces the tabs leave.
 
 nonisolated extension WorkspacesState {
     /// Asks for workspaces and folders of a catalog to be moved to a place of the sidebar,
-    /// keeping the order they are listed in: those that are in the place's folder first,
-    /// or at the top level for none, then those that come from elsewhere. Each `move`'s
-    /// index counts the workspaces and folders where it lands, once those before it
-    /// moved. What is of another machine, or gone, is left out, and nothing is asked for
-    /// a place that is gone: its folder, or the row to stand before.
-    ///
-    /// Each `move` names the folder it goes to, empty for the top level, also when it is
-    /// in it already: without one it would be about wherever the item is once the agent
-    /// reads it, and the index for a place another Zutto took it away from meanwhile.
+    /// keeping the order they are listed in, as the catalog words such a move
+    /// (`MachineCatalog.moving(items:before:inFolder:)`). What is of another machine, or
+    /// gone, is left out, and nothing is asked for a place that is gone, its folder or
+    /// the row to stand before, or when nothing would move.
     mutating func askToMove(_ ids: [SidebarRowID], to place: SidebarPlace, on machine: CatalogMachine) -> [WorkspacesEffect] {
-        guard let view = catalog.machines[machine]?.view, place.folder.map({ view.folder($0) != nil }) ?? true else {
+        guard let known = catalog.machines[machine] else {
             return []
         }
 
-        let picked = Set(ids.compactMap { catalogID(of: $0, on: machine) })
-        let moving = view.listed.filter { picked.contains($0.id) }
-        let siblings = view.siblings(in: place.folder).map(\.id)
-        var anchor: String?
+        var before: String?
 
-        if let before = place.before {
-            guard let id = catalogID(of: before, on: machine), let index = siblings.firstIndex(of: id) else {
+        if let row = place.before {
+            guard let id = catalogID(of: row, on: machine) else {
                 return []
             }
 
-            // One that moves itself is no row to stand before: the next one that stays is.
-            anchor = siblings[index...].first { !picked.contains($0) }
+            before = id
         }
 
-        let folders = Set(moving.compactMap(\.folder?.id))
-        let placements = CatalogEditing.placements(of: moving.map(\.id), before: anchor, among: siblings)
+        let picked = ids.compactMap { catalogID(of: $0, on: machine) }
+        let requests = known.moving(items: picked, before: before, inFolder: place.folder)
 
-        guard !placements.isEmpty else {
+        guard !requests.isEmpty else {
             return []
-        }
-
-        let requests = placements.map { placement in
-            { (id: Int) -> CatalogRequest in
-                folders.contains(placement.id)
-                    ? .move(id: id, folder: placement.id, into: place.folder, to: placement.index)
-                    : .move(id: id, workspace: placement.id, into: place.folder, to: placement.index)
-            }
         }
 
         return askForChanges(requests, on: machine)
@@ -88,20 +73,20 @@ nonisolated extension WorkspacesState {
             return ([], [])
         }
 
-        guard let view = catalog.machines[machine]?.view else {
+        guard let known = catalog.machines[machine], known.view != nil else {
             return ([], [])
         }
 
         let picked = Set(ids)
         let sources = workspaces.filter { $0.id != target && $0.catalog != nil && catalogMachine(of: $0) == machine }
-        var moving: [(session: String, panes: Int)] = []
+        var moving: [String] = []
         var taken: [Workspace.ID] = []
 
         for source in sources {
-            // A split moves whole: one `move`, of its earliest session, which the agent
-            // takes the other panes along with, right after it.
+            // A split moves whole (`MachineCatalog.moving(sessions:toEndOf:)`), so its
+            // workspace is one the tabs are taken from whichever pane was picked.
             let entries = source.entries.filter { entry in entry.panes.contains(where: picked.contains) }
-            let sessions = entries.compactMap { entry in source.session(of: entry.id).map { (session: $0, panes: entry.panes.count) } }
+            let sessions = entries.compactMap { entry in source.session(of: entry.id) }
 
             if !sessions.isEmpty {
                 moving += sessions
@@ -109,16 +94,6 @@ nonisolated extension WorkspacesState {
             }
         }
 
-        var place = view.sessions(in: ref.workspace).count
-        var requests: [(Int) -> CatalogRequest] = []
-
-        for moved in moving {
-            let index = place
-
-            requests.append { CatalogRequest.move(id: $0, workspace: ref.workspace, session: moved.session, to: index) }
-            place += moved.panes
-        }
-
-        return (askForChanges(requests, on: machine), taken)
+        return (askForChanges(known.moving(sessions: moving, toEndOf: ref.workspace), on: machine), taken)
     }
 }

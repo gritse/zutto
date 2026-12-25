@@ -12,7 +12,9 @@ import ZuttoRelay
 // shows exactly as the agent's event will. A change that leaves the catalog as it is
 // is not asked, so that it cannot undo another window's. A change the agent refuses
 // has the window subscribe again from 0, whose snapshot settles it. Nothing is asked
-// of an agent that is not `ready`: the mirror puts back what the catalog shows.
+// of an agent that is not `ready`: the mirror puts back what the catalog shows. Which
+// requests a name and a move are, and which of them change nothing, is the catalog's
+// to say (`MachineCatalog+Changes`); a workspace's look is worded here.
 
 nonisolated extension WorkspacesState {
     /// Asks for a catalog's workspace to be named, or for its icon or colour to
@@ -26,15 +28,14 @@ nonisolated extension WorkspacesState {
         let request: (Int) -> CatalogRequest
 
         switch change {
-        case .rename(nil):
-            request = { .rename(id: $0, workspace: ref.workspace, to: nil) }
+        case .rename(let typed):
+            let requests = MachineCatalog.renaming(workspace: ref.workspace, to: typed)
 
-        case .rename(let typed?):
-            guard let name = CatalogEditing.name(typed) else {
+            guard !requests.isEmpty else {
                 return []
             }
 
-            request = { .rename(id: $0, workspace: ref.workspace, to: name) }
+            return askForChanges(requests, on: machine)
 
         case .icon(let symbol):
             request = { .set(id: $0, workspace: ref.workspace, icon: symbol) }
@@ -68,30 +69,23 @@ nonisolated extension WorkspacesState {
                 return []
             }
 
-            guard let typed else {
-                return askForChanges([{ .rename(id: $0, workspace: ref.workspace, session: session, to: nil) }], on: machine)
-            }
+            let requests = MachineCatalog.renaming(session: session, in: ref.workspace, to: typed)
 
-            guard let name = CatalogEditing.name(typed) else {
+            guard !requests.isEmpty else {
                 return []
             }
 
-            return askForChanges([{ .rename(id: $0, workspace: ref.workspace, session: session, to: name) }], on: machine)
+            return askForChanges(requests, on: machine)
 
         case .move(let ids, let target):
-            guard let view = catalog.machines[machine]?.view else {
+            guard let known = catalog.machines[machine], known.view != nil else {
                 return []
             }
 
             let moving = ids.compactMap { Self.catalogSession(of: $0, in: workspace) }
             let anchor = target.flatMap { Self.catalogSession(of: $0, in: workspace) }
-            let moves = CatalogEditing.moves(of: moving, before: anchor, in: view.sessions(in: ref.workspace).map(\.id))
 
-            let requests = moves.map { move in
-                { (id: Int) in CatalogRequest.move(id: id, workspace: ref.workspace, session: move.id, to: move.index) }
-            }
-
-            return askForChanges(requests, on: machine)
+            return askForChanges(known.moving(sessions: moving, before: anchor, in: ref.workspace), on: machine)
 
         case .newPane(let tab, let direction, let directory):
             return askForPane(beside: tab, direction: direction, directory: directory)
@@ -101,26 +95,16 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// Asks for changes, in order, shows them and returns the effects that send them.
-    /// A change that leaves the catalog as it shows it is not asked, nor are changes
-    /// that together leave it so.
+    /// Asks a machine's catalog for changes, in order (`MachineCatalog.askForChanges`,
+    /// which leaves out what changes nothing), shows them and returns the effects that
+    /// send them. Nothing is asked of an agent that is not `ready`: the mirror puts
+    /// back what the catalog shows.
     mutating func askForChanges(_ requests: [(Int) -> CatalogRequest], on machine: CatalogMachine) -> [WorkspacesEffect] {
-        guard var known = catalog.machines[machine], known.phase == .ready, let view = known.view else {
+        guard var known = catalog.machines[machine], known.phase == .ready else {
             return mirrorCatalog(of: machine)
         }
 
-        var changed = view
-        var changing: [(Int) -> CatalogRequest] = []
-
-        for request in requests where !changed.apply(request(0), socketFolder: "").events.isEmpty {
-            changing.append(request)
-        }
-
-        guard changed.items != view.items || changed.sessions != view.sessions || changed.splits != view.splits else {
-            return mirrorCatalog(of: machine)
-        }
-
-        let asked = changing.map { known.ask($0) }
+        let asked = known.askForChanges(requests)
 
         catalog.machines[machine] = known
 

@@ -1,0 +1,179 @@
+//
+//  MachineCatalog+Changes.swift
+//  Zutto
+//
+
+import Foundation
+import ZuttoRelay
+
+// What an app asks of a machine's agent that changes something the catalog has, by
+// the catalog's ids alone: a name, where tabs stand in their strip or in which
+// workspace, and where workspaces and folders stand in the list. It is asked in two
+// steps. A function says what the change is, as the requests it takes, in order, each
+// still to be numbered; none when there is nothing to ask: a name of which nothing is
+// left, a place that is gone, an order that stays as it is. `askForChanges` then asks
+// them, but only those that change what the catalog shows, and none when together
+// they leave it as it is, so that a change cannot undo another Zutto's.
+//
+// The two are apart because an app tells them apart: what is nothing to ask is
+// nothing at all, while after what was asked and changed nothing an app may still
+// put back what it shows. What makes, ends or starts something is asked in one step
+// (`MachineCatalog+Asking`).
+
+nonisolated extension MachineCatalog {
+    /// A workspace named as the person typed it, cut as the agent takes a name
+    /// (`CatalogEditing.name`), or, with `nil`, called after its first tab again.
+    /// Nothing for a name of which nothing is left, which would take the name away.
+    static func renaming(workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
+        guard let typed else {
+            return [{ .rename(id: $0, workspace: workspace, to: nil) }]
+        }
+
+        guard let name = CatalogEditing.name(typed) else {
+            return []
+        }
+
+        return [{ .rename(id: $0, workspace: workspace, to: name) }]
+    }
+
+    /// A tab named as the person typed it, cut as the agent takes a name
+    /// (`CatalogEditing.name`), or, with `nil`, called after what runs in it again.
+    /// Nothing for a name of which nothing is left, which would take the name away.
+    static func renaming(session: String, in workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
+        guard let typed else {
+            return [{ .rename(id: $0, workspace: workspace, session: session, to: nil) }]
+        }
+
+        guard let name = CatalogEditing.name(typed) else {
+            return []
+        }
+
+        return [{ .rename(id: $0, workspace: workspace, session: session, to: name) }]
+    }
+
+    /// Tabs of a workspace moved before another of it, or to its end with `nil`,
+    /// keeping the order they have: a `move` for each, with its index once those
+    /// before it moved (`CatalogEditing.moves`). A session that is not in the
+    /// workspace is left out, and nothing is asked when the order would stay.
+    func moving(sessions: [String], before anchor: String?, in workspace: String) -> [(Int) -> CatalogRequest] {
+        guard let view else {
+            return []
+        }
+
+        let moves = CatalogEditing.moves(of: sessions, before: anchor, in: view.sessions(in: workspace).map(\.id))
+
+        return moves.map { move in
+            { (id: Int) in CatalogRequest.move(id: id, workspace: workspace, session: move.id, to: move.index) }
+        }
+    }
+
+    /// Tabs of the catalog's other workspaces moved to the end of one, from workspace
+    /// to workspace in the order of the list, and in the order of the strip within
+    /// each. A pane takes its whole split along, which arrives as the same split: one
+    /// `move`, of the split's earliest session, which the agent takes the other panes
+    /// along with, right after it. A session of the workspace itself stays where it
+    /// is. A session whose id is no UUID is passed over, as it is no tab: no socket
+    /// could be named by it.
+    func moving(sessions: [String], toEndOf workspace: String) -> [(Int) -> CatalogRequest] {
+        guard let view else {
+            return []
+        }
+
+        let picked = Set(sessions)
+        var place = view.sessions(in: workspace).count
+        var requests: [(Int) -> CatalogRequest] = []
+
+        for source in view.listedWorkspaces where source.id != workspace {
+            let order = view.sessions(in: source.id).map(\.id).filter { UUID(uuidString: $0) != nil }
+            var placed: Set<String> = []
+
+            for session in order where !placed.contains(session) {
+                // The strip's entry: a tab alone, or the panes of its split that are here.
+                let panes = view.split(of: session)?.sessions.filter(order.contains) ?? []
+                let entry = panes.count > 1 ? panes : [session]
+
+                placed.formUnion(entry)
+
+                guard entry.contains(where: picked.contains) else {
+                    continue
+                }
+
+                let index = place
+
+                requests.append { CatalogRequest.move(id: $0, workspace: workspace, session: session, to: index) }
+                place += entry.count
+            }
+        }
+
+        return requests
+    }
+
+    /// Workspaces and folders moved to a place of the list: into a folder, or to the
+    /// top level with `nil`, before another item there, or to its end with `nil`,
+    /// keeping the order they are listed in: those that are in the place's folder
+    /// first, then those that come from elsewhere (`CatalogEditing.placements`). Each
+    /// `move`'s index counts the workspaces and folders where it lands, once those
+    /// before it moved. An item that moves itself is no item to stand before: the
+    /// next one that stays is. What the catalog does not have is left out, and
+    /// nothing is asked for a place that is gone: its folder, or the item to stand
+    /// before.
+    ///
+    /// Each `move` names the folder it goes to, empty for the top level, also when it
+    /// is in it already: without one it would be about wherever the item is once the
+    /// agent reads it, and the index for a place another Zutto took it away from
+    /// meanwhile.
+    func moving(items: [String], before: String?, inFolder folder: String?) -> [(Int) -> CatalogRequest] {
+        guard let view, folder.map({ view.folder($0) != nil }) ?? true else {
+            return []
+        }
+
+        let picked = Set(items)
+        let moving = view.listed.filter { picked.contains($0.id) }
+        let siblings = view.siblings(in: folder).map(\.id)
+        var anchor: String?
+
+        if let before {
+            guard let index = siblings.firstIndex(of: before) else {
+                return []
+            }
+
+            anchor = siblings[index...].first { !picked.contains($0) }
+        }
+
+        let folders = Set(moving.compactMap(\.folder?.id))
+        let placements = CatalogEditing.placements(of: moving.map(\.id), before: anchor, among: siblings)
+
+        return placements.map { placement in
+            { (id: Int) -> CatalogRequest in
+                folders.contains(placement.id)
+                    ? .move(id: id, folder: placement.id, into: folder, to: placement.index)
+                    : .move(id: id, workspace: placement.id, into: folder, to: placement.index)
+            }
+        }
+    }
+
+    /// Asks for changes, in order: each gets the next number and waits for its reply
+    /// among the pending ones, so that it is laid over the catalog at once. A change
+    /// that leaves the catalog as it shows it is not asked, nor are changes that
+    /// together leave it so; nothing is asked before the first snapshot.
+    ///
+    /// - Returns: What was asked, for whoever asked to send, in that order.
+    mutating func askForChanges(_ requests: [(Int) -> CatalogRequest]) -> [CatalogRequest] {
+        guard let view else {
+            return []
+        }
+
+        var changed = view
+        var changing: [(Int) -> CatalogRequest] = []
+
+        for request in requests where !changed.apply(request(0), socketFolder: "").events.isEmpty {
+            changing.append(request)
+        }
+
+        guard changed.items != view.items || changed.sessions != view.sessions || changed.splits != view.splits else {
+            return []
+        }
+
+        return changing.map { ask($0) }
+    }
+}

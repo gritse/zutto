@@ -10,7 +10,9 @@ import ZuttoRelay
 // (`MachineCatalog.view`), under ids the window makes; the agent's event settles it,
 // and a refusal has the window subscribe again from 0, whose snapshot settles it too.
 // Nothing is asked of an agent that was not reached, or before it answered
-// `subscribe`.
+// `subscribe`. Which requests each is, is the catalog's to say, by its ids alone
+// (`MachineCatalog+Asking`): the window finds those ids, makes new ones, keeps the
+// lines to enter, mirrors and selects.
 
 nonisolated extension WorkspacesState {
     /// Asks for a workspace in a machine's catalog, with one tab, and selects it.
@@ -101,7 +103,7 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .create(id: $0, session: session, in: ref.workspace, directory: Self.fitting(directory), at: index) }
+        let request = known.askForTab(session, in: ref.workspace, directory: directory, at: index)
         let requests = [request] + more(session, &known)
 
         known.lines[session] = line
@@ -134,9 +136,7 @@ nonisolated extension WorkspacesState {
         }
 
         let gone = before.tabs.filter { after.tabs[id: $0.id] == nil }.compactMap { $0.relay?.session?.name }
-        let requests = gone.map { session in
-            known.ask { .close(id: $0, workspace: ref.workspace, session: session) }
-        }
+        let requests = known.askToClose(sessions: gone, in: ref.workspace)
 
         catalog.machines[machine] = known
 
@@ -156,17 +156,11 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let request = known.ask { .close(id: $0, workspace: ref.workspace, onlyIfEmpty: onlyIfEmpty ? true : nil) }
+        let request = known.askToClose(workspace: ref.workspace, onlyIfEmpty: onlyIfEmpty)
 
         catalog.machines[machine] = known
 
         return [.catalog(.send(machine, request))]
-    }
-
-    /// A directory the agent takes, or `nil`, for the home folder, for one longer than
-    /// it takes, which would have the whole request refused.
-    static func fitting(_ directory: String?) -> String? {
-        directory.flatMap { $0.utf8.count <= CatalogLimits.directoryBytes ? $0 : nil }
     }
 
     /// Asks for a workspace with a tab, its shell in a directory or at home, shows it
@@ -184,9 +178,14 @@ nonisolated extension WorkspacesState {
             return []
         }
 
-        let entry = CatalogWorkspace(id: workspace, number: freeWorkspaceNumber, folder: folder)
-        let first = known.ask { .create(id: $0, entry) }
-        let second = known.ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory), claude: claude) }
+        let requests = known.askForWorkspace(
+            workspace,
+            number: freeWorkspaceNumber,
+            inFolder: folder,
+            withTab: session,
+            directory: directory,
+            resuming: claude
+        )
 
         catalog.machines[machine] = known
 
@@ -196,6 +195,6 @@ nonisolated extension WorkspacesState {
             selection = added.id
         }
 
-        return [.catalog(.send(machine, first)), .catalog(.send(machine, second))] + effects
+        return requests.map { .catalog(.send(machine, $0)) } + effects
     }
 }

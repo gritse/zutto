@@ -29,11 +29,9 @@ nonisolated extension WorkspacesState {
         }
 
         // A holder is started only by an agent that answers.
-        guard var known = catalog.machines[machine], known.phase == .ready, let view = known.view, !known.isStarting(session.name), view.session(session.name)?.state == .ended else {
+        guard var known = catalog.machines[machine], known.phase == .ready, let request = known.askToRestart(session.name) else {
             return []
         }
-
-        let request = known.ask { .restart(id: $0, session: session.name) }
 
         catalog.machines[machine] = known
 
