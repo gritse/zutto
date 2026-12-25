@@ -8,7 +8,7 @@
 /// A tab on the relay has no shell without its session, and no session inside the app
 /// to fall back to. So the tab says what happened, in its terminal, and stays open for
 /// the person to read it and close it, and the tab's state says so too
-/// (`TabRelayPhase.lost`). How each is worded is in `SessionLoss+Text.swift`.
+/// (`SessionAttachmentPhase.lost`). How each is worded is each app's.
 ///
 /// What ended the connection decides which it is (`SessionClientListener`):
 ///
