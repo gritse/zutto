@@ -40,6 +40,7 @@ nonisolated struct ShownMaker: Sendable {
         let connection: ConnectionRecord?
         let catalog: MachineCatalog?
         let directories: [String: String]?
+        let seen: [String: SeenOutcome]?
         let hostKey: String?
         let isThere: Bool
     }
@@ -76,6 +77,7 @@ nonisolated struct ShownMaker: Sendable {
                 connection: state.connections.records[record.id],
                 catalog: state.catalog?.machines[record.id.catalog],
                 directories: state.directories[record.id],
+                seen: state.seen[state.seenKey(of: record.id)],
                 hostKey: state.machines.hostKey(at: record.place),
                 isThere: state.isThere
             )

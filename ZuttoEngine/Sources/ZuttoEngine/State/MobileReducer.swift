@@ -18,7 +18,18 @@ internal import ZuttoProtocol
 /// agent, which the shared library's part of the state is told (`ask`).
 nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) -> [MobileEffect] {
     let holds = state.connections.holds
-    let effects = reduce(state: &state, action: action)
+    let taker = state.inputTaker
+    var effects = reduce(state: &state, action: action)
+
+    // After everything that can leave the open tab waiting, it is shown: one that
+    // can attach does.
+    effects += state.followOpenTab()
+
+    // Which attach takes what is typed follows from the whole state: the tab, the
+    // app being there, and its machine's link.
+    if state.inputTaker != taker {
+        effects.append(.tab(.takeInput(attach: state.inputTaker)))
+    }
 
     // Until when a machine is held back is told to its connection before anything
     // else of the same pass, so that what is asked next is held to it.
@@ -47,7 +58,8 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         return reading + state.take(state.connections.arrive(at: now, machines: state.machines))
 
     // In this order: the system is asked for time; the connections' owner is told, so
-    // that nothing is made from now on; the agents are let go of, each with a word
+    // that nothing is made from now on; the open tab's session is told `close`, so
+    // that other Zuttos see it free; the agents are let go of, each with a word
     // that it reads before its connection ends; and then the links are closed, each
     // once what was sent on it has left.
     case .enteredBackground:
@@ -58,7 +70,12 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         state.presence = .away
         state.connections.leave()
 
-        return [.presence(.holdBackgroundTime), .connections(.away)] + state.leaveAgents() + [.connections(.closeLinks)]
+        let leaving = state.tab.open.map { state.tab.leave(state.facts(of: $0.id)) } ?? []
+
+        return [.presence(.holdBackgroundTime), .connections(.away)]
+            + leaving.map(MobileEffect.tab)
+            + state.leaveAgents()
+            + [.connections(.closeLinks)]
 
     case .backgroundTimeEnds:
         return [.connections(.closeLinksNow), .presence(.giveBackBackgroundTime)]
@@ -76,42 +93,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         return effects.map(MobileEffect.machines) + state.follow(changes)
 
     case .connections(let action):
-        let (asking, trusted, areLinksClosed) = connectionsReduce(
-            connections: &state.connections,
-            action: action,
-            machines: state.machines,
-            isThere: state.isThere
-        )
-
-        // The links the app let go of are closed: the time the system gave it is
-        // given back.
-        if areLinksClosed {
-            return [.presence(.giveBackBackgroundTime)]
-        }
-
-        // Whoever has a machine tried again while this phone's key is still awaited
-        // has the keychain asked for it again: the machine waits for nothing else.
-        var keychain: [MachinesEffect] = []
-
-        switch action {
-        case .tryAgain, .tryAll:
-            keychain = state.machines.askingTheKeychainAgain()
-
-        case .trust, .reported, .linksClosed:
-            break
-        }
-
-        guard let trusted else {
-            return keychain.map(MobileEffect.machines) + state.take(asking)
-        }
-
-        // Every machine listed at the key's place waits for the same key.
-        let kept = state.machines.keep(trusted)
-        let waiting = state.machines.records.filter { record in
-            record.place == trusted.place && state.connections.records[record.id]?.phase.isAboutAHostKey == true
-        }
-
-        return state.take(asking) + kept.map(MobileEffect.machines) + state.open(waiting, onThePersonsWord: true)
+        return reduceConnections(state: &state, action: action)
 
     case .catalog(let action):
         guard var catalog = state.catalog else {
@@ -140,6 +122,9 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             told = (machine, catalog.machines[machine]?.facts, catalog.machines[machine]?.mirror?.sessions)
         }
 
+        // What the open tab's machine showed before, which says what was started
+        // again since.
+        let before = state.tab.open?.id.machine.catalog == action.machine ? catalog.machines[action.machine]?.view : nil
         let changes = catalogReduce(catalog: &catalog, action: action)
 
         state.catalog = catalog
@@ -148,7 +133,30 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             state.keepDirectories(of: told.machine)
         }
 
-        return changes.effects.map(MobileEffect.catalog)
+        if changes.reported != nil || changes.changed != nil {
+            state.forgetOutcomes(of: action.machine)
+        }
+
+        return changes.effects.map(MobileEffect.catalog) + state.tellOpenTab(changes, of: action.machine, since: before)
+
+    case .tab(let action):
+        // The tab's part asks what the rest of the state says of a tab, as it was
+        // before the action.
+        let before = state
+        let (effects, machineToTry, sessionToStart) = tabReduce(tab: &state.tab, action: action) { before.facts(of: $0) }
+        var result = effects.map(MobileEffect.tab)
+
+        if let sessionToStart {
+            result += state.askToStart(sessionToStart)
+        }
+
+        // Trying a tab whose machine is not connected tries its machine, as the
+        // person's own try of it does.
+        if let machineToTry {
+            result += reduceConnections(state: &state, action: .tryAgain(machineToTry))
+        }
+
+        return result
 
     case .askNow(let id, let now):
         guard let record = state.machines.record(id), state.connections.records[id]?.owesATry == true else {
@@ -171,6 +179,48 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
         return []
     }
+}
+
+/// What the connections' part makes of an action, with what only the whole state
+/// can do about it: the keychain asked again, a trusted host key kept, and the
+/// machines that may be asked now asked.
+private nonisolated func reduceConnections(state: inout MobileState, action: ConnectionsAction) -> [MobileEffect] {
+    let (asking, trusted, areLinksClosed) = connectionsReduce(
+        connections: &state.connections,
+        action: action,
+        machines: state.machines,
+        isThere: state.isThere
+    )
+
+    // The links the app let go of are closed: the time the system gave it is
+    // given back.
+    if areLinksClosed {
+        return [.presence(.giveBackBackgroundTime)]
+    }
+
+    // Whoever has a machine tried again while this phone's key is still awaited
+    // has the keychain asked for it again: the machine waits for nothing else.
+    var keychain: [MachinesEffect] = []
+
+    switch action {
+    case .tryAgain, .tryAll:
+        keychain = state.machines.askingTheKeychainAgain()
+
+    case .trust, .reported, .linksClosed:
+        break
+    }
+
+    guard let trusted else {
+        return keychain.map(MobileEffect.machines) + state.take(asking)
+    }
+
+    // Every machine listed at the key's place waits for the same key.
+    let kept = state.machines.keep(trusted)
+    let waiting = state.machines.records.filter { record in
+        record.place == trusted.place && state.connections.records[record.id]?.phase.isAboutAHostKey == true
+    }
+
+    return state.take(asking) + kept.map(MobileEffect.machines) + state.open(waiting, onThePersonsWord: true)
 }
 
 nonisolated extension MobileState {
@@ -204,6 +254,7 @@ nonisolated extension MobileState {
 
         // The keychain said what this run is called: the agents can be followed.
         if let zutto = changes.zutto, catalog == nil {
+            self.zutto = zutto
             catalog = CatalogState(zutto: zutto)
             effects += open(machines.records, onThePersonsWord: false)
         }
@@ -357,8 +408,15 @@ nonisolated extension MobileState {
             return []
         }
 
+        let seenUnder = seenKey(of: id)
+
         catalog?.machines[id.catalog] = nil
         directories[id] = nil
+
+        // What was seen is the catalog's, and goes with the last machine that shows it.
+        if catalog?.machines.values.contains(where: { $0.view?.id == seenUnder }) != true {
+            seen[seenUnder] = nil
+        }
 
         return [.catalog(.disconnect(id.catalog))]
     }

@@ -15,6 +15,9 @@ nonisolated enum MobileEffect: Equatable, Sendable {
 
     case presence(PresenceEffect)
 
+    /// What the open tab asks for.
+    case tab(TabEffect)
+
     /// Have the machine asked a turn later, once this pass is over (`askNow`): whoever
     /// follows its agent has just said what its try came to, and takes no other
     /// before it is done saying so.

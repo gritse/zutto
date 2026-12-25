@@ -27,6 +27,11 @@ struct WeakTable<ID: Hashable, Object: AnyObject> {
         held[id]?.object
     }
 
+    /// The objects that live.
+    var objects: [Object] {
+        held.values.compactMap(\.object)
+    }
+
     /// The object of an id: the one there is, or the one that is made for it now.
     mutating func object(of id: ID, make: () -> Object) -> Object {
         if let object = held[id]?.object {

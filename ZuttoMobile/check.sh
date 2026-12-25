@@ -236,7 +236,12 @@ check_engine_text() {
         fail "$engine/Package.swift no longer enables InternalImportsByDefault, which keeps the shared libraries' types out of the engine's interface"
 
     found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*(public|package)[[:space:]]+import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?(Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO)' "$engine/Sources")
-    refuse "$engine hands on no module of the shared libraries, of $ssh or of the terminal library (public import)" "$found"
+
+    # But for one file, and only within the package: the session of an attach, which
+    # the engine hands its other library, is the shared library's session side, and
+    # that library's shell takes it as such. No app sees a `package` declaration.
+    found=$(printf '%s\n' "$found" | grep -vE "^$engine/Sources/$engine/Tab/TabSession\.swift:[0-9]+:package import Zutto(Client|Protocol)[[:space:]]*\$" || true)
+    refuse "$engine hands on no module of the shared libraries, of $ssh or of the terminal library (public import), and within the package only the shared libraries, in Tab/TabSession.swift (package import)" "$found"
 
     found=$(found_in '@_exported|@_implementationOnly|@testable' "$engine/Sources")
     refuse "$engine imports plainly: no @_exported, @_implementationOnly or @testable" "$found"

@@ -31,6 +31,9 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// What following a machine's agent came to, as the shared library says it.
     case catalog(CatalogAction)
 
+    /// What the surfaces, the person and the open tab's session say.
+    case tab(TabAction)
+
     /// A machine whose try is owed may be asked for it, at this moment: sent a turn
     /// after the pass that found it owed (`MobileEffect.askSoon`).
     case askNow(Machine.ID, at: ContinuousClock.Instant)

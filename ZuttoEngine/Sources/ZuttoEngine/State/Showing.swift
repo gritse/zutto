@@ -5,7 +5,10 @@
 
 /// Writes into the store's objects what the state shows, and only what differs from
 /// what they say already: so a property tells whoever read it when its value changed,
-/// and nobody otherwise. The objects are written nowhere else.
+/// and nobody otherwise. The objects are written nowhere else, but for four things
+/// of a terminal that never go through the state, which the tab's handler writes
+/// straight into a `TabTerminal`: the inputs that were refused, the grid, who has
+/// the keyboard, and `ctrl`.
 ///
 /// For one id it hands out one object in the whole run: a tab, a workspace or a
 /// folder that comes back, as after a change its machine refused, gets the object it
@@ -28,6 +31,9 @@ final class Showing {
     private var folders = WeakTable<WorkspaceFolder.ID, WorkspaceFolder>()
     private var workspaces = WeakTable<Workspace.ID, Workspace>()
     private var tabs = WeakTable<WorkspaceTab.ID, WorkspaceTab>()
+
+    /// The terminals of the tabs, each for as long as anyone holds it.
+    private(set) var terminals = WeakTable<WorkspaceTab.ID, TabTerminal>()
 
     /// The workspaces and the tabs that are in a list now, which the store looks an
     /// id up in.
@@ -92,6 +98,41 @@ final class Showing {
         }
 
         shown = next
+
+        for terminal in terminals.objects {
+            write(TerminalShown(of: terminal.id, in: state), into: terminal)
+        }
+    }
+
+    // MARK: A terminal
+
+    /// The terminal of a tab: the one there is while anyone holds it, or a fresh one
+    /// that says what the state says now. Making one tells nobody. Whoever keeps
+    /// neither the object nor a surface that shows it gets a fresh one each time,
+    /// without what is kept in the object alone: `ctrl`, the wish for the keyboard,
+    /// the count of what was refused.
+    func terminal(for id: WorkspaceTab.ID, of state: MobileState, in store: ZuttoStore) -> TabTerminal {
+        terminals.object(of: id) {
+            TabTerminal(id: id, showing: TerminalShown(of: id, in: state), in: store)
+        }
+    }
+
+    private func write(_ next: TerminalShown, into object: TabTerminal) {
+        if next.cover != object.cover {
+            object.cover = next.cover
+        }
+
+        if next.hasPicture != object.hasPicture {
+            object.hasPicture = next.hasPicture
+        }
+
+        if next.takesInput != object.takesInput {
+            object.takesInput = next.takesInput
+        }
+
+        if next.doubtful != object.doubt {
+            object.doubt = next.doubtful
+        }
     }
 
     // MARK: A machine

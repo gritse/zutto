@@ -28,6 +28,21 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// of the machine.
     var directories: [Machine.ID: [String: String]] = [:]
 
+    /// The one open tab, and the surfaces in sight.
+    var tab = TabState()
+
+    /// What this run of the app is called to the sessions, once the keychain said
+    /// it: what the shared library's part was made with, and what each attach says.
+    var zutto: String?
+
+    /// The outcome the person saw of each session's program, by catalog and by
+    /// session: what the program finished at or failed with when the tab's terminal
+    /// was shown, and when that began. Its dot is quiet while its program still says
+    /// the same outcome of the same moment. By the catalog and not by the machine in
+    /// the list, as one machine can be listed under two names (`seenKey`). In
+    /// memory: after a launch a finished tab is news again.
+    var seen: [String: [String: SeenOutcome]] = [:]
+
     /// Whether the app is there. Until it was in front, and while it is left, nothing
     /// is asked of a machine.
     var presence = Presence.notYet

@@ -39,6 +39,13 @@ struct EngineServices {
     /// What says that the phone's network changed.
     var network: any NetworkWatching
 
+    /// What makes each attach's client, or `nil` for the real one, on the machines'
+    /// connections.
+    var tabClients: (any TabClientMaking)?
+
+    /// How long the open tab waits.
+    var tabTimes = TabTimes()
+
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 

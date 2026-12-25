@@ -30,8 +30,11 @@ public final class ZuttoStore {
     /// in trouble, with what it showed last. A machine that is listed under two names (`Machine.sameAs`) is in it
     /// once, with the objects of the first of its names that counts: of the second while the first is in trouble.
     ///
-    /// Nothing marks a finished or failed tab as seen yet, so it stays here until its program reports something
-    /// else. Showing a tab's terminal will mark it, and it goes from here then.
+    /// A tab that finished or failed stays here until its program reports something else, or until its terminal
+    /// was shown with nothing over it: that marks the outcome as seen, and the tab goes from here. An outcome that
+    /// comes again is news again, by the moment its machine says it began. What the engine cannot know: with a
+    /// machine that says no such moments, a program that worked on and finished anew while the app was away says
+    /// what it said before, and stays seen; and seen is kept in memory alone, so after a launch all of it is news.
     public internal(set) var tabsWithNews: [WorkspaceTab] = []
 
     /// How many tabs there are and how many show which signal, over the same machines as `tabsWithNews`, and as
@@ -63,13 +66,16 @@ public final class ZuttoStore {
     @ObservationIgnored var afterSend: () -> Void = {}
 
     @ObservationIgnored private let kept: KeptHandler
-    @ObservationIgnored private let showing = Showing()
+    @ObservationIgnored let showing = Showing()
 
     /// The owner of the machines' connections.
     @ObservationIgnored let connections: PhoneConnections
 
     /// What follows the machines' agents, each on its machine's connection.
     @ObservationIgnored let agents: PhoneAgents
+
+    /// What carries out what the open tab asks for.
+    @ObservationIgnored let tabs: TabHandler
 
     /// Whoever waits in `refresh()`.
     @ObservationIgnored private let refreshing = Refreshing()
@@ -122,6 +128,13 @@ public final class ZuttoStore {
         ))
 
         agents = PhoneAgents(connections: connections, build: services.agents, timing: services.timing)
+
+        tabs = TabHandler(
+            clients: services.tabClients ?? PhoneTabClients(connections: connections, build: services.agents, hello: services.tabTimes.hello),
+            timing: services.timing,
+            times: services.tabTimes
+        )
+
         build = services.build
         makeID = services.makeID
 
@@ -135,6 +148,14 @@ public final class ZuttoStore {
 
         agents.onAction = { [weak self] action in
             self?.send(action)
+        }
+
+        tabs.onAction = { [weak self] action in
+            self?.send(.tab(action))
+        }
+
+        tabs.terminal = { [weak self] id in
+            self?.showing.terminals[id]
         }
 
         whatIsKept.hostKey = { [weak self] place in
@@ -160,6 +181,7 @@ public final class ZuttoStore {
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
+        tabs.stop()
         agents.stop()
         connections.stop()
         background.end()
@@ -292,6 +314,7 @@ public final class ZuttoStore {
     var disagreements: [String] {
         connections.disagreements(with: state.connections, machines: state.machines.records, isThere: state.isThere)
             + agents.disagreements(with: state.catalog)
+            + tabs.disagreements(with: state.tab, inputTaker: state.inputTaker)
     }
 
     /// Has a machine asked once whoever is in the middle of this turn is done.
@@ -320,6 +343,7 @@ public final class ZuttoStore {
             case .presence(.holdBackgroundTime): holdBackgroundTime()
             case .presence(.giveBackBackgroundTime): background.end()
             case .presence(.tellOfTheNetwork): timing.onWake()
+            case .tab(let effect): tabs.execute(effect)
             case .askSoon(let machine): askSoon(machine)
             }
         }

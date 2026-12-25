@@ -31,7 +31,15 @@ nonisolated extension ListShown {
     ///     agent said where its shell is.
     ///   - directories: The folder each session's shell was last said to be in by
     ///     what the agent tells of what runs there (`MobileState.directories`).
-    init?(_ catalog: MachineCatalog, of machine: Machine.ID, called name: String, directories: [String: String] = [:]) {
+    ///   - seen: The outcome the person saw of each session's program
+    ///     (`MobileState.seen`).
+    init?(
+        _ catalog: MachineCatalog,
+        of machine: Machine.ID,
+        called name: String,
+        directories: [String: String] = [:],
+        seen: [String: SeenOutcome] = [:]
+    ) {
         guard let view = catalog.view else {
             return nil
         }
@@ -83,7 +91,7 @@ nonisolated extension ListShown {
         for session in sessions {
             let id = WorkspaceTab.ID(machine: machine, session: session.id)
 
-            tabs[id] = TabShown(session, in: catalog, of: machine, called: name, lastIn: directories[session.id])
+            tabs[id] = TabShown(session, in: catalog, of: machine, called: name, lastIn: directories[session.id], seen: seen[session.id])
             order.append(id)
         }
 
@@ -175,7 +183,7 @@ nonisolated extension ListShown {
     /// What a program reported as an agent keeps it: no more records than it keeps,
     /// their texts bounded, and of the times those of the states this app knows,
     /// each after 1970. What an agent tells is so already.
-    fileprivate static func bounded(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
+    static func bounded(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
         let areAsKept = records.count <= CatalogLimits.statusRecords && records.allSatisfy { record in
             isAsKept(record.id, bytes: CatalogLimits.statusIDBytes)
                 && isAsKept(record.state, bytes: CatalogLimits.statusTextBytes)
@@ -196,9 +204,18 @@ nonisolated extension ListShown {
 nonisolated extension TabShown {
     /// What a tab shows of its session, as the machine's agent told it.
     ///
-    /// - Parameter last: The folder its shell was last said to be in by what the
-    ///   agent tells of what runs there.
-    init(_ session: CatalogSession, in catalog: MachineCatalog, of machine: Machine.ID, called name: String, lastIn last: String? = nil) {
+    /// - Parameters:
+    ///   - last: The folder its shell was last said to be in by what the agent
+    ///     tells of what runs there.
+    ///   - seen: The outcome of its program that the person saw.
+    init(
+        _ session: CatalogSession,
+        in catalog: MachineCatalog,
+        of machine: Machine.ID,
+        called name: String,
+        lastIn last: String? = nil,
+        seen: SeenOutcome? = nil
+    ) {
         // Bounded as an agent keeps them, which changes nothing of what an agent tells.
         let records = ListShown.bounded(catalog.statuses[session.id] ?? [])
         let status = ProgramStatus(records)
@@ -222,7 +239,8 @@ nonisolated extension TabShown {
             ?? ListShown.text(directory.map { ListShown.bounded($0, bytes: CatalogLimits.directoryBytes) })
             ?? name
 
-        signal = TabSignal(status)
+        // Seen is the same outcome of the same moment: one that began anew is news.
+        signal = TabSignal(status, outcomeWasSeen: seen != nil && seen == SeenOutcome(records))
         signalSince = signal.flatMap { Self.since($0, in: records) }
         runsClaudeCode = status?.reportsAsClaudeCode == true
 
@@ -261,11 +279,11 @@ nonisolated extension TabShown {
 }
 
 nonisolated extension TabSignal {
-    /// What a tab's dot says of the status its program reports, as the Mac's does
-    /// for a tab the person has not looked at since: nothing here shows a tab yet, so
-    /// an outcome is never seen.
-    init?(_ status: ProgramStatus?) {
-        guard let signal = ZuttoClient.TabSignal(status, outcomeWasSeen: false) else {
+    /// What a tab's dot says of the status its program reports, as the Mac's does:
+    /// a program that finished or failed is idle again once the person saw it, in
+    /// the tab's terminal.
+    init?(_ status: ProgramStatus?, outcomeWasSeen: Bool) {
+        guard let signal = ZuttoClient.TabSignal(status, outcomeWasSeen: outcomeWasSeen) else {
             return nil
         }
 

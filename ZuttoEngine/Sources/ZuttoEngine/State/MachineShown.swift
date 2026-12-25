@@ -60,7 +60,9 @@ nonisolated extension MachineShown {
         standing = Standing(connection: connection, catalog: catalog)
         agentVersion = catalog?.greeting?.version
         endsAtLogout = catalog?.greeting?.endsAtLogout == true
-        list = catalog.flatMap { ListShown($0, of: record.id, called: record.name, directories: state.directories[record.id] ?? [:]) }
+        list = catalog.flatMap {
+            ListShown($0, of: record.id, called: record.name, directories: state.directories[record.id] ?? [:], seen: state.seen[state.seenKey(of: record.id)] ?? [:])
+        }
         hostKey = state.machines.hostKey(at: record.place).map(HostKey.init(line:))
         self.connection = ConnectionShown(connection, isThere: state.isThere)
 

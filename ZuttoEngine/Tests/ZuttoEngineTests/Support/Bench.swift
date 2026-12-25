@@ -34,6 +34,12 @@ final class Bench {
     let background = FakeBackgroundTime()
     let network = FakeNetworkWatch()
 
+    /// The terminal's library, played: the shells the open tab was given.
+    let terminals = FakeTerminals()
+
+    /// What makes each attach's client, played.
+    let tabClients = FakeTabClients()
+
     /// How many ids were made.
     private(set) var ids = 0
 
@@ -59,6 +65,7 @@ final class Bench {
             timing: timing,
             background: background,
             network: network,
+            tabClients: tabClients,
             makeID: { [self] in
                 ids += 1
 
