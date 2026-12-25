@@ -10,5 +10,10 @@ import ZuttoEngine
 enum Route: Hashable {
     case machine(Machine.ID)
     case tab(WorkspaceTab.ID)
+    case terminal(WorkspaceTab.ID)
+
+    /// The same tab's terminal once more, pushed over its page: a second surface for
+    /// one tab.
+    case terminalAgain(WorkspaceTab.ID)
     case phoneKey
 }

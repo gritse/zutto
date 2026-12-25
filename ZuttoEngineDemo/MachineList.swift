@@ -50,6 +50,8 @@ struct MachineList: View {
                 switch route {
                 case .machine(let id): MachinePage(id: id)
                 case .tab(let id): TabPage(id: id)
+                case .terminal(let id): TerminalPage(id: id)
+                case .terminalAgain(let id): TerminalPage(id: id, isSecond: true)
                 case .phoneKey: PhoneKeyPage()
                 }
             }

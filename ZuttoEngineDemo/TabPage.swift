@@ -24,6 +24,10 @@ struct TabPage: View {
                     fact("Machine", store.machine(id.machine)?.name ?? "gone")
                 }
 
+                Section {
+                    NavigationLink("Terminal", value: Route.terminal(id))
+                }
+
                 Section("Its Program") {
                     fact("Signal", tab.signal?.words ?? "none")
 

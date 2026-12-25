@@ -4,7 +4,7 @@
 # Simulator and for whoever tries the engine by hand: the machine behind that sshd
 # then has a Zutto, of the test's own.
 #
-#   ZuttoEngine/Tools/test-agent.sh <the sshd's folder> <zutto-session>
+#   ZuttoEngine/Tools/test-agent.sh <the sshd's folder> <zutto-session> [<a program a session runs>]
 #
 # The program is a zutto-session built for this Mac, as Xcode's target of that name is.
 # The script starts it as an agent on a socket and with a catalog of its own, in a
@@ -16,7 +16,10 @@
 #
 # A session of this agent runs no shell of the account's but a program that names its
 # terminal "building", reports that it needs the person, as Claude Code does, and
-# stays: so a tab has a title and a signal without anybody typing.
+# stays: so a tab has a title and a signal without anybody typing. With a third
+# argument a session runs that program instead, as a script that ends in a shell, for
+# whoever tries a tab's terminal. Either has a home folder of its own, empty, in the
+# agent's folder: nothing of the person's shell setup is read or written.
 #
 # What another Zutto would ask of the agent is written into <the sshd's folder>/asked,
 # a request a line, as the catalog's protocol has them: each line is asked as it is
@@ -31,9 +34,10 @@ set -u
 
 sshd=${1:-}
 program=${2:-}
+runs=${3:-}
 
-if [ ! -d "$sshd/home" ] || [ ! -x "$program" ]; then
-    echo "usage: test-agent.sh <the folder of a test-sshd.sh that runs> <a zutto-session built for this Mac>" >&2
+if [ ! -d "$sshd/home" ] || [ ! -x "$program" ] || { [ -n "$runs" ] && [ ! -x "$runs" ]; }; then
+    echo "usage: test-agent.sh <the folder of a test-sshd.sh that runs> <a zutto-session built for this Mac> [<a program a session runs>]" >&2
     exit 64
 fi
 
@@ -52,7 +56,9 @@ sleep 86400
 SHELL
 chmod 755 "$own/shell.sh"
 
-"$program" daemon --socket "$own/daemon-test" --catalog "$own/catalog" --agent 13 --holder-shell "$own/shell.sh" \
+mkdir "$own/home"
+
+HOME="$own/home" "$program" daemon --socket "$own/daemon-test" --catalog "$own/catalog" --agent 13 --holder-shell "${runs:-$own/shell.sh}" \
     < /dev/null > /dev/null 2>&1 &
 agent=$!
 asking=
