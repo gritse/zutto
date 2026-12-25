@@ -18,25 +18,27 @@ internal import ZuttoSSH
 /// it said how it ended. One that was closed here or let go of is waited for that
 /// long too, within `SSHLimits.closing`: that the last it was sent has left this
 /// side does not say that it arrived, and a link that is closed right behind it can
-/// lose the end of it. The machine's word of the program's end says that it was read.
-/// A link that no program rides is let go after a while.
+/// lose the end of it. The machine's word of the program's end says that it was read;
+/// without it, what the program was sent may still be on its way, and its link is in
+/// doubt (`LinkRiders`). A link that no program rides is let go after a while.
 nonisolated final class PhoneProgram: MachineProgram, WireTransport {
     private let program: any SSHProgram
     private let riders: LinkRiders
     private let number: Int
     private let closing: Duration
-    private let whenDone: Mutex<(@Sendable () -> Void)?>
+    private let whenDone: Mutex<(@Sendable (_ isUnheard: Bool) -> Void)?>
 
     /// - Parameters:
     ///   - number: The number it rides its link under.
     ///   - closing: How long a program that was closed here has to say how it ended.
-    ///   - whenDone: Called once, from any thread, when it rides no more.
+    ///   - whenDone: Called once, from any thread, when it rides no more, with
+    ///     whether it was closed here and the machine did not say that it is over.
     init(
         _ program: any SSHProgram,
         riding riders: LinkRiders,
         as number: Int,
         closing: Duration,
-        whenDone: @escaping @Sendable () -> Void
+        whenDone: @escaping @Sendable (_ isUnheard: Bool) -> Void
     ) {
         self.program = program
         self.riders = riders
@@ -76,7 +78,7 @@ nonisolated final class PhoneProgram: MachineProgram, WireTransport {
         // One that has not ended rides on, until it is closed or let go of.
         if end != .notYet, let tell = taken() {
             riders.done(number)
-            tell()
+            tell(false)
         }
 
         return RemoteEnding.of(end, said: program.said)
@@ -98,14 +100,14 @@ nonisolated final class PhoneProgram: MachineProgram, WireTransport {
             let end = await program.ended(within: closing)
 
             riders.done(number, isHeard: end.isTheMachinesWord)
-            tell()
+            tell(!end.isTheMachinesWord)
         }
 
         riders.settles(number, in: settling)
     }
 
     /// What tells that it rides no more, handed out once.
-    private func taken() -> (@Sendable () -> Void)? {
+    private func taken() -> (@Sendable (Bool) -> Void)? {
         whenDone.withLock { whenDone in
             defer { whenDone = nil }
 

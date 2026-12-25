@@ -296,19 +296,31 @@ struct ConnectionProgramTests {
 
         #expect(await first.ending(within: .seconds(2)).how == .exited(0))
 
-        // None came.
+        // None came, which also has the link prove itself.
         let second = try await agent.run(line: "connect")
+        let silent = try #require(link.programs.last)
 
+        link.willProve(true)
+        silent.holdItsEnd()
         second.transport.close()
 
-        let ending = await second.ending(within: .seconds(2))
+        let asking = Task {
+            await second.ending(within: .seconds(2))
+        }
+
+        await bench.until { silent.waitingForItsEnd == 2 }
+        silent.runOutOfTime()
+
+        let ending = await asking.value
 
         #expect(ending.how == .unknown)
         #expect(ending.said.isEmpty)
+        await bench.until { bench.reports.last == .proven }
 
         // Its channel ended later than its close, without a status: that is no cut either.
         let third = try await agent.run(line: "connect")
 
+        link.willProve(true)
         third.transport.close()
         try #require(link.programs.last).end(.noStatus)
 

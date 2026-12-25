@@ -10,7 +10,9 @@ internal import ZuttoSSH
 /// standard error and how it ended, and holds back what it was sent to play a network
 /// that carries slowly; it keeps what it was sent and whether it was closed. It has
 /// no clock: asked how it ended, it answers at once what is known then, unless the
-/// test holds its end back.
+/// test holds its end back. Closed here, it ended with 0, as a program does whose
+/// input ended, unless the test said another end or that the machine said none in
+/// time (`holdItsEnd`, then `runOutOfTime`).
 nonisolated final class FakeSSHProgram: SSHProgram {
     private struct Play {
         var sent: [UInt8] = []
@@ -30,6 +32,10 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         /// does (`end`, or `runOutOfTime`), and who waits for that.
         var holdsItsEnd = false
         var waitingForItsEnd: [CheckedContinuation<Void, Never>] = []
+
+        /// Whether the machine said nothing of its end in the time a closed program
+        /// has: its end was held, and that time ran out.
+        var saidNothingInTime = false
 
         /// Who hears what it is sent, for a test that plays a program which answers.
         var hearing: AsyncStream<[UInt8]>.Continuation?
@@ -133,10 +139,14 @@ nonisolated final class FakeSSHProgram: SSHProgram {
     }
 
     /// The time of whoever asks how it ended ran out: they are answered what is
-    /// known by now.
+    /// known by now. Of one whose end was held, the machine said nothing in time.
     func runOutOfTime() {
         let waiting = play.withLock { play in
             defer { play.waitingForItsEnd = [] }
+
+            if play.holdsItsEnd, play.end == nil {
+                play.saidNothingInTime = true
+            }
 
             play.holdsItsEnd = false
 
@@ -221,7 +231,9 @@ nonisolated final class FakeSSHProgram: SSHProgram {
 
     /// As `ZuttoSSH` promises it: after a close here, of the program or of its
     /// connection, the status when the machine said one, else `closedHere`, never a
-    /// cut; and `notYet` for one that neither ended nor was closed.
+    /// cut; and `notYet` for one that neither ended nor was closed. The played
+    /// machine says 0 of a program that was closed here, unless the test had it say
+    /// nothing in time, or its connection was closed here.
     func ended(within limit: Duration) async -> SSHProgramEnd {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let waits = play.withLock { play in
@@ -248,8 +260,11 @@ nonisolated final class FakeSSHProgram: SSHProgram {
             case .exited, .signalled:
                 return play.end ?? .notYet
 
+            case nil where play.isLinkClosedHere || (play.isClosed && play.saidNothingInTime):
+                return .closedHere
+
             case nil:
-                return wasClosedHere ? .closedHere : .notYet
+                return play.isClosed ? .exited(0) : .notYet
 
             case .some(let end):
                 return wasClosedHere ? .closedHere : end

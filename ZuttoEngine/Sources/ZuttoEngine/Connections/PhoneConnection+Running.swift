@@ -57,9 +57,9 @@ extension PhoneConnection {
         let riders = holding.riders
         let rider = riders.number()
 
-        let riding = PhoneProgram(program, riding: riders, as: rider, closing: services.limits.closing) { [weak self] in
+        let riding = PhoneProgram(program, riding: riders, as: rider, closing: services.limits.closing) { [weak self] isUnheard in
             Task { @MainActor in
-                self?.rides(noMoreOnLink: number)
+                self?.rides(noMoreOnLink: number, unheard: isUnheard)
             }
         }
 
@@ -128,23 +128,31 @@ extension PhoneConnection {
         rest()
     }
 
-    /// A program rides the link no more.
-    private func rides(noMoreOnLink number: Int) {
+    /// A program rides the link no more. One that was closed here without the
+    /// machine's word that it is over puts the link in doubt: what it was sent may
+    /// still be on the phone, or with a machine that stands still, so the link has
+    /// to prove itself, and is given up if it does not.
+    private func rides(noMoreOnLink number: Int, unheard isUnheard: Bool) {
         guard holding?.number == number else {
             return
         }
 
-        rest()
+        if isUnheard {
+            doubt(link: number)
+        } else {
+            rest()
+        }
     }
 
     /// Lets the link go once nothing has ridden it for `ConnectionTimes.idle`,
     /// counted from now. While a program rides it or is being started, and while it
-    /// is being proven, nothing waits.
+    /// is in doubt or being proven, nothing waits: a link in doubt is not closed in
+    /// order.
     func rest() {
         holding?.resting?.cancel()
         holding?.resting = nil
 
-        guard let holding, holding.starting == 0, holding.proving == nil, !holding.riders.isRidden else {
+        guard let holding, holding.starting == 0, holding.proving == nil, !holding.riders.isRidden, !holding.riders.isInDoubt else {
             return
         }
 
@@ -157,7 +165,10 @@ extension PhoneConnection {
                 return
             }
 
-            guard self.holding?.number == number, !Task.isCancelled, self.holding?.riders.isRidden == false else {
+            guard
+                self.holding?.number == number, !Task.isCancelled,
+                self.holding?.riders.isRidden == false, self.holding?.riders.isInDoubt == false
+            else {
                 return
             }
 

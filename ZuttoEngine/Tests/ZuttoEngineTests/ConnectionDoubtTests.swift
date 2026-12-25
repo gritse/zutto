@@ -138,6 +138,57 @@ struct ConnectionDoubtTests {
         #expect(!bench.link.isClosed)
     }
 
+    /// The most natural thing to do with a terminal that froze: back to the list.
+    /// Its program is closed here, and the machine does not say that it is over, so
+    /// what it was sent may still be on its way: the link has to prove itself at
+    /// once, with the app in front and nobody asking, and is given up when it does
+    /// not. Kept, or closed in order, it would deliver late.
+    @Test(arguments: [true, false])
+    func aProgramClosedHereWithoutTheMachinesWordPutsItsLinkInDoubt(answers: Bool) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+        let program = try await agent.run(line: "attach")
+        let played = try #require(link.programs.first)
+
+        played.holdItsEnd()
+        program.transport.send(Array("yes\n".utf8))
+        program.transport.close()
+
+        await bench.until { played.waitingForItsEnd == 1 }
+
+        #expect(link.proofs.isEmpty)
+
+        played.runOutOfTime()
+        await bench.until { link.proving == 1 }
+
+        #expect(bench.reports == [.trying, .opened, .doubted])
+        #expect(!link.isClosed)
+
+        link.prove(answers)
+        await bench.until { bench.reports.count == 4 }
+
+        #expect(bench.reports == [.trying, .opened, .doubted, answers ? .proven : .unproven])
+        #expect(link.isClosed == !answers)
+        #expect(link.isGivenUp == !answers)
+    }
+
+    /// The machine's word of a closed program's end is no doubt.
+    @Test func aProgramClosedHereWithTheMachinesWordPutsNothingInDoubt() async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+        let program = try await agent.run(line: "attach")
+
+        program.transport.close()
+        try #require(link.programs.first).end(.exited(0))
+
+        #expect(await program.ending(within: .seconds(2)).how == .exited(0))
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(link.proofs.isEmpty)
+        #expect(bench.reports == [.trying, .opened])
+    }
+
     /// A doubt after which nobody asks is gone within the
     /// proof's limit, one way or the other. The link is handed the limit, 3 s, and
     /// what it answers settles the doubt at once.

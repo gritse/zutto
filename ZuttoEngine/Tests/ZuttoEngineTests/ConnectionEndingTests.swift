@@ -47,7 +47,7 @@ struct ConnectionEndingTests {
 
         bench.connections.execute(.end(connection: 1))
 
-        // In order: it is the person's own doing, and nothing is said to be in doubt.
+        // In order: it is the person's own doing, and the link is not in doubt.
         #expect(link.isClosed)
         #expect(!link.isGivenUp)
         #expect(await agent.whenOpen() == .hostNotReached(reason: "connectionOver"))
@@ -64,6 +64,33 @@ struct ConnectionEndingTests {
 
         #expect(bench.reports == [.trying, .opened])
         #expect(bench.connections.asker(for: ConnectionBench.machine) == nil)
+    }
+
+    /// A link that is in doubt when its machine goes or changes is given up: what
+    /// was sent on it may not have arrived, and is not to arrive later. It is in
+    /// doubt while it is being proven, whatever began the proof.
+    @Test(arguments: ["somebody doubted it", "a closed program without the machine's word"])
+    func aLinkInDoubtWhoseMachineChangedOrWentIsGivenUp(why: String) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        if why == "somebody doubted it" {
+            agent.doubt()
+        } else {
+            let program = try await agent.run(line: "attach")
+            let played = try #require(link.programs.first)
+
+            played.holdItsEnd()
+            program.transport.close()
+            await bench.until { played.waitingForItsEnd == 1 }
+            played.runOutOfTime()
+        }
+
+        await bench.until { link.proving == 1 }
+        bench.connections.execute(.end(connection: 1))
+
+        #expect(link.isClosed)
+        #expect(link.isGivenUp)
     }
 
     @Test func aTryForAMachineThatChangedOrWentIsGivenUp() async throws {
@@ -167,7 +194,7 @@ struct ConnectionEndingTests {
         program?.transport.close()
         program?.transport.close()
 
-        #expect(await program?.ending(within: .seconds(2)).how == .unknown)
+        #expect(await program?.ending(within: .seconds(2)).how == .exited(0))
 
         program = nil
 
@@ -204,7 +231,8 @@ struct ConnectionEndingTests {
 
     /// And it rides until the machine said how it ended, or did not in the time a
     /// closed program has: the link is not let go under words that may not have
-    /// arrived.
+    /// arrived. Without the machine's word the link is in doubt, and rests only once
+    /// it proved itself.
     @Test(arguments: ["the machine says how it ended", "the machine does not say so in time"])
     func aProgramThatWasClosedRidesUntilTheMachineSaidHowItEnded(how: String) async throws {
         let agent = bench.asker()
@@ -224,12 +252,23 @@ struct ConnectionEndingTests {
         #expect(bench.timing.waiting == 0)
         #expect(played.asked == [SSHLimits().closing])
 
-        if how == "the machine says how it ended" {
-            played.end(.exited(0))
-        } else {
+        guard how == "the machine says how it ended" else {
             played.runOutOfTime()
+            await bench.until { link.proving == 1 }
+
+            #expect(bench.timing.waiting == 0)
+
+            link.prove(true)
+            await bench.elapse(.seconds(30), afterWaits: 2)
+            await bench.until { link.isClosed }
+
+            #expect(!link.isGivenUp)
+            #expect(bench.reports == [.trying, .opened, .doubted, .proven, .rested])
+
+            return
         }
 
+        played.end(.exited(0))
         await bench.elapse(.seconds(30), afterWaits: 2)
         await bench.until { link.isClosed }
 

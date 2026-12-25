@@ -24,9 +24,12 @@ internal import ZuttoSSH
 ///
 /// A link is closed in order, so that what was sent on it still arrives, or given up
 /// (`SSHLink.abort`), so that nothing more of it leaves the phone. It is given up
-/// when it did not prove itself, and when the app's leaving could not close it
-/// behind the machine's word in its time: whoever typed into it is told that this
-/// is in doubt, and it must not arrive later and answer another question.
+/// when it did not prove itself, when it ends while it is in doubt, and when the
+/// app's leaving could not close it behind the machine's word in its time: whoever
+/// typed into it is told that this is in doubt, and it must not arrive later and
+/// answer another question. A link is in doubt while it is being proven, which a
+/// program that was closed here without the machine's word that it is over has
+/// done too (`LinkRiders`).
 ///
 /// A trouble only the person can mend is kept: while it is, whoever asks is told so
 /// at once, and no network is touched for the machine, until the person's go-ahead.
@@ -232,14 +235,24 @@ final class PhoneConnection {
 
     /// The machine went, or is reached elsewhere or as somebody else now: the
     /// connection is over. A try under way is given up, the link is closed at once,
-    /// and whoever still asks is told that it is over.
+    /// and whoever still asks is told that it is over. A link that is in doubt then,
+    /// as it is being proven, is given up: what was sent on it may not have
+    /// arrived, and is not to arrive later.
     func end() {
         isOver = true
         kept = nil
         notRun = nil
         awaitThePause()
         giveUpTheTry()
-        takeOut()?.link.close()
+
+        let isInDoubt = holding?.proving != nil || holding?.riders.isInDoubt == true
+        let link = takeOut()?.link
+
+        if isInDoubt {
+            link?.abort()
+        } else {
+            link?.close()
+        }
     }
 
     func report(_ report: ConnectionReport) {

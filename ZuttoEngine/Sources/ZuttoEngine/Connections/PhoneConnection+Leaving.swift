@@ -30,7 +30,11 @@ extension PhoneConnection {
     func away() -> Left {
         isThere = false
         awaitThePause()
-        holding?.riders.left()
+
+        // A link that was being proven is left in doubt: nothing proves it now.
+        if holding?.proving != nil {
+            holding?.riders.doubt()
+        }
 
         return Left(link: takeOut(isHeardOn: true).map { ($0.link, $0.riders, $0.ended) }, attempt: trying?.task)
     }

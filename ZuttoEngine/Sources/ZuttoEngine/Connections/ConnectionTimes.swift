@@ -16,8 +16,8 @@ nonisolated struct ConnectionTimes: Equatable, Sendable {
     /// How long a link is kept while no program rides it.
     var idle = Duration.seconds(30)
 
-    /// How long what was sent has to leave once the app was left, before the links
-    /// are closed all the same.
+    /// How long what was sent has to arrive once the app was left: a link that could
+    /// not be closed behind the machine's word by then is given up.
     var leaving = Duration.seconds(2)
 
     /// How long a machine's agent has to answer `hello`, once its program runs: more

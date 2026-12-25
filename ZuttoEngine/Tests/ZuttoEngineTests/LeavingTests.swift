@@ -338,9 +338,45 @@ struct LeavingTests {
 
         bench.connections.execute(.closeLinksNow)
 
+        // With no time left: the reset was made when this returned, as the app's
+        // time is given back right behind it.
         #expect(link.isClosed)
         #expect(link.isGivenUp)
+        #expect(link.isGivenUpAtOnce)
         #expect(bench.closings == 1)
+    }
+
+    /// A link that is being proven when the app is left is in doubt, and nothing
+    /// proves it now: it is given up, unless the machine's word of a program that
+    /// was closed here says meanwhile that it answers.
+    @Test(arguments: ["nothing was closed", "the machine says how a closed program ended"])
+    func aLinkThatWasBeingProvenWhenTheAppWasLeftIsGivenUpUnlessTheMachineAnswers(how: String) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+        let program = try await agent.run(line: "attach")
+        let played = try #require(link.programs.first)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        if how != "nothing was closed" {
+            played.holdItsEnd()
+            program.transport.close()
+        }
+
+        bench.leave()
+
+        if how != "nothing was closed" {
+            await bench.until { played.waitingForItsEnd == 1 }
+            played.end(.exited(0))
+        }
+
+        await bench.until { bench.closings == 1 }
+
+        #expect(link.isClosed)
+        #expect(link.isGivenUp == (how == "nothing was closed"))
+
+        _ = program
     }
 
     @Test func whenTheSystemSaysThatTheTimeEndsATryIsCutAtOnce() async throws {
@@ -704,6 +740,7 @@ struct LeavingTests {
 
         for program in old.programs {
             program.holdWhatIsSent()
+            program.holdItsEnd()
         }
 
         // Leaving: the tab says `close` to its session, and the agent's channel ends.
@@ -737,8 +774,20 @@ struct LeavingTests {
         // The old programs are asked how they ended. No status came on the slow
         // network, so nothing is known of them, which is no cut; and what asked
         // doubts the connection it rode.
-        #expect(await catalog.ending(within: .seconds(2)).how == .unknown)
-        #expect(await session.ending(within: .seconds(2)).how == .unknown)
+        let asking = Task {
+            await (catalog.ending(within: .seconds(2)).how, session.ending(within: .seconds(2)).how)
+        }
+
+        await bench.until { old.programs.first?.waitingForItsEnd == 1 }
+
+        for program in old.programs {
+            program.runOutOfTime()
+        }
+
+        let (ofTheCatalog, ofTheSession) = await asking.value
+
+        #expect(ofTheCatalog == .unknown)
+        #expect(ofTheSession == .unknown)
 
         agent.doubt()
         tab.doubt()

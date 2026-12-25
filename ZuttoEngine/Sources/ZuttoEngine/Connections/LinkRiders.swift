@@ -10,6 +10,12 @@ internal import Synchronization
 /// waited for that long too, within a limit: a program whose last words may still be
 /// on their way is waited for when the app is left.
 ///
+/// It also remembers that the link is in doubt: a program that was closed here rode
+/// no more without the machine's word that it is over, so what it was sent may
+/// still be on its way, or the link was being proven when the app was left. It is so
+/// until the link proves itself, or the machine says of another closed program
+/// that it is over, which is its word too. A link in doubt is never closed in order.
+///
 /// It is asked from any thread, as a program is closed and let go of on any: so what
 /// a program did a moment before the app is left counts, without a turn of the main
 /// actor between.
@@ -26,10 +32,7 @@ nonisolated final class LinkRiders: Sendable {
         var riders: [Int: Rider] = [:]
         var numbered = 0
 
-        /// Whether the app was left, and whether since then a program that was
-        /// closed here rode no more without the machine's word that it is over.
-        var isLeft = false
-        var isUnheard = false
+        var isInDoubt = false
     }
 
     private let kept = Mutex(Kept())
@@ -64,30 +67,42 @@ nonisolated final class LinkRiders: Sendable {
 
     /// The program rides no more.
     ///
-    /// - Parameter isHeard: Whether the machine said that the program is over, for
-    ///   one that was closed here: such a program reads nothing more. Of one that
-    ///   ran out of its time nothing is known, and it may still be handed what it
-    ///   was sent.
-    func done(_ number: Int, isHeard: Bool = true) {
+    /// - Parameter isHeard: For one that was closed here, whether the machine said
+    ///   that the program is over: such a program reads nothing more, and the link
+    ///   answered. Of one that ran out of its time nothing is known, and the link is
+    ///   in doubt. `nil` for a program that was not closed here.
+    func done(_ number: Int, isHeard: Bool? = nil) {
         kept.withLock { kept in
-            if kept.riders.removeValue(forKey: number) != nil, kept.isLeft, !isHeard {
-                kept.isUnheard = true
+            guard kept.riders.removeValue(forKey: number) != nil, let isHeard else {
+                return
             }
+
+            kept.isInDoubt = !isHeard
         }
     }
 
-    /// The app was left, and the link is about to be closed: from now on it counts
-    /// whether the machine says of each program that was closed here that it is over.
-    func left() {
-        kept.withLock { $0.isLeft = true }
+    /// Whether the link is in doubt.
+    var isInDoubt: Bool {
+        kept.withLock { $0.isInDoubt }
+    }
+
+    /// The link is in doubt for another reason than a program's end: it was being
+    /// proven when the app was left.
+    func doubt() {
+        kept.withLock { $0.isInDoubt = true }
+    }
+
+    /// The link proved itself.
+    func proven() {
+        kept.withLock { $0.isInDoubt = false }
     }
 
     /// Returns once nothing that the programs were sent waits to leave this side,
     /// and those that were closed said how they ended or ran out of their time.
     ///
-    /// - Returns: Whether the machine said of every program that was closed here and
-    ///   still rode when the app was left that it is over, so that none of them
-    ///   reads later what it was sent.
+    /// - Returns: Whether the link may be closed in order behind that: it is not in
+    ///   doubt, so the machine said of every program that was closed here that it is
+    ///   over, and none of them reads later what it was sent.
     func whenSent() async -> Bool {
         let (programs, settling) = kept.withLock { kept in
             (kept.riders.values.compactMap(\.program), kept.riders.values.compactMap(\.settling))
@@ -101,6 +116,6 @@ nonisolated final class LinkRiders: Sendable {
             await task.value
         }
 
-        return kept.withLock { !$0.isUnheard }
+        return kept.withLock { !$0.isInDoubt }
     }
 }

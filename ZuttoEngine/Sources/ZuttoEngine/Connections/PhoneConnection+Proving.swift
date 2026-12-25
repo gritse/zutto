@@ -34,6 +34,7 @@ extension PhoneConnection {
             self.holding?.proving = nil
 
             if isProven {
+                self.holding?.riders.proven()
                 self.report(.proven)
                 self.rest()
             } else {
