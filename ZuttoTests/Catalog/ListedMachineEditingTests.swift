@@ -76,7 +76,6 @@ struct ListedMachineEditingTests {
 
         #expect(effects.contains(.tabs(.letGoOfSession(tab))))
         #expect(takeBack < attach)
-        #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.takesBack == false)
         #expect(state.selectedWorkspace?.tabs[id: tab]?.relay?.phase == .rejoining)
         #expect(state.shownPanes?.panes.first { $0.content == .taken }?.id == nil)
     }

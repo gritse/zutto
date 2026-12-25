@@ -28,28 +28,59 @@ nonisolated extension WorkspacesState {
         return shownTabsFocusedFirst.flatMap { attachShownTab($0, ofWorkspaceAt: index) }
     }
 
-    /// Attaches one pane on screen, when it waits.
+    /// Attaches one pane on screen, when it waits. Such an attach keeps another
+    /// Zutto's window.
     private mutating func attachShownTab(_ selected: WorkspaceTab.ID, ofWorkspaceAt index: Int) -> [WorkspacesEffect] {
-        let workspace = workspaces[index]
-
-        guard let machine = catalogMachine(of: workspace), let place = host(of: workspace)?.place else {
+        // Only a tab that waits is looked at: this runs after every action.
+        guard let tab = workspaces[index].tabs.firstIndex(id: selected), workspaces[index].tabs[tab].relay?.phase == .unattached else {
             return []
         }
 
-        // Only a tab that waits is looked at: this runs after every action.
-        guard let tab = workspace.tabs.firstIndex(id: selected), let relay = workspace.tabs[tab].relay, let session = relay.session, relay.phase == .unattached else {
+        guard let place = host(of: workspaces[index])?.place, let runs = sessionCanBeAttachedTo(ofTabAt: tab, inWorkspaceAt: index) else {
             return []
+        }
+
+        return workspaces[index].tellAttachment(ofTabAt: tab, on: place) { $0.show(sessionRuns: runs) }.map(WorkspacesEffect.tabs)
+    }
+
+    /// Whether the session of a tab can be attached to when the tab is shown: it
+    /// runs, as the window shows its machine's catalog, and its holder is not being
+    /// started at the window's request. `nil` for a tab that is no catalog's or has
+    /// no session, and while its machine's catalog is not known.
+    private func sessionCanBeAttachedTo(ofTabAt tab: Int, inWorkspaceAt index: Int) -> Bool? {
+        guard let machine = catalogMachine(of: workspaces[index]), let session = workspaces[index].tabs[tab].relay?.session else {
+            return nil
         }
 
         guard let known = catalog.machines[machine], let view = known.view else {
-            return []
+            return nil
         }
 
-        let runs = !known.isStarting(session.name) && view.session(session.name)?.state == .running
+        return !known.isStarting(session.name) && view.session(session.name)?.state == .running
+    }
 
-        // The person's Take Back says so before its connection; any other keeps
-        // another Zutto's window.
-        return workspaces[index].tellAttachment(ofTabAt: tab, on: place) { $0.show(sessionRuns: runs) }.map(WorkspacesEffect.tabs)
+    /// Whether a tab is a catalog's that another Zutto took.
+    func isTakenByAnotherZutto(_ id: WorkspaceTab.ID) -> Bool {
+        guard let workspace = workspaces[id: id.workspace], workspace.catalog != nil else {
+            return false
+        }
+
+        return workspace.tabs[id: id]?.relay?.phase == .lost(.replaced)
+    }
+
+    /// Whether a tab that waited would be attached now, as a pane on screen whose
+    /// session can be attached to (`attachShownTab`): the attach of a Take Back
+    /// starts now then.
+    func attachesWhenShown(_ id: WorkspaceTab.ID) -> Bool {
+        guard let index = selectedIndex, shownTabsFocusedFirst.contains(id) else {
+            return false
+        }
+
+        guard let tab = workspaces[index].tabs.firstIndex(id: id), host(of: workspaces[index]) != nil else {
+            return false
+        }
+
+        return sessionCanBeAttachedTo(ofTabAt: tab, inWorkspaceAt: index) == true
     }
 
     /// The sessions of a machine's catalog that have tabs here and ended, as the

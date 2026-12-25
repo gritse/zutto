@@ -205,17 +205,8 @@ private nonisolated func apply(
     catalogChange: inout CatalogTabChange?
 ) -> [TabsEffect] {
     switch action {
-    // A catalog's tab another Zutto took: the person's Take Back.
-    case .reconnect where workspace.catalog != nil && workspace.tabs[id: id]?.relay?.phase == .lost(.replaced):
-        // One without a session keeps the word, and nothing more comes of it.
-        guard workspace.tabs[id: id]?.relay?.session != nil else {
-            workspace.tabs[id: id]?.relay?.takesBack = true
-
-            return []
-        }
-
-        return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.takeBack() }
-
+    // A tab another Zutto took is the window's to take back (`takeBack`), and is
+    // left as it is here.
     case .reconnect:
         return reconnect(tab: id, in: &workspace, host: host)
 
@@ -808,6 +799,20 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
     }
 
     return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.tryAgain() }
+}
+
+/// The person's Take Back of a catalog's tab another Zutto took: its find bar closes,
+/// it lets go of what it had, and it attaches, taking its session back, or waits to
+/// be shown when that attach cannot start now.
+///
+/// Not private: the workspaces reducer, which knows whether the tab attaches now,
+/// takes a tab back with it.
+nonisolated func takeBack(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost, attachesNow: Bool) -> [TabsEffect] {
+    guard workspace.catalog != nil else {
+        return []
+    }
+
+    return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.takeBack(attachesNow: attachesNow) }
 }
 
 /// No window shows the session of a catalog's tab any more, or it ended: a tab that

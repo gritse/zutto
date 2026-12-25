@@ -18,10 +18,9 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// session in the effects that find it and end it. Nil until then.
     var session: SessionID?
 
-    /// Where the tab is with its session, with the rules of it: its phase, how often
-    /// it tried to attach, and whether its next attach takes its session back. The
-    /// rules change it, and a tab outside a catalog and the person's taking a view
-    /// off set its phase (`phase`).
+    /// Where the tab is with its session, with the rules of it: its phase and how
+    /// often it tried to attach. The rules change it, and a tab outside a catalog
+    /// and the person's taking a view off set its phase (`phase`).
     var attachment: SessionAttachment
 
     /// What the program in the tab had finished at or failed with when the person
@@ -41,7 +40,7 @@ nonisolated struct TabRelay: Equatable, Sendable {
             attachment.phase
         }
         set {
-            attachment = SessionAttachment(phase: newValue, tries: attachment.tries, takesBack: attachment.takesBack)
+            attachment = SessionAttachment(phase: newValue, tries: attachment.tries)
         }
     }
 
@@ -50,17 +49,6 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// once it is attached.
     var attachTries: Int {
         attachment.tries
-    }
-
-    /// Whether the tab's next attach is the person's Take Back, which takes the
-    /// session from another Zutto's window: every other one keeps it.
-    var takesBack: Bool {
-        get {
-            attachment.takesBack
-        }
-        set {
-            attachment = SessionAttachment(phase: attachment.phase, tries: attachment.tries, takesBack: newValue)
-        }
     }
 
     /// How many times in a row a catalog's tab tries to attach to a holder that does
@@ -78,11 +66,10 @@ nonisolated struct TabRelay: Equatable, Sendable {
         phase: TabRelayPhase = .attached,
         outcomeSeenBefore: ProgramActivity? = nil,
         viewCount: Int = 1,
-        attachTries: Int = 0,
-        takesBack: Bool = false
+        attachTries: Int = 0
     ) {
         self.session = session
-        self.attachment = SessionAttachment(phase: phase, tries: attachTries, takesBack: takesBack)
+        self.attachment = SessionAttachment(phase: phase, tries: attachTries)
         self.outcomeSeenBefore = outcomeSeenBefore
         self.viewCount = viewCount
     }

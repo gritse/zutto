@@ -629,6 +629,16 @@ private nonisolated func reduce(
             return state.restartCatalogTab(tab)
         }
 
+        // A tab another Zutto took is taken back by the window, which knows whether
+        // its attach can start now: taking back is for that attach alone.
+        if case .tab(let tab, .reconnect) = action, state.isTakenByAnotherZutto(tab) {
+            let attachesNow = state.attachesWhenShown(tab)
+
+            return changeTabs(ofWorkspace: id, in: &state) { workspace, _, host in
+                takeBack(tab: tab, in: &workspace, host: host, attachesNow: attachesNow)
+            }
+        }
+
         var closeRequest: TabsCloseRequest?
         var catalogChange: CatalogTabChange?
         var tookKeyboard = false

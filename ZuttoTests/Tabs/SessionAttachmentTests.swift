@@ -16,8 +16,8 @@ struct SessionAttachmentTests {
 
     /// A value in a phase that has tried three times, so that a count that begins
     /// anew, and one that is kept, both show.
-    private static func value(_ phase: SessionAttachmentPhase, tries: Int = 3, takesBack: Bool = false) -> SessionAttachment {
-        SessionAttachment(phase: phase, tries: tries, takesBack: takesBack)
+    private static func value(_ phase: SessionAttachmentPhase, tries: Int = 3) -> SessionAttachment {
+        SessionAttachment(phase: phase, tries: tries)
     }
 
     /// Every phase, `lost` as taken by another Zutto and as ended, `reconnecting`
@@ -46,12 +46,11 @@ struct SessionAttachmentTests {
     /// be left as it is, with nothing asked.
     private func check(
         _ table: Table,
-        takesBack: Bool = false,
         sourceLocation: SourceLocation = #_sourceLocation,
         _ happened: (inout SessionAttachment) -> [SessionAttachmentEffect]
     ) {
         for phase in Self.phases {
-            let before = Self.value(phase, takesBack: takesBack)
+            let before = Self.value(phase)
             var value = before
 
             let effects = happened(&value)
@@ -64,6 +63,7 @@ struct SessionAttachmentTests {
 
     // MARK: What the app and the person do
 
+    /// And never takes its session from another Zutto's window.
     @Test func aShownTabThatWaitsAttachesWhenItsSessionRuns() {
         check([.unattached: Outcome(value: Self.value(.rejoining), effects: [.attach(takingBack: false)])]) {
             $0.show(sessionRuns: true)
@@ -72,12 +72,6 @@ struct SessionAttachmentTests {
 
     @Test func aShownTabWhoseSessionDoesNotRunIsLeftAsItIs() {
         check([:]) { $0.show(sessionRuns: false) }
-    }
-
-    @Test func theAttachAfterTakeBackTakesBackOnce() {
-        check([.unattached: Outcome(value: Self.value(.rejoining), effects: [.attach(takingBack: true)])], takesBack: true) {
-            $0.show(sessionRuns: true)
-        }
     }
 
     /// Wherever it is with its session: only a tab that waits already is left as it
@@ -94,10 +88,24 @@ struct SessionAttachmentTests {
         }
     }
 
-    @Test func takeBackPutsATakenTabBackToWaitWithItsNextAttachTakingBack() {
-        check([.lost(.replaced): Outcome(value: Self.value(.unattached, takesBack: true), effects: [.letGo])]) {
-            $0.takeBack()
+    @Test func takeBackAttachesATakenTabAtOnceTakingItsSessionBack() {
+        check([.lost(.replaced): Outcome(value: Self.value(.rejoining), effects: [.letGo, .attach(takingBack: true)])]) {
+            $0.takeBack(attachesNow: true)
         }
+    }
+
+    /// Taking back is for one attach: a tab that cannot attach now waits, and the
+    /// attach it makes when it is shown keeps another Zutto's window.
+    @Test func aTakeBackThatCannotAttachNowTakesNothingBackLater() {
+        check([.lost(.replaced): Outcome(value: Self.value(.unattached), effects: [.letGo])]) {
+            $0.takeBack(attachesNow: false)
+        }
+
+        var value = Self.value(.lost(.replaced))
+
+        _ = value.takeBack(attachesNow: false)
+
+        #expect(value.show(sessionRuns: true) == [.attach(takingBack: false)])
     }
 
     @Test func tryingAgainConnectsAnAttachingTabAndPutsALostOneBackToWait() {
@@ -313,39 +321,6 @@ struct SessionAttachmentTests {
     @Test func aSessionNobodyShowsFreesATakenTab() {
         check([.lost(.replaced): Outcome(value: Self.value(.unattached), effects: [.letGo])]) {
             $0.unshown()
-        }
-    }
-
-    // MARK: Taking back, kept through what does not attach
-
-    /// Whether the next attach takes back is changed by `takeBack` and by the attach
-    /// it is for, and by nothing else.
-    @Test func nothingButTheAttachItIsForUsesUpATakeBack() {
-        let others: [(inout SessionAttachment) -> Void] = [
-            { _ = $0.show(sessionRuns: false) },
-            { _ = $0.putAway() },
-            { _ = $0.tryAgain() },
-            { _ = $0.startAsked() },
-            { $0.attached() },
-            { _ = $0.lost(.connectionLost, onAnotherMachine: true, tries: Self.limits) },
-            { _ = $0.attachDue(machineIsReached: true, sessionRuns: true) },
-            { _ = $0.machineWentAway() },
-            { _ = $0.machineIsBack(sessionRuns: true) },
-            { _ = $0.started() },
-            { $0.startRefused(tries: Self.limits) },
-            { _ = $0.restarted() },
-            { _ = $0.shownElsewhere() },
-            { _ = $0.unshown() },
-        ]
-
-        for phase in Self.phases {
-            for happened in others {
-                var value = Self.value(phase, takesBack: true)
-
-                happened(&value)
-
-                #expect(value.takesBack, "from \(phase)")
-            }
         }
     }
 

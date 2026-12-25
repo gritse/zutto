@@ -46,20 +46,17 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// not reached. Back to 0 once it is attached, and whenever its tries count anew.
     private(set) var tries: Int
 
-    /// Whether the tab's next attach is the person's Take Back, which takes the
-    /// session from another Zutto's window: every other one keeps it.
-    private(set) var takesBack: Bool
-
-    init(phase: SessionAttachmentPhase, tries: Int = 0, takesBack: Bool = false) {
+    init(phase: SessionAttachmentPhase, tries: Int = 0) {
         self.phase = phase
         self.tries = tries
-        self.takesBack = takesBack
     }
 
     // MARK: What the app and the person do
 
     /// The tab is on screen. One that waits attaches, when its session runs; any
-    /// other is left as it is, so this can be said as often as the tab is shown.
+    /// other is left as it is, so this can be said as often as the tab is shown. It
+    /// never takes a session from another Zutto's window: a tab that does is told
+    /// `takeBack`.
     ///
     /// - Parameter sessionRuns: Whether the tab's session runs, and the app is not
     ///   having it started: one being started attaches when its holder listens
@@ -69,12 +66,9 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
             return []
         }
 
-        let takingBack = takesBack
-
         phase = .rejoining
-        takesBack = false
 
-        return [.attach(takingBack: takingBack)]
+        return [.attach(takingBack: false)]
     }
 
     /// The app puts the tab away, wherever it is with its session: it is not on
@@ -92,17 +86,28 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
         return [.letGo]
     }
 
-    /// The person's Take Back, of a tab another Zutto took: it waits to be shown, and
-    /// its next attach takes the session from whatever window shows it.
-    mutating func takeBack() -> [SessionAttachmentEffect] {
+    /// The person's Take Back, of a tab another Zutto took: it attaches at once,
+    /// taking the session from whatever window shows it. Taking back is for that one
+    /// attach: where it cannot start now, the tab waits to be shown, as a tab not
+    /// attached yet, and the attach it makes then keeps another Zutto's window, so
+    /// that nothing nobody asked for takes a session.
+    ///
+    /// - Parameter attachesNow: Whether the tab is on screen and its session runs,
+    ///   and the app is not having it started: what `show` would attach it by.
+    mutating func takeBack(attachesNow: Bool) -> [SessionAttachmentEffect] {
         guard phase == .lost(.replaced) else {
             return []
         }
 
-        phase = .unattached
-        takesBack = true
+        guard attachesNow else {
+            phase = .unattached
 
-        return [.letGo]
+            return [.letGo]
+        }
+
+        phase = .rejoining
+
+        return [.letGo, .attach(takingBack: true)]
     }
 
     /// The person asked to try the tab again, or the app does for them. One that is
