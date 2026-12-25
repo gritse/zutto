@@ -505,6 +505,134 @@ struct RealConnectionTests {
         #expect(await eventually { made.sshd.connections.isEmpty })
     }
 
+    /// A short message right before the app is left, ten times: each is on the machine
+    /// when the time is given back, within the leaving's own two seconds, and the link
+    /// was closed in order behind it.
+    @Test func aMessageRightBeforeLeavingArrivesEveryTime() async throws {
+        let made = try await connected()
+
+        for run in 1...10 {
+            let agent = try made.asker()
+            let file = made.sshd.file("message-\(run)")
+            let message = "the last words before leaving, \(run)\n"
+
+            #expect(await agent.whenOpen() == nil)
+
+            let program = try await agent.run(line: "cat >> '\(file.path)'")
+
+            program.transport.send(Array(message.utf8))
+            program.transport.close()
+
+            for _ in 0..<5 {
+                await Task.yield()
+            }
+
+            let left = ContinuousClock.now
+
+            made.store.enteredBackground()
+
+            #expect(await eventually { made.background.ended == run })
+            #expect(text(of: file) == message, "run \(run)")
+            #expect(ContinuousClock.now - left < .seconds(2), "run \(run): leaving took \(ContinuousClock.now - left)")
+            #expect(await eventually { made.sshd.connections.isEmpty })
+
+            made.store.becameActive()
+
+            #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
+        }
+    }
+
+    /// What was typed into a link that then did not prove itself does not arrive
+    /// later, ten times: the machine's server stands still, so its system takes what
+    /// is typed and the proof fails; the link is given up; and when the server runs
+    /// on, it ends without handing the program anything. The phone would have said
+    /// by then that what was typed is in doubt.
+    @Test func whatWasTypedIntoALinkThatDidNotProveItselfDoesNotArriveLater() async throws {
+        let made = try await connected(times: ConnectionTimes(proof: .milliseconds(500)))
+
+        for run in 1...10 {
+            let agent = try made.asker()
+            let file = made.sshd.file("typed-\(run)")
+
+            #expect(await agent.whenOpen() == nil)
+
+            let program = try await agent.run(line: "cat >> '\(file.path)'")
+
+            program.transport.send(Array("before\n".utf8))
+
+            #expect(await eventually { text(of: file) == "before\n" })
+
+            made.sshd.signalConnections(SIGSTOP)
+            program.transport.send(Array("yes\n".utf8))
+            agent.doubt()
+
+            #expect(await eventually { made.phase == .unproven })
+
+            // The machine stands still a little longer than the phone waited. One
+            // that runs on in the very moment the link is given up still takes what
+            // was typed, then and not later.
+            try await Task.sleep(for: .milliseconds(300))
+            made.sshd.signalConnections(SIGCONT)
+
+            // The server's side read all of it and is gone, the program too: nothing
+            // is left there that could still hand on what was typed.
+            #expect(await eventually { made.sshd.connections.isEmpty }, "run \(run)")
+            #expect(text(of: file) == "before\n", "run \(run)")
+
+            made.store.tryAgain(made.id)
+
+            #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
+        }
+    }
+
+    /// The same when the app is left over a machine that stands still, ten times:
+    /// the machine does not say in the leaving's time that the program read its last
+    /// words, so the link is given up, and they do not arrive when it runs on. Here
+    /// the leaving has half a second.
+    @Test func whatTheLeavingCouldNotDeliverInItsTimeDoesNotArriveLater() async throws {
+        let made = try await connected(times: ConnectionTimes(leaving: .milliseconds(500)))
+
+        for run in 1...10 {
+            let agent = try made.asker()
+            let file = made.sshd.file("left-\(run)")
+
+            #expect(await agent.whenOpen() == nil)
+
+            let program = try await agent.run(line: "cat >> '\(file.path)'")
+
+            program.transport.send(Array("before\n".utf8))
+
+            #expect(await eventually { text(of: file) == "before\n" })
+
+            made.sshd.signalConnections(SIGSTOP)
+            program.transport.send(Array("yes\n".utf8))
+            program.transport.close()
+
+            for _ in 0..<5 {
+                await Task.yield()
+            }
+
+            made.store.enteredBackground()
+
+            #expect(await eventually { made.background.ended == run })
+            #expect(text(of: file) == "before\n", "run \(run)")
+
+            try await Task.sleep(for: .milliseconds(300))
+            made.sshd.signalConnections(SIGCONT)
+
+            #expect(await eventually { made.sshd.connections.isEmpty }, "run \(run)")
+            #expect(text(of: file) == "before\n", "run \(run)")
+
+            made.store.becameActive()
+
+            #expect(await eventually { made.machine.standing == .loggedInWithoutZutto })
+        }
+    }
+
+    private func text(of file: URL) -> String {
+        (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    }
+
     /// A link nothing rides is let go, here after a second, and the machine stays
     /// connected: whoever asks next has the link made again.
     @Test func aLinkNothingRidesIsLetGoAndMadeAgainForWhoAsks() async throws {
