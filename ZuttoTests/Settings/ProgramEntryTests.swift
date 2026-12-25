@@ -102,6 +102,14 @@ struct ProgramEntryTests {
         #expect(texts.allSatisfy { !$0.isEmpty && $0.count <= 44 })
     }
 
+    /// What is added to a list is never a name it has, nor one twice, whoever asks.
+    @Test func noNameIsAddedTwice() {
+        #expect(ProgramEntry.added(["btop", "lazygit", "htop", "btop"], to: ["lazygit"]) == ["btop", "htop"])
+        #expect(ProgramEntry.added(["lazygit"], to: ["lazygit"]).isEmpty)
+        #expect(ProgramEntry.added([], to: ["lazygit"]).isEmpty)
+        #expect(ProgramEntry.added(["Lazygit"], to: ["lazygit"]) == ["Lazygit"])
+    }
+
     /// Removing a name selects the one that took its place, or else the last.
     @Test func theNeighbourIsSelectedAfterARemoval() {
         let names = ["lazygit", "btop", "htop"]

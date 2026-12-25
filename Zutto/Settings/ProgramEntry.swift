@@ -66,11 +66,7 @@ nonisolated struct ProgramEntry: Equatable, Sendable {
             return
         }
 
-        var names: [String] = []
-
-        for part in parts where !listed.contains(part) && !names.contains(part) {
-            names.append(part)
-        }
+        let names = Self.added(parts, to: listed)
 
         if names.isEmpty {
             self.init(names: [], problem: parts.isEmpty ? nil : .listedAlready)
@@ -89,6 +85,18 @@ nonisolated struct ProgramEntry: Equatable, Sendable {
     /// Whether there is something to add.
     var canAdd: Bool {
         !names.isEmpty
+    }
+
+    /// The names of these that a list does not have yet, each once, in their order:
+    /// what is added to it, so that it never has a name twice, whoever asks.
+    static func added(_ names: [String], to listed: [String]) -> [String] {
+        var added: [String] = []
+
+        for name in names where !listed.contains(name) && !added.contains(name) {
+            added.append(name)
+        }
+
+        return added
     }
 
     /// The list without one of its names, and the name that is selected in its place:

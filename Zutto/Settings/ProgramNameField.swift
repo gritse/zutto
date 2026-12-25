@@ -75,7 +75,7 @@ struct ProgramNameField: View {
             Text(problem.text)
                 .foregroundStyle(Color("ProblemText"))
         } else {
-            Text("Its name, as you type it in a shell.")
+            Text("The program’s own name, not an alias for it.")
                 .foregroundStyle(.secondary)
         }
     }

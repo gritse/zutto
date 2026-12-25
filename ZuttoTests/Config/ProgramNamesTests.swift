@@ -59,6 +59,15 @@ struct ProgramNamesTests {
             #expect((ConfigValueKind.programNames(name) == [name]) == (CatalogLimits.kept(programs: [name]) == [name]), "\(name.debugDescription)")
         }
 
+        // Every ASCII character, inside a name, at its start and alone.
+        for code in UInt8(0)..<128 {
+            let character = String(UnicodeScalar(code))
+
+            for name in ["a" + character + "b", character + "ab", character] {
+                #expect(ConfigValueKind.isProgramName(name) == (CatalogLimits.kept(programs: [name]) == [name]), "\(name.debugDescription)")
+            }
+        }
+
         #expect(ConfigValueKind.mostProgramNames == CatalogLimits.restoredPrograms)
         #expect(ConfigValueKind.programNameBytes == CatalogLimits.programNameBytes)
 

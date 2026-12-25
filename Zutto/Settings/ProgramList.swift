@@ -10,6 +10,12 @@ import SwiftUI
 /// has room for a few of them, so that a name added or removed moves nothing, and
 /// scrolls beyond that. Under the rows, `+` opens a field for a name and `−` removes the
 /// selected one, as Delete does.
+///
+/// A `List`, where the Machines pane's group (`MachinesGroup`) is none: its rows are
+/// names alone, with no control of their own, so that the list's selection, its arrow
+/// keys, Delete, scrolling to a row and what VoiceOver says of rows are all it needs,
+/// and the insets and lines a list has of its own are set here once, for rows of one
+/// height.
 struct ProgramList: View {
     @Binding var names: [String]
 
@@ -33,6 +39,10 @@ struct ProgramList: View {
     /// as two boxes are from each other.
     private static let gapAbove: CGFloat = 3
 
+    /// Where the first row's text has its baseline, from the top of the rows: measured
+    /// in a picture, as a list says no baseline of its rows (macOS 27.2).
+    private static let firstBaseline: CGFloat = rowHeight / 2 + 5
+
     private static let barHeight: CGFloat = 24
     private static let buttonWidth: CGFloat = 24
     private static let cornerRadius: CGFloat = 12
@@ -54,7 +64,7 @@ struct ProgramList: View {
         .clipShape(.rect(cornerRadius: Self.cornerRadius))
         .padding(.top, Self.gapAbove)
         // The label beside the list stands at its first row, with names in it or without.
-        .alignmentGuide(.firstTextBaseline) { _ in Self.gapAbove + Self.rowHeight / 2 + 4 }
+        .alignmentGuide(.firstTextBaseline) { _ in Self.gapAbove + Self.firstBaseline }
         .onChange(of: names) { _, names in
             if let selection, !names.contains(selection) {
                 self.selection = nil
@@ -62,16 +72,30 @@ struct ProgramList: View {
         }
     }
 
-    private var rows: some View {
+    /// The names, or words in their place: no list while there is nothing in it, as
+    /// an empty one would still be a stop for the Tab key, with nothing to show that
+    /// it has the keyboard.
+    @ViewBuilder private var rows: some View {
+        if names.isEmpty {
+            Text("No programs")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         ScrollViewReader { reader in
             List(names, id: \.self, selection: $selection) { name in
                 Text(name)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, minHeight: Self.rowHeight, maxHeight: Self.rowHeight, alignment: .leading)
-                    .overlay(alignment: .bottom) {
-                        // None over the selection's colour.
-                        if name != names.last, name != selection {
+                    .overlay(alignment: .top) {
+                        // Above a row and not under it, so that the last row in sight
+                        // has none on the group's own line under the rows.
+                        if hasLineAbove(name) {
                             Divider()
                                 // As faint as in System Settings.
                                 .opacity(0.5)
@@ -89,13 +113,6 @@ struct ProgramList: View {
             .environment(\.defaultMinListRowHeight, Self.rowHeight)
             .onDeleteCommand(perform: removeSelected)
             .accessibilityLabel("Programs")
-            .overlay {
-                if names.isEmpty {
-                    Text("No programs")
-                        .foregroundStyle(.secondary)
-                        .allowsHitTesting(false)
-                }
-            }
             .onChange(of: names.last) { _, last in
                 if let last, last == selection {
                     reader.scrollTo(last)
@@ -133,7 +150,7 @@ struct ProgramList: View {
             }
             .disabled(selection == nil)
             .help("Remove the selected program")
-            .accessibilityLabel(selection.map { "Remove \($0)" } ?? "Remove Program")
+            .accessibilityLabel(selection.map { String(localized: "Remove \($0)") } ?? String(localized: "Remove Program"))
 
             Spacer(minLength: 0)
         }
@@ -141,12 +158,36 @@ struct ProgramList: View {
         .padding(.leading, Self.inset - (Self.buttonWidth - 12) / 2)
     }
 
-    private func add(_ added: [String]) {
+    /// Whether a row has a line above it: every row but the first, and none that
+    /// would lie on the selection's colour, above the selected row or under it.
+    private func hasLineAbove(_ name: String) -> Bool {
+        guard let index = names.firstIndex(of: name), index > 0 else {
+            return false
+        }
+
+        return name != selection && names[index - 1] != selection
+    }
+
+    private func add(_ typed: [String]) {
+        let added = ProgramEntry.added(typed, to: names)
+
         isAdding = false
-        selection = added.last
+
+        guard !added.isEmpty else {
+            return
+        }
+
         names += added
 
-        AccessibilityNotification.Announcement("Added \(added.formatted(.list(type: .and)))").post()
+        // Only once the list has them: a change the config did not take leaves it as
+        // it was, which the window says.
+        guard added.allSatisfy(names.contains) else {
+            return
+        }
+
+        selection = added.last
+
+        AccessibilityNotification.Announcement(String(localized: "Added \(added.formatted(.list(type: .and)))")).post()
     }
 
     private func removeSelected() {
@@ -158,10 +199,16 @@ struct ProgramList: View {
     private func remove(_ name: String) {
         let left = ProgramEntry.list(names, without: name)
 
-        selection = left.selection
         names = left.names
 
-        AccessibilityNotification.Announcement("Removed \(name)").post()
+        // Only once the list has let it go, as with a name that was added.
+        guard !names.contains(name) else {
+            return
+        }
+
+        selection = left.selection
+
+        AccessibilityNotification.Announcement(String(localized: "Removed \(name)")).post()
     }
 }
 
