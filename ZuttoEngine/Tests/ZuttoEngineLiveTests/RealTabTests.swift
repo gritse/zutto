@@ -85,6 +85,16 @@ struct RealTabTests {
         return (made.store.terminal(for: tab.id), session, other.channel)
     }
 
+    /// The network worked all along: nothing was told as in doubt, whatever was
+    /// typed and however soon the session printed after it. The run says so, so
+    /// that it can be counted.
+    private func nothingWasToldAsInDoubt(_ test: String = #function, sourceLocation: SourceLocation = #_sourceLocation) {
+        let doubts = made.store.state.tab.doubts
+
+        print("doubts on a network that works, \(test): \(doubts.count)")
+        #expect(doubts.isEmpty, "\(doubts)", sourceLocation: sourceLocation)
+    }
+
     /// What the newest attach's session printed.
     private var printed: String {
         terminals.newest?.printed ?? ""
@@ -149,6 +159,7 @@ struct RealTabTests {
         #expect(terminal.refusedInputs == 1)
         #expect(terminal.doubtfulInput == nil)
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
@@ -263,6 +274,7 @@ struct RealTabTests {
         #expect(terminal.send("echo left-$((3*3))"))
         #expect(await prints("left-9"))
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
@@ -322,6 +334,7 @@ struct RealTabTests {
 
         #expect(await made.eventually { their.cover == nil })
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
@@ -367,6 +380,7 @@ struct RealTabTests {
         #expect(made.store.tab(terminal.id) == nil)
         #expect(!terminal.type("x"))
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
@@ -403,6 +417,7 @@ struct RealTabTests {
         #expect(terminal.send("echo awake-$((6*6))"))
         #expect(await prints("awake-36"))
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
@@ -452,6 +467,76 @@ struct RealTabTests {
         await made.end()
     }
 
+    /// The most natural thing to do with a terminal that froze: typed, nothing
+    /// echoes, back to the list. The machine's SSH server stands still, so its
+    /// system takes what was typed, and the machine does not say how the closed
+    /// attach ended: that is told as in doubt, and has the link prove itself at
+    /// once. It does not, and is given up. When the server runs on, a second after
+    /// the proof's time, nothing of what was typed reaches the session: without the
+    /// proof the link would still be there then, and the command would run.
+    @Test func typedIntoAMachineThatStandsStillThenBackToTheListNothingArrivesLater() async throws {
+        let (terminal, _, other) = try await tab()
+
+        terminal.appeared(in: 1, shownBy: terminals)
+        #expect(await made.eventually { terminal.cover == nil })
+        #expect(await prints("ready> "))
+
+        let file = "/tmp/zutto-engine-still-\(UUID().uuidString.prefix(8))"
+
+        defer {
+            try? FileManager.default.removeItem(atPath: file)
+        }
+
+        let stood = made.sshd.connections
+
+        #expect(!stood.isEmpty)
+        made.sshd.signalConnections(SIGSTOP)
+
+        let typedAt = ContinuousClock.now
+
+        #expect(terminal.type("echo late > \(file)\n"))
+        terminal.disappeared(from: 1)
+
+        // The machine has two seconds to say how the attach ended, and says nothing.
+        #expect(await made.eventually(within: .seconds(10)) { terminal.doubtfulInput == .keys })
+
+        let toldAfter = ContinuousClock.now - typedAt
+
+        #expect(toldAfter < .seconds(4), "the doubt was told after \(toldAfter)")
+
+        // The proof has three seconds, and the machine stands still a second longer.
+        try await Task.sleep(for: ConnectionTimes().proof + .seconds(1))
+
+        for process in stood {
+            kill(process, SIGCONT)
+        }
+
+        // The server read all of it and ended, with the program that carried the
+        // attach: nothing is left there that could still hand on what was typed.
+        #expect(await made.eventually { stood.allSatisfy { kill($0, 0) != 0 } })
+
+        try await Task.sleep(for: .seconds(1))
+
+        #expect(!FileManager.default.fileExists(atPath: file), "what was typed arrived \(ContinuousClock.now - typedAt) after it was typed")
+
+        // The session is as it was: opened again, its screen has nothing of it, and takes what is typed now.
+        #expect(await made.eventually(within: .seconds(60)) { machine.standing == .connected })
+
+        terminal.appeared(in: 1, shownBy: terminals)
+
+        #expect(await made.eventually(within: .seconds(30)) { terminal.cover == nil })
+        #expect(terminal.doubtfulInput == .keys)
+        #expect(!printed.contains("zutto-engine-still"))
+
+        terminal.doubtfulInput = nil
+
+        #expect(terminal.send("echo now-$((7*6))"))
+        #expect(await prints("now-42"))
+
+        other.disconnect()
+        await made.end()
+    }
+
     /// Typed into a program that prints nothing, and the app is left at once: the
     /// session got it, the machine says that its side of the closed attach ended the
     /// ordinary way, and so it is not told as in doubt.
@@ -485,6 +570,7 @@ struct RealTabTests {
         #expect(printed.count == before)
         #expect(terminal.doubtfulInput == nil)
 
+        nothingWasToldAsInDoubt()
         other.disconnect()
         await made.end()
     }
