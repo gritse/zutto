@@ -29,6 +29,10 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
         var cancelled: Set<Int> = []
         var links: [FakeSSHLink] = []
         var holdsTheEndOfLinks = false
+
+        /// What plays each program that runs on a connection handed out, by the
+        /// server it is on and the line it was run with.
+        var playing: (@Sendable (SSHServer, String, FakeSSHProgram) -> Void)?
     }
 
     private let play = Mutex(Play())
@@ -69,6 +73,14 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
     /// phone yet.
     func holdTheEndOfLinks() {
         play.withLock { $0.holdsTheEndOfLinks = true }
+    }
+
+    /// Has every program played that runs on a connection handed out from now on:
+    /// for a test whose machines have a program that answers, as their agents. It is
+    /// handed the server the connection is to, the line the program was run with, and
+    /// the program as it starts.
+    func play(_ playing: @escaping @Sendable (SSHServer, String, FakeSSHProgram) -> Void) {
+        play.withLock { $0.playing = playing }
     }
 
     /// Answers for the logins that are asked next, one each, before any rule.
@@ -151,14 +163,20 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
         case .loggedIn:
             let link = FakeSSHLink()
 
-            let holdsItsEnd = play.withLock { play in
+            let (holdsItsEnd, playing) = play.withLock { play in
                 play.links.append(link)
 
-                return play.holdsTheEndOfLinks
+                return (play.holdsTheEndOfLinks, play.playing)
             }
 
             if holdsItsEnd {
                 link.holdItsEnd()
+            }
+
+            if let playing {
+                link.play { line, program in
+                    playing(server, line, program)
+                }
             }
 
             return link

@@ -8,7 +8,9 @@ internal import ZuttoClient
 /// The system's time, which the engine's waits go by, as the shared library's do. A
 /// test hands in time that moves when it says.
 final class SystemTiming: RetryTiming {
-    /// Nothing calls it yet: what follows the machines' agents sets it.
+    /// What follows the machines' agents sets it, and the store calls it when the
+    /// phone's network changed under the app in front: a phone that slept left the
+    /// app, which is its own return.
     var onWake: () -> Void = {}
 
     var now: ContinuousClock.Instant {

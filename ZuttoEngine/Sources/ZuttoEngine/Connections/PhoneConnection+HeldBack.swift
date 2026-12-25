@@ -51,6 +51,7 @@ extension PhoneConnection {
             }
 
             self.pause = nil
+            self.saidOver = moment
             self.report(.pauseOver)
         }
     }

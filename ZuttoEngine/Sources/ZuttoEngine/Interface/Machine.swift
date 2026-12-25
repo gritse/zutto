@@ -31,6 +31,13 @@ public final class Machine: Identifiable {
     /// machine that was set up anew is removed and added.
     public internal(set) var changedHostKey: HostKey?
 
+    /// The version of Zutto there, once it said it: `nil` before it ever answered, and for one that says none.
+    public internal(set) var agentVersion: String?
+
+    /// Sessions there end when the person logs out of the machine, which this phone does at every leaving: worth a
+    /// warning. Zutto there says so when it answers; `false` before.
+    public internal(set) var endsAtLogout: Bool
+
     /// Its connection as the engine's test app shows it. No screen of an app reads
     /// it.
     var connectionShown: ConnectionShown
@@ -46,6 +53,8 @@ public final class Machine: Identifiable {
         hostKey = shown.hostKey
         hostKeyQuestion = shown.hostKeyQuestion
         changedHostKey = shown.changedHostKey
+        agentVersion = shown.agentVersion
+        endsAtLogout = shown.endsAtLogout
         connectionShown = shown.connection
     }
 }

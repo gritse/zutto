@@ -17,6 +17,15 @@ public nonisolated struct Trouble: Hashable, Sendable {
     /// What the person can do about it, for a button, or `nil`.
     public let remedy: Remedy?
 
+    /// Whether the engine tries again by itself, after waits that grow, when the network changes and at each return
+    /// to the app. Otherwise only the person can go on: `tryAgain`, `refresh`, or what the remedy says.
+    public let isTriedAgain: Bool
+
+    /// The machine's own words, where it said any: what its agent refused the connection with, or what the program
+    /// that reaches the agent said last. Another machine's text, in whatever language it has: one line of it, without
+    /// control characters, and cut where it gets long.
+    public let said: String?
+
     /// Whether the machine shows an Ed25519 host key where one of another kind is
     /// trusted, which is likelier an update of its SSH server than an attack.
     let isEd25519InPlaceOfAnotherKind: Bool
@@ -50,18 +59,34 @@ public nonisolated struct Trouble: Hashable, Sendable {
             .engine("The machine does not take this iPhone's key for this user. Add the key's line to authorized_keys there.")
         case .phoneKeyUnusable:
             .engine("This iPhone's key cannot be used.")
+        case .tooManySessions:
+            .engine("The machine's SSH server takes no more sessions on one connection.")
+        case .agentMissing:
+            .engine("Zutto was not found on the machine. On a Mac, install Zutto and open it once. On Linux, install zutto-session.")
+        case .agentNotRunning:
+            .engine("Zutto is not running on the machine. On a Mac it runs while somebody is logged in there.")
+        case .agentSilent:
+            .engine("Zutto on the machine does not answer.")
+        case .agentTooOld:
+            .engine("Zutto on the machine is older than this app needs. Update it there.")
+        case .thisAppTooOld:
+            .engine("Zutto on the machine is newer than this app. Update this app.")
+        case .agentFailed:
+            .engine("Zutto on the machine could not be reached.")
         }
     }
 
     /// For a preview or a test: with the remedy and the stage the engine gives this kind.
-    public init(_ kind: Kind, at stage: ConnectionStage? = nil) {
-        self.init(kind, at: stage, isEd25519InPlaceOfAnotherKind: false)
+    public init(_ kind: Kind, at stage: ConnectionStage? = nil, said: String? = nil, isTriedAgain: Bool = false) {
+        self.init(kind, at: stage, said: said, isTriedAgain: isTriedAgain, isEd25519InPlaceOfAnotherKind: false)
     }
 
-    init(_ kind: Kind, at stage: ConnectionStage?, isEd25519InPlaceOfAnotherKind: Bool) {
+    init(_ kind: Kind, at stage: ConnectionStage?, said: String? = nil, isTriedAgain: Bool, isEd25519InPlaceOfAnotherKind: Bool) {
         self.kind = kind
         self.stage = stage ?? kind.usualStage
         self.remedy = kind.remedy
+        self.isTriedAgain = isTriedAgain
+        self.said = said.flatMap { $0.isEmpty ? nil : $0 }
         self.isEd25519InPlaceOfAnotherKind = isEd25519InPlaceOfAnotherKind
     }
 
@@ -72,6 +97,8 @@ public nonisolated struct Trouble: Hashable, Sendable {
         case noSSHInCommon                                // not SSH, or no method both know
         case hostKeyUnknown, hostKeyChanged               // the keys are the machine's properties
         case loginRefused, phoneKeyUnusable
+        case tooManySessions                              // the server takes no more on one connection
+        case agentMissing, agentNotRunning, agentSilent, agentTooOld, agentFailed, thisAppTooOld
     }
 }
 
@@ -84,6 +111,8 @@ nonisolated extension Trouble.Kind {
             .hostKey
         case .loginRefused, .phoneKeyUnusable:
             .login
+        case .tooManySessions, .agentMissing, .agentNotRunning, .agentSilent, .agentTooOld, .agentFailed, .thisAppTooOld:
+            .agent
         }
     }
 
@@ -99,6 +128,12 @@ nonisolated extension Trouble.Kind {
             .compareHostKey
         case .loginRefused, .phoneKeyUnusable:
             .showPhoneKey
+        case .tooManySessions, .agentNotRunning, .agentSilent, .agentFailed:
+            .tryAgain
+        case .agentMissing, .agentTooOld:
+            .updateThere
+        case .thisAppTooOld:
+            .updateThisApp
         }
     }
 }

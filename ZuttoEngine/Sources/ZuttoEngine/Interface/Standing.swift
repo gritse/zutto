@@ -7,19 +7,14 @@
 public nonisolated enum Standing: Hashable, Sendable {
     case connecting(ConnectionStage)
 
-    /// So far: the machine took the connection when it was last made. It was reached,
-    /// showed the host key that is trusted and took this phone's key for the user.
-    ///
-    /// Nothing watches the machine meanwhile. Nothing rides the connection yet, so
-    /// the engine lets it go after half a minute, and the machine stays `.connected`
-    /// without one: a machine that went away since still reads so, until the
-    /// connection is made again, which is at each return to the app, when the network
-    /// changes and when the person asks. Only while the connection is there is its
-    /// end by the machine or the network a trouble at once.
+    /// Zutto on the machine answers and tells what is open there: its list is live, a change there shows here within
+    /// a moment, and so does its going. It is asked every few seconds whether it is still there while it says nothing.
     case connected
 
-    /// Its agent hands over to a newer one: a moment. Nothing says it yet.
+    /// Zutto on the machine hands over to a newer one, as after an update there: a moment, and it is tried again by
+    /// itself.
     case updating
 
+    /// It stays through the tries the engine makes by itself (`Trouble.isTriedAgain`).
     case troubled(Trouble)
 }

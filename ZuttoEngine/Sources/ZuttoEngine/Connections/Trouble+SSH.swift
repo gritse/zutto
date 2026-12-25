@@ -10,7 +10,7 @@ nonisolated extension Trouble {
     /// every case is named, so that the compiler asks for a new one.
     ///
     /// `nil` for a login that was cancelled, which is never shown.
-    init?(of trouble: SSHTrouble) {
+    init?(of trouble: SSHTrouble, isTriedAgain: Bool = false) {
         let kind: Kind
         var stage: ConnectionStage?
         var isEd25519InPlaceOfAnotherKind = false
@@ -62,8 +62,9 @@ nonisolated extension Trouble {
 
         // `ZuttoSSH` says these of a program that was not run, never of a try, so no
         // connection's phase has one: they are kept beside it
-        // (`ConnectionRecord.notRun`), and nothing shows them yet. Asked all the
-        // same, they read as a connection that did not last.
+        // (`ConnectionRecord.notRun`), and said as the agent's trouble
+        // (`Standing+Agent.swift`). Asked here all the same, they read as a
+        // connection that did not last.
         case .channelRefused, .commandRefused, .programNotStarted:
             kind = .connectionLost
             stage = .login
@@ -72,6 +73,6 @@ nonisolated extension Trouble {
             return nil
         }
 
-        self.init(kind, at: stage, isEd25519InPlaceOfAnotherKind: isEd25519InPlaceOfAnotherKind)
+        self.init(kind, at: stage, isTriedAgain: isTriedAgain, isEd25519InPlaceOfAnotherKind: isEd25519InPlaceOfAnotherKind)
     }
 }

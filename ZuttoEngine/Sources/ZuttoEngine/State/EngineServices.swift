@@ -5,6 +5,7 @@
 
 internal import Foundation
 internal import ZuttoClient
+internal import ZuttoProtocol
 internal import ZuttoSSH
 
 /// What the engine reaches the outside through: each a protocol with the phone's own
@@ -49,13 +50,21 @@ struct EngineServices {
 
     /// What this phone is called, which a new key is named after too.
     var deviceName: String
+
+    /// What this app is, as a screen is told.
+    var build: AppBuild
+
+    /// The build kind whose agents are reached on the machines: what the app is
+    /// says it, and a test that connects for real has a kind of its own.
+    var agents: SessionBuild
 }
 
 extension EngineServices {
     /// For a test that connects for real, on a Mac: the network, the system's time
     /// and a folder of the test's own, with the keychain and the keys in memory, and
-    /// a network and a time after leaving that a test plays. The phone's own services
-    /// are made for iOS alone (`ZuttoStore+Live.swift`).
+    /// a network and a time after leaving that a test plays. On a machine it reaches
+    /// the agents of the tests' own kind, never a person's own or a Debug build's.
+    /// The phone's own services are made for iOS alone (`ZuttoStore+Live.swift`).
     static func real(
         keeping folder: URL,
         limits: SSHLimits = SSHLimits(),
@@ -76,7 +85,9 @@ extension EngineServices {
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,
-            deviceName: "a test"
+            deviceName: "a test",
+            build: AppBuild(version: "", number: "", reachesDebugAgents: true),
+            agents: .tests
         )
     }
 }

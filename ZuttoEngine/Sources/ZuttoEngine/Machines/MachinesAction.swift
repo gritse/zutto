@@ -40,4 +40,7 @@ nonisolated enum MachinesAction: Equatable, Sendable {
 
     /// An id was made for this installation and kept. `nil` when it could not be.
     case installationMade(String?)
+
+    /// An id was made for this run alone.
+    case runNamed(String)
 }

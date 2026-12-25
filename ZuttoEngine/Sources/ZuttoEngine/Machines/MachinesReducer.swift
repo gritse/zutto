@@ -73,6 +73,8 @@ nonisolated func machinesReduce(
 
         if !record.isReachedAs(old) {
             changes.toConnect = [id]
+        } else if record.system != old.system {
+            changes.otherSystem = [id]
         }
 
         let forgot = machines.forgetUnusedHosts()
@@ -176,18 +178,42 @@ nonisolated func machinesReduce(
         switch id {
         case .found(let id):
             machines.installation = id
+            changes.zutto = machines.run == nil ? id : nil
 
         case .missing:
             return ([.makeInstallation], changes)
 
         // An id that is there and cannot be read is left alone: the next launch may
         // read it, and a new one would have the sessions take this app for another.
+        // This run goes by an id of its own.
         case .closed, .unreadable:
             machines.installation = nil
+
+            return (machines.run == nil ? [.nameThisRun] : [], changes)
         }
 
     case .installationMade(let id):
         machines.installation = id
+
+        guard machines.run == nil else {
+            break
+        }
+
+        guard let id else {
+            return ([.nameThisRun], changes)
+        }
+
+        changes.zutto = id
+
+    // The id a run began with stays its id: a session that was told one takes the
+    // app under another for another Zutto.
+    case .runNamed(let id):
+        guard machines.run == nil else {
+            break
+        }
+
+        machines.run = id
+        changes.zutto = machines.installation == nil ? id : nil
     }
 
     return ([], changes)

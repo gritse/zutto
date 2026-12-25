@@ -30,4 +30,8 @@ nonisolated enum MachinesEffect: Equatable, Sendable {
     /// Make an id for this installation and keep it. The answer comes back as
     /// `installationMade`.
     case makeInstallation
+
+    /// Make an id for this run alone, which is kept nowhere. The answer comes back as
+    /// `runNamed`.
+    case nameThisRun
 }

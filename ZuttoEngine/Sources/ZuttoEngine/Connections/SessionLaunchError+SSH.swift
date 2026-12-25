@@ -28,20 +28,20 @@ nonisolated extension SessionLaunchError {
     }
 
     /// The app is left: no connection is made.
-    static let away = SessionLaunchError.hostNotReached(reason: "away")
+    static let away = StandBy.away.failure
 
     /// The machine's record changed or went, and this was its connection before.
-    static let connectionOver = SessionLaunchError.hostNotReached(reason: "connectionOver")
+    static let connectionOver = StandBy.over.failure
 
     /// The link a program was to ride is gone.
     static let linkGone = SessionLaunchError.hostNotReached(reason: Trouble.Kind.connectionLost.rawValue)
 
     /// The machine is held back: it was asked for a login it did not take a moment
     /// ago, or the app's leaving cut its tries too often.
-    static let heldBack = SessionLaunchError.hostNotReached(reason: "heldBack")
+    static let heldBack = StandBy.heldBack.failure
 
     /// It is not known yet whether this phone has a key.
-    static let phoneKeyAwaited = SessionLaunchError.hostNotReached(reason: "phoneKeyAwaited")
+    static let phoneKeyAwaited = StandBy.keyAwaited.failure
 
     /// This phone has no key it can use.
     static let phoneKeyUnusable = SessionLaunchError.needsThePerson(reason: Trouble.Kind.phoneKeyUnusable.rawValue)

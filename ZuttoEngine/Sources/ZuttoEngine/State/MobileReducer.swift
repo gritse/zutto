@@ -3,11 +3,18 @@
 //  ZuttoEngine
 //
 
+internal import ZuttoClient
+
 /// Applies an action to what the engine knows. Each part has a reducer of its own, and
-/// what one part's change means for the other is decided here: a machine that came
-/// gets a connection, one that went has its connection ended, a host key the person
-/// trusted is kept, and a key of this phone's lets the machines that waited for it go
-/// on. So is what the app being there or away means for the connections.
+/// what one part's change means for the others is decided here: a machine that came
+/// gets a connection and has its agent followed, one that went has both ended, a
+/// host key the person trusted is kept, and a key of this phone's lets the machines
+/// that waited for it go on. So is what the app being there or away means for the
+/// connections and for the agents.
+///
+/// The engine asks for no connection itself. `connectionsReduce` says which machines
+/// may be asked now, and on whose word, and each is asked by whoever follows its
+/// agent, which the shared library's part of the state is told (`ask`).
 nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) -> [MobileEffect] {
     let holds = state.connections.holds
     let effects = reduce(state: &state, action: action)
@@ -35,12 +42,13 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         state.presence = .there
 
         // The connections' owner is told that the app is there before anything is
-        // asked for.
-        return reading + state.connections.arrive(at: now, machines: state.machines).map(MobileEffect.connections)
+        // asked for, and each agent that the app is back before it connects.
+        return reading + state.take(state.connections.arrive(at: now, machines: state.machines))
 
     // In this order: the system is asked for time; the connections' owner is told, so
-    // that nothing is made from now on; and then the links are closed, each once what
-    // was sent on it has left.
+    // that nothing is made from now on; the agents are let go of, each with a word
+    // that it reads before its connection ends; and then the links are closed, each
+    // once what was sent on it has left.
     case .enteredBackground:
         guard state.presence == .there else {
             return []
@@ -49,7 +57,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         state.presence = .away
         state.connections.leave()
 
-        return [.presence(.holdBackgroundTime), .connections(.away), .connections(.closeLinks)]
+        return [.presence(.holdBackgroundTime), .connections(.away)] + state.leaveAgents() + [.connections(.closeLinks)]
 
     case .backgroundTimeEnds:
         return [.connections(.closeLinksNow), .presence(.giveBackBackgroundTime)]
@@ -59,15 +67,15 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             return []
         }
 
-        return state.connections.followNetwork(at: now, machines: state.machines).map(MobileEffect.connections)
+        return state.take(state.connections.followNetwork(at: now, machines: state.machines)) + [.presence(.tellOfTheNetwork)]
 
     case .machines(let action):
         let (effects, changes) = machinesReduce(machines: &state.machines, action: action)
 
-        return effects.map(MobileEffect.machines) + state.follow(changes).map(MobileEffect.connections)
+        return effects.map(MobileEffect.machines) + state.follow(changes)
 
     case .connections(let action):
-        let (effects, trusted, areLinksClosed) = connectionsReduce(
+        let (asking, trusted, areLinksClosed) = connectionsReduce(
             connections: &state.connections,
             action: action,
             machines: state.machines,
@@ -82,14 +90,18 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
         // Whoever has a machine tried again while this phone's key is still awaited
         // has the keychain asked for it again: the machine waits for nothing else.
-        var asking: [MachinesEffect] = []
+        var keychain: [MachinesEffect] = []
 
-        if case .tryAgain = action {
-            asking = state.machines.askingTheKeychainAgain()
+        switch action {
+        case .tryAgain, .tryAll:
+            keychain = state.machines.askingTheKeychainAgain()
+
+        case .trust, .reported, .linksClosed:
+            break
         }
 
         guard let trusted else {
-            return asking.map(MobileEffect.machines) + effects.map(MobileEffect.connections)
+            return keychain.map(MobileEffect.machines) + state.take(asking)
         }
 
         // Every machine listed at the key's place waits for the same key.
@@ -98,9 +110,54 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             record.place == trusted.place && state.connections.records[record.id]?.phase.isAboutAHostKey == true
         }
 
-        return effects.map(MobileEffect.connections)
-            + kept.map(MobileEffect.machines)
-            + state.open(waiting, onThePersonsWord: true).map(MobileEffect.connections)
+        return state.take(asking) + kept.map(MobileEffect.machines) + state.open(waiting, onThePersonsWord: true)
+
+    case .catalog(let action):
+        guard var catalog = state.catalog else {
+            return []
+        }
+
+        // The agent's follower says that the way to the machine waits for the person,
+        // and the connection keeps no such trouble any more: the person saw to it in
+        // the moment between, and their try found the follower still busy with the
+        // one before. Told as it is, the machine would wait for the person while its
+        // connection would open. So it is not: the try is owed, and made a turn later.
+        if case .unreachable(let machine, .needsThePerson) = action,
+           let id = Machine.ID(machine),
+           catalog.machines[machine] != nil,
+           let connection = state.connections.records[id],
+           connection.waitsFor == nil, connection.phase != .withoutKey {
+            state.connections.records[id]?.owesATry = true
+
+            return [.askSoon(id)]
+        }
+
+        let changes = catalogReduce(catalog: &catalog, action: action)
+
+        state.catalog = catalog
+
+        return changes.effects.map(MobileEffect.catalog)
+
+    case .askNow(let id, let now):
+        guard let record = state.machines.record(id), state.connections.records[id]?.owesATry == true else {
+            return []
+        }
+
+        return state.take(state.connections.open(record, with: state.machines.phoneKey, isThere: state.isThere, onThePersonsWord: false, at: now))
+
+    // No trouble, so the shared library's part is not told: it would count a try
+    // that failed, wait longer before the next and give up what the person asked.
+    // It stays as it is, waiting for a try that is not being made, which the
+    // machine's record remembers. A connection that is over owes nothing: what
+    // belongs to its machine now asks anew.
+    case .stoodBy(let machine, let standBy):
+        guard standBy != .over, state.catalog?.machines[machine.catalog] != nil else {
+            return []
+        }
+
+        state.connections.records[machine]?.owesATry = true
+
+        return []
     }
 }
 
@@ -110,13 +167,34 @@ nonisolated extension MobileState {
         presence == .there
     }
 
-    /// Has the connections follow what changed among the machines.
-    fileprivate mutating func follow(_ changes: MachineChanges) -> [ConnectionsEffect] {
-        var effects = changes.gone.flatMap { connections.forget($0) }
+    /// Has the connections and the agents follow what changed among the machines.
+    fileprivate mutating func follow(_ changes: MachineChanges) -> [MobileEffect] {
+        var effects: [MobileEffect] = []
+
+        for id in changes.gone {
+            effects += endCatalog(of: id) + connections.forget(id).map(MobileEffect.connections)
+        }
+
+        // A machine that is reached elsewhere or as somebody else may be another
+        // machine, and one of another system has another agent: what was known of it
+        // is dropped, and its agent is followed anew.
         let new = changes.toConnect.compactMap(machines.record)
 
-        effects += new.flatMap { connections.keep($0) }
-        effects += open(new, onThePersonsWord: false)
+        for record in new {
+            effects += endCatalog(of: record.id) + connections.keep(record).map(MobileEffect.connections)
+        }
+
+        for id in changes.otherSystem {
+            effects += endCatalog(of: id)
+        }
+
+        effects += open(new + changes.otherSystem.compactMap(machines.record), onThePersonsWord: false)
+
+        // The keychain said what this run is called: the agents can be followed.
+        if let zutto = changes.zutto, catalog == nil {
+            catalog = CatalogState(zutto: zutto)
+            effects += open(machines.records, onThePersonsWord: false)
+        }
 
         switch changes.key {
         case nil:
@@ -125,14 +203,162 @@ nonisolated extension MobileState {
         case .settled:
             effects += open(machines.records.filter { connections.records[$0.id]?.phase.waitsForThePhoneKey == true }, onThePersonsWord: false)
 
+        // Each machine's connection is another one now, so its agent is let go of, as
+        // when the app is left, and returned to once the new key is there. One whose
+        // way waited for the person is not left by that, and is owed its try.
         case .renewed:
-            effects += connections.renewKey(machines: machines)
+            let (renewing, renewed) = connections.renewKey(machines: machines)
+
+            effects += renewed.flatMap { leaveAgent(of: $0) }
+            effects += renewing.map(MobileEffect.connections)
+
+            for id in renewed where catalog?.machines[id.catalog]?.phase.waitsForThePerson == true {
+                connections.records[id]?.owesATry = true
+            }
         }
 
         return effects
     }
 
-    fileprivate mutating func open(_ records: [MachineRecord], onThePersonsWord: Bool) -> [ConnectionsEffect] {
-        records.flatMap { connections.open($0, with: machines.phoneKey, isThere: isThere, onThePersonsWord: onThePersonsWord) }
+    fileprivate mutating func open(_ records: [MachineRecord], onThePersonsWord: Bool) -> [MobileEffect] {
+        take(records.reduce(ConnectionsAsking.nothing) { asking, record in
+            asking + connections.open(record, with: machines.phoneKey, isThere: isThere, onThePersonsWord: onThePersonsWord)
+        })
+    }
+
+    /// Carries what the connections' part decided on: its effects, and each machine
+    /// that may be asked now is asked by whoever follows its agent.
+    fileprivate mutating func take(_ asking: ConnectionsAsking) -> [MobileEffect] {
+        asking.effects.map(MobileEffect.connections) + asking.machines.flatMap { ask($0) }
+    }
+}
+
+// MARK: The agents
+
+nonisolated extension MobileState {
+    /// Has whoever follows a machine's agent ask for the machine's connection, now
+    /// that it may be asked. What that takes depends on where the shared library's
+    /// part is with the machine:
+    ///
+    /// | The machine's catalog | By itself | By itself, a try owed | On the person's word |
+    /// |---|---|---|---|
+    /// | None yet | `beginCatalog` | `beginCatalog` | `beginCatalog` |
+    /// | Left, as the app was | `returned` | `returned` | `returned` |
+    /// | `.connecting` | Nothing | `connect` | `connect` |
+    /// | `.reconnecting` | Nothing: it waits for its own next try | `retryDue` | `retry` |
+    /// | `.unreachable` | Nothing: it waits for the person | `retry` | `retry` |
+    /// | `.ready` | Nothing | Nothing | Nothing: the link is proven |
+    /// | `.ready`, its link gone | Nothing: it hears of it | Nothing | `retry`, which connects anew |
+    ///
+    /// A try is owed when the follower asked before and was told to stand by, or when
+    /// the connection let go of what it waited for the person with and nobody told
+    /// the follower (`ConnectionRecord.owesATry`). `retryDue` then is the try its
+    /// wait had come due for: the tries are not counted anew, and no wait begins. A
+    /// `connect` for a machine whose handler connects already does nothing.
+    ///
+    /// - Returns: The effects. None before the keychain said what this run is
+    ///   called: every machine is asked when it does.
+    fileprivate mutating func ask(_ asked: ConnectionsAsking.Machine) -> [MobileEffect] {
+        guard var catalog else {
+            return []
+        }
+
+        let machine = asked.id.catalog
+        let isOwed = connections.records[asked.id]?.owesATry == true
+
+        defer {
+            self.catalog = catalog
+            connections.records[asked.id]?.owesATry = false
+
+            // Asked anew, the machine is one being connected to: what its last try
+            // came to is behind. One that is tried again as its wait says keeps
+            // showing what was wrong.
+            if catalog.machines[machine]?.phase == .connecting {
+                connections.askAnew(asked.id)
+            }
+        }
+
+        guard catalog.machines[machine] != nil else {
+            return beginCatalog(of: machine, in: &catalog).map(MobileEffect.catalog)
+        }
+
+        // It does nothing for a machine that was not left.
+        let returning = catalogReduce(catalog: &catalog, action: .returned(machine)).effects
+
+        guard returning.isEmpty else {
+            return returning.map(MobileEffect.catalog)
+        }
+
+        let action: CatalogAction?
+
+        switch catalog.machines[machine]?.phase {
+        case .connecting:
+            return asked.onThePersonsWord || isOwed ? [.catalog(.connect(machine))] : []
+
+        case .reconnecting:
+            action = asked.onThePersonsWord ? .retry(machine) : isOwed ? .retryDue(machine) : nil
+
+        case .unreachable:
+            action = asked.onThePersonsWord || isOwed ? .retry(machine) : nil
+
+        // An agent that is followed over a link that went has not heard of it yet. The
+        // person's try does not wait for that: the agent is connected to anew.
+        case .ready:
+            action = asked.onThePersonsWord && connections.records[asked.id]?.phase.hasLink != true ? .retry(machine) : nil
+
+        case nil:
+            action = nil
+        }
+
+        guard let action else {
+            return []
+        }
+
+        return catalogReduce(catalog: &catalog, action: action).effects.map(MobileEffect.catalog)
+    }
+
+    /// The app is left: every agent is let go of, with what was asked of it and not
+    /// answered. What was shown of each stays.
+    fileprivate mutating func leaveAgents() -> [MobileEffect] {
+        machines.records.flatMap { leaveAgent(of: $0.id) }
+    }
+
+    /// Lets go of one machine's agent, to return to it later.
+    fileprivate mutating func leaveAgent(of id: Machine.ID) -> [MobileEffect] {
+        guard var catalog else {
+            return []
+        }
+
+        let effects = catalogReduce(catalog: &catalog, action: .left(id.catalog)).effects
+
+        self.catalog = catalog
+
+        return effects.map(MobileEffect.catalog)
+    }
+
+    /// Stops following a machine's agent, and forgets what it told: the machine went,
+    /// or what is listed under its id may be another machine now. As on the Mac,
+    /// this is the one change to the shared library's part that its reducer does not
+    /// make.
+    fileprivate mutating func endCatalog(of id: Machine.ID) -> [MobileEffect] {
+        guard catalog?.machines[id.catalog] != nil else {
+            return []
+        }
+
+        catalog?.machines[id.catalog] = nil
+
+        return [.catalog(.disconnect(id.catalog))]
+    }
+}
+
+nonisolated extension CatalogPhase {
+    /// Whether the way to the machine waits for the person, so that leaving the
+    /// machine leaves it as it is.
+    var waitsForThePerson: Bool {
+        if case .unreachable(.needsThePerson) = self {
+            return true
+        }
+
+        return false
     }
 }

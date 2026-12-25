@@ -3,6 +3,8 @@
 //  ZuttoEngine
 //
 
+internal import ZuttoClient
+
 /// Everything that can change what the engine knows.
 nonisolated enum MobileAction: Equatable, Sendable {
     /// The store was made: what is kept is read. Nothing is asked of a machine yet.
@@ -25,4 +27,16 @@ nonisolated enum MobileAction: Equatable, Sendable {
 
     case machines(MachinesAction)
     case connections(ConnectionsAction)
+
+    /// What following a machine's agent came to, as the shared library says it.
+    case catalog(CatalogAction)
+
+    /// A machine whose try is owed may be asked for it, at this moment: sent a turn
+    /// after the pass that found it owed (`MobileEffect.askSoon`).
+    case askNow(Machine.ID, at: ContinuousClock.Instant)
+
+    /// Whoever follows a machine's agent asked for the machine's connection and was
+    /// told to stand by, for this: no trouble of the machine's, so the shared
+    /// library's part of the state is not told of it. The try is owed.
+    case stoodBy(Machine.ID, StandBy)
 }

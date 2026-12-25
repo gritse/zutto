@@ -92,6 +92,14 @@ final class Showing {
             object.changedHostKey = next.changedHostKey
         }
 
+        if next.agentVersion != old?.agentVersion {
+            object.agentVersion = next.agentVersion
+        }
+
+        if next.endsAtLogout != old?.endsAtLogout {
+            object.endsAtLogout = next.endsAtLogout
+        }
+
         if next.connection != old?.connection {
             object.connectionShown = next.connection
         }

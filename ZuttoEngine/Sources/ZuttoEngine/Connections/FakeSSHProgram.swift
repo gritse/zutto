@@ -30,6 +30,9 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         /// does (`end`, or `runOutOfTime`), and who waits for that.
         var holdsItsEnd = false
         var waitingForItsEnd: [CheckedContinuation<Void, Never>] = []
+
+        /// Who hears what it is sent, for a test that plays a program which answers.
+        var hearing: AsyncStream<[UInt8]>.Continuation?
     }
 
     let received: AsyncStream<[UInt8]>
@@ -55,6 +58,12 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         play.withLock { $0.isClosed }
     }
 
+    /// Whether it ended: the test said how, or its connection was closed from this
+    /// side.
+    var hasEnded: Bool {
+        play.withLock { $0.end != nil || $0.isLinkClosedHere }
+    }
+
     /// The limit of each question about its end, in order.
     var asked: [Duration] {
         play.withLock { $0.asked }
@@ -63,6 +72,25 @@ nonisolated final class FakeSSHProgram: SSHProgram {
     /// How many wait for what was sent to leave.
     var draining: Int {
         play.withLock { $0.draining.count }
+    }
+
+    /// What the program is sent from now on, in order, until it ends or is closed:
+    /// for a test that plays a program which answers, as a machine's agent does.
+    /// One at a time hears it.
+    func heard() -> AsyncStream<[UInt8]> {
+        let (heard, hearing) = AsyncStream.makeStream(of: [UInt8].self)
+
+        let isOver = play.withLock { play in
+            play.hearing = hearing
+
+            return play.isClosed || play.isLinkClosedHere || play.end != nil
+        }
+
+        if isOver {
+            hearing.finish()
+        }
+
+        return heard
     }
 
     /// Plays the program writing to its standard output.
@@ -78,12 +106,15 @@ nonisolated final class FakeSSHProgram: SSHProgram {
     /// Plays the program's end as the machine or the connection said it. The first
     /// end counts. Its output ends with it.
     func end(_ end: SSHProgramEnd) {
-        play.withLock { play in
+        let hearing = play.withLock { play in
             if play.end == nil {
                 play.end = end
             }
+
+            return play.hearing
         }
 
+        hearing?.finish()
         printing.finish()
         drain()
         runOutOfTime()
@@ -140,7 +171,13 @@ nonisolated final class FakeSSHProgram: SSHProgram {
 
     /// Its connection was closed from this side.
     func linkClosedHere() {
-        play.withLock { $0.isLinkClosedHere = true }
+        let hearing = play.withLock { play in
+            play.isLinkClosedHere = true
+
+            return play.hearing
+        }
+
+        hearing?.finish()
         printing.finish()
         drain()
         runOutOfTime()
@@ -150,12 +187,19 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         play.withLock { play in
             if !play.isClosed, play.end == nil {
                 play.sent += bytes
+                play.hearing?.yield(bytes)
             }
         }
     }
 
     func close() {
-        play.withLock { $0.isClosed = true }
+        let hearing = play.withLock { play in
+            play.isClosed = true
+
+            return play.hearing
+        }
+
+        hearing?.finish()
         printing.finish()
     }
 

@@ -28,9 +28,11 @@ internal import ZuttoClient
 /// `needsThePerson`, and touches no network. So it does while the machine is held
 /// back, as it did not take a login a moment ago or the app's leaving cut its tries
 /// too often: as one not reached, until the moment the state decided. Whoever asks
-/// again and again, as the catalog's channel will, gets no login out of the machine
-/// before. Nobody is told that the connection is there when its link was taken out
-/// again in the same moment.
+/// again and again gets no login out of the machine before. Each of these is no
+/// trouble of the machine's, and the asker remembers that its last answer was one
+/// (`stoodBy`), which the channel to the machine's agent tells apart from a machine
+/// not reached. Nobody is told that the connection is there when its link was taken
+/// out again in the same moment.
 ///
 /// When the app is left, what a program was sent before has arrived when the program
 /// was closed here by then: the link is closed only behind the machine's word that
@@ -43,6 +45,10 @@ final class PhoneAsker: MachineConnection {
     /// The link the last `whenOpen` answered for.
     private var link: Int?
 
+    /// Why the last thing that was asked was answered at once with no connection,
+    /// when it was for no trouble of the machine's; `nil` after every other answer.
+    private(set) var stoodBy: StandBy?
+
     init(_ connection: PhoneConnection) {
         self.connection = connection
     }
@@ -54,6 +60,8 @@ final class PhoneAsker: MachineConnection {
             self.link = link
         }
 
+        stoodBy = answer.failure.flatMap(StandBy.init)
+
         return answer.failure
     }
 
@@ -63,7 +71,17 @@ final class PhoneAsker: MachineConnection {
 
     /// Runs one line as the machine's shell reads it.
     func run(line: String) async throws(SessionLaunchError) -> any MachineProgram {
-        try await connection.run(line, onLink: link)
+        do throws(SessionLaunchError) {
+            let program = try await connection.run(line, onLink: link)
+
+            stoodBy = nil
+
+            return program
+        } catch {
+            stoodBy = StandBy(error)
+
+            throw error
+        }
     }
 
     func doubt() {

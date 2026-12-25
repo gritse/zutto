@@ -20,6 +20,11 @@ nonisolated struct ConnectionTimes: Equatable, Sendable {
     /// are closed all the same.
     var leaving = Duration.seconds(2)
 
+    /// How long a machine's agent has to answer `hello`, once its program runs: more
+    /// than that program may hold the line for while the agent there hands over to a
+    /// newer one, or is started.
+    var agentHello = Duration.seconds(60)
+
     /// How long a machine is held back after it did not take a login, or after the
     /// app's leaving cut its tries too often (`ConnectionRecord.heldBackUntil`). Only
     /// the person asks sooner.

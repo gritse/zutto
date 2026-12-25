@@ -93,6 +93,10 @@ final class KeptHandler {
             afterWhatIsUnderWay { handler in
                 handler.report(.installationMade(await handler.makeInstallation()))
             }
+
+        // Nothing is kept of it, so nothing is asked of the keychain.
+        case .nameThisRun:
+            report(.runNamed(makeID().uuidString))
         }
     }
 

@@ -25,6 +25,10 @@ public final class ZuttoStore {
     /// This phone's key, whose line goes into `authorized_keys` on a machine.
     public internal(set) var phoneKey = PhoneKey.making
 
+    /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
+    /// of Debug builds.
+    public let build: AppBuild
+
     /// What the engine knows, for whoever is not a screen: a test.
     @ObservationIgnored private(set) var state = MobileState()
 
@@ -44,6 +48,12 @@ public final class ZuttoStore {
 
     /// The owner of the machines' connections.
     @ObservationIgnored let connections: PhoneConnections
+
+    /// What follows the machines' agents, each on its machine's connection.
+    @ObservationIgnored let agents: PhoneAgents
+
+    /// Whoever waits in `refresh()`.
+    @ObservationIgnored private let refreshing = Refreshing()
 
     /// What the engine's waits go by, and the time now.
     @ObservationIgnored let timing: any RetryTiming
@@ -92,6 +102,8 @@ public final class ZuttoStore {
             hostKey: { whatIsKept.hostKey($0) }
         ))
 
+        agents = PhoneAgents(connections: connections, build: services.agents, timing: services.timing)
+        build = services.build
         makeID = services.makeID
 
         kept.onAction = { [weak self] action in
@@ -100,6 +112,10 @@ public final class ZuttoStore {
 
         connections.onAction = { [weak self] action in
             self?.send(.connections(action))
+        }
+
+        agents.onAction = { [weak self] action in
+            self?.send(action)
         }
 
         whatIsKept.hostKey = { [weak self] place in
@@ -125,6 +141,7 @@ public final class ZuttoStore {
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
+        agents.stop()
         connections.stop()
         background.end()
     }
@@ -150,9 +167,38 @@ public final class ZuttoStore {
     }
 
     /// Tries one machine again now, also one that waits for the person, as after its key was added there. While this
-    /// phone's key is not handed out yet, it asks for the key again first.
+    /// phone's key is not handed out yet, it asks for the key again first. A machine that is connected is asked whether
+    /// it still is, and one that is being connected to is left to it.
     public func tryAgain(_ id: Machine.ID) {
         send(.connections(.tryAgain(id)))
+    }
+
+    /// Tries every machine again, as `tryAgain` does one: for `.refreshable`. It returns when each has answered or
+    /// failed, a connected one when it proved that it still is; after a few seconds at the latest, and at once when
+    /// its task is cancelled or the app is not in front, where nothing is asked; the tries go on.
+    public func refresh() async {
+        send(.connections(.tryAll))
+
+        guard state.isThere, isConnecting else {
+            return
+        }
+
+        await refreshing.wait(atMost: Self.refreshLimit, by: timing)
+    }
+
+    /// How long `refresh()` waits at most.
+    static let refreshLimit = Duration.seconds(5)
+
+    /// Whether a machine is being connected to, its Zutto hands over, or a machine that is connected is still asked
+    /// whether it is.
+    private var isConnecting: Bool {
+        machines.contains { machine in
+            switch machine.standing {
+            case .connecting, .updating: true
+            case .connected: state.connections.records[machine.id]?.phase == .doubted
+            case .troubled: false
+            }
+        }
     }
 
     /// Sets a list that is broken or a newer app's aside, without deleting it, and begins anew with what can be read.
@@ -200,12 +246,28 @@ public final class ZuttoStore {
 
             showing.show(state, in: self)
         } while !waiting.isEmpty
+
+        if refreshing.isAnyoneWaiting, !(state.isThere && isConnecting) {
+            refreshing.letGo()
+        }
     }
 
     /// Where the state and the connections that carry it out differ; nothing when
     /// they agree. For tests.
     var disagreements: [String] {
         connections.disagreements(with: state.connections, machines: state.machines.records, isThere: state.isThere)
+            + agents.disagreements(with: state.catalog)
+    }
+
+    /// Has a machine asked once whoever is in the middle of this turn is done.
+    private func askSoon(_ machine: Machine.ID) {
+        Task { [weak self] in
+            guard let self else {
+                return
+            }
+
+            send(.askNow(machine, at: timing.now))
+        }
     }
 
     private func holdBackgroundTime() {
@@ -219,8 +281,11 @@ public final class ZuttoStore {
             switch effect {
             case .machines(let effect): kept.execute(effect)
             case .connections(let effect): connections.execute(effect)
+            case .catalog(let effect): agents.execute(effect) { state.machines.record($0)?.system }
             case .presence(.holdBackgroundTime): holdBackgroundTime()
             case .presence(.giveBackBackgroundTime): background.end()
+            case .presence(.tellOfTheNetwork): timing.onWake()
+            case .askSoon(let machine): askSoon(machine)
             }
         }
     }

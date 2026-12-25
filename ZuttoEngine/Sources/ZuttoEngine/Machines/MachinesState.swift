@@ -30,6 +30,12 @@ nonisolated struct MachinesState: Equatable, Sendable {
     /// Whether the keychain is being asked for that id now.
     var isReadingInstallation = false
 
+    /// An id for this run alone, where the keychain handed out none and none could be
+    /// kept: the sessions then take the app for another after its next launch, and
+    /// nothing else comes of it. `nil` while the keychain was not asked, and when it
+    /// answered with the id it keeps before any was needed.
+    var run: String?
+
     /// A file that is broken or a newer app's counts before one the phone did not hand
     /// out now: the person can do something about the first.
     var storage: Storage {

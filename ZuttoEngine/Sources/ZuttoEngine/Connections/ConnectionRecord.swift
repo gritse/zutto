@@ -31,10 +31,11 @@ nonisolated struct ConnectionRecord: Equatable, Sendable {
     var notRun: SSHTrouble?
 
     /// When the machine was last asked for a login that it did not take: it refused
-    /// this phone's key; or it had refused it, was asked again by a return, and that
-    /// try was not finished in time or was cut by the app's leaving. Not when the
-    /// machine is asked, as a try may never get that far: one without a network asked
-    /// for no login. `nil` again once the machine takes a login.
+    /// this phone's key; or it had refused it and has taken no login since, and a
+    /// later try was not finished in time, or was cut by the app's leaving when a
+    /// return had asked it again. Not when the machine is asked, as a try may never
+    /// get that far: one without a network asked for no login. `nil` again once the
+    /// machine takes a login.
     var loginNotTakenAt: ContinuousClock.Instant?
 
     /// The moments at which the app's leaving cut a try of this connection before the
@@ -46,6 +47,25 @@ nonisolated struct ConnectionRecord: Equatable, Sendable {
     /// and the person's own try begin the count anew, and so does another
     /// connection, as a changed record and another key of this phone's bring.
     var cuts: [ContinuousClock.Instant] = []
+
+    /// Why the last try failed or the link ended, kept through the next try: whoever
+    /// follows the machine's agent tries again while the machine still shows what
+    /// was wrong, and what that was is asked here. A link that did not prove itself
+    /// is a machine that did not answer. `nil` once a link opens, and once the
+    /// machine is asked anew, on the person's word or at a return.
+    var failedWith: SSHTrouble?
+
+    /// Whether the person's go-ahead lets the next try through although the machine
+    /// is held back: their own try is a try whenever they ask. It is made by whoever
+    /// follows the machine's agent, who asks as everyone does, so the hold itself is
+    /// lifted until that try begins, and holds again from then.
+    var letsATryThrough = false
+
+    /// Whether a try is owed to whoever follows the machine's agent: it asked for the
+    /// connection and was told to stand by (`StandBy`), or the person's go-ahead found
+    /// this phone without a key. The next time the machine may be asked, it is asked
+    /// for it, whatever the agent's part of the state says it waits for.
+    var owesATry = false
 }
 
 nonisolated extension ConnectionRecord {
@@ -55,8 +75,13 @@ nonisolated extension ConnectionRecord {
     /// whichever ends later. The reducer heeds it in what the engine asks by itself,
     /// and tells it to the connection (`ConnectionsEffect.holdBack`), which holds to
     /// it whoever asks through `MachineConnection`. A moment that is past holds
-    /// nothing back.
+    /// nothing back, and the person's go-ahead lifts it for one try
+    /// (`letsATryThrough`).
     var heldBackUntil: ContinuousClock.Instant? {
+        guard !letsATryThrough else {
+            return nil
+        }
+
         let taken = loginNotTakenAt.map { $0 + ConnectionTimes.refusedLoginPause }
 
         guard cuts.count >= ConnectionTimes.cutsAtMost, let last = cuts.last else {
@@ -66,6 +91,13 @@ nonisolated extension ConnectionRecord {
         let cut = last + ConnectionTimes.refusedLoginPause
 
         return taken.map { max($0, cut) } ?? cut
+    }
+
+    /// Whether the machine is asked by itself when its hold ends: it is held back and
+    /// waits for nothing else, so the moment's coming has it asked. A hold whose
+    /// moment came was followed by that asking, and is none any more.
+    var isOwedATryByTheHold: Bool {
+        phase == .heldBack || (heldBackUntil != nil && waitsFor == nil && !phase.hasLink && phase != .trying)
     }
 
     /// Whether the machine is held back at this moment. Without a moment, as where a

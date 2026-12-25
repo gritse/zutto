@@ -27,8 +27,9 @@ internal import ZuttoSSH
 /// Servers ban an address that keeps offering a key they refuse. So the connection
 /// is also told until when its machine is held back (`holdBack`), which the state
 /// decides: until then whoever asks through `whenOpen` is told so at once and gets no
-/// try. What the engine asks itself (`open`, `askAgain`) the state has decided with
-/// the same moment before, or is the person's own try, and is made.
+/// try. The person's own try passes it, as the state lifts the hold until that try
+/// begins; and the one try the engine begins itself (`askAgain`) the state has
+/// decided with the same moment before.
 ///
 /// A try that is under way when the app is left goes on for the time the leaving has
 /// (`PhoneConnection+Leaving.swift`).
@@ -128,6 +129,9 @@ final class PhoneConnection {
     /// Until when the machine is held back, as the state says it, and the wait for
     /// that moment while the app is in front.
     var heldBackUntil: ContinuousClock.Instant?
+
+    /// The moment of a hold that was said to be over: each is said once.
+    var saidOver: ContinuousClock.Instant?
     var pause: Task<Void, Never>?
 
     /// The try under way, which everyone who asks meanwhile waits for.
@@ -156,7 +160,7 @@ final class PhoneConnection {
     /// link is being proven waits for the proof.
     func whenOpen() async -> Answer {
         while true {
-            switch next(heedingTheHold: true) {
+            switch next() {
             case .answered(let answer):
                 return answer
 
@@ -190,13 +194,6 @@ final class PhoneConnection {
         }
     }
 
-    /// Begins what a `whenOpen` would wait for, and waits for nothing. What comes of
-    /// it is reported. It is the engine's own asking, which the state decided: a hold
-    /// does not stop it, and a trouble that is kept does.
-    func open() {
-        _ = next(heedingTheHold: false)
-    }
-
     /// The person's go-ahead: the trouble that was kept is let go of.
     func goAhead() {
         kept = nil
@@ -213,9 +210,17 @@ final class PhoneConnection {
         _ = attempt(with: signer)
     }
 
-    /// The app is in front.
+    /// The app is in front. A hold whose moment is past by now is said to be over:
+    /// the state looked at this return an instant earlier, when the moment may still
+    /// have been to come, and nothing else would have the machine asked again.
     func there() {
         isThere = true
+
+        if !isOver, let moment = heldBackUntil, saidOver != moment, services.timing.now >= moment {
+            saidOver = moment
+            report(.pauseOver)
+        }
+
         awaitThePause()
     }
 
@@ -246,9 +251,9 @@ final class PhoneConnection {
     /// Decides what whoever asks for the link waits for, beginning a try when one is
     /// needed. Nothing is made while the app is away, once the connection is over, or
     /// while a trouble is kept; a try that is under way all the same, as a return to
-    /// the app began it, is waited for. Nor is a try made for one who is held to the
-    /// hold while the machine is held back.
-    private func next(heedingTheHold: Bool) -> Next {
+    /// the app began it, is waited for. Nor is a try made while the machine is held
+    /// back.
+    private func next() -> Next {
         if isOver {
             return .answered(Answer(failure: .connectionOver))
         }
@@ -276,7 +281,7 @@ final class PhoneConnection {
             return .answered(Answer(failure: SessionLaunchError(kept)))
         }
 
-        if heedingTheHold, isHeldBack {
+        if isHeldBack {
             return .answered(Answer(failure: .heldBack))
         }
 

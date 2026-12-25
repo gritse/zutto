@@ -20,9 +20,11 @@ extension KeptFolder {
 
 extension EngineServices {
     /// The phone's own: the folder in Application Support, the keychain, the chip,
-    /// the network and the system's time.
+    /// the network and the system's time, for the app its bundle says it is.
     static func live(deviceName: String, background: any BackgroundTiming) -> EngineServices {
-        EngineServices(
+        let build = AppBuild(bundle: .main)
+
+        return EngineServices(
             files: KeptFolder.standard,
             keychain: SystemKeychain(),
             keys: DeviceKeys(),
@@ -35,7 +37,9 @@ extension EngineServices {
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,
-            deviceName: deviceName
+            deviceName: deviceName,
+            build: build,
+            agents: build.agents
         )
     }
 }

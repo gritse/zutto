@@ -74,9 +74,6 @@ final class PhoneConnections {
         case .goAhead(let number):
             kept[number]?.goAhead()
 
-        case .open(let number):
-            kept[number]?.open()
-
         case .askAgain(let number):
             kept[number]?.askAgain()
 

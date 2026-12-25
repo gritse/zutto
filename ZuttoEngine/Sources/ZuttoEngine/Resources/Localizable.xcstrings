@@ -12,12 +12,19 @@
     "The machine shows a host key that nobody trusted yet. Compare it with the machine's own before you trust it." : {},
     "The machine shows an Ed25519 host key where a key of another kind is trusted, as after an update of its SSH server. If that is what happened, remove the machine here and add it again." : {},
     "The machine shows another host key than the trusted one. If it was set up anew, remove it here and add it again." : {},
+    "The machine's SSH server takes no more sessions on one connection." : {},
     "This app may not reach the local network. Allow it in Settings, under Privacy & Security, Local Network." : {},
     "This iPhone is offline." : {},
     "This iPhone's key cannot be used." : {},
     "This is no name or address of a machine." : {},
     "This machine is in the list already, for this user." : {},
-    "What answers on this port is no SSH server this app can speak with." : {}
+    "What answers on this port is no SSH server this app can speak with." : {},
+    "Zutto is not running on the machine. On a Mac it runs while somebody is logged in there." : {},
+    "Zutto on the machine could not be reached." : {},
+    "Zutto on the machine does not answer." : {},
+    "Zutto on the machine is newer than this app. Update this app." : {},
+    "Zutto on the machine is older than this app needs. Update it there." : {},
+    "Zutto was not found on the machine. On a Mac, install Zutto and open it once. On Linux, install zutto-session." : {}
   },
   "version" : "1.0"
 }

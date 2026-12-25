@@ -7,7 +7,9 @@ import PackageDescription
 //
 // So far it knows the machines and keeps a connection to each: it keeps them, this
 // phone's key and the machines' host keys, checks what a form holds, and keeps one SSH
-// connection for each machine while the app is in front. It follows no agent yet.
+// connection for each machine while the app is in front. Over it it follows Zutto's
+// agent on each machine, through the shared library: it says where the app stands
+// with a machine.
 //
 // `ZuttoEngine` has no SwiftUI, UIKit or AppKit, and builds for iOS and for macOS, so
 // that its tests run on a Mac without a Simulator. `ZuttoTerminal` is for iOS alone,

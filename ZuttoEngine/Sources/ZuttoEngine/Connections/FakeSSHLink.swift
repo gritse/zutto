@@ -47,6 +47,9 @@ nonisolated final class FakeSSHLink: SSHLink {
         var holdsRuns = false
 
         var programs: [FakeSSHProgram] = []
+
+        /// What plays each program that runs, by the line it was run with.
+        var playing: (@Sendable (String, FakeSSHProgram) -> Void)?
     }
 
     let events: AsyncStream<SSHLinkEvent>
@@ -172,6 +175,13 @@ nonisolated final class FakeSSHLink: SSHLink {
         proving?.resume(returning: answer)
     }
 
+    /// Has every program that runs from now on played: for a test whose machine has
+    /// a program that answers, as its agent. It is handed the line the program was
+    /// run with, and the program as it starts.
+    func play(_ playing: @escaping @Sendable (String, FakeSSHProgram) -> Void) {
+        play.withLock { $0.playing = playing }
+    }
+
     /// What the programs asked next come to, one each.
     func willRun(_ answers: Run...) {
         play.withLock { $0.runAnswers += answers }
@@ -229,14 +239,16 @@ nonisolated final class FakeSSHLink: SSHLink {
         case .program:
             let program = FakeSSHProgram()
 
-            let isClosed = play.withLock { play in
+            let (isClosed, playing) = play.withLock { play in
                 play.programs.append(program)
 
-                return play.isClosed
+                return (play.isClosed, play.playing)
             }
 
             if isClosed {
                 program.linkClosedHere()
+            } else {
+                playing?(command, program)
             }
 
             // Nobody waits for a program whose asker went away: it is closed again.

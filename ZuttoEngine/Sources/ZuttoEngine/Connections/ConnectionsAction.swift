@@ -8,6 +8,9 @@ nonisolated enum ConnectionsAction: Equatable, Sendable {
     /// The person wants one machine tried again now.
     case tryAgain(Machine.ID)
 
+    /// The person wants every machine tried again now.
+    case tryAll
+
     /// The person trusts the host key they were shown.
     case trust(HostKeyQuestion)
 
