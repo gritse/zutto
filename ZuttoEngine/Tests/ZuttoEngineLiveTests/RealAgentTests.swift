@@ -79,6 +79,107 @@ struct RealAgentTests {
         await made.end()
     }
 
+    /// The live list: the machine's list appears, empty, as its Zutto has nothing
+    /// open; and what another Zutto does there shows here: a workspace and a tab
+    /// opened, the tab's title and what its program reports, with since when, a tab
+    /// renamed, moved and closed. Each thing is one object under one id throughout.
+    @Test func whatAnotherZuttoDoesOnTheMachineShowsHere() async throws {
+        try await made.connect()
+
+        #expect(machine.items == [])
+        #expect(machine.workspaces == [])
+        #expect(machine.counts == TabCounts(tabs: 0))
+
+        let other = try await made.anotherZutto()
+        let workspace = UUID().uuidString
+        let first = UUID().uuidString
+        let second = UUID().uuidString
+
+        // A workspace with a tab.
+        other.channel.send(.create(id: 1, CatalogWorkspace(id: workspace, number: 1, name: "Work", icon: "hammer", color: "blue")))
+        other.channel.send(.create(id: 2, session: first, in: workspace, name: "build"))
+
+        #expect(await made.eventually { machine.workspaces?.first?.tabs.count == 1 })
+
+        let work = try #require(machine.workspaces?.first)
+        let build = try #require(work.tabs.first)
+
+        #expect(machine.items == [.workspace(work)])
+        #expect(work.label == "Work" && work.icon == "hammer" && work.color == .blue)
+        #expect(build.label == "build")
+        #expect(build.phase == .running)
+        #expect(made.store.tab(build.id) === build)
+        #expect(made.store.workspace(work.id) === work)
+
+        // The program in the tab reports that it needs the person, as Claude Code does, and the agent
+        // tells since when, by its own clock, which is this Mac's here.
+        #expect(await made.eventually { build.signal == .needsYou })
+        #expect(build.runsClaudeCode)
+        #expect(work.signal == .needsYou && work.runsClaudeCode)
+        #expect(machine.counts == TabCounts(tabs: 1, [.needsYou: 1]))
+        #expect(made.store.counts == machine.counts)
+        #expect(made.store.tabsWithNews == [build])
+
+        let since = try #require(build.signalSince)
+
+        #expect(abs(since.timeIntervalSinceNow) < 120)
+
+        // What runs in it, as the agent sees it from outside.
+        #expect(await made.eventually { build.running == .program("sleep") })
+        #expect(build.directory?.isEmpty == false)
+
+        // A second tab, without a name: it is called by its terminal's title once the agent told that.
+        other.channel.send(.create(id: 3, session: second, in: workspace))
+
+        #expect(await made.eventually { work.tabs.count == 2 && work.tabs[1].label == "building" })
+
+        let building = work.tabs[1]
+
+        #expect(building.name == nil)
+
+        // Renamed, moved and closed there.
+        other.channel.send(.rename(id: 4, session: first, to: "tests"))
+
+        #expect(await made.eventually { build.label == "tests" })
+        #expect(build.name == "tests")
+
+        other.channel.send(.move(id: 5, workspace: workspace, session: second, to: 0))
+
+        #expect(await made.eventually { work.tabs == [building, build] })
+
+        other.channel.send(.close(id: 6, session: second))
+
+        #expect(await made.eventually { made.store.tab(building.id) == nil })
+        #expect(work.tabs == [build])
+        #expect(building.label == "building")
+        #expect(machine.counts.tabs == 1)
+
+        // The same objects, after the app was left and returned to.
+        made.store.enteredBackground()
+
+        #expect(await made.eventually { !made.background.isHeld })
+
+        made.store.becameActive()
+
+        #expect(await made.eventually { machine.standing == .connected })
+        #expect(machine.workspaces == [work])
+        #expect(work.tabs == [build])
+        #expect(await made.eventually { build.signal == .needsYou })
+
+        // The workspace is closed there, with its tab: nothing is open.
+        let again = try await made.anotherZutto()
+
+        again.channel.send(.close(id: 7, workspace: workspace))
+
+        #expect(await made.eventually { machine.items == [] })
+        #expect(made.store.tab(build.id) == nil)
+        #expect(made.store.tabsWithNews.isEmpty)
+
+        other.channel.disconnect()
+        again.channel.disconnect()
+        await made.end()
+    }
+
     /// The app is left and returned to: the agent runs on, the list is as it was, and
     /// one login was made for each time in front.
     @Test func leavingAndReturningFindsTheSameAgent() async throws {
