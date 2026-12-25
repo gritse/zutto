@@ -157,6 +157,10 @@ nonisolated extension MachineCatalog {
     /// that leaves the catalog as it shows it is not asked, nor are changes that
     /// together leave it so; nothing is asked before the first snapshot.
     ///
+    /// A maker is called twice: once with 0, to see what its request would change,
+    /// and once with its number when it is asked. So it only builds its request, and
+    /// does nothing else.
+    ///
     /// - Returns: What was asked, for whoever asked to send, in that order.
     public mutating func askForChanges(_ requests: [(Int) -> CatalogRequest]) -> [CatalogRequest] {
         guard let view else {

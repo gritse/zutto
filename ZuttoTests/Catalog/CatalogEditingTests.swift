@@ -7,7 +7,7 @@ import Testing
 @testable import Zutto
 @testable import ZuttoClient
 
-/// How the window words what it asks of a catalog's agent: the moves, and a name.
+/// How an app words what it asks of a catalog's agent: the moves, and a name.
 struct CatalogEditingTests {
     /// The moves asked for put the ids where `Array.move(ids:before:)` puts them.
     @Test(arguments: [

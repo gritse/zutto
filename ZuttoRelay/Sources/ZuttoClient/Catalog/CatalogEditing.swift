@@ -6,13 +6,13 @@
 import Foundation
 import ZuttoProtocol
 
-/// How the window words a change it asks of a catalog's agent: the `move`s that put
+/// How an app words a change it asks of a catalog's agent: the `move`s that put
 /// things where the person dropped them, and a name the agent takes.
 public nonisolated enum CatalogEditing {
     /// The `move`s that put ids before an anchor, or at the end with `nil`, keeping
-    /// the order they have, as `Array.move(ids:before:)` does: each is taken out and
-    /// put before the anchor, at its place once the ones before it moved. An anchor
-    /// that moves itself is the end. None when the order would end as it began.
+    /// the order they have: each is taken out and put before the anchor, at its place
+    /// once the ones before it moved. An anchor that moves itself is the end. None
+    /// when the order would end as it began.
     ///
     /// An id that is not in the order is left out: the sessions and the splits move
     /// only what is among the order they are asked in. What comes into the order from

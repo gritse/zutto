@@ -10,10 +10,10 @@ import ZuttoClient
 import ZuttoProtocol
 
 /// What the app is handed by the shared library for its way to a machine, for leaving
-/// and coming back, for its terminal view and for an open tab, used as the app's own
-/// files will use it: this file imports the library plainly, so every declaration it
-/// names is one the app can reach. What each of them does is tested where the
-/// library's tests are, in the Mac app's.
+/// and coming back, for its terminal view, for an open tab and for a change it asks
+/// of a machine's agent, used as the app's own files will use it: this file imports
+/// the library plainly, so every declaration it names is one the app can reach. What
+/// each of them does is tested where the library's tests are, in the Mac app's.
 @MainActor
 struct SharedLibraryTests {
     /// A machine as the app names it to the library: by an id of its own.
@@ -185,5 +185,75 @@ struct SharedLibraryTests {
         #expect(tab.putAway() == [.letGo])
         #expect(tab.phase == .unattached)
         #expect(tab.tries == 0)
+    }
+
+    /// A change is asked of a machine's agent by its catalog's ids alone, as the app
+    /// will ask it: each function is called here, so that one the app cannot reach
+    /// fails to compile. Work has the tabs 1, 2 and 3, of which 3 ended; Lab and the
+    /// folder are empty.
+    @Test func aChangeIsAskedByTheCatalogsIdsAlone() throws {
+        let work = "0C1D2E3F-4A5B-4C6D-8E9F-000000000001"
+        let lab = "0C1D2E3F-4A5B-4C6D-8E9F-000000000002"
+        let folder = "7E0F1A2B-3C4D-4E5F-8A6B-000000000001"
+        let tabs = (1...3).map { "8F3A1C02-77E4-4B19-9A2B-00000000000\($0)" }
+
+        let told = Catalog(
+            id: "6B1F2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+            revision: 1,
+            workspaces: [CatalogWorkspace(id: work, number: 1, name: "Work"), CatalogWorkspace(id: lab, number: 2)],
+            sessions: [
+                CatalogSession(id: tabs[0], socket: "", workspace: work, name: "build"),
+                CatalogSession(id: tabs[1], socket: "", workspace: work),
+                CatalogSession(id: tabs[2], socket: "", workspace: work, state: .ended, endReason: .exited),
+            ],
+            folders: [CatalogFolder(id: folder, name: "Infra")]
+        )
+
+        var catalog = CatalogState(zutto: "a phone")
+
+        _ = beginCatalog(of: Self.machine, in: &catalog)
+        catalogReduce(catalog: &catalog, action: .connected(Self.machine, seed: UUID(), build: .debug))
+        catalogReduce(catalog: &catalog, action: .told(Self.machine, .snapshot(told)))
+        catalogReduce(catalog: &catalog, action: .replied(Self.machine, .done(id: 1, revision: 1)))
+
+        var known = try #require(catalog.machines[Self.machine])
+
+        #expect(known.phase == .ready)
+
+        // A workspace with its first tab, and a tab, under ids the app makes.
+        let made = [known.makeID(), known.makeID(), known.makeID()].compactMap { $0 }
+
+        try #require(made.count == 3)
+
+        let (workspace, first, third) = (made[0], made[1], made[2])
+
+        #expect(known.askForWorkspace(workspace, number: 3, inFolder: folder, withTab: first).map(\.id) == [2, 3])
+        #expect(known.askForTab(third, in: work, directory: "/tmp").id == 4)
+
+        // A name as it was typed, and the automatic one again for a name of blanks,
+        // which the app makes `nil` first.
+        #expect(known.askForChanges(MachineCatalog.renaming(session: tabs[0], in: work, to: " notes ")).map(\.name) == ["notes"])
+        #expect(known.askForChanges(MachineCatalog.renaming(workspace: work, to: CatalogEditing.name("  "))).map(\.id) == [6])
+        #expect(MachineCatalog.renaming(workspace: work, to: "  ").isEmpty)
+
+        // A tab within its strip and to another workspace, and a workspace into a folder.
+        #expect(known.askForChanges(known.moving(sessions: [tabs[1]], before: tabs[0], in: work)).map(\.index) == [0])
+        #expect(known.askForChanges(known.moving(sessions: [tabs[0]], toEndOf: lab)).map(\.workspace) == [lab])
+        #expect(known.askForChanges(known.moving(items: [lab], before: nil, inFolder: folder)).map(\.index) == [1])
+
+        // An ended tab started again, a tab closed, and its workspace if it is empty then.
+        #expect(known.askToRestart(tabs[2])?.id == 10)
+        #expect(known.askToClose(sessions: [tabs[1]], in: work).map(\.id) == [11])
+        #expect(known.askToClose(workspace: lab, onlyIfEmpty: true).onlyIfEmpty == true)
+
+        // Everything asked waits for its answer, and is shown meanwhile.
+        #expect(known.pending.keys.sorted() == Array(2...12))
+        #expect(known.view?.sessions(in: work).map(\.id) == [tabs[2], third])
+        #expect(known.view?.sessions(in: lab).map(\.id) == [tabs[0]])
+        #expect(known.view?.workspace(lab)?.folder == folder)
+
+        catalog.machines[Self.machine] = known
+
+        #expect(catalog.machines[Self.machine]?.isStarting(tabs[2]) == true)
     }
 }
