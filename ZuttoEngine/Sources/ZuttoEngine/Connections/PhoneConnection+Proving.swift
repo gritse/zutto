@@ -7,7 +7,9 @@ internal import ZuttoSSH
 
 // A doubt ends nothing. It has the link proven, at once and without waiting for
 // anybody to ask: a link that answers is kept, with every program on it, and only one
-// that does not is ended.
+// that does not is ended. That one is given up (`SSHLink.abort`): what was typed into
+// it is in doubt from then on, and nothing of it may reach the machine later, when
+// the network is back or the machine runs on, and answer another question.
 
 extension PhoneConnection {
     /// Something that rode a link got no answer.
@@ -35,7 +37,7 @@ extension PhoneConnection {
                 self.report(.proven)
                 self.rest()
             } else {
-                self.takeOut()?.link.close()
+                self.takeOut()?.link.abort()
                 self.report(.unproven)
             }
         }

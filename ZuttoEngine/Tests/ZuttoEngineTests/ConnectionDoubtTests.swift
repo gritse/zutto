@@ -110,7 +110,8 @@ struct ConnectionDoubtTests {
     }
 
     /// A doubted connection is proven before it is used again: a link that does not
-    /// prove itself is ended, and whoever waited has another made.
+    /// prove itself is given up, so that nothing more of it leaves the phone, and
+    /// whoever waited has another made.
     @Test func aLinkThatDoesNotProveItselfIsEndedAndTheNextWhoAsksHasAnotherMade() async throws {
         let agent = bench.asker()
         let other = bench.asker()
@@ -127,6 +128,7 @@ struct ConnectionDoubtTests {
         await bench.until { bench.ssh.held == 1 }
 
         #expect(link.isClosed)
+        #expect(link.isGivenUp)
         #expect(bench.reports == [.trying, .opened, .doubted, .unproven, .trying])
 
         bench.ssh.answer(.loggedIn)
@@ -156,6 +158,7 @@ struct ConnectionDoubtTests {
 
         #expect(bench.reports == [.trying, .opened, .doubted, answers ? .proven : .unproven])
         #expect(link.isClosed == !answers)
+        #expect(link.isGivenUp == !answers)
 
         // Nobody asked: nothing was made in its place.
         #expect(bench.ssh.asked.count == 1)

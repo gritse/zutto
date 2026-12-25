@@ -47,7 +47,9 @@ struct ConnectionEndingTests {
 
         bench.connections.execute(.end(connection: 1))
 
+        // In order: it is the person's own doing, and nothing is said to be in doubt.
         #expect(link.isClosed)
+        #expect(!link.isGivenUp)
         #expect(await agent.whenOpen() == .hostNotReached(reason: "connectionOver"))
 
         await #expect(throws: SessionLaunchError.hostNotReached(reason: "connectionOver")) {
@@ -91,7 +93,9 @@ struct ConnectionEndingTests {
         bench.timing.elapse(.seconds(1))
         await bench.until { bench.reports.last == .rested }
 
+        // In order: nothing rides it, so nothing waits on it.
         #expect(link.isClosed)
+        #expect(!link.isGivenUp)
         #expect(bench.timing.waits == [.seconds(30)])
         #expect(ConnectionTimes().idle == .seconds(30))
 
