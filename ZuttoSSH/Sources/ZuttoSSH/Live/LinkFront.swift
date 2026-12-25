@@ -3,6 +3,7 @@
 //  Zutto
 //
 
+internal import Network
 internal import NIOCore
 internal import NIOSSH
 internal import NIOTransportServices
@@ -12,7 +13,7 @@ internal import NIOTransportServices
 /// It tells the attempt that the machine took the connection, tells the connection's
 /// events, and answers whether the machine still answers. A connection that is given
 /// up is asked a last question here, and then has the system send no more of it
-/// (`giveUp`).
+/// (`giveUp`); its end is told once the system has reset it.
 final class LinkFront: ChannelDuplexHandler {
     typealias InboundIn = ByteBuffer
     typealias OutboundIn = ByteBuffer
@@ -21,6 +22,12 @@ final class LinkFront: ChannelDuplexHandler {
     /// handed to the system, which takes it at once unless it holds a great deal
     /// that it could not send.
     private static let lastQuestionLimit = TimeAmount.milliseconds(100)
+
+    /// How long the end of a connection that was given up waits at most for the
+    /// system to say that it has reset it, which takes it a millisecond or two, and
+    /// how often it looks.
+    private static let resetLimit = TimeAmount.milliseconds(200)
+    private static let resetLook = TimeAmount.microseconds(500)
 
     /// The host and port a forwarding is cancelled for to make the machine answer:
     /// one that was never asked for, so the machine refuses, and nothing changes there.
@@ -34,6 +41,10 @@ final class LinkFront: ChannelDuplexHandler {
     private var isOver = false
     private var isGivenUp = false
     private var isAskingLast = false
+
+    /// The system's connection of a link that was given up, whose reset the link's
+    /// end waits for.
+    private var resetting: NWConnection?
     private var nextProof = 0
     private var proofs: [Int: (promise: EventLoopPromise<Bool>, limit: Scheduled<Void>)] = [:]
 
@@ -94,8 +105,34 @@ final class LinkFront: ChannelDuplexHandler {
         context.fireChannelInactive()
 
         answerProofs(false)
+
+        // A connection that was given up is over once the system has reset it, a
+        // moment after it was told to: whoever waits for the end before it lets the
+        // app be halted waits for the reset too.
+        guard let resetting else {
+            tell(end)
+
+            return
+        }
+
+        tell(end, onceReset: resetting, on: context.eventLoop, until: .now() + Self.resetLimit)
+    }
+
+    private func tell(_ end: SSHLinkEnd) {
         telling.yield(.ended(end))
         telling.finish()
+    }
+
+    private func tell(_ end: SSHLinkEnd, onceReset connection: NWConnection, on loop: any EventLoop, until limit: NIODeadline) {
+        guard connection.state != .cancelled, NIODeadline.now() < limit else {
+            tell(end)
+
+            return
+        }
+
+        loop.assumeIsolated().scheduleTask(in: Self.resetLook) {
+            self.tell(end, onceReset: connection, on: loop, until: limit)
+        }
     }
 
     /// Whether anything arrives from the machine within the limit, from now on. It is
@@ -146,7 +183,7 @@ final class LinkFront: ChannelDuplexHandler {
         let channel = context.channel
 
         guard let ssh = try? context.pipeline.syncOperations.handler(type: NIOSSHHandler.self) else {
-            LinkWire.abort(channel)
+            reset(channel)
 
             return
         }
@@ -158,13 +195,13 @@ final class LinkFront: ChannelDuplexHandler {
         // exchanged, and nothing is left to wait for.
         guard !isAskingLast else {
             isAskingLast = false
-            LinkWire.abort(channel)
+            reset(channel)
 
             return
         }
 
         context.eventLoop.assumeIsolated().scheduleTask(in: Self.lastQuestionLimit) {
-            LinkWire.abort(channel)
+            self.reset(channel)
         }
     }
 
@@ -183,10 +220,16 @@ final class LinkFront: ChannelDuplexHandler {
         let taken = promise ?? context.eventLoop.makePromise(of: Void.self)
 
         taken.futureResult.assumeIsolated().whenComplete { [channel = context.channel] _ in
-            LinkWire.abort(channel)
+            self.reset(channel)
         }
 
         context.write(data, promise: taken)
+    }
+
+    /// Has the system reset the connection, and keeps it to tell the end by.
+    private func reset(_ channel: any Channel) {
+        resetting = LinkWire.connection(of: channel) ?? resetting
+        LinkWire.abort(channel)
     }
 
     private func answerProofs(_ answer: Bool) {

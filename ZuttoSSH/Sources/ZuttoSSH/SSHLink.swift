@@ -6,8 +6,8 @@
 /// One connection to a machine, logged in, on which programs are run, each in a
 /// channel of its own.
 ///
-/// It ends when `close()` or `abort()` is called, when the machine or the network ends
-/// it, and when nothing holds it any more, which is a `close()`. It never ends because
+/// It ends when `close()`, `abort()` or `abortNow()` is called, when the machine or
+/// the network ends it, and when nothing holds it any more, which is a `close()`. It never ends because
 /// a program on it did, and nothing here ends it for want of an answer: whoever doubts
 /// it asks `proves`, and gives up one that does not answer with `abort()`.
 ///
@@ -60,5 +60,16 @@ public protocol SSHLink: AnyObject, Sendable {
     ///
     /// After a `close()` it changes nothing: what the system still held of a
     /// connection that was closed in order, it sends.
+    ///
+    /// It returns at once, and the connection's end follows as its last event once
+    /// the system has reset it, a moment later: whoever must not be halted before
+    /// that waits for the event, or has no time and calls `abortNow()`.
     func abort()
+
+    /// Gives the connection up with no time left, as when the system is about to
+    /// halt the app: the machine is asked nothing, and this returns only once the
+    /// system has reset the connection, which takes it a millisecond or two, or
+    /// after a fifth of a second all the same. It holds the calling thread that
+    /// long, and is not for the connection's own.
+    func abortNow()
 }

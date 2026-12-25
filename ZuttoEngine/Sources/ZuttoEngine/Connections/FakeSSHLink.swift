@@ -24,6 +24,7 @@ nonisolated final class FakeSSHLink: SSHLink {
     private struct Play {
         var isClosed = false
         var isGivenUp = false
+        var isGivenUpAtOnce = false
 
         /// Why it is over, once it is: closed here, or as the test said.
         var end: SSHLinkEnd?
@@ -68,9 +69,16 @@ nonisolated final class FakeSSHLink: SSHLink {
         play.withLock { $0.isClosed }
     }
 
-    /// Whether it was given up (`abort()`), so that nothing more of it is sent.
+    /// Whether it was given up (`abort()` or `abortNow()`), so that nothing more of
+    /// it is sent.
     var isGivenUp: Bool {
         play.withLock { $0.isGivenUp }
+    }
+
+    /// Whether it was given up with no time left (`abortNow()`), which is over when
+    /// it returns.
+    var isGivenUpAtOnce: Bool {
+        play.withLock { $0.isGivenUpAtOnce }
     }
 
     /// The limit of each proof that was asked, in order.
@@ -308,6 +316,11 @@ nonisolated final class FakeSSHLink: SSHLink {
     /// order does not end it until the test says so, as nothing of it is left on
     /// the phone to wait for.
     func abort() {
+        end(givenUp: true)
+    }
+
+    func abortNow() {
+        play.withLock { $0.isGivenUpAtOnce = true }
         end(givenUp: true)
     }
 

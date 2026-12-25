@@ -3,12 +3,17 @@
 //  Zutto
 //
 
+internal import Dispatch
 internal import NIOCore
 internal import NIOSSH
 internal import NIOTransportServices
 
 /// A connection made with swift-nio-ssh on Network.framework.
 final class LiveLink: SSHLink {
+    /// How long `abortNow()` waits at most for the system to reset the connection,
+    /// which takes it a millisecond or two.
+    private static let resetLimit = DispatchTimeInterval.milliseconds(200)
+
     let events: AsyncStream<SSHLinkEvent>
 
     private let channel: any Channel
@@ -33,8 +38,13 @@ final class LiveLink: SSHLink {
         let fate = LinkFate()
         let (events, telling) = AsyncStream.makeStream(of: SSHLinkEvent.self)
 
+        // Small writes leave at once, as OpenSSH has them for a session somebody
+        // types into: a key is not held until the one before it was acknowledged,
+        // nor is the last question of a connection that is given up, which would be
+        // thrown away with the reset behind it.
         let bootstrap = NIOTSConnectionBootstrap(group: loop)
             .connectTimeout(TimeAmount(limits.connecting))
+            .channelOption(.tcpOption(.tcp_nodelay), value: 1)
             .channelInitializer { channel in
                 channel.eventLoop.makeCompletedFuture {
                     let configuration = SSHClientConfiguration(
@@ -152,5 +162,17 @@ final class LiveLink: SSHLink {
 
             handler.giveUp(context: front)
         }
+    }
+
+    func abortNow() {
+        fate.giveUp()
+
+        guard !channel.eventLoop.inEventLoop else {
+            LinkWire.abort(channel)
+
+            return
+        }
+
+        LinkWire.abortAndWait(channel, within: Self.resetLimit)
     }
 }
