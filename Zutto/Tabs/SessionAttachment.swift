@@ -112,9 +112,9 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
 
     /// The person asked to try the tab again, or the app does for them. One that is
     /// attaching connects again now; one that lost its session waits to be shown, as
-    /// a tab not attached yet. One another Zutto took is left to its Take Back
-    /// (`takeBack`), and one that waits for its machine to its machine
-    /// (`machineIsBack`).
+    /// a tab not attached yet, its tries counted anew, as it is the person's word.
+    /// One another Zutto took is left to its Take Back (`takeBack`), and one that
+    /// waits for its machine to its machine (`machineIsBack`).
     mutating func tryAgain() -> [SessionAttachmentEffect] {
         switch phase {
         case .rejoining:
@@ -122,6 +122,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
 
         case .lost(let loss) where loss != .replaced:
             phase = .unattached
+            tries = 0
 
             return [.letGo]
 
@@ -319,16 +320,14 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     }
 
     /// The agent answered that the holder of the tab's session could not be started:
-    /// the tab says that no session is there, and does not try by itself again.
-    ///
-    /// - Parameter limits: How often the tab tries again, as the app has it.
-    mutating func startRefused(tries limits: SessionAttachmentTries) {
+    /// the tab says that no session is there. Nothing tries by itself after that:
+    /// the next attach is the person's (`tryAgain`, `startAsked`).
+    mutating func startRefused() {
         guard phase == .unattached || phase == .rejoining else {
             return
         }
 
         phase = .lost(.unreachable)
-        tries = limits.spent
     }
 
     /// The tab's session, which had ended, runs again: started by the agent or by

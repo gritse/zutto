@@ -139,7 +139,7 @@ nonisolated extension WorkspacesState {
 
         // Not started again by itself: the agent said no.
         for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
-            workspaces[workspace].tabs[tab].relay?.attachment.startRefused(tries: TabRelay.tries)
+            workspaces[workspace].tabs[tab].relay?.attachment.startRefused()
         }
     }
 

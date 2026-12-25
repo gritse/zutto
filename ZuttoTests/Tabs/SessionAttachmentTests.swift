@@ -108,10 +108,11 @@ struct SessionAttachmentTests {
         #expect(value.show(sessionRuns: true) == [.attach(takingBack: false)])
     }
 
+    /// A lost tab counts its tries anew, and one that is attaching counts on.
     @Test func tryingAgainConnectsAnAttachingTabAndPutsALostOneBackToWait() {
         check([
             .rejoining: Outcome(value: Self.value(.rejoining), effects: [.attach(takingBack: false)]),
-            .lost(.sessionEnded): Outcome(value: Self.value(.unattached), effects: [.letGo]),
+            .lost(.sessionEnded): Outcome(value: Self.value(.unattached, tries: 0), effects: [.letGo]),
         ]) {
             $0.tryAgain()
         }
@@ -129,7 +130,7 @@ struct SessionAttachmentTests {
                 #expect(value == Self.value(.lost(.replaced)))
                 #expect(effects.isEmpty)
             } else {
-                #expect(value == Self.value(.unattached), "after \(loss)")
+                #expect(value == Self.value(.unattached, tries: 0), "after \(loss)")
                 #expect(effects == [.letGo], "after \(loss)")
             }
         }
@@ -294,11 +295,12 @@ struct SessionAttachmentTests {
         check([.unattached: attaching, .rejoining: attaching]) { $0.started() }
     }
 
-    @Test func aStartThatWasRefusedIsALossThatIsNotTriedAgain() {
-        let lost = Outcome(value: Self.value(.lost(.unreachable), tries: 5))
+    /// With the tries it had: a refusal spends none.
+    @Test func aStartThatWasRefusedIsALoss() {
+        let lost = Outcome(value: Self.value(.lost(.unreachable)))
 
         check([.unattached: lost, .rejoining: lost]) {
-            $0.startRefused(tries: Self.limits)
+            $0.startRefused()
 
             return []
         }
@@ -328,6 +330,5 @@ struct SessionAttachmentTests {
 
     @Test func theMacTriesTwentyTimesWhateverKeptATabFromAttaching() {
         #expect(TabRelay.tries == SessionAttachmentTries(notListening: 20, withoutAnswer: 20))
-        #expect(TabRelay.tries.spent == 20)
     }
 }

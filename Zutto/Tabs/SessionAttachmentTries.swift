@@ -22,9 +22,4 @@ nonisolated struct SessionAttachmentTries: Equatable, Sendable {
         self.notListening = notListening
         self.withoutAnswer = withoutAnswer
     }
-
-    /// The count that keeps a tab from trying again by itself, whatever it meets.
-    var spent: Int {
-        max(notListening, withoutAnswer)
-    }
 }
