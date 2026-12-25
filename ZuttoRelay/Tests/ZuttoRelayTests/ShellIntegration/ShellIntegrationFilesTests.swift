@@ -120,8 +120,8 @@ struct ShellIntegrationFilesTests {
     /// every change to a script, on purpose. The pieces are the kinds of text a
     /// string in Swift would have changed.
     @Test func scriptsAreToTheLetterTheTextsThatWereChecked() throws {
-        #expect(ShellIntegration.checksum(of: ShellIntegration.bashScript) == 0x061E_B973_7877_1C21)
-        #expect(ShellIntegration.checksum(of: ShellIntegration.zshScript) == 0x1CFF_CBBB_AD68_53D2)
+        #expect(ShellIntegration.checksum(of: ShellIntegration.bashScript) == 0xFF60_BF1C_AAA5_5333)
+        #expect(ShellIntegration.checksum(of: ShellIntegration.zshScript) == 0xE13D_1378_437A_AEE3)
 
         let pieces: [IntegratedShell: [String]] = [
             .bash: [

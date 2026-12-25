@@ -28,7 +28,9 @@ nonisolated extension ShellIntegration {
     /// - The title is the first line of the history's last entry, cut short before
     ///   anything else is done to it, as an entry may be a pasted file: without
     ///   control characters, a tab as a space, 256 characters at most, and only
-    ///   well-formed UTF-8, checked byte by byte.
+    ///   well-formed UTF-8, checked byte by byte. A `command ` at its start is left
+    ///   out, as Zutto Agent types it in front of a program that comes back with its
+    ///   arguments, unless the word after it begins with `-`, an option of `command`.
     /// - Its own part of the file is read with aliases, `set -a` and `nocasematch`
     ///   off, each put back afterwards. It exports nothing, and leaves the functions
     ///   `__zutto_prompt`, `__zutto_title` and `__zutto_last` and the list `__zutto`.
@@ -259,6 +261,13 @@ nonisolated extension ShellIntegration {
       text=${text//$'\t'/ }
       text=${text#"${text%%[! ]*}"}
       text=${text%"${text##*[! ]}"}
+
+      # A program that came back with its arguments was typed behind `command`,
+      # which is no part of its name. An option of `command` itself stays.
+      if [[ $text == "command "[!-[:space:]]* ]]; then
+        text=${text#command }
+      fi
+
       text=${text:0:256}
 
       # The terminal reads the title as UTF-8, whatever the shell's locale is, so

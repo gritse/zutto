@@ -73,6 +73,9 @@ nonisolated extension ShellIntegration {
     # shell's own locale is, so the line is read as UTF-8 for this, in a locale the
     # function sets for itself; on a system that has neither of the two it tries, where
     # the letter below is not one character, only the plain ASCII of the line is kept.
+    # A `command ` at its start is left out, as Zutto Agent types it in front of a
+    # program that comes back with its arguments and it is no part of the program's
+    # name, unless the word after it begins with `-`, an option of `command` itself.
     # Its first argument says whether a line with a space before it is kept out of the
     # history, and so may be a secret and is no title; the others are what zsh hands a
     # function before a command. It sets no title that the prompt would not take back:
@@ -118,6 +121,10 @@ nonisolated extension ShellIntegration {
 
             line=${line#"${line%%[^[:space:]]*}"}
             line=${line%"${line##*[^[:space:]]}"}
+
+            if [[ $line == "command "[^-[:space:]]* ]]; then
+                line=${line#command }
+            fi
 
             if [[ -n $line ]]; then
                 builtin printf "\e]2;%s\a" "${line[1,256]}" > /dev/tty

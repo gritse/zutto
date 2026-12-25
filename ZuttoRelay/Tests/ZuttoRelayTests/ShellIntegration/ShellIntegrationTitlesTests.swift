@@ -215,6 +215,29 @@ struct ShellIntegrationTitlesTests {
         }
     }
 
+    /// A program that came back with its arguments was typed behind `command`, which
+    /// is no part of its name: the title leaves it out, so that a narrow tab reads the
+    /// program. An option of `command` itself after it is the person's own line, and
+    /// stays as it is.
+    @Test(.enabled(if: !shells.isEmpty, RealShell.noShell), arguments: shells)
+    func commandInFrontOfAProgramIsLeftOutOfTheTitle(kind: IntegratedShell) async throws {
+        let home = try ShellHome(files: Self.plainPrompt)
+
+        try await ShellOnAPty.run(try Self.shell(kind), in: home) { shell in
+            for (typed, title) in [("command cat -u", "cat -u"), ("  command cat", "cat"), ("command -p cat", "command -p cat")] {
+                shell.type(typed)
+
+                await shell.waitForTitle(title)
+
+                shell.endInput()
+
+                await shell.waitForTitle("")
+            }
+
+            #expect(shell.titlesThatSaySomething == ["cat -u", "cat", "command -p cat"])
+        }
+    }
+
     /// A separator of words of the person's own that is a letter of our names, or no
     /// blank, changes nothing: no part of either script is split into words or joined
     /// from them by it.
