@@ -59,16 +59,6 @@ struct ListingTests {
         #expect(Self.lines(of: section.items, indent: "").map { $0 + "\n" }.joined() == expected)
     }
 
-    /// The icons a workspace's is chosen from are the ones the phone knows, in the
-    /// picker's order: a symbol that is added here is added to that file, and the
-    /// engine's test fails until the engine has it too.
-    @Test func theIconsAreTheOnesThePhoneKnows() throws {
-        let names = try String(contentsOf: Self.folder.appending(path: "icons.txt"), encoding: .utf8)
-
-        #expect(WorkspaceIconChoice.all.map(\.symbol) == names.split(whereSeparator: \.isNewline).map(String.init))
-        #expect(WorkspaceIconChoice(symbol: "tortoise") == nil)
-    }
-
     /// A folder, a workspace and a tab on a line each, in the sidebar's order: what
     /// each is called, its signal, how many of its tabs need the person, and whether
     /// Claude Code runs in it.

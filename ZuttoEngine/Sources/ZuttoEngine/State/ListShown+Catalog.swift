@@ -106,7 +106,7 @@ nonisolated extension ListShown {
             shownWorkspaces[id] = WorkspaceShown(
                 label: Self.text(named) ?? shown.first?.label ?? Self.numbered(workspace.number),
                 name: named,
-                icon: WorkspaceIcons.known(workspace.icon),
+                icon: workspace.icon.flatMap(WorkspaceIconChoice.init(symbol:))?.symbol,
                 color: workspace.color.flatMap(WorkspaceColor.init(rawValue:)),
                 tabs: inIt,
                 signal: shown.compactMap(\.signal).max(),

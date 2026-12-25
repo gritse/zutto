@@ -23,9 +23,6 @@ nonisolated enum Listing {
     /// What a Zutto shows of it.
     static let expected = text("listing.txt")
 
-    /// The SF Symbols a workspace's icon is chosen from on a Mac.
-    static let icons = text("icons.txt").split(whereSeparator: \.isNewline).map(String.init)
-
     /// What the shared library's part of the state has of the machine once an
     /// agent told these lines, whatever they say.
     static func catalog(told lines: [String]) -> MachineCatalog {

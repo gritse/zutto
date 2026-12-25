@@ -234,16 +234,6 @@ nonisolated struct ListingTests {
         #expect(shown.tabs[Listing.tab(2)]?.label == "Attic")
     }
 
-    /// The icons this app knows are the Mac's, by the file the Mac app's test holds
-    /// its own list to.
-    @Test func theIconsAreTheMacs() {
-        #expect(WorkspaceIcons.names == Listing.icons)
-        #expect(Listing.icons.count == 40)
-        #expect(WorkspaceIcons.known("hammer") == "hammer")
-        #expect(WorkspaceIcons.known("tortoise") == nil)
-        #expect(WorkspaceIcons.known(nil) == nil)
-    }
-
     // MARK: Whatever a machine tells
 
     private static func session(_ number: Int, in workspace: String, state: String = "running", more: String = "") -> String {
