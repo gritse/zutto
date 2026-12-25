@@ -3,7 +3,7 @@
 //  Zutto
 //
 
-import ZuttoRelay
+import ZuttoProtocol
 
 // What an app asks of a machine's agent that makes, ends or starts something, by the
 // catalog's ids alone: a workspace with its first tab, a tab, tabs and a workspace
@@ -33,7 +33,7 @@ nonisolated extension MachineCatalog {
     ///     for its home folder.
     ///   - claude: The Claude Code session the tab brings over, which the agent
     ///     resumes in it, or `nil`.
-    mutating func askForWorkspace(
+    public mutating func askForWorkspace(
         _ workspace: String,
         number: Int,
         inFolder folder: String? = nil,
@@ -51,14 +51,14 @@ nonisolated extension MachineCatalog {
     /// Asks for a tab in a workspace, under an id its asker made (`makeID`), at a place
     /// among the workspace's sessions or at their end with `nil`, its shell in a
     /// directory, or in the home folder with `nil`.
-    mutating func askForTab(_ session: String, in workspace: String, directory: String? = nil, at index: Int? = nil) -> CatalogRequest {
+    public mutating func askForTab(_ session: String, in workspace: String, directory: String? = nil, at index: Int? = nil) -> CatalogRequest {
         ask { .create(id: $0, session: session, in: workspace, directory: Self.fitting(directory), at: index) }
     }
 
     /// Asks for sessions of a workspace to be closed, each by itself, in the order
     /// given. The agent ends their holders, and a pane that goes leaves its split to
     /// the others.
-    mutating func askToClose(sessions: [String], in workspace: String) -> [CatalogRequest] {
+    public mutating func askToClose(sessions: [String], in workspace: String) -> [CatalogRequest] {
         sessions.map { session in
             ask { .close(id: $0, workspace: workspace, session: session) }
         }
@@ -70,14 +70,14 @@ nonisolated extension MachineCatalog {
     /// - Parameter onlyIfEmpty: Whether it is closed only if the agent finds it empty
     ///   when it comes to it, so that a session another Zutto put into it meanwhile is
     ///   never ended.
-    mutating func askToClose(workspace: String, onlyIfEmpty: Bool = false) -> CatalogRequest {
+    public mutating func askToClose(workspace: String, onlyIfEmpty: Bool = false) -> CatalogRequest {
         ask { .close(id: $0, workspace: workspace, onlyIfEmpty: onlyIfEmpty ? true : nil) }
     }
 
     /// Asks for a session that ended to be started again, or nothing, `nil`, for one
     /// the catalog does not show as ended, and for one whose start is asked and not
     /// answered yet.
-    mutating func askToRestart(_ session: String) -> CatalogRequest? {
+    public mutating func askToRestart(_ session: String) -> CatalogRequest? {
         guard let view, !isStarting(session), view.session(session)?.state == .ended else {
             return nil
         }

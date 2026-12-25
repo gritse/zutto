@@ -4,7 +4,7 @@
 //
 
 import Foundation
-import ZuttoRelay
+import ZuttoProtocol
 
 // What an app asks of a machine's agent that changes something the catalog has, by
 // the catalog's ids alone: a name, where tabs stand in their strip or in which
@@ -24,7 +24,7 @@ nonisolated extension MachineCatalog {
     /// A workspace named as the person typed it, cut as the agent takes a name
     /// (`CatalogEditing.name`), or, with `nil`, called after its first tab again.
     /// Nothing for a name of which nothing is left, which would take the name away.
-    static func renaming(workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
+    public static func renaming(workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
         guard let typed else {
             return [{ .rename(id: $0, workspace: workspace, to: nil) }]
         }
@@ -39,7 +39,7 @@ nonisolated extension MachineCatalog {
     /// A tab named as the person typed it, cut as the agent takes a name
     /// (`CatalogEditing.name`), or, with `nil`, called after what runs in it again.
     /// Nothing for a name of which nothing is left, which would take the name away.
-    static func renaming(session: String, in workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
+    public static func renaming(session: String, in workspace: String, to typed: String?) -> [(Int) -> CatalogRequest] {
         guard let typed else {
             return [{ .rename(id: $0, workspace: workspace, session: session, to: nil) }]
         }
@@ -55,7 +55,7 @@ nonisolated extension MachineCatalog {
     /// keeping the order they have: a `move` for each, with its index once those
     /// before it moved (`CatalogEditing.moves`). A session that is not in the
     /// workspace is left out, and nothing is asked when the order would stay.
-    func moving(sessions: [String], before anchor: String?, in workspace: String) -> [(Int) -> CatalogRequest] {
+    public func moving(sessions: [String], before anchor: String?, in workspace: String) -> [(Int) -> CatalogRequest] {
         guard let view else {
             return []
         }
@@ -74,7 +74,7 @@ nonisolated extension MachineCatalog {
     /// along with, right after it. A session of the workspace itself stays where it
     /// is. A session whose id is no UUID is passed over, as it is no tab: no socket
     /// could be named by it.
-    func moving(sessions: [String], toEndOf workspace: String) -> [(Int) -> CatalogRequest] {
+    public func moving(sessions: [String], toEndOf workspace: String) -> [(Int) -> CatalogRequest] {
         guard let view else {
             return []
         }
@@ -122,7 +122,7 @@ nonisolated extension MachineCatalog {
     /// is in it already: without one it would be about wherever the item is once the
     /// agent reads it, and the index for a place another Zutto took it away from
     /// meanwhile.
-    func moving(items: [String], before: String?, inFolder folder: String?) -> [(Int) -> CatalogRequest] {
+    public func moving(items: [String], before: String?, inFolder folder: String?) -> [(Int) -> CatalogRequest] {
         guard let view, folder.map({ view.folder($0) != nil }) ?? true else {
             return []
         }
@@ -158,7 +158,7 @@ nonisolated extension MachineCatalog {
     /// together leave it so; nothing is asked before the first snapshot.
     ///
     /// - Returns: What was asked, for whoever asked to send, in that order.
-    mutating func askForChanges(_ requests: [(Int) -> CatalogRequest]) -> [CatalogRequest] {
+    public mutating func askForChanges(_ requests: [(Int) -> CatalogRequest]) -> [CatalogRequest] {
         guard let view else {
             return []
         }

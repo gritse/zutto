@@ -4,11 +4,11 @@
 //
 
 import Foundation
-import ZuttoRelay
+import ZuttoProtocol
 
 /// How the window words a change it asks of a catalog's agent: the `move`s that put
 /// things where the person dropped them, and a name the agent takes.
-nonisolated enum CatalogEditing {
+public nonisolated enum CatalogEditing {
     /// The `move`s that put ids before an anchor, or at the end with `nil`, keeping
     /// the order they have, as `Array.move(ids:before:)` does: each is taken out and
     /// put before the anchor, at its place once the ones before it moved. An anchor
@@ -17,7 +17,7 @@ nonisolated enum CatalogEditing {
     /// An id that is not in the order is left out: the sessions and the splits move
     /// only what is among the order they are asked in. What comes into the order from
     /// elsewhere is `placements(of:before:among:)`'s.
-    static func moves(of moving: [String], before anchor: String?, in order: [String]) -> [(id: String, index: Int)] {
+    public static func moves(of moving: [String], before anchor: String?, in order: [String]) -> [(id: String, index: Int)] {
         let picked = Set(moving)
         let anchor = anchor.flatMap { picked.contains($0) ? nil : $0 }
         var moved = order
@@ -65,7 +65,7 @@ nonisolated enum CatalogEditing {
     /// `CatalogLimits.textBytes` bytes, cut between characters, without the blanks
     /// around it. `nil` when nothing is left of it, which is not asked, as it would
     /// take the name away.
-    static func name(_ typed: String) -> String? {
+    public static func name(_ typed: String) -> String? {
         var bytes = 0
         var kept = ""
 
