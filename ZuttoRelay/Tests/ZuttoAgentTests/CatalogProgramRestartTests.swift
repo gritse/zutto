@@ -375,6 +375,33 @@ struct CatalogProgramRestartTests {
         await served.daemon.end()
     }
 
+    /// What is no regular file is never opened to look for its first line: a named
+    /// pipe with the right to be run would hold whoever opens it until somebody
+    /// writes to it. The interpreter stays, and the answer comes at once.
+    @Test func aNamedPipeInPlaceOfTheScriptIsNotOpened() async throws {
+        let served = try await served(1)
+        let script = served.folders[0] + "/wrapper.sh"
+
+        served.keep(["/bin/bash", "./wrapper.sh"], for: 0)
+        served.lose([0])
+
+        #expect(mkfifo(script, 0o700) == 0)
+
+        let session = try #require(served.daemon.kept.session(served.sessions[0]))
+
+        #expect(served.keeper.programLine(for: session) == "command /bin/bash ./wrapper.sh")
+
+        // A link to a script is the script.
+        try FileManager.default.removeItem(atPath: script)
+        try Data("#!/bin/bash\n".utf8).write(to: URL(fileURLWithPath: served.folders[0] + "/real.sh"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: served.folders[0] + "/real.sh")
+        try FileManager.default.createSymbolicLink(atPath: script, withDestinationPath: "real.sh")
+
+        #expect(served.keeper.programLine(for: session) == "./wrapper.sh")
+
+        await served.daemon.end()
+    }
+
     /// The sessions of a workspace that closes lose their programs together, and the
     /// file is written once for them all: with a folder where it is written first,
     /// one try is said in the log, not one for each session.

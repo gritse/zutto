@@ -132,15 +132,18 @@ extension CatalogKeeper {
         }
     }
 
-    /// Whether a path is a script that can be run by itself: a file, and no folder,
-    /// with the right to be run and a `#!` line, which chooses its interpreter. One
-    /// without that line is a file the person handed an interpreter themselves, as in
+    /// Whether a path is a script that can be run by itself: a regular file with the
+    /// right to be run and a `#!` line, which chooses its interpreter. One without
+    /// that line is a file the person handed an interpreter themselves, as in
     /// `python3 ./tui.py`, where a Mac says python with its whole path too, and a
     /// shell would hand it to `sh`.
+    ///
+    /// What it is, is asked before it is opened: opening a named pipe would wait for
+    /// whoever writes to it, on the main actor.
     private static func canRun(_ path: String) -> Bool {
-        var isFolder: ObjCBool = false
+        var status = stat()
 
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), !isFolder.boolValue,
+        guard stat(path, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
               FileManager.default.isExecutableFile(atPath: path), let file = FileHandle(forReadingAtPath: path) else {
             return false
         }
