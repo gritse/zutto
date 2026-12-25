@@ -22,6 +22,13 @@ struct ProgramList: View {
     @State private var selection: String?
     @State private var isAdding = false
 
+    /// How far the rows are scrolled.
+    @State private var scrolled: CGFloat = 0
+
+    /// Whether the list has the keyboard, which it is given with a name that was
+    /// added, so that the arrows and Delete work at once.
+    @FocusState private var hasKeyboard: Bool
+
     static let rowHeight: CGFloat = 28
 
     /// The rows the group has room for, whether there are that many or not.
@@ -113,7 +120,12 @@ struct ProgramList: View {
             .environment(\.defaultMinListRowHeight, Self.rowHeight)
             .onDeleteCommand(perform: removeSelected)
             .accessibilityLabel("Programs")
-            .onChange(of: names.last) { _, last in
+            .focused($hasKeyboard)
+            .onScrollGeometryChange(for: CGFloat.self, of: \.contentOffset.y) { _, offset in
+                scrolled = offset
+            }
+            // At first too: the list is made when the first names are added.
+            .onChange(of: names.last, initial: true) { _, last in
                 if let last, last == selection {
                     reader.scrollTo(last)
                 }
@@ -158,14 +170,19 @@ struct ProgramList: View {
         .padding(.leading, Self.inset - (Self.buttonWidth - 12) / 2)
     }
 
-    /// Whether a row has a line above it: every row but the first, and none that
-    /// would lie on the selection's colour, above the selected row or under it.
+    /// Whether a row has a line above it: every row but the first, none that would
+    /// lie on the selection's colour, above the selected row or under it, and none
+    /// on the first or the last point of the rows in sight, wherever they are
+    /// scrolled to, where it would lie on the group's own edge or line.
     private func hasLineAbove(_ name: String) -> Bool {
         guard let index = names.firstIndex(of: name), index > 0 else {
             return false
         }
 
-        return name != selection && names[index - 1] != selection
+        let top = CGFloat(index) * Self.rowHeight - scrolled
+        let isAtAnEdge = abs(top) < 1 || abs(top - Self.rowHeight * Self.rowsInSight + 1) < 1
+
+        return name != selection && names[index - 1] != selection && !isAtAnEdge
     }
 
     private func add(_ typed: [String]) {
@@ -186,6 +203,7 @@ struct ProgramList: View {
         }
 
         selection = added.last
+        hasKeyboard = true
 
         AccessibilityNotification.Announcement(String(localized: "Added \(added.formatted(.list(type: .and)))")).post()
     }
