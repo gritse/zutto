@@ -18,9 +18,11 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// session in the effects that find it and end it. Nil until then.
     var session: SessionID?
 
-    /// Where the tab is with its session and its terminal view: it is about to find
-    /// its session again, has a view, has none, or its session is gone.
-    var phase = TabRelayPhase.attached
+    /// Where the tab is with its session, with the rules of it: its phase, how often
+    /// it tried to attach, and whether its next attach takes its session back. The
+    /// rules change it, and a tab outside a catalog and the person's taking a view
+    /// off set its phase (`phase`).
+    var attachment: SessionAttachment
 
     /// What the program in the tab had finished at or failed with when the person
     /// had seen it, before the app was last quit. A tab that finds its session again
@@ -32,20 +34,58 @@ nonisolated struct TabRelay: Equatable, Sendable {
     /// tells the window to read the tab's terminal again.
     var viewCount = 1
 
+    /// Where the tab is with its session and its terminal view: it is about to find
+    /// its session again, has a view, has none, or its session is gone.
+    var phase: TabRelayPhase {
+        get {
+            attachment.phase
+        }
+        set {
+            attachment = SessionAttachment(phase: newValue, tries: attachment.tries, takesBack: attachment.takesBack)
+        }
+    }
+
     /// How often a tab of a catalog tried in a row to attach to a holder that did not
     /// listen yet: the agent tells a session before its holder listens. Back to 0
     /// once it is attached.
-    var attachTries = 0
+    var attachTries: Int {
+        attachment.tries
+    }
 
     /// Whether the tab's next attach is the person's Take Back, which takes the
     /// session from another Zutto's window: every other one keeps it.
-    var takesBack = false
+    var takesBack: Bool {
+        get {
+            attachment.takesBack
+        }
+        set {
+            attachment = SessionAttachment(phase: attachment.phase, tries: attachment.tries, takesBack: newValue)
+        }
+    }
 
     /// How many times in a row a catalog's tab tries to attach to a holder that does
     /// not listen yet, a moment apart (`TabReattaching.usualWait`), or has its
     /// ended session started again: a holder that is started listens within a few
     /// seconds.
     static let attachTriesAtMost = 20
+
+    /// How long a tab tries, as the attachment is handed it: the same number of
+    /// times whatever kept it from attaching.
+    static let tries = SessionAttachmentTries(notListening: attachTriesAtMost, withoutAnswer: attachTriesAtMost)
+
+    init(
+        session: SessionID? = nil,
+        phase: TabRelayPhase = .attached,
+        outcomeSeenBefore: ProgramActivity? = nil,
+        viewCount: Int = 1,
+        attachTries: Int = 0,
+        takesBack: Bool = false
+    ) {
+        self.session = session
+        self.attachment = SessionAttachment(phase: phase, tries: attachTries, takesBack: takesBack)
+        self.outcomeSeenBefore = outcomeSeenBefore
+        self.viewCount = viewCount
+    }
 
     /// The session that closing the tab has to end by its process: one that is
     /// there and that the tab cannot tell to end, because the two do not speak. Any

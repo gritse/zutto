@@ -61,10 +61,11 @@ nonisolated extension Workspace {
         case .unattached, nil:
             break
 
+        // What it lets go of is the old id's.
         case .rejoining:
-            tab.relay?.phase = .unattached
-            tab.relay?.attachTries = 0
-            effects.append(.tabs(.letGoOfSession(old.id)))
+            let asked = tab.relay?.attachment.putAway() ?? []
+
+            effects += old.effects(of: asked, on: nil).map(WorkspacesEffect.tabs)
 
         case .attached, .detached, .reconnecting, .lost:
             effects.append(.tabs(.moveSession(old.id, to: id)))

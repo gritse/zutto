@@ -16,7 +16,11 @@ nonisolated extension WorkspacesState {
     /// that its holder listens. A session's new shell brings back what ran in it as
     /// the settings of the Zutto on its Mac say, which the agent has.
     mutating func restartCatalogTab(_ id: WorkspaceTab.ID) -> [WorkspacesEffect] {
-        guard let index = workspaces.firstIndex(id: id.workspace), let relay = workspaces[index].tabs[id: id]?.relay, let session = relay.session else {
+        guard let index = workspaces.firstIndex(id: id.workspace), let tab = workspaces[index].tabs.firstIndex(id: id) else {
+            return []
+        }
+
+        guard let relay = workspaces[index].tabs[tab].relay, let session = relay.session else {
             return []
         }
 
@@ -32,10 +36,9 @@ nonisolated extension WorkspacesState {
         let request = known.ask { .restart(id: $0, session: session.name) }
 
         catalog.machines[machine] = known
-        workspaces[index].tabs[id: id]?.relay?.phase = .rejoining
-        workspaces[index].tabs[id: id]?.relay?.attachTries = 0
 
-        let letGo: [WorkspacesEffect] = relay.phase.loss != nil ? [.tabs(.letGoOfSession(id))] : []
+        // One that lost its session lets go of what it had.
+        let letGo = workspaces[index].tellAttachment(ofTabAt: tab, on: nil) { $0.startAsked() }.map(WorkspacesEffect.tabs)
 
         return letGo + [.catalog(.send(machine, request))]
     }
@@ -80,17 +83,11 @@ nonisolated extension WorkspacesState {
 
         for workspace in workspaces.indices where catalogMachine(of: workspaces[workspace]) == machine {
             for tab in workspaces[workspace].tabs.indices {
-                guard let relay = workspaces[workspace].tabs[tab].relay, let name = relay.session?.name, restarted.contains(name) else {
+                guard let name = workspaces[workspace].tabs[tab].relay?.session?.name, restarted.contains(name) else {
                     continue
                 }
 
-                guard let loss = relay.phase.loss, loss != .replaced else {
-                    continue
-                }
-
-                workspaces[workspace].tabs[tab].relay?.phase = .unattached
-                workspaces[workspace].tabs[tab].relay?.attachTries = 0
-                effects.append(.tabs(.letGoOfSession(workspaces[workspace].tabs[tab].id)))
+                effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: nil) { $0.restarted() }.map(WorkspacesEffect.tabs)
             }
         }
 

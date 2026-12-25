@@ -21,9 +21,8 @@ nonisolated extension WorkspacesState {
     mutating func waitForMachine(_ machine: CatalogMachine) -> [WorkspacesEffect] {
         var effects: [WorkspacesEffect] = []
 
-        for (workspace, tab) in machineTabs(on: machine) where workspaces[workspace].tabs[tab].relay?.phase == .attached {
-            workspaces[workspace].tabs[tab].relay?.phase = .reconnecting(hasView: true)
-            effects.append(.tabs(.refuseTyping(workspaces[workspace].tabs[tab].id)))
+        for (workspace, tab) in machineTabs(on: machine) {
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: nil) { $0.machineWentAway() }.map(WorkspacesEffect.tabs)
         }
 
         return effects
@@ -31,13 +30,10 @@ nonisolated extension WorkspacesState {
 
     /// Attaches the tabs of a machine that wait for it again, once it is reached: each
     /// lets go of what it had and attaches anew, under its kept id, by the socket the
-    /// catalog has. One whose session the catalog says ended waits to be shown, and is
-    /// started again then, as any such tab is (`attachShownTabsOfCatalog`).
-    ///
-    /// - Parameter only: The one tab to attach, when its wait is over
-    ///   (`reattachDue`), or `nil` for all of them, the machine reached again, each with
-    ///   its tries counted anew.
-    mutating func attachReconnectingTabs(on machine: CatalogMachine, only: WorkspaceTab.ID? = nil) -> [WorkspacesEffect] {
+    /// catalog has, its tries counted anew. One whose session the catalog says ended
+    /// waits to be shown, and is started again then, as any such tab is
+    /// (`attachShownTabsOfCatalog`).
+    mutating func attachReconnectingTabs(on machine: CatalogMachine) -> [WorkspacesEffect] {
         guard let known = catalog.machines[machine], known.isMachineReached, let view = known.view else {
             return []
         }
@@ -45,28 +41,39 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = []
 
         for (workspace, tab) in machineTabs(on: machine) {
-            let id = workspaces[workspace].tabs[tab].id
+            let place = host(of: workspaces[workspace])?.place
+            let runs = place != nil && sessionRuns(ofTabAt: tab, inWorkspaceAt: workspace, in: view)
 
-            guard only == nil || only == id, let relay = workspaces[workspace].tabs[tab].relay, relay.phase.isReconnecting else {
-                continue
-            }
-
-            if only == nil {
-                workspaces[workspace].tabs[tab].relay?.attachTries = 0
-            }
-
-            guard let session = relay.session, let place = host(of: workspaces[workspace])?.place, view.session(session.name)?.state == .running else {
-                workspaces[workspace].tabs[tab].relay?.phase = .unattached
-                effects.append(.tabs(.letGoOfSession(id)))
-
-                continue
-            }
-
-            workspaces[workspace].tabs[tab].relay?.phase = .rejoining
-            effects += [.tabs(.letGoOfSession(id)), .tabs(.rejoinSession(id, session, on: place))]
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: place) { $0.machineIsBack(sessionRuns: runs) }.map(WorkspacesEffect.tabs)
         }
 
         return effects
+    }
+
+    /// Attaches a catalog's tab again whose wait is over (`reattachDue`): one that
+    /// waits for its machine as the machine's tabs do once it is reached, its tries
+    /// counted on, and one whose holder did not listen yet by connecting again. One
+    /// that does not try any more, as it was given up or another Zutto took it
+    /// meanwhile, is left as it is.
+    mutating func attachTabWhoseWaitIsOver(_ id: WorkspaceTab.ID) -> [WorkspacesEffect] {
+        guard let workspace = workspaces.firstIndex(id: id.workspace), let tab = workspaces[workspace].tabs.firstIndex(id: id) else {
+            return []
+        }
+
+        guard let machine = catalogMachine(of: workspaces[workspace]) else {
+            return []
+        }
+
+        let known = catalog.machines[machine]
+        let place = host(of: workspaces[workspace])?.place
+
+        // This Mac's tabs never wait for it.
+        let isReached = machine != .thisMac && known?.isMachineReached == true && known?.view != nil
+        let runs = place != nil && known?.view.map { sessionRuns(ofTabAt: tab, inWorkspaceAt: workspace, in: $0) } == true
+
+        return workspaces[workspace].tellAttachment(ofTabAt: tab, on: place) {
+            $0.attachDue(machineIsReached: isReached, sessionRuns: runs)
+        }.map(WorkspacesEffect.tabs)
     }
 
     /// Leaves the sessions another Zutto's window shows now to it: a tab of them that
@@ -82,15 +89,23 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = []
 
         for (workspace, tab) in machineTabs(on: machine) {
-            guard let relay = workspaces[workspace].tabs[tab].relay, relay.phase.isReconnecting, let session = relay.session?.name, sessions.contains(session) else {
+            guard let session = workspaces[workspace].tabs[tab].relay?.session?.name, sessions.contains(session) else {
                 continue
             }
 
-            workspaces[workspace].tabs[tab].relay?.phase = .lost(.replaced)
-            effects.append(.tabs(.letGoOfSession(workspaces[workspace].tabs[tab].id)))
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: nil) { $0.shownElsewhere() }.map(WorkspacesEffect.tabs)
         }
 
         return effects
+    }
+
+    /// Whether a tab's session runs, as a catalog shows it.
+    private func sessionRuns(ofTabAt tab: Int, inWorkspaceAt workspace: Int, in view: Catalog) -> Bool {
+        guard let session = workspaces[workspace].tabs[tab].relay?.session else {
+            return false
+        }
+
+        return view.session(session.name)?.state == .running
     }
 
     /// The machine of the catalog a tab is in, when the tab waits for its machine.

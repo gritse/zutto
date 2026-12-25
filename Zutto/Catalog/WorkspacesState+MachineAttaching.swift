@@ -64,13 +64,11 @@ nonisolated extension WorkspacesState {
 
             let oldest = order.remove(at: place)
 
-            guard let tab = attached[oldest] else {
+            guard let tab = attached[oldest], let workspace = workspaces.firstIndex(id: tab.workspace), let index = workspaces[workspace].tabs.firstIndex(id: tab) else {
                 continue
             }
 
-            workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.phase = .unattached
-            workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.attachTries = 0
-            effects.append(.tabs(.letGoOfSession(tab)))
+            effects += workspaces[workspace].tellAttachment(ofTabAt: index, on: nil) { $0.putAway() }.map(WorkspacesEffect.tabs)
         }
 
         catalog.machines[machine]?.attachOrder = order

@@ -37,25 +37,19 @@ nonisolated extension WorkspacesState {
         }
 
         // Only a tab that waits is looked at: this runs after every action.
-        guard let relay = workspace.tabs[id: selected]?.relay, let session = relay.session, relay.phase == .unattached else {
+        guard let tab = workspace.tabs.firstIndex(id: selected), let relay = workspace.tabs[tab].relay, let session = relay.session, relay.phase == .unattached else {
             return []
         }
 
-        guard let known = catalog.machines[machine], let view = known.view, !known.isStarting(session.name), view.session(session.name)?.state == .running else {
+        guard let known = catalog.machines[machine], let view = known.view else {
             return []
         }
 
-        workspaces[index].tabs[id: selected]?.relay?.phase = .rejoining
+        let runs = !known.isStarting(session.name) && view.session(session.name)?.state == .running
 
         // The person's Take Back says so before its connection; any other keeps
         // another Zutto's window.
-        guard relay.takesBack else {
-            return [.tabs(.rejoinSession(selected, session, on: place))]
-        }
-
-        workspaces[index].tabs[id: selected]?.relay?.takesBack = false
-
-        return [.tabs(.takeBack(selected)), .tabs(.rejoinSession(selected, session, on: place))]
+        return workspaces[index].tellAttachment(ofTabAt: tab, on: place) { $0.show(sessionRuns: runs) }.map(WorkspacesEffect.tabs)
     }
 
     /// The sessions of a machine's catalog that have tabs here and ended, as the
@@ -79,17 +73,14 @@ nonisolated extension WorkspacesState {
         var effects: [WorkspacesEffect] = []
 
         for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
-            guard let place = host(of: workspaces[workspace])?.place, let relay = workspaces[workspace].tabs[tab].relay, let session = relay.session else {
+            guard let place = host(of: workspaces[workspace])?.place, let session = workspaces[workspace].tabs[tab].relay?.session else {
                 continue
             }
 
             let attached = workspaces[workspace].tabs[tab]
 
             // One that was attached meanwhile, as the tab in front, stays as it is.
-            if relay.phase == .unattached || relay.phase == .rejoining {
-                workspaces[workspace].tabs[tab].relay?.phase = .rejoining
-                effects.append(.tabs(.rejoinSession(attached.id, session, on: place)))
-            }
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: place) { $0.started() }.map(WorkspacesEffect.tabs)
 
             if let logIn = takeLogIn(of: session.name, on: machine) {
                 effects.append(.remotes(.logIn(logIn, inTab: attached.id)))
@@ -115,15 +106,9 @@ nonisolated extension WorkspacesState {
 
         forgetLogIns(of: sessions, on: machine)
 
+        // Not started again by itself: the agent said no.
         for (workspace, tab) in catalogTabs(of: sessions, on: machine) {
-            guard let phase = workspaces[workspace].tabs[tab].relay?.phase, phase == .unattached || phase == .rejoining else {
-                continue
-            }
-
-            workspaces[workspace].tabs[tab].relay?.phase = .lost(.unreachable)
-
-            // Not started again by itself: the agent said no.
-            workspaces[workspace].tabs[tab].relay?.attachTries = TabRelay.attachTriesAtMost
+            workspaces[workspace].tabs[tab].relay?.attachment.startRefused(tries: TabRelay.tries)
         }
     }
 

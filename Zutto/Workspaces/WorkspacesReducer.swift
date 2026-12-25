@@ -394,7 +394,7 @@ private nonisolated func reduce(
         return changes.retried && action.machine == .thisMac ? effects + [.daemon(.prepare)] : effects
 
     case .reattachDue(let tab):
-        return reattach(tab, in: &state)
+        return state.attachTabWhoseWaitIsOver(tab)
 
     // Said where the person asked for it.
     case .config(.openFailed(let message)) where state.frontWindow == .settings:
@@ -1017,8 +1017,9 @@ private nonisolated func reconnectTabs(onMachineOf section: SidebarSection.ID, i
     var effects: [WorkspacesEffect] = []
 
     for workspace in state.workspaces where workspace.machine == name {
-        // A tab another Zutto took is taken back with its own button only.
-        for tab in workspace.tabs where tab.relay?.phase != .lost(.replaced) {
+        // A tab another Zutto took is taken back with its own button only, which
+        // its attachment sees to.
+        for tab in workspace.tabs {
             effects += changeTabs(ofWorkspace: workspace.id, in: &state) { workspace, _, host in
                 reconnect(tab: tab.id, in: &workspace, host: host)
             }
@@ -1047,12 +1048,12 @@ private nonisolated func freeTakenTabs(
     var effects: [WorkspacesEffect] = []
 
     for session in sessions {
-        guard let id = tabs[session], state.workspaces[id: id.workspace]?.tabs[id: id]?.relay?.phase == .lost(.replaced) else {
+        guard let id = tabs[session] else {
             continue
         }
 
         effects += changeTabs(ofWorkspace: id.workspace, in: &state) { workspace, _, host in
-            reconnect(tab: id, in: &workspace, host: host)
+            free(tab: id, in: &workspace, host: host)
         }
     }
 
@@ -1396,7 +1397,7 @@ private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesSta
 /// window's request, asks for a first workspace when the agent turned `ready` with
 /// none, has a machine's tabs wait while it is not reached, and attaches them again
 /// once it is. A tab whose own wait for its holder is over is not a catalog's action
-/// (`reattach(_:in:)`).
+/// (`attachTabWhoseWaitIsOver`).
 private nonisolated func follow(_ changes: CatalogChanges, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     var effects = changes.effects.map(WorkspacesEffect.catalog)
 
@@ -1439,25 +1440,6 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
     }
 
     return effects
-}
-
-/// Attaches a tab again whose wait is over: one that waits for its machine as the
-/// machine's tabs do once it is reached, and one whose holder did not listen yet by
-/// connecting again.
-private nonisolated func reattach(_ tab: WorkspaceTab.ID, in state: inout WorkspacesState) -> [WorkspacesEffect] {
-    if let machine = state.reconnectingMachine(of: tab) {
-        return state.attachReconnectingTabs(on: machine, only: tab)
-    }
-
-    // Only a tab that still tries: one that was given up, or that another Zutto
-    // took meanwhile, waits as it is.
-    guard state.workspaces[id: tab.workspace]?.tabs[id: tab]?.relay?.phase == .rejoining else {
-        return []
-    }
-
-    return changeTabs(ofWorkspace: tab.workspace, in: &state) { workspace, _, host in
-        reconnect(tab: tab, in: &workspace, host: host)
-    }
 }
 
 /// Mirrors every catalog the window knows into it, once the layout of the last launch

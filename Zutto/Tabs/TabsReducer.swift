@@ -207,9 +207,14 @@ private nonisolated func apply(
     switch action {
     // A catalog's tab another Zutto took: the person's Take Back.
     case .reconnect where workspace.catalog != nil && workspace.tabs[id: id]?.relay?.phase == .lost(.replaced):
-        workspace.tabs[id: id]?.relay?.takesBack = true
+        // One without a session keeps the word, and nothing more comes of it.
+        guard workspace.tabs[id: id]?.relay?.session != nil else {
+            workspace.tabs[id: id]?.relay?.takesBack = true
 
-        return reconnect(tab: id, in: &workspace, host: host)
+            return []
+        }
+
+        return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.takeBack() }
 
     case .reconnect:
         return reconnect(tab: id, in: &workspace, host: host)
@@ -667,42 +672,30 @@ private nonisolated func apply(
         // session has the fresh view by now. The view takes the keyboard itself when
         // it lands in the window, so nothing is asked for here.
         workspace.tabs[index].relay?.viewCount += 1
-        workspace.tabs[index].relay?.attachTries = 0
+
+        // A view that comes to a tab that waits for its machine keeps it waiting, and
+        // a tab whose session is gone got a view to say so in, and stays lost.
+        workspace.tabs[index].relay?.attachment.attached()
 
         // A find bar that was opened since the person asked searched the view that
         // is gone now.
         let effects = endSearch(ofTabAt: index, in: &workspace)
 
-        switch relay.phase {
-        case .attached, .detached:
-            workspace.tabs[index].relay?.phase = .attached
-
+        // Only a tab that had no view of its session before takes what the session
+        // kept.
+        guard relay.phase == .rejoining || relay.phase == .unattached else {
             return effects
-
-        // A view that comes to a tab that waits for its machine keeps it waiting: it takes
-        // no typing until it attaches again.
-        case .reconnecting:
-            workspace.tabs[index].relay?.phase = .reconnecting(hasView: true)
-
-            return effects
-
-        // A tab whose session is gone got a view to say so in, and stays lost.
-        case .lost:
-            return effects
-
-        case .rejoining, .unattached:
-            workspace.tabs[index].relay?.phase = .attached
-
-            // A catalog's tab has its status from its agent already.
-            guard workspace.catalog == nil else {
-                setTitle(title ?? "", ofTabAt: index, in: &workspace)
-
-                return effects
-            }
-
-            return effects
-                + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config)
         }
+
+        // A catalog's tab has its status from its agent already.
+        guard workspace.catalog == nil else {
+            setTitle(title ?? "", ofTabAt: index, in: &workspace)
+
+            return effects
+        }
+
+        return effects
+            + takeWhatTheSessionKept(title: title, status: status, forTabAt: index, in: &workspace, config: config)
 
     case .detached:
         guard workspace.tabs[index].relay?.phase == .attached else {
@@ -716,7 +709,7 @@ private nonisolated func apply(
     case .sessionLost(let loss):
         // A catalog's holder that does not listen yet is attached to again.
         if workspace.catalog != nil {
-            return attachAgainLater(tabAt: index, in: &workspace, after: loss, onAMachine: host.machine != nil)
+            return attachAgainLater(tabAt: index, in: &workspace, after: loss, host: host)
         }
 
         // Only a session that is known to be gone is replaced.
@@ -800,8 +793,13 @@ private nonisolated func replaceSessionThatIsGone(
     return effects
 }
 
-/// The person asked to try a catalog's tab again (`attachAgain`). A tab outside a
-/// catalog, on this Mac, has nothing to try.
+/// The person asked to try a catalog's tab again: one that waits for its holder to
+/// listen connects again, and one that lost its session waits to be shown again, as a
+/// tab not attached yet, when the window attaches it, or it says that its session
+/// ended. One that is attached, or not shown yet, is left alone, and so is one that
+/// waits for its machine, which attaches once that is reached
+/// (`attachReconnectingTabs`). A tab outside a catalog, on this Mac, has nothing to
+/// try.
 ///
 /// Not private: the workspaces reducer tries every tab of a machine again with it.
 nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
@@ -809,89 +807,71 @@ nonisolated func reconnect(tab id: WorkspaceTab.ID, in workspace: inout Workspac
         return []
     }
 
-    return attachAgain(tab: id, in: &workspace, on: host.place)
+    return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.tryAgain() }
 }
 
-
-/// A catalog's tab that could not attach to its session. The agent tells a session
-/// before its holder listens, so while the tab is still attaching, and nobody
-/// listened or answered, it lets go of what it had and tries again a moment later, a
-/// limited number of times in a row. Then, and for any other loss, it says what
-/// happened, as any tab on the relay does. No session of another kind is ever
-/// started in its place.
-private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss, onAMachine: Bool) -> [TabsEffect] {
-    if onAMachine, let effects = workspace.reconnectLater(tabAt: index, after: loss) {
-        return effects
-    }
-
-    let relay = workspace.tabs[index].relay
-    let mayNotListenYet = loss == .unreachable || loss == .noAnswer
-
-    guard relay?.phase == .rejoining, mayNotListenYet, (relay?.attachTries ?? 0) < TabRelay.attachTriesAtMost else {
-        return loseSession(ofTabAt: index, in: &workspace, to: loss)
-    }
-
-    let id = workspace.tabs[index].id
-
-    workspace.tabs[index].relay?.attachTries += 1
-
-    return [.letGoOfSession(id), .reattachLater(id)]
-}
-
-/// Attaches a catalog's tab to its session again when it waits for its holder to
-/// listen; one that lost it waits to be shown again, as a tab not attached yet. One
-/// that is attached, or not shown yet, is left alone.
-private nonisolated func attachAgain(tab id: WorkspaceTab.ID, in workspace: inout Workspace, on place: SessionPlace) -> [TabsEffect] {
-    guard let index = workspace.tabs.firstIndex(id: id), let relay = workspace.tabs[index].relay, let session = relay.session else {
-        return []
-    }
-
-    switch relay.phase {
-    case .rejoining:
-        return [.rejoinSession(id, session, on: place)]
-
-    // Back to waiting: the window attaches it when it is in front, or starts its
-    // session again first when the catalog says it ended.
-    case .lost:
-        let effects = park(tabAt: index, in: &workspace)
-
-        workspace.tabs[index].relay?.phase = .unattached
-
-        return effects
-
-    // Attached again once its machine is reached (`attachReconnectingTabs`).
-    case .unattached, .attached, .detached, .reconnecting:
-        return []
-    }
-}
-
-/// Puts a catalog's tab back to where a tab is that comes back from the last launch:
-/// it has a session to find again, and no terminal view, which is let go of with the
-/// connection. Its shell runs on where it is. What its program reported, and what the
-/// person had seen of it, are kept: they are its agent's reports, which nothing tells
-/// again until they change (`takeAgentReports`). A tab that is not on the relay is
-/// left alone.
+/// No window shows the session of a catalog's tab any more, or it ended: a tab that
+/// another Zutto took goes back to waiting.
 ///
-/// - Returns: The effects that close the tab's find bar and let go of its session.
-private nonisolated func park(tabAt index: Int, in workspace: inout Workspace) -> [TabsEffect] {
-    guard workspace.tabs[index].relay != nil else {
+/// Not private: the workspaces reducer frees the tabs its catalogs name with it.
+nonisolated func free(tab id: WorkspaceTab.ID, in workspace: inout Workspace, host: WorkspaceHost) -> [TabsEffect] {
+    guard workspace.catalog != nil else {
         return []
     }
 
-    let id = workspace.tabs[index].id
-    let effects = endSearch(ofTabAt: index, in: &workspace)
-
-    workspace.tabs[index].relay?.phase = .rejoining
-
-    return effects + [.letGoOfSession(id)]
+    return tellAttachment(ofTab: id, in: &workspace, on: host.place) { $0.unshown() }
 }
 
-/// A tab's session is gone, for this reason, and no new one takes its place: it went
-/// while the app runs, could not be started, or is there and cannot be spoken to. The
-/// tab stays, and says so. Its find bar
-/// closes, because nothing more comes to find. A tab that has no terminal view asks
-/// for one, to say in what happened: no session is there to paint it, and its shell
-/// hands it over as it is.
+/// A catalog's tab lost the connection to its session. What that means is its
+/// attachment's to say (`SessionAttachment.lost`): the agent tells a session before
+/// its holder listens, so a tab still attaching tries again a moment later, a limited
+/// number of times in a row, and a machine's tab whose connection went on the way
+/// waits for its machine. For any other loss the tab says what happened, as any tab
+/// on the relay does. No session of another kind is ever started in its place.
+private nonisolated func attachAgainLater(tabAt index: Int, in workspace: inout Workspace, after loss: SessionLoss, host: WorkspaceHost) -> [TabsEffect] {
+    guard let relay = workspace.tabs[index].relay else {
+        return []
+    }
+
+    let effects = workspace.tellAttachment(ofTabAt: index, on: host.place) {
+        $0.lost(loss, onAnotherMachine: host.machine != nil, tries: TabRelay.tries)
+    }
+
+    guard workspace.tabs[index].relay?.phase.loss != nil else {
+        return effects
+    }
+
+    return effects + sayLoss(ofTabAt: index, in: &workspace, hadView: relay.phase.hasView)
+}
+
+/// Tells the attachment of a catalog's tab what happened, when the tab has a session
+/// to find again. One that lets go of its session closes its find bar first: its
+/// terminal view is let go of with the connection. Its shell runs on where it is.
+/// What its program reported, and what the person had seen of it, are kept: they are
+/// its agent's reports, which nothing tells again until they change
+/// (`takeAgentReports`).
+private nonisolated func tellAttachment(
+    ofTab id: WorkspaceTab.ID,
+    in workspace: inout Workspace,
+    on place: SessionPlace,
+    _ happened: (inout SessionAttachment) -> [SessionAttachmentEffect]
+) -> [TabsEffect] {
+    guard let index = workspace.tabs.firstIndex(id: id), workspace.tabs[index].relay?.session != nil else {
+        return []
+    }
+
+    let effects = workspace.tellAttachment(ofTabAt: index, on: place, happened)
+
+    guard effects.contains(.letGoOfSession(id)) else {
+        return effects
+    }
+
+    return endSearch(ofTabAt: index, in: &workspace) + effects
+}
+
+/// The session of a tab outside a catalog is gone, for this reason, and no new one
+/// takes its place: it went while the app runs, could not be started, or is there and
+/// cannot be spoken to. The tab stays, and says so.
 private nonisolated func loseSession(
     ofTabAt index: Int,
     in workspace: inout Workspace,
@@ -901,13 +881,19 @@ private nonisolated func loseSession(
         return []
     }
 
-    let id = workspace.tabs[index].id
-
     workspace.tabs[index].relay?.phase = .lost(loss)
 
+    return sayLoss(ofTabAt: index, in: &workspace, hadView: relay.phase.hasView)
+}
+
+/// A tab says that its session is gone. Its find bar closes, because nothing more
+/// comes to find. A tab that had no terminal view asks for one, to say in what
+/// happened: no session is there to paint it, and its shell hands it over as it is.
+private nonisolated func sayLoss(ofTabAt index: Int, in workspace: inout Workspace, hadView: Bool) -> [TabsEffect] {
+    let id = workspace.tabs[index].id
     let effects = endSearch(ofTabAt: index, in: &workspace)
 
-    return relay.phase.hasView ? effects : effects + [.attachTerminal(id)]
+    return hadView ? effects : effects + [.attachTerminal(id)]
 }
 
 /// Records what the program in a tab reported about itself.
