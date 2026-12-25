@@ -83,6 +83,13 @@ public final class RemoteAgentChannel: AgentConnecting {
             throw Self.trouble(of: error)
         }
 
+        // Whoever asked was stopped while the way to the machine was being made: the
+        // agent's program is not run for them. A try that began meanwhile waited for
+        // the same way, and runs it once.
+        guard !Task.isCancelled else {
+            throw .connectionEnded
+        }
+
         let program: any MachineProgram
 
         do throws(SessionLaunchError) {

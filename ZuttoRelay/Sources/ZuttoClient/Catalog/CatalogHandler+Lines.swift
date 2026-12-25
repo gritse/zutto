@@ -61,6 +61,13 @@ extension CatalogHandler {
         var followed = FollowedConnection()
 
         for await line in lines {
+            // Stopped: what the stream still holds is handed on to nobody. Whoever is
+            // told may follow another machine under this one's name by now, and
+            // would take these lines for that machine's.
+            guard !Task.isCancelled else {
+                break
+            }
+
             heard = timing.now
             take(line, into: &followed)
         }
