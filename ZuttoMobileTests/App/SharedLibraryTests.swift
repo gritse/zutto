@@ -10,10 +10,10 @@ import ZuttoClient
 import ZuttoProtocol
 
 /// What the app is handed by the shared library for its way to a machine, for leaving
-/// and coming back, and for its terminal view, used as the app's own files will use
-/// it: this file imports the library plainly, so every declaration it names is one the
-/// app can reach. What each of them does is tested where the library's tests are, in
-/// the Mac app's.
+/// and coming back, for its terminal view and for an open tab, used as the app's own
+/// files will use it: this file imports the library plainly, so every declaration it
+/// names is one the app can reach. What each of them does is tested where the
+/// library's tests are, in the Mac app's.
 @MainActor
 struct SharedLibraryTests {
     /// A machine as the app names it to the library: by an id of its own.
@@ -120,5 +120,70 @@ struct SharedLibraryTests {
         #expect(size.rows > 1)
 
         session.resize(to: size)
+    }
+
+    /// The rules of an open tab, told everything they can be told, as the app will
+    /// tell them: each function is called here, so that one the app cannot reach
+    /// fails to compile.
+    @Test func anOpenTabFollowsTheSharedRules() {
+        let tries = SessionAttachmentTries(notListening: 20, withoutAnswer: 2)
+        let attaching: [SessionAttachmentEffect] = [.attach(takingBack: false)]
+        var tab = SessionAttachment(phase: .unattached)
+
+        // Shown and painted; its connection lost, and its wait over while its
+        // machine is not reached, and once it is.
+        #expect(tab.show(sessionRuns: true) == attaching)
+
+        tab.attached()
+
+        #expect(tab.phase == .attached)
+        #expect(tab.lost(.connectionLost, onAnotherMachine: true, tries: tries) == [.refuseTyping, .attachLater])
+        #expect(tab.phase.isReconnecting)
+        #expect(tab.attachDue(machineIsReached: false, sessionRuns: true) == [])
+        #expect(tab.attachDue(machineIsReached: true, sessionRuns: true) == [.letGo] + attaching)
+
+        // Its machine gone, and back.
+        tab.attached()
+
+        #expect(tab.machineWentAway() == [.refuseTyping])
+        #expect(tab.machineIsBack(sessionRuns: true) == [.letGo] + attaching)
+
+        // Shown by another Zutto while it waits, taken back, taken again, and freed.
+        tab.attached()
+
+        #expect(tab.machineWentAway() == [.refuseTyping])
+        #expect(tab.shownElsewhere() == [.letGo])
+        #expect(tab.phase.loss == .replaced)
+        #expect(tab.takeBack(attachesNow: true) == [.letGo, .attach(takingBack: true)])
+        #expect(tab.lost(.replaced, onAnotherMachine: true, tries: tries) == [])
+        #expect(tab.unshown() == [.letGo])
+
+        // Its session ended; a start refused, tried again, and a start that came.
+        #expect(tab.show(sessionRuns: true) == attaching)
+
+        tab.attached()
+
+        #expect(tab.lost(.sessionEnded, onAnotherMachine: true, tries: tries) == [])
+        #expect(tab.startAsked() == [.letGo])
+
+        tab.startRefused()
+
+        #expect(tab.phase.loss == .unreachable)
+        #expect(tab.tryAgain() == [.letGo])
+        #expect(tab.startAsked() == [])
+        #expect(tab.started() == attaching)
+
+        // Its session ended and started again by another; and the tab put away.
+        tab.attached()
+
+        #expect(tab.lost(.sessionEnded, onAnotherMachine: true, tries: tries) == [])
+        #expect(tab.restarted() == [.letGo])
+        #expect(tab.show(sessionRuns: true) == attaching)
+
+        tab.attached()
+
+        #expect(tab.putAway() == [.letGo])
+        #expect(tab.phase == .unattached)
+        #expect(tab.tries == 0)
     }
 }
