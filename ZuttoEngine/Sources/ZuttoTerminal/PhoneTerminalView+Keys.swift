@@ -5,57 +5,89 @@
 
 #if os(iOS)
 
+internal import Foundation
 internal import SwiftTerm
 internal import UIKit
 internal import ZuttoEngine
 
-// A key of a screen's own buttons, sent through the view as the system's keyboard
+// A key of a screen's own buttons, sent through the view as a hardware keyboard
 // sends one: the view knows what the program asked for, as the cursor keys of an
-// editor, and what was sent ends where everything typed does.
+// editor or every key as an escape code, and what was sent ends where everything
+// typed does.
 
 extension PhoneTerminalView {
+    /// Presses a key of a screen's own row.
+    ///
+    /// A key that types nothing goes through the terminal library's call for one,
+    /// which encodes it as the program asked, with the modifiers held. `ctrl` that
+    /// is held in the view for one key counts for it too, and is used up by it: the
+    /// view has no key row of the library's, so its own `ctrl` is the one that
+    /// counts there. A page key alone scrolls what the view shows of a shell's own
+    /// screen and sends nothing.
+    ///
+    /// A word that the input system is composing is ended first, whatever the key:
+    /// a hardware keyboard's key would go to the input system, which this one
+    /// cannot, and the library's call sends nothing while a word is composed. What
+    /// was composed so far is taken as typed, and the key follows it; so Backspace
+    /// takes back the last of what was composed, and never what the program had
+    /// before, and `ctrl` with a character comes after the word. Escape alone drops
+    /// the word and sends nothing more, as a person expects of an input method.
     func press(_ key: TerminalInput, with held: KeyModifiers) {
-        var modifiers = held
+        if case .character(let character) = key {
+            endComposition(typingIt: true)
+            type(character, with: held)
 
-        // `ctrl` that is held for one key counts for a key that types nothing too,
-        // and is used up by it. A character's goes the view's own way.
-        if controlModifier, !key.typesACharacter {
-            modifiers.insert(.control)
-            controlModifier = false
+            return
         }
 
-        switch key {
-        case .character(let character):
-            type(character, with: modifiers)
-
-        // Return and Backspace go the keyboard's own way.
-        case .enter:
-            insertText("\n")
-
-        case .backspace:
-            deleteBackward()
-
-        // The plain bytes, in every mode: a program that asked for every key as an
-        // escape code under the Kitty protocol gets `esc` and `tab` as these all the
-        // same, until the keys go through the terminal library's call for one.
-        case .escape:
-            send(EscapeSequences.cmdEsc)
-
-        case .tab:
-            send(modifiers.contains(.shift) ? EscapeSequences.cmdBackTab : EscapeSequences.cmdTab)
-
-        case .delete:
-            send(EscapeSequences.cmdDelKey)
-
-        case .pageUp:
-            send(EscapeSequences.cmdPageUp)
-
-        case .pageDown:
-            send(EscapeSequences.cmdPageDown)
-
-        case .up, .down, .left, .right, .home, .end:
-            move(key, with: modifiers)
+        guard let functional = FunctionalKey(key) else {
+            return
         }
+
+        if isComposing {
+            endComposition(typingIt: key != .escape)
+
+            if key == .escape {
+                return
+            }
+        }
+
+        press(functional, modifiers: KittyKeyboardModifiers(held))
+    }
+
+    /// Types text of a screen's row, as "/" or "~": after a word that the input
+    /// system composes, which is typed first as far as it went. The system's own
+    /// keyboard does not come this way: what it inserts is the word.
+    func type(_ text: String) {
+        endComposition(typingIt: true)
+        insertText(text)
+    }
+
+    /// Whether the input system composes a word in the view.
+    var isComposing: Bool {
+        markedTextRange != nil
+    }
+
+    /// Ends the word the input system composes: typed as far as it went, or
+    /// dropped. A `ctrl` that is held is not for the word, which is typed as it is,
+    /// but for the key that follows it: it is put aside meanwhile, without a word to
+    /// whoever hears that a key used it up.
+    func endComposition(typingIt: Bool) {
+        guard isComposing else {
+            return
+        }
+
+        if !typingIt {
+            setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+        }
+
+        let held = controlModifier
+
+        isPuttingControlAside = true
+        controlModifier = false
+        unmarkText()
+        controlModifier = held
+        isPuttingControlAside = false
     }
 
     /// A character, with `ctrl` as the view's own `ctrl` for one key, and `option`
@@ -79,49 +111,45 @@ extension PhoneTerminalView {
             metaModifier = false
         }
     }
+}
 
-    /// A key that moves the cursor: plain, as the program's mode of the cursor keys
-    /// has it, and with modifiers as xterm writes them.
-    private func move(_ key: TerminalInput, with modifiers: KeyModifiers) {
-        guard !modifiers.isEmpty else {
-            switch key {
-            case .up: sendKeyUp()
-            case .down: sendKeyDown()
-            case .left: sendKeyLeft()
-            case .right: sendKeyRight()
-            case .home: sendKeyHome()
-            case .end: sendKeyEnd()
-            case .escape, .tab, .enter, .backspace, .delete, .pageUp, .pageDown, .character: break
-            }
-
-            return
-        }
-
-        let letter: String
-
+extension TerminalView.FunctionalKey {
+    /// The library's key for one of a screen's, or `nil` for a character.
+    fileprivate init?(_ key: TerminalInput) {
         switch key {
-        case .up: letter = "A"
-        case .down: letter = "B"
-        case .right: letter = "C"
-        case .left: letter = "D"
-        case .home: letter = "H"
-        case .end: letter = "F"
-        case .escape, .tab, .enter, .backspace, .delete, .pageUp, .pageDown, .character: return
+        case .escape: self = .escape
+        case .tab: self = .tab
+        case .enter: self = .enter
+        case .backspace: self = .backspace
+        case .delete: self = .delete
+        case .up: self = .up
+        case .down: self = .down
+        case .left: self = .left
+        case .right: self = .right
+        case .home: self = .home
+        case .end: self = .end
+        case .pageUp: self = .pageUp
+        case .pageDown: self = .pageDown
+        case .character: return nil
         }
-
-        // 1 and shift 1, option 2, control 4, as xterm counts them.
-        let code = 1 + (modifiers.contains(.shift) ? 1 : 0) + (modifiers.contains(.option) ? 2 : 0) + (modifiers.contains(.control) ? 4 : 0)
-
-        send(txt: "\u{1B}[1;\(code)\(letter)")
     }
 }
 
-extension TerminalInput {
-    /// Whether the key types text, through the view's own way of taking text.
-    fileprivate var typesACharacter: Bool {
-        switch self {
-        case .character, .enter: true
-        case .escape, .tab, .backspace, .delete, .up, .down, .left, .right, .home, .end, .pageUp, .pageDown: false
+extension KittyKeyboardModifiers {
+    /// The modifiers of a screen's key as the library takes them.
+    fileprivate init(_ held: KeyModifiers) {
+        self = []
+
+        if held.contains(.shift) {
+            insert(.shift)
+        }
+
+        if held.contains(.option) {
+            insert(.alt)
+        }
+
+        if held.contains(.control) {
+            insert(.ctrl)
         }
     }
 }

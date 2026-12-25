@@ -117,10 +117,16 @@ public final class TabTerminal: Identifiable {
         doubt = shown.doubtful
     }
 
-    /// Sends a key as the program asked for it. `false`: refused, nothing was sent, nothing is kept for later.
+    /// Sends a key as the program asked for it. `false`: refused, nothing was sent, nothing is kept for later. A
+    /// page key that scrolled the terminal sent nothing either, and answers as any key: by whether the tab takes
+    /// input.
     @discardableResult
     public func press(_ key: TerminalInput, with modifiers: KeyModifiers = []) -> Bool {
-        store?.tabs.send(to: id) { _, shell in
+        if modifiers.isEmpty, key == .pageUp || key == .pageDown {
+            return store?.tabs.page(key, in: id) ?? false
+        }
+
+        return store?.tabs.send(to: id) { _, shell in
             shell.press(key, with: modifiers)
         } ?? false
     }

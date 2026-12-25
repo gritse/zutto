@@ -57,6 +57,10 @@ final class FakeTabShell: TabShelling {
     /// field the person tapped.
     var isKeyboardElsewhere = false
 
+    /// Whether a program has the whole screen in the played view: a page key is
+    /// sent to it, and scrolls the view otherwise.
+    var isOnAlternateScreen = false
+
     init(session: TabSession) {
         self.session = session
     }
@@ -78,9 +82,15 @@ final class FakeTabShell: TabShelling {
         calls.append(.discard)
     }
 
-    /// A key reaches the session as one write, as a view sends it.
+    /// A key reaches the session as one write, as a view sends it. A page key alone
+    /// scrolls the view of a shell's own screen, and writes nothing.
     func press(_ key: TerminalInput, with modifiers: KeyModifiers) {
         calls.append(.press(key, modifiers))
+
+        if key == .pageUp || key == .pageDown, modifiers.isEmpty, !holdsControl, !isOnAlternateScreen {
+            return
+        }
+
         session.write(Array("<\(key)>".utf8)[...])
 
         if holdsControl {

@@ -884,6 +884,64 @@ struct StoreTabTests {
         #expect(terminal.refusedInputs == 0)
     }
 
+    /// A page key alone scrolls what the terminal shows of a shell's own screen,
+    /// which is no typing: it reaches the view on screen while the tab takes no
+    /// input too, is not counted and leaves nothing in doubt. To a program that has
+    /// the whole screen it is a key: sent, or refused and counted.
+    @Test func aPageKeyScrollsWhetherOrNotTheTabTakesInput() async throws {
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.press(.pageUp))
+        #expect(shell.calls.last == .press(.pageUp, []))
+        #expect(client.written.isEmpty)
+
+        shell.isOnAlternateScreen = true
+        #expect(terminal.press(.pageDown))
+        #expect(client.written == "<pageDown>")
+
+        // With a modifier it is a key as any.
+        #expect(terminal.press(.pageUp, with: .shift))
+        #expect(client.written == "<pageDown><pageUp>")
+        try prints(1)
+
+        // The connection goes: the picture stays, and still scrolls.
+        client.lose(.connectionLost)
+        shell.onLost()
+        #expect(!terminal.takesInput)
+        #expect(terminal.doubtfulInput == nil)
+
+        shell.isOnAlternateScreen = false
+        #expect(!terminal.press(.pageUp))
+        #expect(shell.calls.last == .press(.pageUp, []))
+        #expect(terminal.refusedInputs == 0)
+
+        // What a program with the whole screen would be sent is refused and counted.
+        shell.isOnAlternateScreen = true
+        #expect(!terminal.press(.pageUp))
+        #expect(terminal.refusedInputs == 1)
+        #expect(client.written == "<pageDown><pageUp>")
+
+        // As is any other key, which reaches no view.
+        let asked = shell.calls.count
+
+        #expect(!terminal.press(.up))
+        #expect(shell.calls.count == asked)
+        #expect(terminal.refusedInputs == 2)
+    }
+
+    /// Without a view on screen there is nothing to scroll.
+    @Test func aPageKeyWithoutAViewIsRefused() async throws {
+        let (store, _, tabs) = try await connected()
+        let terminal = store.terminal(for: tabs[0])
+
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+
+        #expect(!terminal.press(.pageUp))
+        #expect(terminal.refusedInputs == 1)
+        #expect(try attach(1).shell.calls == [.attach(surface: 1)])
+    }
+
     @Test func ctrlIsHeldForOneKey() async throws {
         let (_, _, terminal, _) = try await opened()
         let (shell, _) = try attach(1)

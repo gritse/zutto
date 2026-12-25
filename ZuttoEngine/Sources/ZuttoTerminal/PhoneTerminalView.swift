@@ -51,6 +51,10 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// Called with an `http` or `https` link the person tapped.
     var onLink: (URL) -> Void = { _ in }
 
+    /// Whether `ctrl` is taken off and put back from inside the view, around a word
+    /// that is typed as it is, and not used up by a key (`endComposition`).
+    var isPuttingControlAside = false
+
     /// Whether a change of the grid is told as it comes. It is not while one thing
     /// changes the grid in steps (`changingItsSizeOnce`).
     var tellsEachSize = true
@@ -189,8 +193,12 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     }
 
     /// Pastes text as one paste: what the terminal sends for it reaches the session
-    /// as one write, the way everything typed goes, before this returns.
+    /// as one write, the way everything typed goes, before this returns. A word that
+    /// the input system composes in the view is ended first, and typed as far as it
+    /// went: the paste and what follows it come after it, not into it.
     func paste(text: String) {
+        endComposition(typingIt: true)
+
         handingOverAPaste {
             pasteText(text)
         }
@@ -264,10 +272,11 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
 
     /// Gives the terminal the grid of the view's own bounds again, after a paint
     /// that ended in another one: a view that was laid out before takes its grid from
-    /// its bounds only when their size changes. Until this calls the terminal
-    /// library's own way of doing so, such a view keeps the paint's grid until its
-    /// bounds change.
-    func takeGridOfBounds() {}
+    /// its bounds only when their size changes. Nothing of what the program set is
+    /// taken back by it, and the session is told the grid when it is another.
+    func takeGridOfBounds() {
+        fitGridToBounds()
+    }
 
     // MARK: TerminalViewDelegate
 

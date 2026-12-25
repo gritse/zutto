@@ -146,7 +146,7 @@ final class PhoneShell: TabShelling {
 
         controlReset = NotificationCenter.default.addObserver(forName: .terminalViewControlModifierReset, object: fresh, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, !self.isSettingControl else {
+                guard let self, !self.isSettingControl, self.view?.isPuttingControlAside != true else {
                     return
                 }
 
@@ -232,7 +232,7 @@ final class PhoneShell: TabShelling {
     }
 
     func type(_ text: String) {
-        view?.insertText(text)
+        view?.type(text)
     }
 
     func paste(_ text: String) {

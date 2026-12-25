@@ -172,6 +172,26 @@ final class TabHandler {
         return true
     }
 
+    /// A page key without a modifier, which scrolls what the view shows of a shell's
+    /// own screen and is a key to a program that has the whole screen: handed to the
+    /// view on screen, whether or not the tab takes input, as scrolling is no typing.
+    /// What the view sends for it is written where every key is (`TabSession.write`),
+    /// and refused and counted there. Without a view on screen there is nothing to
+    /// scroll, and it is refused as any key.
+    ///
+    /// - Returns: Whether the tab takes input, as for any key.
+    func page(_ key: TerminalInput, in tab: WorkspaceTab.ID) -> Bool {
+        guard let attach = picture.flatMap({ attaches[$0] }), attach.tab == tab else {
+            terminal(tab)?.refusedInputs += 1
+
+            return false
+        }
+
+        attach.shell.press(key, with: [])
+
+        return attach.session.takesInput
+    }
+
     /// Holds `ctrl` for the next key in every view of the tab, whichever of them is
     /// typed into, or lets it go in all of them.
     func holdControl(_ holds: Bool, in tab: WorkspaceTab.ID) {

@@ -74,6 +74,32 @@ struct PhoneShellTests {
         #expect(controller.view.subviews.isEmpty)
     }
 
+    /// A paint that ended in another grid, as another window told the session its
+    /// size in between: the view takes the grid of its own bounds again, and the
+    /// session is told it.
+    @Test func aPaintInAnotherSizeIsFollowedByTheViewsOwnGrid() async throws {
+        var grids: [TerminalGrid] = []
+
+        shell.onGrid = { grids.append($0) }
+        shell.attach(for: controller.number)
+
+        let own = try #require(sizes.first)
+
+        client.emit(.painted(RelayPaint(
+            steps: [RelayPaintStep(cols: 30, rows: 10, bytes: Array("hello".utf8))],
+            programStatus: [],
+            isShowingAlternateScreen: false
+        )))
+
+        #expect(await eventually { sizes.count == 2 })
+        #expect(sizes.last?.cols == own.cols)
+        #expect(sizes.last?.rows == own.rows)
+
+        shell.place(in: controller.number)
+
+        #expect(grids.last == TerminalGrid(columns: own.cols, rows: own.rows))
+    }
+
     /// No view is made while the app is not in front: the attach waits for it.
     @Test func noViewIsMadeWhileTheAppIsNotInFront() async {
         presence.isActive = false
