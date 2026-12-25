@@ -22,8 +22,27 @@ public final class ZuttoStore {
     /// The machines, in the order they were added. It changes when one comes or goes, and for nothing else.
     public internal(set) var machines: [Machine] = []
 
+    /// The tabs that need the person, failed or finished. The most urgent first, equal ones in the list's order: for
+    /// an inbox, a badge or a "next" button.
+    ///
+    /// They are those of the machines whose list is known and that are connected or being connected to: a machine
+    /// stays in it while the app is left and comes back and while its Zutto is updated, and drops out while it is
+    /// in trouble, with what it showed last. A machine that is listed under two names (`Machine.sameAs`) is in it
+    /// once, with the objects of the first of its names that counts: of the second while the first is in trouble.
+    ///
+    /// Nothing marks a finished or failed tab as seen yet, so it stays here until its program reports something
+    /// else. Showing a tab's terminal will mark it, and it goes from here then.
+    public internal(set) var tabsWithNews: [WorkspaceTab] = []
+
+    /// How many tabs there are and how many show which signal, over the same machines as `tabsWithNews`, and as
+    /// there each machine once, whatever number of names it is listed under.
+    public internal(set) var counts = TabCounts(tabs: 0)
+
     /// This phone's key, whose line goes into `authorized_keys` on a machine.
     public internal(set) var phoneKey = PhoneKey.making
+
+    /// Counted up whenever a workspace or a tab comes or goes: whoever looks an id up reads it, and is told then.
+    var listChanges = 0
 
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
@@ -164,6 +183,22 @@ public final class ZuttoStore {
     /// The object of an id, as a navigation path holds it; `nil` when it is gone.
     public func machine(_ id: Machine.ID) -> Machine? {
         machines.first { $0.id == id }
+    }
+
+    /// The workspace of an id, as a navigation path holds it; `nil` when it is gone, or not known yet after a launch.
+    /// Whoever asks in `body` may be told whenever any workspace or tab comes or goes.
+    public func workspace(_ id: Workspace.ID) -> Workspace? {
+        _ = listChanges
+
+        return showing.listedWorkspaces[id]
+    }
+
+    /// The tab of an id, as a navigation path holds it; `nil` when it is gone, or not known yet after a launch.
+    /// Whoever asks in `body` may be told whenever any workspace or tab comes or goes.
+    public func tab(_ id: WorkspaceTab.ID) -> WorkspaceTab? {
+        _ = listChanges
+
+        return showing.listedTabs[id]
     }
 
     /// Tries one machine again now, also one that waits for the person, as after its key was added there. While this

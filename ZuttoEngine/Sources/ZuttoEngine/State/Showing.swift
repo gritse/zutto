@@ -7,21 +7,35 @@
 /// what they say already: so a property tells whoever read it when its value changed,
 /// and nobody otherwise. The objects are written nowhere else.
 ///
-/// For one id it hands out one object in the whole run. A machine that went is out
-/// of the list at once, and its object keeps what it said last.
+/// For one id it hands out one object in the whole run: a tab, a workspace or a
+/// folder that comes back, as after a change its machine refused, gets the object it
+/// had, from a table that holds them weakly. A thing that went is out of every list
+/// and of the store's lookups in the same pass, and its object keeps what it said
+/// last.
+///
+/// The sums, a workspace's signal, a folder's counts, the store's tabs with news, are
+/// written as values too, never worked out when they are read: a reader of one is
+/// told when it changed, and does not depend on every tab below it.
 final class Showing {
     /// What the objects say now.
     private var shown = Shown()
 
+    private var maker = ShownMaker()
+
     /// The objects of the machines that are listed.
-    private var objects: [Machine.ID: Machine] = [:]
+    private var machines: [Machine.ID: Machine] = [:]
+
+    private var folders = WeakTable<WorkspaceFolder.ID, WorkspaceFolder>()
+    private var workspaces = WeakTable<Workspace.ID, Workspace>()
+    private var tabs = WeakTable<WorkspaceTab.ID, WorkspaceTab>()
+
+    /// The workspaces and the tabs that are in a list now, which the store looks an
+    /// id up in.
+    private(set) var listedWorkspaces: [Workspace.ID: Workspace] = [:]
+    private(set) var listedTabs: [WorkspaceTab.ID: WorkspaceTab] = [:]
 
     func show(_ state: MobileState, in store: ZuttoStore) {
-        let next = Shown(state)
-
-        guard next != shown else {
-            return
-        }
+        let (next, made) = maker.make(state)
 
         if next.storage != shown.storage {
             store.storage = next.storage
@@ -31,31 +45,58 @@ final class Showing {
             store.phoneKey = next.phoneKey
         }
 
-        for id in next.order {
+        var cameOrWent = false
+
+        // Only a machine whose part was made anew can say anything else than before.
+        for id in next.order where made.contains(id) || machines[id] == nil {
             guard let machine = next.machines[id] else {
                 continue
             }
 
-            if let object = objects[id] {
-                write(machine, into: object, whichSays: shown.machines[id])
+            let old = shown.machines[id]
+            let object: Machine
+
+            if let known = machines[id] {
+                object = known
+                write(machine, into: object, whichSays: old)
             } else {
-                objects[id] = Machine(id: id, showing: machine)
+                object = Machine(id: id, showing: machine)
+                machines[id] = object
+            }
+
+            if machine.list != old?.list || object.items == nil && machine.list != nil {
+                cameOrWent = write(machine.list, into: object, whichSays: old?.list) || cameOrWent
             }
         }
 
         if next.order != shown.order {
-            store.machines = next.order.compactMap { objects[$0] }
-            objects = objects.filter { next.machines[$0.key] != nil }
+            store.machines = next.order.compactMap { machines[$0] }
+
+            for id in shown.order where next.machines[id] == nil {
+                machines[id] = nil
+                cameOrWent = forget(shown.machines[id]?.list) || cameOrWent
+            }
+        }
+
+        if next.counts != shown.counts {
+            store.counts = next.counts
+        }
+
+        if next.news != shown.news {
+            store.tabsWithNews = next.news.compactMap { listedTabs[$0] }
+        }
+
+        // Whoever looked an id up is told that something came or went.
+        if cameOrWent {
+            store.listChanges += 1
         }
 
         shown = next
     }
 
-    private func write(_ next: MachineShown, into object: Machine, whichSays old: MachineShown?) {
-        guard next != old else {
-            return
-        }
+    // MARK: A machine
 
+    private func write(_ next: MachineShown, into object: Machine, whichSays old: MachineShown?) {
         if next.name != old?.name {
             object.name = next.name
         }
@@ -100,8 +141,247 @@ final class Showing {
             object.endsAtLogout = next.endsAtLogout
         }
 
+        if next.sameAs != old?.sameAs {
+            object.sameAs = next.sameAs
+        }
+
         if next.connection != old?.connection {
             object.connectionShown = next.connection
         }
+    }
+
+    // MARK: A machine's list
+
+    /// Writes a machine's list into its objects: the tabs first, then the workspaces
+    /// that hold them, the folders that hold those, and the machine.
+    ///
+    /// - Returns: Whether a workspace or a tab came or went.
+    private func write(_ next: ListShown?, into machine: Machine, whichSays old: ListShown?) -> Bool {
+        guard let next else {
+            // What a machine showed is dropped only with what was known of it.
+            machine.items = nil
+            machine.workspaces = nil
+            machine.counts = TabCounts(tabs: 0)
+
+            return forget(old)
+        }
+
+        var cameOrWent = false
+
+        for (id, tab) in next.tabs where tab != old?.tabs[id] {
+            let before = old?.tabs[id]
+            let object = tabs.object(of: id) { WorkspaceTab(id: id, showing: tab) }
+
+            // One that comes back says what it said last, which is what it is compared with.
+            write(tab, into: object, whichSays: before ?? TabShown(object))
+
+            if before == nil {
+                listedTabs[id] = object
+                cameOrWent = true
+            }
+        }
+
+        for (id, workspace) in next.shownWorkspaces where workspace != old?.shownWorkspaces[id] {
+            let before = old?.shownWorkspaces[id]
+            let object = workspaces.object(of: id) { Workspace(id: id, showing: workspace) }
+
+            write(workspace, into: object, whichSays: before ?? WorkspaceShown(object))
+
+            if before == nil {
+                listedWorkspaces[id] = object
+                cameOrWent = true
+            }
+        }
+
+        // A folder is held by the list it is in alone, and may move from one list to another in this pass:
+        // every folder that stays is held here meanwhile, so that none goes between the two.
+        let staying = next.folders.keys.compactMap { folders[$0] }
+
+        defer {
+            withExtendedLifetime(staying) {}
+        }
+
+        // A folder's items are folders too: each folder's object is there before any is filled.
+        let changed = next.folders.filter { $0.value != old?.folders[$0.key] }
+        var filled: [(WorkspaceFolder, FolderShown, FolderShown)] = []
+
+        for (id, folder) in changed {
+            let object = folders.object(of: id) { WorkspaceFolder(id: id, showing: folder) }
+
+            filled.append((object, folder, old?.folders[id] ?? FolderShown(object)))
+        }
+
+        for (object, folder, before) in filled {
+            write(folder, into: object, whichSays: before)
+        }
+
+        if next.items != old?.items || machine.items == nil {
+            machine.items = next.items.compactMap(item)
+        }
+
+        if next.workspaces != old?.workspaces || machine.workspaces == nil {
+            machine.workspaces = next.workspaces.compactMap { listedWorkspaces[$0] }
+        }
+
+        if next.counts != machine.counts {
+            machine.counts = next.counts
+        }
+
+        // What went is out of the lookups in the same pass. Its object is as it was.
+        for id in (old?.tabs ?? [:]).keys where next.tabs[id] == nil {
+            listedTabs[id] = nil
+            cameOrWent = true
+        }
+
+        for id in (old?.shownWorkspaces ?? [:]).keys where next.shownWorkspaces[id] == nil {
+            listedWorkspaces[id] = nil
+            cameOrWent = true
+        }
+
+        return cameOrWent
+    }
+
+    /// Takes what a machine listed out of the lookups, as the machine went or what
+    /// was known of it was dropped.
+    ///
+    /// - Returns: Whether anything went.
+    private func forget(_ list: ListShown?) -> Bool {
+        guard let list, !(list.tabs.isEmpty && list.shownWorkspaces.isEmpty) else {
+            return false
+        }
+
+        for id in list.tabs.keys {
+            listedTabs[id] = nil
+        }
+
+        for id in list.shownWorkspaces.keys {
+            listedWorkspaces[id] = nil
+        }
+
+        return true
+    }
+
+    /// The row of an id, of the objects there are.
+    private func item(_ id: ListItem.ID) -> ListItem? {
+        switch id {
+        case .workspace(let id): workspaces[id].map(ListItem.workspace)
+        case .folder(let id): folders[id].map(ListItem.folder)
+        }
+    }
+
+    private func write(_ next: TabShown, into object: WorkspaceTab, whichSays old: TabShown) {
+        if next.workspace != old.workspace {
+            object.workspace = next.workspace
+        }
+
+        if next.label != old.label {
+            object.label = next.label
+        }
+
+        if next.name != old.name {
+            object.name = next.name
+        }
+
+        if next.directory != old.directory {
+            object.directory = next.directory
+        }
+
+        if next.signal != old.signal {
+            object.signal = next.signal
+        }
+
+        if next.signalSince != old.signalSince {
+            object.signalSince = next.signalSince
+        }
+
+        if next.runsClaudeCode != old.runsClaudeCode {
+            object.runsClaudeCode = next.runsClaudeCode
+        }
+
+        if next.phase != old.phase {
+            object.phase = next.phase
+        }
+
+        if next.running != old.running {
+            object.running = next.running
+        }
+    }
+
+    private func write(_ next: WorkspaceShown, into object: Workspace, whichSays old: WorkspaceShown) {
+        if next.label != old.label {
+            object.label = next.label
+        }
+
+        if next.name != old.name {
+            object.name = next.name
+        }
+
+        if next.icon != old.icon {
+            object.icon = next.icon
+        }
+
+        if next.color != old.color {
+            object.color = next.color
+        }
+
+        if next.tabs != old.tabs {
+            object.tabs = next.tabs.compactMap { tabs[$0] }
+        }
+
+        if next.signal != old.signal {
+            object.signal = next.signal
+        }
+
+        if next.counts != old.counts {
+            object.counts = next.counts
+        }
+
+        if next.runsClaudeCode != old.runsClaudeCode {
+            object.runsClaudeCode = next.runsClaudeCode
+        }
+    }
+
+    private func write(_ next: FolderShown, into object: WorkspaceFolder, whichSays old: FolderShown) {
+        if next.name != old.name {
+            object.name = next.name
+        }
+
+        if next.items != old.items {
+            object.items = next.items.compactMap(item)
+        }
+
+        if next.signal != old.signal {
+            object.signal = next.signal
+        }
+
+        if next.counts != old.counts {
+            object.counts = next.counts
+        }
+    }
+}
+
+// What an object says, as the value it is compared with when it comes back.
+
+extension TabShown {
+    init(_ tab: WorkspaceTab) {
+        self.init(
+            workspace: tab.workspace, label: tab.label, name: tab.name, directory: tab.directory, signal: tab.signal,
+            signalSince: tab.signalSince, runsClaudeCode: tab.runsClaudeCode, phase: tab.phase, running: tab.running
+        )
+    }
+}
+
+extension WorkspaceShown {
+    init(_ workspace: Workspace) {
+        self.init(
+            label: workspace.label, name: workspace.name, icon: workspace.icon, color: workspace.color, tabs: workspace.tabs.map(\.id),
+            signal: workspace.signal, counts: workspace.counts, runsClaudeCode: workspace.runsClaudeCode
+        )
+    }
+}
+
+extension FolderShown {
+    init(_ folder: WorkspaceFolder) {
+        self.init(name: folder.name, items: folder.items.map(\.id), signal: folder.signal, counts: folder.counts)
     }
 }

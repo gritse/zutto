@@ -20,6 +20,14 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// followed before.
     var catalog: CatalogState?
 
+    /// The folder each session's shell was last said to be in by what its machine's
+    /// agent tells of what runs there, by machine and by session. An agent that
+    /// cannot say where a shell is leaves the folder out, and the shared library's
+    /// part keeps only what was told last: the tab goes on showing the last folder,
+    /// as the Mac's window does. Forgotten with the session, and with what was known
+    /// of the machine.
+    var directories: [Machine.ID: [String: String]] = [:]
+
     /// Whether the app is there. Until it was in front, and while it is left, nothing
     /// is asked of a machine.
     var presence = Presence.notYet

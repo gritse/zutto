@@ -4,6 +4,7 @@
 //
 
 internal import ZuttoClient
+internal import ZuttoProtocol
 
 /// Applies an action to what the engine knows. Each part has a reducer of its own, and
 /// what one part's change means for the others is decided here: a machine that came
@@ -132,9 +133,20 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             return [.askSoon(id)]
         }
 
+        // What an agent tells may say where its sessions' shells are, or that a session went.
+        var told: (machine: CatalogMachine, facts: [String: CatalogFacts]?, sessions: [CatalogSession]?)?
+
+        if case .told(let machine, _) = action {
+            told = (machine, catalog.machines[machine]?.facts, catalog.machines[machine]?.mirror?.sessions)
+        }
+
         let changes = catalogReduce(catalog: &catalog, action: action)
 
         state.catalog = catalog
+
+        if let told, let now = catalog.machines[told.machine], now.facts != told.facts || now.mirror?.sessions != told.sessions {
+            state.keepDirectories(of: told.machine)
+        }
 
         return changes.effects.map(MobileEffect.catalog)
 
@@ -346,8 +358,36 @@ nonisolated extension MobileState {
         }
 
         catalog?.machines[id.catalog] = nil
+        directories[id] = nil
 
         return [.catalog(.disconnect(id.catalog))]
+    }
+
+    /// Keeps where the agent of a machine said its sessions' shells are, now that it
+    /// told something: what it says now, over what it said before, of the sessions
+    /// the machine still has.
+    fileprivate mutating func keepDirectories(of machine: CatalogMachine) {
+        guard let id = Machine.ID(machine), let known = catalog?.machines[machine] else {
+            return
+        }
+
+        var kept = directories[id] ?? [:]
+
+        for (session, facts) in known.facts {
+            if let directory = facts.directory, !directory.isEmpty {
+                kept[session] = directory
+            }
+        }
+
+        if !kept.isEmpty {
+            let sessions = Set(known.mirror?.sessions.map(\.id) ?? [])
+
+            kept = kept.filter { sessions.contains($0.key) }
+        }
+
+        if kept != directories[id] ?? [:] {
+            directories[id] = kept.isEmpty ? nil : kept
+        }
     }
 }
 

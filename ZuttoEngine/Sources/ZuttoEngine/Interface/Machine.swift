@@ -31,6 +31,27 @@ public final class Machine: Identifiable {
     /// machine that was set up anew is removed and added.
     public internal(set) var changedHostKey: HostKey?
 
+    /// What is at the top level, in the Mac's order. `nil` until it was ever known: "nothing yet" is not "empty". It
+    /// stays while the machine is not reached, and changes when something comes, goes or moves, never for a dot or
+    /// a title.
+    public internal(set) var items: [ListItem]?
+
+    /// Every workspace, folders opened out, in the list's order: to count them, and for a list to choose one from.
+    public internal(set) var workspaces: [Workspace]?
+
+    /// The tabs there, and how many show which signal.
+    public internal(set) var counts: TabCounts
+
+    /// The first machine listed before this one that is the same machine under another name, as by another
+    /// address: found by the list its Zutto keeps, which is one and the same. It says so whichever of the names is
+    /// reached now. Each shows that list, with objects of its own, and the store's `counts` and `tabsWithNews`
+    /// have it once, under the first of the names that counts there.
+    ///
+    /// Two machines that were cloned from one disk after Zutto ran on it keep lists with one id too, and are taken
+    /// for one machine: the second says so here, and is counted only while the first is not. Nothing here tells
+    /// them apart.
+    public internal(set) var sameAs: Machine.ID?
+
     /// The version of Zutto there, once it said it: `nil` before it ever answered, and for one that says none.
     public internal(set) var agentVersion: String?
 
@@ -53,6 +74,10 @@ public final class Machine: Identifiable {
         hostKey = shown.hostKey
         hostKeyQuestion = shown.hostKeyQuestion
         changedHostKey = shown.changedHostKey
+        items = nil
+        workspaces = nil
+        counts = shown.list?.counts ?? TabCounts(tabs: 0)
+        sameAs = shown.sameAs
         agentVersion = shown.agentVersion
         endsAtLogout = shown.endsAtLogout
         connectionShown = shown.connection

@@ -324,7 +324,10 @@ struct ObservationTests {
         #expect(one.standing == .connecting(.reaching))
         #expect(one.hostKeyQuestion == nil)
         #expect(store.state.connections.records[two.id] == nil)
-        #expect(Shown(store.state).machines[one.id]?.standing == one.standing)
-        #expect(Shown(store.state).order == store.machines.map(\.id))
+        var maker = ShownMaker()
+        let shown = maker.make(store.state).shown
+
+        #expect(shown.machines[one.id]?.standing == one.standing)
+        #expect(shown.order == store.machines.map(\.id))
     }
 }

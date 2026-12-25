@@ -20,6 +20,28 @@ nonisolated struct MachineShown: Equatable, Sendable {
     var agentVersion: String?
     var endsAtLogout = false
 
+    /// Its list, or `nil` until its agent ever told one.
+    var list: ListShown?
+
+    /// The machine listed before it that shows the same catalog, which is decided
+    /// among all machines, after each was made.
+    var sameAs: Machine.ID?
+
+    /// Whether its tabs are in the store's sums: its list is known in this run, and
+    /// it is connected or only being connected to. So the sums stay as they are
+    /// while the app is left and comes back, and through an agent's update, and a
+    /// machine that is in trouble drops out of them until it is connected again.
+    var isCounted: Bool {
+        guard list != nil else {
+            return false
+        }
+
+        switch standing {
+        case .connected, .connecting, .updating: return true
+        case .troubled: return false
+        }
+    }
+
     /// Its connection, for the engine's test app.
     var connection: ConnectionShown
 }
@@ -38,6 +60,7 @@ nonisolated extension MachineShown {
         standing = Standing(connection: connection, catalog: catalog)
         agentVersion = catalog?.greeting?.version
         endsAtLogout = catalog?.greeting?.endsAtLogout == true
+        list = catalog.flatMap { ListShown($0, of: record.id, called: record.name, directories: state.directories[record.id] ?? [:]) }
         hostKey = state.machines.hostKey(at: record.place).map(HostKey.init(line:))
         self.connection = ConnectionShown(connection, isThere: state.isThere)
 

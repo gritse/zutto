@@ -9,7 +9,7 @@ import PackageDescription
 // phone's key and the machines' host keys, checks what a form holds, and keeps one SSH
 // connection for each machine while the app is in front. Over it it follows Zutto's
 // agent on each machine, through the shared library: it says where the app stands
-// with a machine.
+// with a machine, and shows each machine's folders, workspaces and tabs, live.
 //
 // `ZuttoEngine` has no SwiftUI, UIKit or AppKit, and builds for iOS and for macOS, so
 // that its tests run on a Mac without a Simulator. `ZuttoTerminal` is for iOS alone,
