@@ -170,6 +170,69 @@ struct SystemDaemonJobsTests {
         #expect(FileManager.default.fileExists(atPath: other))
     }
 
+    /// A copy's login job is put back from its launch agent's file beside the copy,
+    /// and no other copy's is taken away: another copy may be taking the catalog
+    /// over, whose own must stay. One that is there is left untouched, and a copy
+    /// without its file puts none.
+    @Test func loginJobIsPutBackFromTheCopysFileAndNoOtherIsTakenAway() throws {
+        let folder = try TemporaryFolder()
+        let jobs = jobs(in: folder, launchctl: FakeLaunchctl())
+        let keeper = DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "a", count: 40)), agents: jobs.agents)
+        let other = DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "b", count: 40)), agents: jobs.agents)
+        let file = jobs.loginJobs + "/" + keeper.label + ".plist"
+        let others = jobs.loginJobs + "/" + other.label + ".plist"
+
+        try FileManager.default.createDirectory(atPath: keeper.folder, withIntermediateDirectories: true)
+        try Data("the keeper's launch agent".utf8).write(to: URL(fileURLWithPath: keeper.plist))
+
+        #expect(!jobs.hasLoginJob(keeper))
+
+        // The folder of login jobs is made when there is none.
+        try jobs.putLoginJob(of: keeper)
+
+        #expect(jobs.hasLoginJob(keeper))
+        #expect(FileManager.default.contents(atPath: file) == Data("the keeper's launch agent".utf8))
+
+        try Data("another copy's".utf8).write(to: URL(fileURLWithPath: others))
+        try FileManager.default.removeItem(atPath: file)
+        try jobs.putLoginJob(of: keeper)
+
+        #expect(LoginJob.files(prefix: SessionBuild.tests.agentLabelPrefix, in: jobs.loginJobs) == [file, others])
+        #expect(!jobs.hasLoginJob(DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "c", count: 40)), agents: jobs.agents)))
+
+        #expect(throws: DaemonJobError.self) {
+            try jobs.putLoginJob(of: other)
+        }
+
+        #expect(FileManager.default.contents(atPath: others) == Data("another copy's".utf8))
+    }
+
+    /// A launch that hosts the tests puts nothing into the person's own folder of
+    /// login jobs.
+    @Test func loginJobIsNeverPutIntoThePersonsFolderByTheTests() throws {
+        let folder = try TemporaryFolder()
+        let jobs = SystemDaemonJobs(source: Self.agentInTheApp, build: .tests, agents: folder.url.path + "/Agents")
+        let keeper = DaemonPlace(build: .tests, agent: ProgramBuild(text: String(repeating: "a", count: 40)), agents: jobs.agents)
+
+        try FileManager.default.createDirectory(atPath: keeper.folder, withIntermediateDirectories: true)
+        try Data("the keeper's launch agent".utf8).write(to: URL(fileURLWithPath: keeper.plist))
+
+        let file = LoginJob.usualFolder + "/" + keeper.label + ".plist"
+
+        // Should it be written after all, it does not stay: it is a test's, by its label.
+        defer {
+            try? FileManager.default.removeItem(atPath: file)
+        }
+
+        #expect(jobs.loginJobs == LoginJob.usualFolder)
+
+        #expect(throws: DaemonJobError.self) {
+            try jobs.putLoginJob(of: keeper)
+        }
+
+        #expect(!FileManager.default.fileExists(atPath: file))
+    }
+
     /// A folder a copy was being made in, which an app that was ended left, is
     /// removed once it is old; one that may still be copied into stays, and so does
     /// anything else.

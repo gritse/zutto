@@ -19,6 +19,9 @@ nonisolated enum DaemonJobError: Error, Equatable {
     /// The stable link could not be pointed at a copy.
     case link(reason: String)
 
+    /// A copy's login job could not be put where it starts at login.
+    case loginJob(reason: String)
+
     /// The failure in words, for the log and the notice.
     var message: String {
         switch self {
@@ -26,6 +29,7 @@ nonisolated enum DaemonJobError: Error, Equatable {
         case .launchctl(let reason): reason
         case .removal(let reason): "the copy could not be removed: \(reason)"
         case .link(let reason): "the link to Zutto Agent could not be made: \(reason)"
+        case .loginJob(let reason): "Zutto Agent could not be made to start at login: \(reason)"
         }
     }
 }

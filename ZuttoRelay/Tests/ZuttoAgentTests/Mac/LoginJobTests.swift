@@ -43,6 +43,37 @@ struct LoginJobTests {
         #expect(FileManager.default.contents(atPath: job.file) == FileManager.default.contents(atPath: job.copyJob))
     }
 
+    /// Whoever is not the copy itself puts its file there and takes no other away, as
+    /// the app does for a keeper whose file is missing: another copy may be taking
+    /// the catalog over at that moment. A file that is there with the same in it is
+    /// not written again, and a copy without its file puts none.
+    @Test func aFileThatIsPutThereTakesNoOtherAway() throws {
+        let folder = try TemporaryFolder()
+        let older = try Self.copy("aaaa", in: folder)
+        let newer = try Self.copy("bbbb", in: folder)
+
+        #expect(!older.isThere)
+
+        try newer.point()
+        try older.put()
+
+        #expect(older.isThere)
+        #expect(older.files == [older.file, newer.file])
+        #expect(FileManager.default.contents(atPath: older.file) == FileManager.default.contents(atPath: older.copyJob))
+
+        let written = try FileManager.default.attributesOfItem(atPath: older.file)[.modificationDate] as? Date
+
+        try older.put()
+
+        #expect(try FileManager.default.attributesOfItem(atPath: older.file)[.modificationDate] as? Date == written)
+
+        try FileManager.default.removeItem(atPath: newer.copyJob)
+
+        #expect(throws: LoginJob.Failure.missingCopyJob(newer.copyJob)) {
+            try newer.put()
+        }
+    }
+
     /// The copy that takes the catalog over has its file start at login in place of
     /// the one before: never two of a build. Another build's, and anything else in
     /// the folder, are left.

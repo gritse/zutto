@@ -12,11 +12,12 @@ import ZuttoRelay
 /// or boots out a launch agent.
 ///
 /// A launch agent is bootstrapped into the person's login session from its file
-/// beside the copy. The app puts none into `~/Library/LaunchAgents`: the agent that
-/// keeps the catalog copies its own there, and takes away the one before, so that
-/// it starts at login and brings back the sessions a restart of the Mac ended
-/// (`LoginJob` in Zutto Agent). It has the same label, which the app then finds
-/// loaded.
+/// beside the copy. The agent that keeps the catalog copies its own into
+/// `~/Library/LaunchAgents`, and takes away the one before, so that it starts at
+/// login and brings back the sessions a restart of the Mac ended (`LoginJob` in
+/// Zutto Agent). It has the same label, which the app then finds loaded. The app
+/// puts one there only to put back what is missing: the keeper's own, at a launch
+/// with sessions switched on (`DaemonCleanup.keepLoginJob`).
 protocol DaemonJobManaging: AnyObject {
     /// Whether the system has the launch agent of a copy.
     func isLoaded(_ place: DaemonPlace) async -> Bool
@@ -66,6 +67,13 @@ protocol DaemonJobManaging: AnyObject {
     /// alone: an agent that runs is not booted out, and only the next login does
     /// not start it.
     func removeLoginJobs()
+
+    /// Whether a copy's login job is where it starts at login.
+    func hasLoginJob(_ place: DaemonPlace) -> Bool
+
+    /// Puts a copy's login job where it starts at login, from its launch agent's
+    /// file beside the copy. No other copy's is taken away (`LoginJob.put`).
+    func putLoginJob(of place: DaemonPlace) throws(DaemonJobError)
 
     /// Removes the folders of copies that were cut short long ago.
     func removeUnfinishedCopies()

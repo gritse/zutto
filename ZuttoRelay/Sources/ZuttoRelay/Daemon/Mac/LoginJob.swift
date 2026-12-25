@@ -23,7 +23,10 @@ import Foundation
 /// (`gui/<uid>`): without one, nothing starts it, and a Zutto on another Mac tries
 /// again by itself. The app takes them all away at its launch while sessions are not
 /// switched on (`background-sessions`), and a copy's with the copy, never booting a
-/// live agent out (`DaemonCleanup`).
+/// live agent out (`DaemonCleanup`). Whoever takes it away puts it back: at a launch
+/// with sessions switched on, the app puts the file of the copy that keeps the
+/// catalog there when it is missing (`put`), as an agent that ran on through the
+/// time they were off took the catalog long ago, and points nothing again.
 public nonisolated struct LoginJob: Equatable, Sendable {
     /// The folder of the launch agents that start at login.
     public let folder: String
@@ -71,24 +74,40 @@ public nonisolated struct LoginJob: Equatable, Sendable {
         return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".plist") }.sorted().map { folder + "/" + $0 }
     }
 
+    /// Whether the copy's file is in the folder.
+    public var isThere: Bool {
+        FileManager.default.fileExists(atPath: file)
+    }
+
     /// Has the copy start at login, and no other copy of this build: its file is
-    /// written unless the same is there, and every other is taken away.
+    /// written unless the same is there, and every other is taken away. For the
+    /// copy that keeps the catalog to say of itself.
     public func point() throws(Failure) {
+        try put()
+
+        for other in files where other != file {
+            try? FileManager.default.removeItem(atPath: other)
+        }
+    }
+
+    /// Has the copy start at login, whatever another copy does: its file is written
+    /// unless the same is there, and no other is taken away. For whoever is not the
+    /// copy itself, as another copy may be taking the catalog over at that moment,
+    /// whose own file must stay.
+    public func put() throws(Failure) {
         guard let job = FileManager.default.contents(atPath: copyJob) else {
             throw .missingCopyJob(copyJob)
         }
 
-        if FileManager.default.contents(atPath: file) != job {
-            do {
-                try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-                try job.write(to: URL(fileURLWithPath: file), options: .atomic)
-            } catch {
-                throw .cannotWrite("\(file): \(error.localizedDescription)")
-            }
+        guard FileManager.default.contents(atPath: file) != job else {
+            return
         }
 
-        for other in files where other != file {
-            try? FileManager.default.removeItem(atPath: other)
+        do {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            try job.write(to: URL(fileURLWithPath: file), options: .atomic)
+        } catch {
+            throw .cannotWrite("\(file): \(error.localizedDescription)")
         }
     }
 

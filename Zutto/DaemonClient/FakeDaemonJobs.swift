@@ -27,6 +27,16 @@ final class FakeDaemonJobs: DaemonJobManaging {
     /// `calls`, whose tests count what is done to the copies.
     private(set) var links: [String] = []
 
+    /// The labels of the copies whose login jobs are where they start at login.
+    var loginJobs: Set<String> = []
+
+    /// The labels of the copies whose login jobs were put there, in order: apart from
+    /// `calls`, as `links` is.
+    private(set) var loginJobsPut: [String] = []
+
+    /// What putting a login job there fails with, if it does.
+    var loginJobError: DaemonJobError?
+
     /// The labels of the launch agents the system has.
     var loaded: Set<String> = []
 
@@ -146,6 +156,20 @@ final class FakeDaemonJobs: DaemonJobManaging {
 
     func removeLoginJobs() {
         calls.append(.removeLoginJobs)
+        loginJobs = []
+    }
+
+    func hasLoginJob(_ place: DaemonPlace) -> Bool {
+        loginJobs.contains(place.label)
+    }
+
+    func putLoginJob(of place: DaemonPlace) throws(DaemonJobError) {
+        if let loginJobError {
+            throw loginJobError
+        }
+
+        loginJobsPut.append(place.label)
+        loginJobs.insert(place.label)
     }
 
     func removeUnfinishedCopies() {

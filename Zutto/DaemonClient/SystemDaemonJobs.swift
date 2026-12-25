@@ -144,6 +144,25 @@ final class SystemDaemonJobs: DaemonJobManaging {
         }
     }
 
+    /// A copy's login job in the folder of those that start at login.
+    private func loginJob(of place: DaemonPlace) -> LoginJob {
+        LoginJob.ofCopy(bundle: place.bundle, build: place.agent, of: build, in: loginJobs)
+    }
+
+    func hasLoginJob(_ place: DaemonPlace) -> Bool {
+        loginJob(of: place).isThere
+    }
+
+    func putLoginJob(of place: DaemonPlace) throws(DaemonJobError) {
+        try refuseInTests()
+
+        do throws(LoginJob.Failure) {
+            try loginJob(of: place).put()
+        } catch {
+            throw .loginJob(reason: "\(error)")
+        }
+    }
+
     func isLoaded(label: String) async -> Bool {
         (try? await launchctl(["print", domain + "/" + label])) != nil
     }

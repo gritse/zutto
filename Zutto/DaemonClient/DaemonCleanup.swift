@@ -28,7 +28,9 @@ import ZuttoRelay
 /// looked at again at the next launch. Before the copies, the launch agent of the
 /// daemon Zutto had before Zutto Agent is booted out, and the folders of copies that
 /// were cut short are removed, and, while sessions are switched off, every login job
-/// (`LoginJob`): a copy that is removed takes its own with it.
+/// (`LoginJob`): a copy that is removed takes its own with it. While they are
+/// switched on, the login job of the copy that keeps the catalog is put back when
+/// it is missing (`keepLoginJob`).
 final class DaemonCleanup: DaemonCleaning {
     let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Daemon")
 
@@ -88,7 +90,8 @@ final class DaemonCleanup: DaemonCleaning {
     /// Looks at every old copy, and takes away what is no longer of use; with
     /// background sessions switched off (`background-sessions = false`), the login
     /// jobs too, so that nothing starts at login any more (their agents run on until
-    /// they end).
+    /// they end). With them switched on, the keeper's login job is put back when it
+    /// is missing, as after a time they were off.
     func run(keepsLoginJob: Bool = true) async {
         await jobs.bootOutRetiredDaemon()
         jobs.removeUnfinishedCopies()
@@ -100,6 +103,10 @@ final class DaemonCleanup: DaemonCleaning {
         let keeper = try? await agent.hello()
 
         keepLink(keeper: keeper)
+
+        if keepsLoginJob {
+            keepLoginJob(keeper: keeper)
+        }
 
         let linked = jobs.linkedCopy()
 

@@ -17,8 +17,8 @@ nonisolated enum DaemonEffect: Equatable, Sendable {
     case prepare
 
     /// Take away the copies of Zutto Agent that are of no use any more, in the
-    /// background, and the login jobs too unless sessions are switched on. Nothing
-    /// comes back.
+    /// background, and the login jobs too unless sessions are switched on; with them
+    /// on, put the keeper's login job back when it is missing. Nothing comes back.
     case cleanUp(keepsLoginJob: Bool)
 
     /// Find the holders of sessions in this build's sessions' folder that none of
