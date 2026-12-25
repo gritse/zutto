@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 // How each workspace colour looks and what it is called.
 

@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// What is in the popover that changes a workspace's icon: Zutto's own, which stays open
 /// while the person tries icons.

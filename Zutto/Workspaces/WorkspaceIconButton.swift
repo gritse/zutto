@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// One symbol in the grid of icons for a workspace, on a highlight while it is the
 /// chosen one.

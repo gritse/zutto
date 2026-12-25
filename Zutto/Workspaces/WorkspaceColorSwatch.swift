@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// One colour in the row of colours for a workspace's icon: a round dot, with a ring
 /// around it while it is the chosen one. Without a colour it stands for the sidebar's

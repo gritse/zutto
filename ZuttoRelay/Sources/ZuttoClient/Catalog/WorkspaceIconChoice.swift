@@ -3,15 +3,15 @@
 //  Zutto
 //
 
-/// An icon the person can give a workspace: one SF Symbol out of a fixed list. macOS has
-/// no symbol picker, so the list is the choice.
-nonisolated struct WorkspaceIconChoice: Hashable, Sendable {
+/// An icon the person can give a workspace: one SF Symbol out of a fixed list, the
+/// same in every app, so that each shows what the other chose.
+public nonisolated struct WorkspaceIconChoice: Hashable, Sendable {
     /// The name of the SF Symbol.
-    let symbol: String
+    public let symbol: String
 
     /// The icon with that symbol name, or `nil` when the list does not have it: a name
-    /// from a layout written by a version with another list is not an icon here.
-    init?(symbol: String) {
+    /// that a version with another list gave a workspace is not an icon here.
+    public init?(symbol: String) {
         guard Self.symbols.contains(symbol) else {
             return nil
         }
@@ -20,11 +20,11 @@ nonisolated struct WorkspaceIconChoice: Hashable, Sendable {
     }
 
     /// The symbol a workspace has until the person chooses one.
-    static let defaultSymbol = "terminal"
+    public static let defaultSymbol = "terminal"
 
     /// Every icon there is to choose from, in the order the picker shows them: for code,
     /// for work and places, and marks.
-    static let all: [WorkspaceIconChoice] = symbols.compactMap(WorkspaceIconChoice.init(symbol:))
+    public static let all: [WorkspaceIconChoice] = symbols.compactMap(WorkspaceIconChoice.init(symbol:))
 
     private static let symbols = [
         "terminal", "apple.terminal", "chevron.left.forwardslash.chevron.right", "curlybraces", "swift",

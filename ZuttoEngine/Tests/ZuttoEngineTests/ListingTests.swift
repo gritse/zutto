@@ -111,7 +111,7 @@ nonisolated struct ListingTests {
         #expect(Listing.events.first?.workspaces?.compactMap(\.icon).sorted() == ["hammer", "swift", "tortoise"])
         #expect(try workspace(2).label == "Attic")
         #expect(try workspace(3).label == "Workspace 3")
-        #expect(WorkspaceColor.allCases.map(\.rawValue) == ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"])
+        #expect(ZuttoEngine.WorkspaceColor.allCases.map(\.rawValue) == ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"])
     }
 
     /// What a dot says, and since when, by the machine's clock: a program's own

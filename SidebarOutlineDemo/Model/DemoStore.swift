@@ -6,6 +6,7 @@
 import Foundation
 import Observation
 import SidebarOutline
+import ZuttoClient
 
 /// The demo's state: what the sidebar shows, and what was done in it.
 @Observable final class DemoStore {

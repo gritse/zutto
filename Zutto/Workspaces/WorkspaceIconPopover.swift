@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import ZuttoClient
 
 /// The content of the popover that changes a workspace's icon: a grid of symbols, a row
 /// of colours, and a button that gives the workspace back its default icon. A choice
