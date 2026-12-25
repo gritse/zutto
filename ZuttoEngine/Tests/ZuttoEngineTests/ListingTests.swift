@@ -112,6 +112,11 @@ nonisolated struct ListingTests {
         #expect(try workspace(2).label == "Attic")
         #expect(try workspace(3).label == "Workspace 3")
         #expect(ZuttoEngine.WorkspaceColor.allCases.map(\.rawValue) == ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"])
+
+        // Each colour the shared library names is the engine's of the same name.
+        let shared = ZuttoClient.WorkspaceColor.allCases
+
+        #expect(shared.map { ZuttoEngine.WorkspaceColor($0).rawValue } == shared.map(\.rawValue))
     }
 
     /// What a dot says, and since when, by the machine's clock: a program's own

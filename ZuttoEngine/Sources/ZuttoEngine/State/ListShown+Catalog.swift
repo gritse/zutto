@@ -107,7 +107,7 @@ nonisolated extension ListShown {
                 label: Self.text(named) ?? shown.first?.label ?? Self.numbered(workspace.number),
                 name: named,
                 icon: workspace.icon.flatMap(WorkspaceIconChoice.init(symbol:))?.symbol,
-                color: workspace.color.flatMap(WorkspaceColor.init(rawValue:)),
+                color: workspace.color.flatMap(ZuttoClient.WorkspaceColor.init(rawValue:)).map { WorkspaceColor($0) },
                 tabs: inIt,
                 signal: shown.compactMap(\.signal).max(),
                 counts: TabCounts(of: shown.map(\.signal)),
