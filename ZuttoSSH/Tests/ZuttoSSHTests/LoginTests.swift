@@ -71,27 +71,27 @@ struct LoginTests {
     /// The asker is cancelled around the moment the login is done, many times over.
     /// Whenever a connection is handed out all the same, it is a whole one: it does
     /// not believe that it was closed here, which it would say of a program that runs.
+    ///
+    /// When the asker is cancelled is a staircase around how long a login takes
+    /// now: a little later after each one that was cancelled, a little sooner after
+    /// each that was handed out. So both happen whatever the machine's pace is, and
+    /// most of them close to the moment the login is done.
     @Test func cancelledAroundTheLoginAConnectionIsWholeOrNotHandedOut() async throws {
         let key = SSHSigner.fresh()
         let server = try await TestServer(login: .takes([key.publicKey]))
         let target = server.server(hostKey: server.hostKey)
 
-        // How long a login takes here.
-        var times: [Duration] = []
+        // Where the staircase starts: how long one login takes here.
+        let start = ContinuousClock.now
 
-        for _ in 0..<5 {
-            let start = ContinuousClock.now
-            let link = try await SSHConnector().link(to: target, as: key, limits: .short)
+        try await SSHConnector().link(to: target, as: key, limits: .short).close()
 
-            times.append(ContinuousClock.now - start)
-            link.close()
-        }
-
-        let usual = times.sorted()[2]
+        var wait = ContinuousClock.now - start
+        var waits: [Duration] = []
         var handedOut = 0
         var cancelled = 0
 
-        for number in 0..<150 {
+        for _ in 0..<150 {
             let asking = Task { () -> Result<any SSHLink, SSHTrouble> in
                 do throws(SSHTrouble) {
                     return .success(try await SSHConnector().link(to: target, as: key, limits: .short))
@@ -100,17 +100,20 @@ struct LoginTests {
                 }
             }
 
-            // From half the usual time to twice it.
-            try await Task.sleep(for: usual * (0.5 + 1.5 * Double(number % 50) / 50))
+            waits.append(wait)
+
+            try await Task.sleep(for: wait)
             asking.cancel()
 
             switch await asking.value {
             case .failure(let trouble):
                 #expect(trouble == .cancelled)
                 cancelled += 1
+                wait = min(wait * 1.25, .seconds(1))
 
             case .success(let link):
                 handedOut += 1
+                wait = max(wait * 0.8, .microseconds(50))
 
                 let program = try await link.run("stay", within: .seconds(2))
 
@@ -119,8 +122,12 @@ struct LoginTests {
             }
         }
 
-        // Both happened, or the test tried nothing.
-        #expect(cancelled > 0 && handedOut > 0, "\(cancelled) cancelled, \(handedOut) handed out")
+        let sorted = waits.sorted()
+
+        print("timing: \(cancelled) logins cancelled and \(handedOut) handed out, cancelled after \(sorted[0]) at the least, \(sorted[sorted.count / 2]) in the middle and \(sorted[sorted.count - 1]) at the most")
+
+        // Both happened, many times, or the test tried nothing.
+        #expect(cancelled >= 10 && handedOut >= 10, "\(cancelled) cancelled, \(handedOut) handed out")
         #expect(await eventually { server.connections == 0 })
 
         await server.stop()

@@ -220,8 +220,22 @@ final class SystemSSHD {
     /// server, on the side of whoever connected, as `netstat` lists them: each with
     /// its own port and its state. One that was closed in order while the server
     /// does not answer is still there; one that was reset is not.
-    var leftOfConnections: [String] {
-        let listed = (try? Self.output(of: "/usr/sbin/netstat", "-anp", "tcp")) ?? "netstat did not run"
+    ///
+    /// - Throws: When `netstat` did not run, or listed nothing a connection could be
+    ///   read from: no list is not an empty one.
+    func leftOfConnections() throws -> [String] {
+        try leftOfConnections(in: Self.output(of: Self.netstat[0], Self.netstat[1], Self.netstat[2]))
+    }
+
+    /// The program that lists the system's connections, with its arguments.
+    static let netstat = ["/usr/sbin/netstat", "-anp", "tcp"]
+
+    /// The same, read from what `netstat` listed at some moment.
+    func leftOfConnections(in listed: String) throws -> [String] {
+        // The listening server itself is in every list that can be trusted.
+        guard listed.contains("127.0.0.1.\(port) ") || listed.contains("127.0.0.1.\(port)\t") else {
+            throw Failure(what: "netstat does not list the server on port \(port): \(listed.prefix(200))")
+        }
 
         return listed.split(whereSeparator: \.isNewline).compactMap { line in
             let columns = line.split(separator: " ")

@@ -158,11 +158,16 @@ struct ProgramTests {
         await server.stop()
     }
 
+    /// Its two thousand writes take half a second in a Simulator, and more than the
+    /// second the short limits give a write on one that has just booted: it is not
+    /// about that limit, so it has ten.
     @Test func whatIsSentArrivesInOrderAndTheStatusFollowsTheClose() async throws {
-        let (server, link) = try await connect()
+        let (server, link) = try await connect(limits: SSHLimits(connecting: .seconds(3), login: .seconds(2), write: .seconds(10), closing: .seconds(1)))
         let program = try await link.run("echo", within: .seconds(2))
         let echoed = Collected(program)
         var sent: [UInt8] = []
+
+        let start = ContinuousClock.now
 
         for number in 0..<2000 {
             let line = Array("line \(number)\n".utf8)
@@ -173,7 +178,12 @@ struct ProgramTests {
 
         await program.drained()
 
+        let left = ContinuousClock.now - start
+
         #expect(await eventually { echoed.count == sent.count })
+
+        // Said in every run, so that a pace that changes shows.
+        print("timing: 2000 small writes left after \(left) and were echoed after \(ContinuousClock.now - start)")
         #expect(echoed.all == sent)
 
         // Still running: nothing ended it.

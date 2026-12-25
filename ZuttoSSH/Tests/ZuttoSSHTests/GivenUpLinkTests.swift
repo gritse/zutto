@@ -108,7 +108,7 @@ struct GivenUpLinkTests {
 
         let typedAt = await typeIntoTheSilence(link, program, ending: .givenUp)
 
-        #expect(sshd.leftOfConnections == [], "the system still has the connection")
+        #expect(try sshd.leftOfConnections() == [], "the system still has the connection")
 
         try await Task.sleep(for: Self.silence)
         try cut.carryAgain()
@@ -138,7 +138,7 @@ struct GivenUpLinkTests {
         }
 
         let typedAt = await typeIntoTheSilence(link, program, ending: .inOrder)
-        let left = sshd.leftOfConnections
+        let left = try sshd.leftOfConnections()
 
         #expect(left.count == 1, "the system has \(left)")
 
@@ -264,6 +264,88 @@ struct GivenUpLinkTests {
         sshd.stop()
     }
 
+    // MARK: An app that is halted
+
+    /// Whether a test may halt its own process: `ZuttoMobile/check.sh` says so for a
+    /// run of that test alone, and `Tools/test-lost-network.sh` for one of this
+    /// suite alone, so that no test of another suite stands still with it.
+    private static let mayHaltItself = ProcessInfo.processInfo.environment["ZUTTO_SSH_HALTS_ITSELF"] != nil
+
+    /// An app that gives a connection up and is halted right behind that, as by the
+    /// system when it was left: the reset is made all the same. With time, the app
+    /// waits for the connection's end, which is told once the system has reset it;
+    /// with none, `abortNow()` returns only then. Here the test halts its own
+    /// process behind each, and something outside lists the system's connections
+    /// while it stands still, and has it run on.
+    @Test(.enabled(if: mayHaltItself), arguments: ["waited for the end", "no time left"])
+    func givenUpAndHaltedRightBehindItTheResetWasMade(how: String) async throws {
+        let sshd = try SystemSSHD(authorized: [key])
+        let (link, program, _) = try await typing(on: sshd)
+        let listed = sshd.file("listed")
+        let running = sshd.file("running-on")
+        let watcher = Process()
+
+        // It waits until this process is halted, a minute at most, lists the
+        // connections, saying first whether the process was halted then, and has
+        // the process run on again and again until the test says that it does, or
+        // is gone: the test is never left halted, however late it halts itself.
+        let watch = #"""
+            n=0
+            until ps -o stat= -p "$5" | grep -q T || ! kill -0 "$5" 2> /dev/null || [ $n -ge 3000 ]; do
+                sleep 0.02
+                n=$((n + 1))
+            done
+            { ps -o stat= -p "$5" | grep -q T && echo halted || echo running; "$1" "$2" "$3"; } > "$4.part"
+            mv "$4.part" "$4"
+            while [ ! -e "$6" ] && kill -CONT "$5" 2> /dev/null; do sleep 0.05; done
+            """#
+
+        watcher.executableURL = URL(filePath: "/bin/sh")
+        watcher.arguments = ["-c", watch, "sh"] + SystemSSHD.netstat + [listed.path, "\(getpid())", running.path]
+        watcher.standardInput = FileHandle.nullDevice
+
+        // The server stands still, so that nothing ends the connection from its side.
+        sshd.signalConnections(SIGSTOP)
+        program.send(Array(Self.typed.utf8))
+        await program.drained()
+
+        try watcher.run()
+
+        if how == "no time left" {
+            link.abortNow()
+        } else {
+            link.abort()
+
+            for await _ in link.events {}
+        }
+
+        kill(getpid(), SIGSTOP)
+
+        // Running on: the watcher is told so, and what the system had of the
+        // connection while this process stood still is read.
+        FileManager.default.createFile(atPath: running.path, contents: nil)
+
+        let isListed = await eventually { FileManager.default.fileExists(atPath: listed.path) }
+        let said = (try? String(contentsOf: listed, encoding: .utf8)) ?? ""
+
+        // The watcher ends when it sees that the test runs on, before the folder
+        // with that word goes; one that listed nothing is ended.
+        if isListed {
+            watcher.waitUntilExit()
+        } else {
+            watcher.terminate()
+        }
+
+        sshd.signalConnections(SIGCONT)
+        sshd.stop()
+
+        #expect(said.hasPrefix("halted\n"), "\(how): the process was not halted when the connections were listed: \(said.prefix(40))")
+
+        let left = try sshd.leftOfConnections(in: said)
+
+        #expect(left == [], "\(how): the system still had \(left)")
+    }
+
     // MARK: A login
 
     /// A login the machine does not answer in time is given up, and the system has
@@ -283,7 +365,8 @@ struct GivenUpLinkTests {
             #expect(error == .tooSlow)
         }
 
-        #expect(await eventually { sshd.leftOfConnections.isEmpty }, "the system has \(sshd.leftOfConnections)")
+        #expect(await eventually { (try? sshd.leftOfConnections()) == [] })
+        #expect(try sshd.leftOfConnections() == [])
 
         sshd.signalListener(SIGCONT)
         sshd.stop()

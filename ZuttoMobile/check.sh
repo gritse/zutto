@@ -20,7 +20,10 @@
 #      tests there: those against a server inside the test, and those against the
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
 #      port of 127.0.0.1 with a configuration, host key and authorized_keys of its own
-#      in a temporary folder, and ends. Only a Mac can run the latter. Then the same
+#      in a temporary folder, and ends. Only a Mac can run the latter. One of them
+#      halts its own process for a moment, as the system halts an app that was left,
+#      and runs behind the others in a process of its own, so that no other test
+#      stands still with it. Then the same
 #      for ZuttoEngine: its tests on fakes, and those that log in and keep a machine's
 #      connection for real, to an sshd of their own started the same way
 #      (ZuttoEngine/Tools/test-sshd.sh); those that follow Zutto's own agent run when
@@ -863,6 +866,8 @@ check_built() {
 # tests print is kept in a log, of which the failures and the end are shown.
 check_ssh_on_the_mac() {
     local log=$build/ssh-mac.log
+    local halted=givenUpAndHaltedRightBehindItTheResetWasMade
+    local halted_log=$build/ssh-mac-halted.log
     local passed known
 
     echo "== $ssh and its tests on this Mac, with its own sshd"
@@ -886,7 +891,22 @@ check_ssh_on_the_mac() {
     grep -q 'Suite SystemSSHDTests passed' "$log" ||
         fail "$ssh's tests against the Mac's sshd did not run: $log"
 
-    echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues"
+    # The test that halts its own process, alone in one: the run above leaves it out.
+    if ! ZUTTO_SSH_HALTS_ITSELF=1 xcrun swift test \
+        --only-use-versions-from-resolved-file \
+        --package-path "$ssh" \
+        --scratch-path "$build/$ssh" \
+        --filter "$halted" \
+        > "$halted_log" 2>&1; then
+        grep -E 'error: |recorded an issue|✘' "$halted_log" | sort -u | head -20 >&2 || true
+        tail -20 "$halted_log" >&2
+        fail "$ssh's test of an app that is halted behind giving a connection up fails: all of it is in $halted_log"
+    fi
+
+    grep -qE "$halted.* passed" "$halted_log" ||
+        fail "$ssh's test of an app that is halted behind giving a connection up did not run: $halted_log"
+
+    echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues, and the one that halts its process"
 
     # A Mac without a Secure Enclave, a virtual one, leaves those tests out: said, as
     # such a run did not show that a key of the Secure Enclave logs in.
