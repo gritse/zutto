@@ -90,11 +90,18 @@ nonisolated struct LoginEndTests {
         #expect(Trouble(of: .cancelled) == nil)
     }
 
-    @Test func whereTheEngineIsWithALoginIsWhereTheAppStandsWithTheMachine() {
+    @Test func whereTheEngineIsWithAConnectionIsWhereTheAppStandsWithTheMachine() {
         #expect(Standing(nil) == .connecting(.reaching))
-        #expect(Standing(.waiting) == .connecting(.reaching))
-        #expect(Standing(.underWay(attempt: 3)) == .connecting(.reaching))
-        #expect(Standing(.loggedIn) == .connected)
+        #expect(Standing(.idle) == .connecting(.reaching))
+        #expect(Standing(.trying) == .connecting(.reaching))
+        #expect(Standing(.open) == .connected)
+
+        // A doubt ends nothing, and neither does a link the engine let go as nothing rode it.
+        #expect(Standing(.doubted) == .connected)
+        #expect(Standing(.resting) == .connected)
+
+        // A link that did not prove itself is a machine that does not answer.
+        #expect(Standing(.unproven) == .troubled(Trouble(.noAnswer)))
 
         // Without a key nothing was asked of the machine, so it failed before the machine was reached.
         #expect(Standing(.withoutKey) == .troubled(Trouble(.phoneKeyUnusable, at: .reaching)))
@@ -128,12 +135,12 @@ nonisolated struct LoginEndTests {
     }
 
     @Test func theHostKeyAMachineShowedIsInTheStateWhole() {
-        #expect(MachineLogin.failed(.unknownHostKey(Self.shown)).unknownHostKey == Self.shown.line)
-        #expect(MachineLogin.failed(.otherHostKey(shown: Self.shown, kept: Self.kept)).unknownHostKey == nil)
-        #expect(MachineLogin.failed(.unknownHostKey(Self.shown)).isAboutAHostKey)
-        #expect(MachineLogin.failed(.otherHostKey(shown: Self.shown, kept: Self.kept)).isAboutAHostKey)
-        #expect(!MachineLogin.failed(.loginRefused).isAboutAHostKey)
-        #expect(MachineLogin.waiting.waitsForThePhoneKey && MachineLogin.withoutKey.waitsForThePhoneKey)
-        #expect(!MachineLogin.failed(.keyCannotSign).waitsForThePhoneKey)
+        #expect(ConnectionPhase.failed(.unknownHostKey(Self.shown)).unknownHostKey == Self.shown.line)
+        #expect(ConnectionPhase.failed(.otherHostKey(shown: Self.shown, kept: Self.kept)).unknownHostKey == nil)
+        #expect(ConnectionPhase.failed(.unknownHostKey(Self.shown)).isAboutAHostKey)
+        #expect(ConnectionPhase.failed(.otherHostKey(shown: Self.shown, kept: Self.kept)).isAboutAHostKey)
+        #expect(!ConnectionPhase.failed(.loginRefused).isAboutAHostKey)
+        #expect(ConnectionPhase.idle.waitsForThePhoneKey && ConnectionPhase.withoutKey.waitsForThePhoneKey)
+        #expect(!ConnectionPhase.failed(.keyCannotSign).waitsForThePhoneKey)
     }
 }

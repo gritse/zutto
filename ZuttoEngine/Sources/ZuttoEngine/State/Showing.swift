@@ -91,5 +91,9 @@ final class Showing {
         if next.changedHostKey != old?.changedHostKey {
             object.changedHostKey = next.changedHostKey
         }
+
+        if next.connection != old?.connection {
+            object.connectionShown = next.connection
+        }
     }
 }

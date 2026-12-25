@@ -19,15 +19,19 @@ extension KeptFolder {
 }
 
 extension EngineServices {
-    /// The phone's own: the folder in Application Support, the keychain, the chip and
-    /// the network.
-    static func live(deviceName: String) -> EngineServices {
+    /// The phone's own: the folder in Application Support, the keychain, the chip,
+    /// the network and the system's time.
+    static func live(deviceName: String, background: any BackgroundTiming) -> EngineServices {
         EngineServices(
             files: KeptFolder.standard,
             keychain: SystemKeychain(),
             keys: DeviceKeys(),
             ssh: SSHConnector(),
             limits: SSHLimits(),
+            times: ConnectionTimes(),
+            timing: SystemTiming(),
+            background: background,
+            network: SystemNetworkWatch(),
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,
@@ -40,9 +44,12 @@ extension ZuttoStore {
     /// A store on the phone's own files, keychain, chip and network, which the
     /// terminal's target makes the app's one store with. An app never calls it.
     ///
-    /// - Parameter deviceName: What this phone is called, which a new key is named after.
-    package static func live(deviceName: String) -> ZuttoStore {
-        ZuttoStore(services: .live(deviceName: deviceName))
+    /// - Parameters:
+    ///   - deviceName: What this phone is called, which a new key is named after.
+    ///   - background: The time the system gives the app after it was left, which
+    ///     only UIKit can ask for.
+    package static func live(deviceName: String, background: any BackgroundTiming) -> ZuttoStore {
+        ZuttoStore(services: .live(deviceName: deviceName, background: background))
     }
 }
 

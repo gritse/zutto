@@ -5,14 +5,15 @@ import PackageDescription
 // What Zutto's app for iOS does below its screens. A screen reads objects and calls
 // functions, and never meets SSH, a protocol, a file or the keychain.
 //
-// So far it knows the machines: it keeps them, this phone's key and the machines' host
-// keys, checks what a form holds, and logs in to a machine once over SSH. It follows
-// no agent yet and keeps no connection.
+// So far it knows the machines and keeps a connection to each: it keeps them, this
+// phone's key and the machines' host keys, checks what a form holds, and keeps one SSH
+// connection for each machine while the app is in front. It follows no agent yet.
 //
 // `ZuttoEngine` has no SwiftUI, UIKit or AppKit, and builds for iOS and for macOS, so
 // that its tests run on a Mac without a Simulator. `ZuttoTerminal` is for iOS alone,
 // its files inside `#if os(iOS)`: it is to have the terminal's view, and has what the
-// engine can only be handed by UIKit, in the one store an app runs with.
+// engine can only be handed by UIKit, in the one store an app runs with: what the
+// phone is called, when the app is in front and when it was left.
 //
 // The two shared packages are dependencies by path. Both are in the project's tree
 // too, as folders of the project, and Xcode takes each once.
@@ -76,10 +77,14 @@ let package = Package(
         ),
 
         // The golden files are copied as they are: a kept file is compared byte by byte.
+        // The shared library is named for its time that a test moves, and for the
+        // words an agent is run with, which only it makes.
         .testTarget(
             name: "ZuttoEngineTests",
             dependencies: [
                 "ZuttoEngine",
+                .product(name: "ZuttoClient", package: "ZuttoRelay"),
+                .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
                 .product(name: "ZuttoSSH", package: "ZuttoSSH"),
             ],
             resources: [.copy("Golden")],
@@ -92,11 +97,14 @@ let package = Package(
             swiftSettings: settings
         ),
 
-        // The engine's public interface against an `sshd` of the test's own, on a Mac.
+        // The engine against an `sshd` of the test's own, on a Mac: its public interface,
+        // and a machine's connection as the shared library asks for it.
         .testTarget(
             name: "ZuttoEngineLiveTests",
             dependencies: [
                 "ZuttoEngine",
+                .product(name: "ZuttoClient", package: "ZuttoRelay"),
+                .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
                 .product(name: "ZuttoSSH", package: "ZuttoSSH"),
             ],
             swiftSettings: settings

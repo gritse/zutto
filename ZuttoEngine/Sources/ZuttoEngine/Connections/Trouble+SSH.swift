@@ -60,8 +60,10 @@ nonisolated extension Trouble {
         case .ended:
             kind = .connectionLost
 
-        // A login runs no program, so `ZuttoSSH` says none of these of one. They are
-        // taken as a connection that did not last.
+        // `ZuttoSSH` says these of a program that was not run, never of a try, so no
+        // connection's phase has one: they are kept beside it
+        // (`ConnectionRecord.notRun`), and nothing shows them yet. Asked all the
+        // same, they read as a connection that did not last.
         case .channelRefused, .commandRefused, .programNotStarted:
             kind = .connectionLost
             stage = .login

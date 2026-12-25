@@ -42,7 +42,7 @@ struct MachinesReducerTests {
 
         #expect(machines == expected)
         #expect(reduced.effects == [.write(.machines([.sample(1)]))])
-        #expect(reduced.changes == MachineChanges(toLogIn: [one]))
+        #expect(reduced.changes == MachineChanges(toConnect: [one]))
     }
 
     @Test func aDraftWithAProblemAddsNothing() {
@@ -97,7 +97,7 @@ struct MachinesReducerTests {
 
         #expect(machines == expected)
         #expect(reduced.effects == [.write(.machines(expected.records))])
-        #expect(reduced.changes == MachineChanges(toLogIn: [one]))
+        #expect(reduced.changes == MachineChanges(toConnect: [one]))
     }
 
     @Test func aMachineReachedElsewhereLeavesItsPlacesHostKeyToTheOthersThere() {
@@ -110,7 +110,7 @@ struct MachinesReducerTests {
 
         #expect(machines == expected)
         #expect(reduced.effects == [.write(.machines(expected.records))])
-        #expect(reduced.changes == MachineChanges(toLogIn: [one]))
+        #expect(reduced.changes == MachineChanges(toConnect: [one]))
     }
 
     @Test func theLastMachineThatLeavesAPlaceTakesItsHostKeyAlong() {
@@ -123,7 +123,7 @@ struct MachinesReducerTests {
 
         #expect(machines == expected)
         #expect(reduced.effects == [.write(.machines(expected.records)), .write(.knownHosts([Self.workshopKey]))])
-        #expect(reduced.changes == MachineChanges(toLogIn: [Bench.machineID(3)]))
+        #expect(reduced.changes == MachineChanges(toConnect: [Bench.machineID(3)]))
     }
 
     @Test func aHostsCapitalsAreNoOtherPlace() {
@@ -241,7 +241,7 @@ struct MachinesReducerTests {
         #expect(machines == expected)
         #expect(machines.storage == .ready)
         #expect(reduced.effects.isEmpty)
-        #expect(reduced.changes == MachineChanges(toLogIn: listed.records.map(\.id)))
+        #expect(reduced.changes == MachineChanges(toConnect: listed.records.map(\.id)))
     }
 
     @Test func filesThatAreNotThereAreAnEmptyListThatIsReady() {
@@ -328,7 +328,7 @@ struct MachinesReducerTests {
 
         #expect(machines.storage == .ready)
         #expect(machines.records == [.sample(1)])
-        #expect(reduced.changes == MachineChanges(toLogIn: [one]))
+        #expect(reduced.changes == MachineChanges(toConnect: [one]))
     }
 
     // MARK: The key

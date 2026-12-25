@@ -36,7 +36,7 @@ nonisolated func machinesReduce(
         let after = machines.records.map(\.id)
 
         changes.gone = before.filter { !after.contains($0) }
-        changes.toLogIn = after.filter { !before.contains($0) }
+        changes.toConnect = after.filter { !before.contains($0) }
 
     case .wrote(let file, let succeeded):
         if succeeded {
@@ -54,7 +54,7 @@ nonisolated func machinesReduce(
         }
 
         machines.records.append(record)
-        changes.toLogIn = [id]
+        changes.toConnect = [id]
 
         return (machines.writes(of: [.machines]), changes)
 
@@ -72,7 +72,7 @@ nonisolated func machinesReduce(
         machines.records[index] = record
 
         if !record.isReachedAs(old) {
-            changes.toLogIn = [id]
+            changes.toConnect = [id]
         }
 
         let forgot = machines.forgetUnusedHosts()

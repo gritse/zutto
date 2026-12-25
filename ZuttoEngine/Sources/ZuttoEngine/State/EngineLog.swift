@@ -9,5 +9,6 @@ internal import os
 /// trouble by its kind: never a host, a user, a key or what a machine said.
 nonisolated enum EngineLog {
     static let machines = Logger(subsystem: "com.secfolder.Zutto", category: "Machines")
+    static let connections = Logger(subsystem: "com.secfolder.Zutto", category: "Connections")
     static let kept = Logger(subsystem: "com.secfolder.Zutto", category: "Kept")
 }

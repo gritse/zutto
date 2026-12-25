@@ -3,106 +3,167 @@
 //  ZuttoEngine
 //
 
-internal import os
+internal import ZuttoClient
 internal import ZuttoSSH
 
-/// Carries out the logins, and reports how each ended as an action.
+/// Owns the connection to each machine (`PhoneConnection`), one for each machine's
+/// record, and knows whether the app is there. The store tells it three things: there
+/// or away, a machine's record, and the person's go-ahead. What the connections did
+/// comes back as actions.
 ///
-/// So far a login is all there is: the machine is reached, shows its host key and
-/// takes this phone's key, and the connection is ended again at once. Nothing is run
-/// on it and nothing keeps it.
+/// Until the app is in front the first time, and while it is left, no connection
+/// makes anything, whoever asks.
 final class PhoneConnections {
-    /// Receives an answer, as the action that tells the store.
+    /// Receives what a connection did, as the action that tells the store.
     var onAction: (ConnectionsAction) -> Void = { _ in }
 
-    private let ssh: any SSHConnecting
-    private let limits: SSHLimits
-    private let signer: () -> SSHSigner?
-    private let hostKey: (HostPlace) -> String?
+    let services: PhoneConnection.Services
 
-    /// The logins under way, by their number.
-    private var logins: [Int: Task<Void, Never>] = [:]
+    private var isThere = false
 
-    /// - Parameters:
-    ///   - ssh: What makes a connection to a machine.
-    ///   - limits: How long each step of a login may take.
-    ///   - signer: What logs in with this phone's key now, or `nil` while there is none.
-    ///   - hostKey: The host key that is kept for a place now, as its line. It is asked
-    ///     when a login is made, so that a key trusted a moment ago counts.
-    init(
-        ssh: any SSHConnecting,
-        limits: SSHLimits,
-        signer: @escaping () -> SSHSigner?,
-        hostKey: @escaping (HostPlace) -> String?
-    ) {
-        self.ssh = ssh
-        self.limits = limits
-        self.signer = signer
-        self.hostKey = hostKey
+    /// The connections that are kept, by their numbers, and each machine's.
+    private(set) var kept: [Int: PhoneConnection] = [:]
+    private var numbers: [Machine.ID: Int] = [:]
+
+    /// What the app let go of when it was left and is not done with yet, by the order
+    /// it was let go in: the links that are not closed, and the tries that were under
+    /// way and have not answered.
+    var leaving: [Int: Leaving] = [:]
+    var left = 0
+
+    /// A link or a try the app's leaving waits for.
+    struct Leaving {
+        /// What waits for it, within `ConnectionTimes.leaving`.
+        var waiting: Task<Void, Never>?
+
+        /// Ends it at once, as the system says that the app's time is over.
+        let endNow: () -> Void
+
+        /// Whether it is a try that is still under way, which goes on as the return's
+        /// own when the app comes back, and is waited for no more then. A link is
+        /// closed all the same, and so is one that such a try made meanwhile.
+        let isATryUnderWay: () -> Bool
+
+        /// Waits for it, and ends it when `ConnectionTimes.leaving` is over.
+        let wait: () async -> Void
+    }
+
+    init(services: PhoneConnection.Services) {
+        self.services = services
+    }
+
+    /// A way of its own to a machine, for one who asks for its connection: one
+    /// channel to the machine's agent, or one client of a tab. `nil` for a machine
+    /// that has no connection.
+    ///
+    /// It is a new one at each call, and whoever is handed it never keeps it for the
+    /// next channel or client: it remembers the link its owner rode, so one that were
+    /// shared would let an old client's late doubt have a new link proven.
+    func asker(for machine: Machine.ID) -> PhoneAsker? {
+        numbers[machine].flatMap { kept[$0] }.map(PhoneAsker.init)
     }
 
     func execute(_ effect: ConnectionsEffect) {
         switch effect {
-        case .logIn(let request):
-            logIn(request)
+        case .keep(let request):
+            keep(request)
 
-        case .giveUp(let attempt):
-            logins.removeValue(forKey: attempt)?.cancel()
+        case .end(let number):
+            end(number)
+
+        case .goAhead(let number):
+            kept[number]?.goAhead()
+
+        case .open(let number):
+            kept[number]?.open()
+
+        case .askAgain(let number):
+            kept[number]?.askAgain()
+
+        case .holdBack(let number, let moment):
+            kept[number]?.holdBack(until: moment)
+
+        case .prove(let number):
+            kept[number]?.prove()
+
+        case .there:
+            comeBack()
+
+        case .away:
+            goAway()
+
+        case .closeLinks:
+            closeLinks()
+
+        case .closeLinksNow:
+            closeLinksNow()
         }
     }
 
-    /// Gives up every login, as the store goes. What they still answer reaches nobody.
+    /// Ends every connection, as the store goes. What they still report reaches
+    /// nobody.
     func stop() {
-        for login in logins.values {
-            login.cancel()
+        for number in kept.keys.sorted() {
+            end(number)
         }
 
-        logins = [:]
+        closeLinksNow()
     }
 
-    private func logIn(_ request: LoginRequest) {
-        guard let signer = signer() else {
-            onAction(.loginEnded(request.machine, attempt: request.attempt, .noKey))
+    private func keep(_ request: ConnectionRequest) {
+        let machine = request.machine
+        let number = request.connection
 
+        kept[number] = PhoneConnection(request, isThere: isThere, services: services) { [weak self, timing = services.timing] report in
+            self?.onAction(.reported(machine, connection: number, report, at: timing.now))
+        }
+
+        numbers[machine] = number
+    }
+
+    private func end(_ number: Int) {
+        guard let connection = kept.removeValue(forKey: number) else {
             return
         }
 
-        let server = SSHServer(
-            host: request.host,
-            port: request.port,
-            user: request.user,
-            hostKey: hostKey(request.place).flatMap(SSHHostKey.init(line:))
-        )
+        if numbers[connection.request.machine] == number {
+            numbers[connection.request.machine] = nil
+        }
 
-        EngineLog.machines.notice("Login \(request.attempt, privacy: .public) to \(request.machine.rawValue, privacy: .public) begins")
+        connection.end()
+    }
 
-        logins[request.attempt] = Task { [ssh, limits] in
-            let end: LoginEnd
+    /// The app is in front: every connection is told. A try that the leaving still
+    /// waited for goes on as the return's own, and is waited for no more.
+    private func comeBack() {
+        isThere = true
 
-            do throws(SSHTrouble) {
-                let link = try await ssh.link(to: server, as: signer, limits: limits)
+        for connection in kept.values {
+            connection.there()
+        }
 
-                link.close()
-                end = .loggedIn
-            } catch {
-                end = .failed(error)
+        letTriesBe()
+    }
+
+    /// The app was left: every connection is told, and hands over its link and the
+    /// try it has under way.
+    private func goAway() {
+        isThere = false
+
+        for number in kept.keys.sorted() {
+            guard let connection = kept[number] else {
+                continue
             }
 
-            EngineLog.machines.notice("Login \(request.attempt, privacy: .public) to \(request.machine.rawValue, privacy: .public) ended: \(end.word, privacy: .public)")
+            let handed = connection.away()
 
-            self.logins[request.attempt] = nil
-            self.onAction(.loginEnded(request.machine, attempt: request.attempt, end))
-        }
-    }
-}
+            if let link = handed.link {
+                wait(for: link)
+            }
 
-nonisolated extension LoginEnd {
-    /// How it ended as one word for the log, without what a trouble carries.
-    fileprivate var word: String {
-        switch self {
-        case .loggedIn: "logged in"
-        case .noKey: "no key"
-        case .failed(let trouble): Trouble(of: trouble)?.kind.rawValue ?? "given up"
+            if let attempt = handed.attempt {
+                wait(for: attempt, of: connection)
+            }
         }
     }
 }

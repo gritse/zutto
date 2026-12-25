@@ -16,25 +16,30 @@ nonisolated struct MachineShown: Equatable, Sendable {
     var hostKey: HostKey?
     var hostKeyQuestion: HostKeyQuestion?
     var changedHostKey: HostKey?
+
+    /// Its connection, for the engine's test app.
+    var connection: ConnectionShown
 }
 
 nonisolated extension MachineShown {
     init(_ record: MachineRecord, in state: MobileState) {
-        let login = state.connections.logins[record.id]
+        let connection = state.connections.records[record.id]
+        let phase = connection?.phase
 
         name = record.name
         host = record.host
         port = record.port
         user = record.user
         system = record.system
-        standing = Standing(login)
+        standing = Standing(phase)
         hostKey = state.machines.hostKey(at: record.place).map(HostKey.init(line:))
+        self.connection = ConnectionShown(connection, isThere: state.isThere)
 
-        if let shown = login?.unknownHostKey {
+        if let shown = phase?.unknownHostKey {
             hostKeyQuestion = HostKeyQuestion(machine: record.id, showing: shown)
         }
 
-        if case .failed(.otherHostKey(let shown, _)) = login {
+        if case .failed(.otherHostKey(let shown, _)) = phase {
             changedHostKey = HostKey(line: shown.line)
         }
     }

@@ -1,0 +1,215 @@
+//
+//  FakeSSHProgram.swift
+//  ZuttoEngine
+//
+
+internal import Synchronization
+internal import ZuttoSSH
+
+/// A program on a fake machine. A test says what it prints, what it wrote to its
+/// standard error and how it ended, and holds back what it was sent to play a network
+/// that carries slowly; it keeps what it was sent and whether it was closed. It has
+/// no clock: asked how it ended, it answers at once what is known then, unless the
+/// test holds its end back.
+nonisolated final class FakeSSHProgram: SSHProgram {
+    private struct Play {
+        var sent: [UInt8] = []
+        var said = ""
+        var isClosed = false
+        var isLinkClosedHere = false
+        var end: SSHProgramEnd?
+
+        /// Whether what was sent has not left yet, and who waits for it to.
+        var holdsWhatWasSent = false
+        var draining: [CheckedContinuation<Void, Never>] = []
+
+        /// The limit of each question about its end, in order.
+        var asked: [Duration] = []
+
+        /// Whether one that was closed here does not say how it ended until the test
+        /// does (`end`, or `runOutOfTime`), and who waits for that.
+        var holdsItsEnd = false
+        var waitingForItsEnd: [CheckedContinuation<Void, Never>] = []
+    }
+
+    let received: AsyncStream<[UInt8]>
+
+    private let printing: AsyncStream<[UInt8]>.Continuation
+    private let play = Mutex(Play())
+
+    init() {
+        (received, printing) = AsyncStream.makeStream(of: [UInt8].self)
+    }
+
+    /// Everything it was sent, in order.
+    var sent: [UInt8] {
+        play.withLock { $0.sent }
+    }
+
+    var said: String {
+        play.withLock { $0.said }
+    }
+
+    /// Whether it was closed from this side.
+    var isClosed: Bool {
+        play.withLock { $0.isClosed }
+    }
+
+    /// The limit of each question about its end, in order.
+    var asked: [Duration] {
+        play.withLock { $0.asked }
+    }
+
+    /// How many wait for what was sent to leave.
+    var draining: Int {
+        play.withLock { $0.draining.count }
+    }
+
+    /// Plays the program writing to its standard output.
+    func output(_ bytes: [UInt8]) {
+        printing.yield(bytes)
+    }
+
+    /// Plays the program writing to its standard error.
+    func complain(_ text: String) {
+        play.withLock { $0.said += text }
+    }
+
+    /// Plays the program's end as the machine or the connection said it. The first
+    /// end counts. Its output ends with it.
+    func end(_ end: SSHProgramEnd) {
+        play.withLock { play in
+            if play.end == nil {
+                play.end = end
+            }
+        }
+
+        printing.finish()
+        drain()
+        runOutOfTime()
+    }
+
+    /// From now on, once it was closed here and is asked how it ended, it answers
+    /// only when the test said its end or that the asker's time ran out: a machine
+    /// that takes its time to read what it was sent and to say how the program ended.
+    func holdItsEnd() {
+        play.withLock { $0.holdsItsEnd = true }
+    }
+
+    /// How many wait to be told how it ended.
+    var waitingForItsEnd: Int {
+        play.withLock { $0.waitingForItsEnd.count }
+    }
+
+    /// The time of whoever asks how it ended ran out: they are answered what is
+    /// known by now.
+    func runOutOfTime() {
+        let waiting = play.withLock { play in
+            defer { play.waitingForItsEnd = [] }
+
+            play.holdsItsEnd = false
+
+            return play.waitingForItsEnd
+        }
+
+        for asker in waiting {
+            asker.resume()
+        }
+    }
+
+    /// Plays a network that carries slowly: what is sent from now on does not leave
+    /// until `drain` says so.
+    func holdWhatIsSent() {
+        play.withLock { $0.holdsWhatWasSent = true }
+    }
+
+    /// What was sent has left.
+    func drain() {
+        let draining = play.withLock { play in
+            defer { play.draining = [] }
+
+            play.holdsWhatWasSent = false
+
+            return play.draining
+        }
+
+        for waiting in draining {
+            waiting.resume()
+        }
+    }
+
+    /// Its connection was closed from this side.
+    func linkClosedHere() {
+        play.withLock { $0.isLinkClosedHere = true }
+        printing.finish()
+        drain()
+        runOutOfTime()
+    }
+
+    func send(_ bytes: [UInt8]) {
+        play.withLock { play in
+            if !play.isClosed, play.end == nil {
+                play.sent += bytes
+            }
+        }
+    }
+
+    func close() {
+        play.withLock { $0.isClosed = true }
+        printing.finish()
+    }
+
+    func drained() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let holds = play.withLock { play in
+                if play.holdsWhatWasSent {
+                    play.draining.append(continuation)
+                }
+
+                return play.holdsWhatWasSent
+            }
+
+            if !holds {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// As `ZuttoSSH` promises it: after a close here, of the program or of its
+    /// connection, the status when the machine said one, else `closedHere`, never a
+    /// cut; and `notYet` for one that neither ended nor was closed.
+    func ended(within limit: Duration) async -> SSHProgramEnd {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let waits = play.withLock { play in
+                play.asked.append(limit)
+
+                guard play.holdsItsEnd, play.isClosed, play.end == nil else {
+                    return false
+                }
+
+                play.waitingForItsEnd.append(continuation)
+
+                return true
+            }
+
+            if !waits {
+                continuation.resume()
+            }
+        }
+
+        return play.withLock { play in
+            let wasClosedHere = play.isClosed || play.isLinkClosedHere
+
+            switch play.end {
+            case .exited, .signalled:
+                return play.end ?? .notYet
+
+            case nil:
+                return wasClosedHere ? .closedHere : .notYet
+
+            case .some(let end):
+                return wasClosedHere ? .closedHere : end
+            }
+        }
+    }
+}

@@ -3,11 +3,12 @@
 //  ZuttoEngine
 //
 
-/// Where the engine is with each machine. So far that is with one login to it: nothing
-/// keeps a connection.
+/// Where the engine is with the connection to each machine: one record a machine, the
+/// typed fact of what its connection did last. Whether and when anything is tried
+/// again is no part of it.
 nonisolated struct ConnectionsState: Equatable, Sendable {
-    var logins: [Machine.ID: MachineLogin] = [:]
+    var records: [Machine.ID: ConnectionRecord] = [:]
 
-    /// How many logins were begun, which numbers the next one.
-    var attempts = 0
+    /// How many connections were numbered, which numbers the next one.
+    var numbered = 0
 }

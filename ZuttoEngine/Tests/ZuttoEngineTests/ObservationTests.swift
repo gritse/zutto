@@ -61,11 +61,7 @@ struct ObservationTests {
 
     /// Whether a login to the first machine is under way.
     private var isUnderWay: Bool {
-        if case .underWay = store.state.connections.logins[one.id] {
-            return true
-        }
-
-        return false
+        store.state.connections.records[one.id]?.phase == .trying
     }
 
     /// Everything a screen can read that a change to the first machine's standing must leave alone.
@@ -89,21 +85,34 @@ struct ObservationTests {
         #expect(await isTold(of: { await endLogin(.trouble(.loginRefused)) }, reading: { _ = one.standing }))
         #expect(one.standing == .troubled(Trouble(.loginRefused)))
 
-        // Each reader below is asked with a change of its own: another login that ends another way.
-        var answer = FakeSSHConnector.Answer.loggedIn
-
+        // Each reader below is asked with a change of its own: a login that is taken, or the
+        // connection it made ended by the machine.
         for (what, read) in others {
-            // The second machine's login is held longest: it is put behind the first one's.
-            store.tryAgain(one.id)
-            #expect(await eventually { bench.ssh.held == 2 })
+            guard one.standing == .connected else {
+                // The second machine's login is held longest: it is put behind the first one's.
+                store.tryAgain(one.id)
+                #expect(await eventually { bench.ssh.held == 2 })
 
-            let standing = one.standing
+                let standing = one.standing
 
-            #expect(await !isTold(of: { await endFirstMachinesLogin(answer) }, reading: read), "\(what)")
-            #expect(one.standing != standing, "\(what)")
+                #expect(await !isTold(of: { await endFirstMachinesLogin(.loggedIn) }, reading: read), "\(what)")
+                #expect(one.standing != standing, "\(what)")
 
-            answer = one.standing == .connected ? .trouble(.loginRefused) : .loggedIn
+                continue
+            }
+
+            let link = try #require(bench.ssh.links.last)
+
+            #expect(await !isTold(of: { await end(link) }, reading: read), "\(what)")
+            #expect(one.standing == .troubled(Trouble(.connectionLost)), "\(what)")
         }
+    }
+
+    /// Has the machine end a connection, and waits until the store took that.
+    private func end(_ link: FakeSSHLink) async {
+        link.tell(.ended(.machineClosed))
+
+        #expect(await eventually { store.state.connections.records[one.id]?.phase == .failed(.ended(.machineClosed)) })
     }
 
     /// Ends the login of the first machine, which is the newest that is held.
@@ -304,7 +313,7 @@ struct ObservationTests {
         #expect(store.machine(two.id) == nil)
         #expect(one.standing == .connecting(.reaching))
         #expect(one.hostKeyQuestion == nil)
-        #expect(store.state.connections.logins[two.id] == nil)
+        #expect(store.state.connections.records[two.id] == nil)
         #expect(Shown(store.state).machines[one.id]?.standing == one.standing)
         #expect(Shown(store.state).order == store.machines.map(\.id))
     }

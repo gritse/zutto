@@ -6,8 +6,8 @@
 /// What the machines' reducer hands back for the connections to follow.
 nonisolated struct MachineChanges: Equatable, Sendable {
     /// The machines that are new, or are reached elsewhere or as another user now:
-    /// each is logged in to.
-    var toLogIn: [Machine.ID] = []
+    /// each gets a connection of its own, in place of the one it had.
+    var toConnect: [Machine.ID] = []
 
     /// The machines that went.
     var gone: [Machine.ID] = []

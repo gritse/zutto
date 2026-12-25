@@ -86,8 +86,8 @@ struct StoreTests {
         #expect(bench.ssh.asked.last == SSHServer(host: "workshop.example", port: 22, user: "me", hostKey: key))
         #expect(store.storage == .ready)
 
-        // Nothing keeps the connection yet: it was ended again.
-        #expect(bench.ssh.links.map(\.isClosed) == [true])
+        // The connection is kept.
+        #expect(bench.ssh.links.map(\.isClosed) == [false])
     }
 
     // MARK: Adding and changing
@@ -194,7 +194,7 @@ struct StoreTests {
         #expect(store.machines.isEmpty)
         #expect(store.machine(id) == nil)
         #expect(await eventually { bench.ssh.held == 0 })
-        #expect(store.state.connections.logins.isEmpty)
+        #expect(store.state.connections.records.isEmpty)
 
         // Its object says what it said last, whatever is still asked for it.
         store.tryAgain(id)
@@ -203,7 +203,7 @@ struct StoreTests {
 
         #expect(machine.standing == .connecting(.reaching))
         #expect(bench.ssh.asked.count == 1)
-        #expect(store.state.connections.logins.isEmpty)
+        #expect(store.state.connections.records.isEmpty)
     }
 
     // MARK: Host keys
@@ -422,11 +422,19 @@ struct StoreTests {
         #expect(await eventually { machine.standing == .connected })
         #expect(bench.ssh.asked.count == 2)
 
-        // Also one that is connected is asked again.
+        // One that is connected is asked whether it still answers, on the link there is.
+        let link = try #require(bench.ssh.links.last)
+
         store.tryAgain(id)
 
-        #expect(machine.standing == .connecting(.reaching))
-        #expect(await eventually { bench.ssh.asked.count == 3 })
+        #expect(machine.standing == .connected)
+        #expect(await eventually { link.proofs == [.seconds(3)] })
+
+        link.prove(true)
+
+        #expect(await eventually { store.state.connections.records[id]?.phase == .open })
+        #expect(bench.ssh.asked.count == 2)
+        #expect(!link.isClosed)
     }
 
     @Test func aLoginThatWasCancelledIsNeitherShownNorTriedAgainAndCanBeAskedAgain() async throws {
@@ -438,7 +446,7 @@ struct StoreTests {
         // The network says that the login was cancelled, though nobody here gave it up.
         bench.ssh.answer(.trouble(.cancelled))
 
-        #expect(await eventually { store.state.connections.logins[id] == .waiting })
+        #expect(await eventually { store.state.connections.records[id]?.phase == .idle })
         #expect(machine.standing == .connecting(.reaching))
 
         try await Task.sleep(for: .milliseconds(50))

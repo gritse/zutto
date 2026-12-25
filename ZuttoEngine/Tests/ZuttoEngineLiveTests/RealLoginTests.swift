@@ -33,6 +33,13 @@ struct RealLoginTests {
     private static func store(keeping folder: URL) async -> ZuttoStore {
         let store = ZuttoStore(services: .real(keeping: folder, limits: SSHLimits(connecting: .seconds(5), login: .seconds(5))))
 
+        // After every action the state and the connections that carry it out say the same.
+        store.afterSend = { [weak store] in
+            for disagreement in store?.disagreements ?? [] {
+                Issue.record("the state and the connections disagree: \(disagreement)")
+            }
+        }
+
         store.becameActive()
         await store.whenTheKeychainIsQuiet()
 

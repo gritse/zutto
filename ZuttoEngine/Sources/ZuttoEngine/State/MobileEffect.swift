@@ -7,4 +7,5 @@
 nonisolated enum MobileEffect: Equatable, Sendable {
     case machines(MachinesEffect)
     case connections(ConnectionsEffect)
+    case presence(PresenceEffect)
 }

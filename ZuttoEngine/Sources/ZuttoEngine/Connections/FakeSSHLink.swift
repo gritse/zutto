@@ -6,26 +6,313 @@
 internal import Synchronization
 internal import ZuttoSSH
 
-/// A connection a fake machine handed out. It runs nothing, and says whether it was
-/// ended.
+/// A connection a fake machine handed out. A test says what the network says of it,
+/// how it answers a proof and what comes of each program that is run on it; it keeps
+/// what it was asked, and says whether it was ended. It has no clock: a limit it is
+/// handed is only kept, and a test plays what happens when one runs out.
 nonisolated final class FakeSSHLink: SSHLink {
-    let events = AsyncStream<SSHLinkEvent> { $0.finish() }
+    /// What comes of a program that is asked to run.
+    enum Run: Sendable {
+        /// It runs.
+        case program
 
-    private let closed = Mutex(false)
+        /// It does not, and why.
+        case trouble(SSHTrouble)
+    }
+
+    private struct Play {
+        var isClosed = false
+
+        /// Why it is over, once it is: closed here, or as the test said.
+        var end: SSHLinkEnd?
+
+        /// Whether a close does not end it until the test says so (`end()`), as a
+        /// close that has not left the phone yet.
+        var holdsItsEnd = false
+
+        /// The limit of each proof that was asked, in order, and those not answered yet.
+        var proofs: [Duration] = []
+        var proving: [CheckedContinuation<Bool, Never>] = []
+
+        /// What the proofs asked next answer, before any is held.
+        var proofAnswers: [Bool] = []
+
+        /// Each line that was asked to run with its limit, in order, and those not
+        /// answered yet.
+        var ran: [(line: String, limit: Duration)] = []
+        var running: [CheckedContinuation<Run, Never>] = []
+
+        /// What the programs asked next come to. Without one a program runs.
+        var runAnswers: [Run] = []
+        var holdsRuns = false
+
+        var programs: [FakeSSHProgram] = []
+    }
+
+    let events: AsyncStream<SSHLinkEvent>
+
+    private let telling: AsyncStream<SSHLinkEvent>.Continuation
+    private let play = Mutex(Play())
+
+    init() {
+        (events, telling) = AsyncStream.makeStream(of: SSHLinkEvent.self)
+    }
 
     var isClosed: Bool {
-        closed.withLock { $0 }
+        play.withLock { $0.isClosed }
+    }
+
+    /// The limit of each proof that was asked, in order.
+    var proofs: [Duration] {
+        play.withLock { $0.proofs }
+    }
+
+    /// How many proofs wait for their answer.
+    var proving: Int {
+        play.withLock { $0.proving.count }
+    }
+
+    /// Each line that was asked to run, with its limit, in order.
+    var ran: [(line: String, limit: Duration)] {
+        play.withLock { $0.ran }
+    }
+
+    /// How many programs wait to be started.
+    var running: Int {
+        play.withLock { $0.running.count }
+    }
+
+    /// The programs that run or ran, in order.
+    var programs: [FakeSSHProgram] {
+        play.withLock { $0.programs }
+    }
+
+    /// Plays what the network says of the connection. Its end is the last event: it
+    /// ends every program on it, a proof that waits is not answered any more, a
+    /// program that waits to start does not, and none is run afterwards.
+    func tell(_ event: SSHLinkEvent) {
+        guard case .ended(let end) = event else {
+            telling.yield(event)
+
+            return
+        }
+
+        let (isFirst, proving, running, programs) = play.withLock { play in
+            defer {
+                play.proving = []
+                play.running = []
+            }
+
+            let isFirst = play.end == nil
+
+            play.end = play.end ?? end
+
+            return (isFirst, play.proving, play.running, play.programs)
+        }
+
+        guard isFirst else {
+            return
+        }
+
+        telling.yield(event)
+        telling.finish()
+
+        for proof in proving {
+            proof.resume(returning: false)
+        }
+
+        for run in running {
+            run.resume(returning: .trouble(.ended(end)))
+        }
+
+        for program in programs {
+            program.end(.cutOff(.linkEnded(end)))
+        }
+    }
+
+    /// From now on a close does not end the connection until `end()`.
+    func holdItsEnd() {
+        play.withLock { $0.holdsItsEnd = true }
+    }
+
+    /// The connection that was closed here has ended.
+    func end() {
+        let isOver = play.withLock { play in
+            defer { play.end = play.end ?? .closedHere }
+
+            return play.end != nil
+        }
+
+        if !isOver {
+            telling.yield(.ended(.closedHere))
+            telling.finish()
+        }
+    }
+
+    /// Answers for the proofs that are asked next, one each. Without one a proof is
+    /// held until `prove` answers it.
+    func willProve(_ answers: Bool...) {
+        play.withLock { $0.proofAnswers += answers }
+    }
+
+    /// Answers the proof that waits longest, or the next one that is asked when none
+    /// waits: whether the machine answered in time. A proof is asked a moment after
+    /// the doubt that begins it.
+    func prove(_ answer: Bool) {
+        let proving: CheckedContinuation<Bool, Never>? = play.withLock { play in
+            guard !play.proving.isEmpty else {
+                play.proofAnswers.append(answer)
+
+                return nil
+            }
+
+            return play.proving.removeFirst()
+        }
+
+        proving?.resume(returning: answer)
+    }
+
+    /// What the programs asked next come to, one each.
+    func willRun(_ answers: Run...) {
+        play.withLock { $0.runAnswers += answers }
+    }
+
+    /// Holds every program that is asked to run from now on, until `start` answers it.
+    func holdRuns() {
+        play.withLock { $0.holdsRuns = true }
+    }
+
+    /// Answers the program that waits longest to be started, or the next one that is
+    /// asked to run when none waits.
+    func start(_ answer: Run) {
+        let running: CheckedContinuation<Run, Never>? = play.withLock { play in
+            guard !play.running.isEmpty else {
+                play.runAnswers.append(answer)
+
+                return nil
+            }
+
+            return play.running.removeFirst()
+        }
+
+        running?.resume(returning: answer)
     }
 
     func run(_ command: String, within limit: Duration) async throws(SSHTrouble) -> any SSHProgram {
-        throw .ended(.closedHere)
+        let answer = await withCheckedContinuation { (continuation: CheckedContinuation<Run, Never>) in
+            let answer: Run? = play.withLock { play in
+                play.ran.append((command, limit))
+
+                if play.isClosed || play.end != nil {
+                    return .trouble(.ended(play.end ?? .closedHere))
+                }
+
+                if !play.runAnswers.isEmpty {
+                    return play.runAnswers.removeFirst()
+                }
+
+                if play.holdsRuns {
+                    play.running.append(continuation)
+
+                    return nil
+                }
+
+                return .program
+            }
+
+            if let answer {
+                continuation.resume(returning: answer)
+            }
+        }
+
+        switch answer {
+        case .program:
+            let program = FakeSSHProgram()
+
+            let isClosed = play.withLock { play in
+                play.programs.append(program)
+
+                return play.isClosed
+            }
+
+            if isClosed {
+                program.linkClosedHere()
+            }
+
+            // Nobody waits for a program whose asker went away: it is closed again.
+            guard !Task.isCancelled else {
+                program.close()
+
+                throw .cancelled
+            }
+
+            return program
+
+        case .trouble(let trouble):
+            throw trouble
+        }
     }
 
     func proves(within limit: Duration) async -> Bool {
-        false
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let answer: Bool? = play.withLock { play in
+                play.proofs.append(limit)
+
+                if play.isClosed || play.end != nil {
+                    return false
+                }
+
+                if !play.proofAnswers.isEmpty {
+                    return play.proofAnswers.removeFirst()
+                }
+
+                play.proving.append(continuation)
+
+                return nil
+            }
+
+            if let answer {
+                continuation.resume(returning: answer)
+            }
+        }
     }
 
+    /// Ends the connection and every program on it, which its events say as their
+    /// last. A proof that waits is not answered by the machine any more, and a
+    /// program that waits to start does not.
     func close() {
-        closed.withLock { $0 = true }
+        let (proving, running, programs, endsNow) = play.withLock { play in
+            defer {
+                play.proving = []
+                play.running = []
+            }
+
+            let endsNow = play.end == nil && !play.holdsItsEnd
+
+            play.isClosed = true
+
+            if endsNow {
+                play.end = .closedHere
+            }
+
+            return (play.proving, play.running, play.programs, endsNow)
+        }
+
+        if endsNow {
+            telling.yield(.ended(.closedHere))
+            telling.finish()
+        }
+
+        for proof in proving {
+            proof.resume(returning: false)
+        }
+
+        for run in running {
+            run.resume(returning: .trouble(.ended(.closedHere)))
+        }
+
+        for program in programs {
+            program.linkClosedHere()
+        }
     }
 }

@@ -5,6 +5,7 @@
 
 internal import Foundation
 public import Observation
+internal import ZuttoClient
 
 /// Everything a screen reads and asks. One for the whole app, handed down with
 /// `.environment(store)`.
@@ -33,12 +34,25 @@ public final class ZuttoStore {
     /// Whether an action is being taken right now.
     @ObservationIgnored private var isTaking = false
 
+    /// Called when the actions of a `send` were taken and the objects are written.
+    /// For a test, which asks then whether the state and what carries it out agree
+    /// (`disagreements`).
+    @ObservationIgnored var afterSend: () -> Void = {}
+
     @ObservationIgnored private let kept: KeptHandler
-    @ObservationIgnored private let connections: PhoneConnections
     @ObservationIgnored private let showing = Showing()
 
-    /// Where a login asks for the host key that is kept now.
-    @ObservationIgnored private let hostKeys: HostKeys
+    /// The owner of the machines' connections.
+    @ObservationIgnored let connections: PhoneConnections
+
+    /// What the engine's waits go by, and the time now.
+    @ObservationIgnored let timing: any RetryTiming
+
+    @ObservationIgnored private let background: any BackgroundTiming
+    @ObservationIgnored private let network: any NetworkWatching
+
+    /// Where a connection asks what is kept now.
+    @ObservationIgnored private let whatIsKept: WhatIsKept
     @ObservationIgnored private let makeID: () -> UUID
 
     /// Reads the two files before it returns, so that the first screen shows the
@@ -55,16 +69,29 @@ public final class ZuttoStore {
             deviceName: services.deviceName
         )
 
-        let hostKeys = HostKeys()
+        let whatIsKept = WhatIsKept()
 
         self.kept = kept
-        self.hostKeys = hostKeys
-        connections = PhoneConnections(
+        self.whatIsKept = whatIsKept
+        timing = services.timing
+        background = services.background
+        network = services.network
+
+        connections = PhoneConnections(services: PhoneConnection.Services(
             ssh: services.ssh,
             limits: services.limits,
-            signer: { kept.signer },
-            hostKey: { hostKeys.kept($0) }
-        )
+            times: services.times,
+            timing: services.timing,
+            key: {
+                if let signer = kept.signer {
+                    return .ready(signer)
+                }
+
+                return whatIsKept.isPhoneKeyUnusable() ? .unusable : .awaited
+            },
+            hostKey: { whatIsKept.hostKey($0) }
+        ))
+
         makeID = services.makeID
 
         kept.onAction = { [weak self] action in
@@ -75,25 +102,46 @@ public final class ZuttoStore {
             self?.send(.connections(action))
         }
 
-        hostKeys.kept = { [weak self] place in
+        whatIsKept.hostKey = { [weak self] place in
             self?.state.machines.hostKey(at: place)
+        }
+
+        whatIsKept.isPhoneKeyUnusable = { [weak self] in
+            self?.state.machines.phoneKey == .unusable
+        }
+
+        network.onChange = { [weak self] in
+            guard let self else {
+                return
+            }
+
+            send(.networkChanged(at: timing.now))
         }
 
         send(.launched)
     }
 
-    /// A store that goes leaves nothing running: its logins are given up, and what
+    /// A store that goes leaves nothing running: its connections are ended, and what
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
         connections.stop()
+        background.end()
     }
 
-    /// The app is in front. The first time, each machine is logged in to; each time,
-    /// what the phone did not hand out before, as while it was locked, is read again.
-    /// The terminal's target says so for the app's one store; an app never does.
+    /// The app is in front. The first time, and each time after it was left, the
+    /// machines' connections are asked for; each time, what the phone did not hand
+    /// out before, as while it was locked, is read again. The terminal's target says
+    /// so for the app's one store; an app never does.
     package func becameActive() {
-        send(.becameActive)
+        send(.becameActive(at: timing.now))
+    }
+
+    /// The app went to the background: it is left. Every connection is let go, each
+    /// once what was sent on it has left, and none is made until the app is in front
+    /// again. The terminal's target says so for the app's one store.
+    package func enteredBackground() {
+        send(.enteredBackground)
     }
 
     /// The object of an id, as a navigation path holds it; `nil` when it is gone.
@@ -142,6 +190,7 @@ public final class ZuttoStore {
 
         defer {
             isTaking = false
+            afterSend()
         }
 
         repeat {
@@ -153,11 +202,25 @@ public final class ZuttoStore {
         } while !waiting.isEmpty
     }
 
+    /// Where the state and the connections that carry it out differ; nothing when
+    /// they agree. For tests.
+    var disagreements: [String] {
+        connections.disagreements(with: state.connections, machines: state.machines.records, isThere: state.isThere)
+    }
+
+    private func holdBackgroundTime() {
+        background.begin { [weak self] in
+            self?.send(.backgroundTimeEnds)
+        }
+    }
+
     private func take(_ action: MobileAction) {
         for effect in mobileReduce(state: &state, action: action) {
             switch effect {
             case .machines(let effect): kept.execute(effect)
             case .connections(let effect): connections.execute(effect)
+            case .presence(.holdBackgroundTime): holdBackgroundTime()
+            case .presence(.giveBackBackgroundTime): background.end()
             }
         }
     }

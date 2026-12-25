@@ -7,7 +7,8 @@ internal import Synchronization
 internal import ZuttoSSH
 
 /// Plays the machines: it answers each login as it was told, or holds it until it is
-/// told. No network is touched.
+/// told, and hands out connections a test plays (`FakeSSHLink`). No network is
+/// touched.
 nonisolated final class FakeSSHConnector: SSHConnecting {
     enum Answer: Sendable {
         case loggedIn
@@ -27,6 +28,7 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
         var held: [Held] = []
         var cancelled: Set<Int> = []
         var links: [FakeSSHLink] = []
+        var holdsTheEndOfLinks = false
     }
 
     private let play = Mutex(Play())
@@ -55,6 +57,18 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
     /// The connections that were handed out, in order.
     var links: [FakeSSHLink] {
         play.withLock { $0.links }
+    }
+
+    /// How many of them are not closed.
+    var open: Int {
+        links.count { !$0.isClosed }
+    }
+
+    /// From now on a connection that is handed out does not end when it is closed
+    /// until the test says so (`FakeSSHLink.end()`), as a close that has not left the
+    /// phone yet.
+    func holdTheEndOfLinks() {
+        play.withLock { $0.holdsTheEndOfLinks = true }
     }
 
     /// Answers for the logins that are asked next, one each, before any rule.
@@ -124,14 +138,28 @@ nonisolated final class FakeSSHConnector: SSHConnecting {
                 return play.held.firstIndex { $0.number == number }.map { play.held.remove(at: $0) }
             }
 
-            held?.continuation.resume(returning: .trouble(.cancelled))
+            // As over the network, a try that was cancelled says so a moment later,
+            // not before whoever cancelled it goes on.
+            if let held {
+                Task.detached {
+                    held.continuation.resume(returning: .trouble(.cancelled))
+                }
+            }
         }
 
         switch answer {
         case .loggedIn:
             let link = FakeSSHLink()
 
-            play.withLock { $0.links.append(link) }
+            let holdsItsEnd = play.withLock { play in
+                play.links.append(link)
+
+                return play.holdsTheEndOfLinks
+            }
+
+            if holdsItsEnd {
+                link.holdItsEnd()
+            }
 
             return link
 

@@ -31,6 +31,10 @@ public final class Machine: Identifiable {
     /// machine that was set up anew is removed and added.
     public internal(set) var changedHostKey: HostKey?
 
+    /// Its connection as the engine's test app shows it. No screen of an app reads
+    /// it.
+    var connectionShown: ConnectionShown
+
     init(id: ID, showing shown: MachineShown) {
         self.id = id
         name = shown.name
@@ -42,5 +46,6 @@ public final class Machine: Identifiable {
         hostKey = shown.hostKey
         hostKeyQuestion = shown.hostKeyQuestion
         changedHostKey = shown.changedHostKey
+        connectionShown = shown.connection
     }
 }

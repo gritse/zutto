@@ -4,6 +4,7 @@
 //
 
 internal import Foundation
+internal import ZuttoClient
 internal import ZuttoSSH
 
 /// What the engine reaches the outside through: each a protocol with the phone's own
@@ -25,6 +26,18 @@ struct EngineServices {
     /// How long each step of a login may take.
     var limits: SSHLimits
 
+    /// How long what a connection does may take, and how long a link is kept.
+    var times: ConnectionTimes
+
+    /// What the engine's waits go by, and the time now.
+    var timing: any RetryTiming
+
+    /// The time the system gives the app after it was left.
+    var background: any BackgroundTiming
+
+    /// What says that the phone's network changed.
+    var network: any NetworkWatching
+
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 
@@ -39,16 +52,27 @@ struct EngineServices {
 }
 
 extension EngineServices {
-    /// For a test that connects for real, on a Mac: the network and a folder of the
-    /// test's own, with the keychain and the keys in memory. The phone's own services
+    /// For a test that connects for real, on a Mac: the network, the system's time
+    /// and a folder of the test's own, with the keychain and the keys in memory, and
+    /// a network and a time after leaving that a test plays. The phone's own services
     /// are made for iOS alone (`ZuttoStore+Live.swift`).
-    static func real(keeping folder: URL, limits: SSHLimits = SSHLimits()) -> EngineServices {
+    static func real(
+        keeping folder: URL,
+        limits: SSHLimits = SSHLimits(),
+        times: ConnectionTimes = ConnectionTimes(),
+        background: FakeBackgroundTime = FakeBackgroundTime(),
+        network: FakeNetworkWatch = FakeNetworkWatch()
+    ) -> EngineServices {
         EngineServices(
             files: KeptFolder(folder: folder),
             keychain: FakeKeychain(),
             keys: MemoryKeys(),
             ssh: SSHConnector(),
             limits: limits,
+            times: times,
+            timing: SystemTiming(),
+            background: background,
+            network: network,
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,

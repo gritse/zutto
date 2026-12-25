@@ -8,9 +8,20 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// The store was made: what is kept is read. Nothing is asked of a machine yet.
     case launched
 
-    /// The app is in front. The first time, each machine is logged in to; each time,
-    /// what the phone did not hand out before, as while it was locked, is read again.
-    case becameActive
+    /// The app is in front, at this moment. The first time, and each time it was left
+    /// before, the machines' connections are asked for; each time, what the phone did
+    /// not hand out before, as while it was locked, is read again. An app that only
+    /// was inactive meanwhile left nothing, and nothing connects for it.
+    case becameActive(at: ContinuousClock.Instant)
+
+    /// The app went to the background: it is left, and lets go of every connection.
+    case enteredBackground
+
+    /// The system says that the time it gave the app after it was left runs out.
+    case backgroundTimeEnds
+
+    /// The phone's network changed, at this moment.
+    case networkChanged(at: ContinuousClock.Instant)
 
     case machines(MachinesAction)
     case connections(ConnectionsAction)
