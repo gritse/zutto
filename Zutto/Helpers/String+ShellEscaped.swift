@@ -14,6 +14,14 @@ nonisolated extension String {
         "!", "#", "$", "&", ";", "|", "*", "?", "\t",
     ]
 
+    /// Whether the text has a control character in it other than a tab, which is
+    /// escaped: such a text is no word of a shell's line, whatever is written in front
+    /// of the character. A line break ends the line, a backslash before it only joins
+    /// the next line to it, and a terminal's paste has the others read as keys.
+    var hasControlCharacterBesidesATab: Bool {
+        unicodeScalars.contains { $0.properties.generalCategory == .control && $0 != "\t" }
+    }
+
     /// The text as one word of a shell's line, with a backslash in front of each space
     /// and each character the shell reads as more than itself. This is how Ghostty
     /// writes a pasted file's path, and how one is typed by hand: it reads as the path

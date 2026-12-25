@@ -38,4 +38,16 @@ struct StringShellEscapedTests {
     @Test func lettersBeyondAsciiStayAsTheyAre() {
         #expect("/tmp/Zdjęcie ü.png".shellEscaped == #"/tmp/Zdjęcie\ ü.png"#)
     }
+
+    /// A control character other than a tab makes a text no word of a shell's line:
+    /// every one of them, also those beyond ASCII, and wherever it stands.
+    @Test func controlCharactersBesidesATabAreFound() {
+        for text in ["a\nb", "a\rb", "\u{1B}[31m", "a\u{7F}", "\u{0}a", "a\u{85}b", "a\u{9B}b", "a\u{8}b", "e\u{301}\n"] {
+            #expect(text.hasControlCharacterBesidesATab, "\(text.debugDescription)")
+        }
+
+        for text in ["", "plain", "a\tb", "two words", "za\u{17C}\u{F3}\u{142}\u{107}", "e\u{301}", "\u{1F642}", "a\u{200D}b", "a\u{A0}b"] {
+            #expect(!text.hasControlCharacterBesidesATab, "\(text.debugDescription)")
+        }
+    }
 }
