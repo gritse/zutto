@@ -1,0 +1,262 @@
+//
+//  ConnectionDoubtTests.swift
+//  ZuttoEngineTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoClient
+@testable import ZuttoEngine
+import ZuttoProtocol
+import ZuttoSSH
+
+/// What a doubt means on the phone's way to a machine (`MachineConnection.doubt`), on
+/// a played link: it ends nothing, has the link proven at once and without anybody
+/// asking, and only a proof that failed ends a link. A doubt about a link that is not
+/// the one there now is dropped.
+@MainActor
+struct ConnectionDoubtTests {
+    private let bench = ConnectionBench()
+
+    /// Asked of `MachineConnection`: `doubt()` ends nothing.
+    @Test func aDoubtEndsNothing() async throws {
+        let agent = bench.asker()
+        let tab = bench.asker()
+        let link = await bench.open(agent)
+
+        _ = await tab.whenOpen()
+
+        let riding = try await tab.run(line: "attach")
+
+        agent.doubt()
+
+        // The link is there, and so is the program that rides it.
+        #expect(!link.isClosed)
+        #expect(link.programs.count == 1)
+        #expect(link.programs.first?.isClosed == false)
+        #expect(bench.reports == [.trying, .opened, .doubted])
+
+        link.prove(true)
+        await bench.until { bench.reports.last == .proven }
+
+        #expect(!link.isClosed)
+        #expect(link.programs.first?.isClosed == false)
+        #expect(bench.ssh.asked.count == 1)
+
+        // The program still carries what is sent.
+        riding.transport.send([1, 2, 3])
+
+        #expect(link.programs.first?.sent == [1, 2, 3])
+    }
+
+    /// A doubted connection is proven before it is used again: the doubt starts the
+    /// proof itself, at once, with the proof's limit, and one at a time.
+    @Test func aDoubtStartsOneProofAtOnceWithItsLimit() async throws {
+        let agent = bench.asker()
+        let tab = bench.asker()
+        let link = await bench.open(agent)
+
+        _ = await tab.whenOpen()
+
+        agent.doubt()
+
+        // Nobody asked for the connection, and the proof is under way all the same.
+        await bench.until { link.proving == 1 }
+
+        #expect(link.proofs == [.seconds(3)])
+
+        // More doubts meanwhile, whoever has them, begin no second proof.
+        agent.doubt()
+        tab.doubt()
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(link.proofs == [.seconds(3)])
+        #expect(bench.reports == [.trying, .opened, .doubted])
+
+        link.prove(true)
+        await bench.until { bench.reports.last == .proven }
+
+        // Proven, the mark is gone: the next doubt is proven anew.
+        tab.doubt()
+        await bench.until { link.proving == 1 }
+
+        #expect(link.proofs == [.seconds(3), .seconds(3)])
+    }
+
+    /// A doubted connection is proven before it is used again: whoever asks for the
+    /// connection while it is being proven waits for the proof, and is handed the link
+    /// when it answered.
+    @Test func whoAsksDuringAProofWaitsForItAndKeepsTheLinkThatAnswers() async throws {
+        let agent = bench.asker()
+        let other = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        let asked = Task { await other.whenOpen() }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(bench.ssh.asked.count == 1)
+
+        link.prove(true)
+
+        #expect(await asked.value == nil)
+        #expect(bench.ssh.asked.count == 1)
+        #expect(!link.isClosed)
+        #expect(bench.reports == [.trying, .opened, .doubted, .proven])
+    }
+
+    /// A doubted connection is proven before it is used again: a link that does not
+    /// prove itself is ended, and whoever waited has another made.
+    @Test func aLinkThatDoesNotProveItselfIsEndedAndTheNextWhoAsksHasAnotherMade() async throws {
+        let agent = bench.asker()
+        let other = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        let asked = Task { await other.whenOpen() }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        link.prove(false)
+        await bench.until { bench.ssh.held == 1 }
+
+        #expect(link.isClosed)
+        #expect(bench.reports == [.trying, .opened, .doubted, .unproven, .trying])
+
+        bench.ssh.answer(.loggedIn)
+
+        #expect(await asked.value == nil)
+        #expect(bench.ssh.links.count == 2)
+        #expect(!bench.link.isClosed)
+    }
+
+    /// A doubt after which nobody asks is gone within the
+    /// proof's limit, one way or the other. The link is handed the limit, 3 s, and
+    /// what it answers settles the doubt at once.
+    @Test(arguments: [true, false])
+    func aDoubtAfterWhichNobodyAsksIsGoneWithinTheProofsLimit(answers: Bool) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        #expect(link.proofs == [ConnectionTimes().proof])
+        #expect(ConnectionTimes().proof == .seconds(3))
+
+        // The link answers, or its limit runs out, which it says as "no".
+        link.prove(answers)
+        await bench.until { bench.reports.count == 4 }
+
+        #expect(bench.reports == [.trying, .opened, .doubted, answers ? .proven : .unproven])
+        #expect(link.isClosed == !answers)
+
+        // Nobody asked: nothing was made in its place.
+        #expect(bench.ssh.asked.count == 1)
+    }
+
+    /// A doubt that arrives after the link was replaced is
+    /// dropped. It is about the link that is gone, and says nothing of the new one.
+    @Test func aDoubtAboutALinkThatWasReplacedIsDropped() async throws {
+        let agent = bench.asker()
+        let tab = bench.asker()
+        let old = await bench.open(agent)
+
+        // The machine ends the link, and the tab has another made.
+        old.tell(.ended(.machineClosed))
+        await bench.until { bench.reports.last == .ended(.machineClosed) }
+
+        let new = await bench.open(tab)
+
+        #expect(new !== old)
+
+        // The agent's channel learns late how its program on the old link ended.
+        agent.doubt()
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(new.proofs.isEmpty)
+        #expect(!new.isClosed)
+        #expect(bench.reports == [.trying, .opened, .ended(.machineClosed), .trying, .opened])
+
+        // Once it asked again it rides the new link, and its doubt is about that one.
+        #expect(await agent.whenOpen() == nil)
+
+        agent.doubt()
+        await bench.until { new.proving == 1 }
+
+        #expect(new.proofs == [.seconds(3)])
+    }
+
+    @Test func aDoubtOfOneWhoNeverAskedIsDropped() async throws {
+        let link = await bench.open(bench.asker())
+
+        bench.asker().doubt()
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(link.proofs.isEmpty)
+        #expect(bench.reports == [.trying, .opened])
+    }
+
+    /// What the network says of a link has it proven too: when it stops carrying
+    /// data, and when it carries again.
+    @Test(arguments: [SSHLinkEvent.notUsable, .usable])
+    func aLinkWhoseNetworkChangesHasToProveItself(event: SSHLinkEvent) async throws {
+        let link = await bench.open(bench.asker())
+
+        link.tell(event)
+        await bench.until { link.proving == 1 }
+
+        #expect(bench.reports == [.trying, .opened, .doubted])
+        #expect(!link.isClosed)
+    }
+
+    /// A link that is being proven is not let go meanwhile, however long nothing rode
+    /// it: it would read as one that rests, though nothing says that it answers.
+    @Test func aLinkIsNotLetGoWhileItIsBeingProven() async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        await bench.until { bench.timing.waiting == 1 }
+        agent.doubt()
+        await bench.until { link.proving == 1 && bench.timing.waiting == 0 }
+
+        bench.timing.elapse(.seconds(3600))
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(!link.isClosed)
+        #expect(bench.reports == [.trying, .opened, .doubted])
+
+        // Proven, the half minute counts anew.
+        link.prove(true)
+        await bench.elapse(.seconds(30), afterWaits: 2)
+        await bench.until { link.isClosed }
+
+        #expect(bench.reports == [.trying, .opened, .doubted, .proven, .rested])
+    }
+
+    @Test func theStoresOwnProofIsADoubtOfTheLinkThereIs() async throws {
+        let link = await bench.open(bench.asker())
+
+        bench.connections.execute(.prove(connection: 1))
+        await bench.until { link.proving == 1 }
+
+        link.prove(false)
+        await bench.until { bench.reports.last == .unproven }
+
+        #expect(link.isClosed)
+
+        // Without a link there is nothing to prove.
+        bench.connections.execute(.prove(connection: 1))
+
+        #expect(bench.reports == [.trying, .opened, .doubted, .unproven])
+    }
+}
