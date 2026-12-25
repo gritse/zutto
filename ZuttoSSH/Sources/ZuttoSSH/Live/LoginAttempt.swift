@@ -11,7 +11,9 @@ internal import Synchronization
 
 /// The one answer to an attempt to connect and log in: it worked, or the first thing
 /// that kept it from working. What comes after the first only follows from it. Whatever
-/// the answer, a failed attempt's connection is closed with it.
+/// the answer, a failed attempt's connection is ended with it: in order when it ended
+/// at an answer, as a refusal, and otherwise given up, so that nothing more of it is
+/// sent and a login nobody waits for is not taken by the machine later.
 final class LoginAttempt: Sendable {
     private struct Known {
         var isSettled = false
@@ -48,14 +50,14 @@ final class LoginAttempt: Sendable {
         }
 
         if isOver {
-            channel.close(promise: nil)
+            abort(channel)
         }
     }
 
     /// The machine took the connection: from now on the login has its own limit.
     func connected(on loop: any EventLoop) {
         let limit = loop.scheduleTask(in: TimeAmount(limits.login)) {
-            self.fail(.tooSlow)
+            _ = self.fail(.tooSlow)
         }
 
         let isOver = known.withLock { known in
@@ -179,18 +181,59 @@ final class LoginAttempt: Sendable {
     }
 
     func succeed() {
-        settle { promise.succeed() }
+        _ = settle { promise.succeed() }
     }
 
-    func fail(_ trouble: SSHTrouble) {
-        let channel = settle { promise.fail(trouble) }
-
-        channel?.close(promise: nil)
-    }
-
-    /// - Returns: The attempt's connection, when this was the first answer.
+    /// - Returns: Whether this was the attempt's answer, and so ended its connection.
     @discardableResult
-    private func settle(_ how: () -> Void) -> (any Channel)? {
+    func fail(_ trouble: SSHTrouble) -> Bool {
+        let settled = settle { promise.fail(trouble) }
+
+        guard settled.isFirst else {
+            return false
+        }
+
+        guard let channel = settled.channel else {
+            return true
+        }
+
+        if Self.endedAtAnAnswer(trouble) {
+            channel.close(promise: nil)
+        } else {
+            abort(channel)
+        }
+
+        return true
+    }
+
+    /// Whether the attempt ended at an answer, the machine's own or this side's key's
+    /// that it does not sign, so that nothing of it is left unanswered and its
+    /// connection ends in order. Anything else is an attempt given up: for want of an
+    /// answer, by whoever asked, or with its connection.
+    private static func endedAtAnAnswer(_ trouble: SSHTrouble) -> Bool {
+        switch trouble {
+        case .refused, .notSSH, .nothingInCommon, .unknownHostKey, .otherHostKey, .loginRefused, .keyCannotSign:
+            true
+
+        case .offline, .localNetworkDenied, .unknownName, .noAnswer, .tooSlow, .ended, .cancelled:
+            false
+
+        // A program's troubles, which no attempt has.
+        case .channelRefused, .commandRefused, .programNotStarted:
+            false
+        }
+    }
+
+    /// Ends the attempt's connection on its event loop, from any thread.
+    private func abort(_ channel: any Channel) {
+        channel.eventLoop.execute {
+            LinkWire.abort(channel)
+        }
+    }
+
+    /// - Returns: Whether this was the first answer, and then the attempt's
+    ///   connection, if it has one yet.
+    private func settle(_ how: () -> Void) -> (isFirst: Bool, channel: (any Channel)?) {
         let first = known.withLock { known -> (channel: (any Channel)?, limit: Scheduled<Void>?)? in
             guard !known.isSettled else {
                 return nil
@@ -202,13 +245,13 @@ final class LoginAttempt: Sendable {
         }
 
         guard let first else {
-            return nil
+            return (false, nil)
         }
 
         first.limit?.cancel()
         how()
 
-        return first.channel
+        return (true, first.channel)
     }
 
     private static func saysNoSuchName(_ code: DNSServiceErrorType) -> Bool {

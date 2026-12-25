@@ -67,15 +67,17 @@ final class LiveLink: SSHLink {
             }
 
             // The login may have been done a moment before the task was cancelled:
-            // nobody waits for the connection then, so it is not handed out.
+            // nobody waits for the connection then, so it is given up, not handed out.
             guard !Task.isCancelled else {
+                fate.giveUp()
+                connecting.whenSuccess { LinkWire.abort($0) }
+
                 throw SSHTrouble.cancelled
             }
 
             return LiveLink(channel: try await connecting.get(), events: events, fate: fate, limits: limits)
         } catch {
-            fate.closeHere()
-            connecting.whenSuccess { $0.close(promise: nil) }
+            // An attempt that failed has ended its connection, as its trouble says.
             telling.finish()
 
             throw (error as? SSHTrouble) ?? .ended(.broke(LinkWords.words(for: error)))
@@ -122,8 +124,33 @@ final class LiveLink: SSHLink {
         return (try? await answer.get()) ?? false
     }
 
+    /// A link that was given up is being ended already, and not in order: a close
+    /// behind that, as of a link nobody holds any more, would end it in order first.
     func close() {
         fate.closeHere()
+
+        guard !fate.isGivenUp else {
+            return
+        }
+
         channel.close(promise: nil)
+    }
+
+    func abort() {
+        fate.giveUp()
+
+        channel.eventLoop.execute { [channel] in
+            // A connection that is over already has no handler left to ask.
+            guard
+                let front = try? channel.pipeline.syncOperations.context(handlerType: LinkFront.self),
+                let handler = front.handler as? LinkFront
+            else {
+                LinkWire.abort(channel)
+
+                return
+            }
+
+            handler.giveUp(context: front)
+        }
     }
 }

@@ -6,9 +6,13 @@
 /// One connection to a machine, logged in, on which programs are run, each in a
 /// channel of its own.
 ///
-/// It ends when `close()` is called, when the machine or the network ends it, and when
-/// nothing holds it any more. It never ends because a program on it did, and nothing
-/// here ends it for want of an answer: whoever doubts it asks `proves`.
+/// It ends when `close()` or `abort()` is called, when the machine or the network ends
+/// it, and when nothing holds it any more, which is a `close()`. It never ends because
+/// a program on it did, and nothing here ends it for want of an answer: whoever doubts
+/// it asks `proves`, and gives up one that does not answer with `abort()`.
+///
+/// `close()` ends it in order, and what was sent still arrives; `abort()` gives it
+/// up, and nothing more of it is sent.
 public protocol SSHLink: AnyObject, Sendable {
     /// What happens to the connection under the programs: whether the system says its
     /// network carries data, and its end, which is the last event. One reader takes
@@ -36,8 +40,25 @@ public protocol SSHLink: AnyObject, Sendable {
     /// by that. It opens no channel, ends nothing and changes nothing on the machine.
     func proves(within limit: Duration) async -> Bool
 
-    /// Ends the connection and every program on it, at once. What programs were sent
-    /// and has not left yet is lost: whoever wants it to arrive waits for `drained()`
-    /// of each first.
+    /// Ends the connection and every program on it, at once and in order. What
+    /// programs were sent and has not left yet is lost: whoever wants it to arrive
+    /// waits for `drained()` of each first. What has left, the system still delivers,
+    /// and goes on trying to for minutes while no network carries it: so this is for
+    /// a connection that answers, and for nothing whose arrival is in doubt.
     func close()
+
+    /// Gives the connection up: ends it and every program on it at once, and has the
+    /// system send nothing more of it, neither what it has not sent yet nor again
+    /// what the machine has not said it got. So what was sent and did not reach the
+    /// machine by now never does.
+    ///
+    /// What the machine's own system took before, while its SSH server stood still,
+    /// this side cannot take back. The machine is asked one last thing behind it,
+    /// which has OpenSSH end, when it runs on, before it hands a program what was
+    /// sent; any other server, and whatever the server has read already, is not held
+    /// by that.
+    ///
+    /// After a `close()` it changes nothing: what the system still held of a
+    /// connection that was closed in order, it sends.
+    func abort()
 }

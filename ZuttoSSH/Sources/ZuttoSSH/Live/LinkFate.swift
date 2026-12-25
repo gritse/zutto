@@ -6,11 +6,12 @@
 internal import Synchronization
 
 /// What is known of a connection's end, for the connection and every program on it:
-/// whether it was closed here, the first thing that went wrong, and, once it is over,
-/// why.
+/// whether it was closed here, in order or given up, the first thing that went wrong,
+/// and, once it is over, why.
 final class LinkFate: Sendable {
     private struct Known {
         var isClosedHere = false
+        var isGivenUp = false
         var fault: String?
         var end: SSHLinkEnd?
     }
@@ -26,9 +27,23 @@ final class LinkFate: Sendable {
         known.withLock { $0.isClosedHere }
     }
 
+    /// Whether it was given up here, so that nothing else may end it in order.
+    var isGivenUp: Bool {
+        known.withLock { $0.isGivenUp }
+    }
+
     /// It is being closed here: whatever its end looks like, that is why.
     func closeHere() {
         known.withLock { $0.isClosedHere = true }
+    }
+
+    /// It is given up here, which is a close here too, and no close in order ends it
+    /// from then on.
+    func giveUp() {
+        known.withLock { known in
+            known.isClosedHere = true
+            known.isGivenUp = true
+        }
     }
 
     /// Something went wrong on it. The first is why it broke; what follows only

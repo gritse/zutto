@@ -10,9 +10,17 @@ internal import NIOTransportServices
 /// Stands between the network and the SSH handler, where every byte from the machine
 /// passes and the connection's end is seen first: the SSH handler hands neither on.
 /// It tells the attempt that the machine took the connection, tells the connection's
-/// events, and answers whether the machine still answers.
-final class LinkFront: ChannelInboundHandler {
+/// events, and answers whether the machine still answers. A connection that is given
+/// up is asked a last question here, and then has the system send no more of it
+/// (`giveUp`).
+final class LinkFront: ChannelDuplexHandler {
     typealias InboundIn = ByteBuffer
+    typealias OutboundIn = ByteBuffer
+
+    /// How long the last question of a connection that is given up may take to be
+    /// handed to the system, which takes it at once unless it holds a great deal
+    /// that it could not send.
+    private static let lastQuestionLimit = TimeAmount.milliseconds(100)
 
     /// The host and port a forwarding is cancelled for to make the machine answer:
     /// one that was never asked for, so the machine refuses, and nothing changes there.
@@ -24,6 +32,8 @@ final class LinkFront: ChannelInboundHandler {
 
     private var isUsable = true
     private var isOver = false
+    private var isGivenUp = false
+    private var isAskingLast = false
     private var nextProof = 0
     private var proofs: [Int: (promise: EventLoopPromise<Bool>, limit: Scheduled<Void>)] = [:]
 
@@ -114,6 +124,69 @@ final class LinkFront: ChannelInboundHandler {
         ssh.sendTCPForwardingRequest(.cancel(host: Self.noForwarding.host, port: Self.noForwarding.port), promise: nil)
 
         return promise.futureResult
+    }
+
+    /// Gives the connection up: the system sends no more of it (`LinkWire.abort`).
+    ///
+    /// The machine is first asked what a proof asks, behind everything that was sent,
+    /// and the connection ends once the system took the question, which is at once. It
+    /// is for a machine whose system took what was sent while its SSH server stood
+    /// still: this side cannot take that back, but OpenSSH, reading all of it when it
+    /// runs on, ends at a question it cannot answer on a connection that was reset,
+    /// before it hands a program what came before the question
+    /// (`GivenUpLinkTests`). Where no network carries anything, the question is thrown
+    /// away with the rest.
+    func giveUp(context: ChannelHandlerContext) {
+        guard !isOver, !isGivenUp else {
+            return
+        }
+
+        isGivenUp = true
+
+        let channel = context.channel
+
+        guard let ssh = try? context.pipeline.syncOperations.handler(type: NIOSSHHandler.self) else {
+            LinkWire.abort(channel)
+
+            return
+        }
+
+        isAskingLast = true
+        ssh.sendTCPForwardingRequest(.cancel(host: Self.noForwarding.host, port: Self.noForwarding.port), promise: nil)
+
+        // The SSH handler wrote nothing: it holds a question back while keys are
+        // exchanged, and nothing is left to wait for.
+        guard !isAskingLast else {
+            isAskingLast = false
+            LinkWire.abort(channel)
+
+            return
+        }
+
+        context.eventLoop.assumeIsolated().scheduleTask(in: Self.lastQuestionLimit) {
+            LinkWire.abort(channel)
+        }
+    }
+
+    /// What the SSH handler writes passes here on its way to the network. The last
+    /// question of a connection that is given up ends the connection once the system
+    /// took it, or could not.
+    func write(context: ChannelHandlerContext, data: NIOAny, promise: EventLoopPromise<Void>?) {
+        guard isAskingLast else {
+            context.write(data, promise: promise)
+
+            return
+        }
+
+        isAskingLast = false
+
+        let taken = promise ?? context.eventLoop.makePromise(of: Void.self)
+
+        taken.futureResult.assumeIsolated().whenComplete { [channel = context.channel] _ in
+            LinkWire.abort(channel)
+        }
+
+        context.write(data, promise: taken)
     }
 
     private func answerProofs(_ answer: Bool) {

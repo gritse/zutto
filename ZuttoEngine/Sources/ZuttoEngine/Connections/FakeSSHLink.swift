@@ -8,8 +8,9 @@ internal import ZuttoSSH
 
 /// A connection a fake machine handed out. A test says what the network says of it,
 /// how it answers a proof and what comes of each program that is run on it; it keeps
-/// what it was asked, and says whether it was ended. It has no clock: a limit it is
-/// handed is only kept, and a test plays what happens when one runs out.
+/// what it was asked, and says whether it was ended, and whether it was given up. It
+/// has no clock: a limit it is handed is only kept, and a test plays what happens when
+/// one runs out.
 nonisolated final class FakeSSHLink: SSHLink {
     /// What comes of a program that is asked to run.
     enum Run: Sendable {
@@ -22,6 +23,7 @@ nonisolated final class FakeSSHLink: SSHLink {
 
     private struct Play {
         var isClosed = false
+        var isGivenUp = false
 
         /// Why it is over, once it is: closed here, or as the test said.
         var end: SSHLinkEnd?
@@ -61,8 +63,14 @@ nonisolated final class FakeSSHLink: SSHLink {
         (events, telling) = AsyncStream.makeStream(of: SSHLinkEvent.self)
     }
 
+    /// Whether it was ended here, in order or given up.
     var isClosed: Bool {
         play.withLock { $0.isClosed }
+    }
+
+    /// Whether it was given up (`abort()`), so that nothing more of it is sent.
+    var isGivenUp: Bool {
+        play.withLock { $0.isGivenUp }
     }
 
     /// The limit of each proof that was asked, in order.
@@ -293,15 +301,27 @@ nonisolated final class FakeSSHLink: SSHLink {
     /// last. A proof that waits is not answered by the machine any more, and a
     /// program that waits to start does not.
     func close() {
+        end(givenUp: false)
+    }
+
+    /// Gives the connection up: it ends as by a close, at once also when a close in
+    /// order does not end it until the test says so, as nothing of it is left on
+    /// the phone to wait for.
+    func abort() {
+        end(givenUp: true)
+    }
+
+    private func end(givenUp: Bool) {
         let (proving, running, programs, endsNow) = play.withLock { play in
             defer {
                 play.proving = []
                 play.running = []
             }
 
-            let endsNow = play.end == nil && !play.holdsItsEnd
+            let endsNow = play.end == nil && (givenUp || !play.holdsItsEnd)
 
             play.isClosed = true
+            play.isGivenUp = play.isGivenUp || givenUp
 
             if endsNow {
                 play.end = .closedHere

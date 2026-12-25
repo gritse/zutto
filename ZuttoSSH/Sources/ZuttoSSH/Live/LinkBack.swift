@@ -8,7 +8,9 @@ internal import NIOSSH
 
 /// Stands behind the SSH handler, where that says how the login went and what it could
 /// not read or do. The SSH handler closes nothing for an error of its own, so this
-/// does: after one, the connection is not usable.
+/// does: after one, the connection is not usable. An error that is the answer to the
+/// login ends the connection as the attempt has it; after one on a connection that
+/// was logged in, nothing more of it is sent.
 final class LinkBack: ChannelInboundHandler {
     typealias InboundIn = Any
 
@@ -30,7 +32,9 @@ final class LinkBack: ChannelInboundHandler {
 
     func errorCaught(context: ChannelHandlerContext, error: any Error) {
         fate.failed(error)
-        attempt.fail(attempt.trouble(of: error))
-        context.close(promise: nil)
+
+        if !attempt.fail(attempt.trouble(of: error)) {
+            LinkWire.abort(context.channel)
+        }
     }
 }
