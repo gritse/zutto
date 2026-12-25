@@ -207,6 +207,33 @@ final class SystemSSHD {
         }
     }
 
+    /// Sends a signal to the process that takes the connections.
+    func signalListener(_ signal: Int32) {
+        guard let listener = (try? String(contentsOf: folder.appending(path: "sshd.pid"), encoding: .utf8)).flatMap({ pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) else {
+            return
+        }
+
+        kill(listener, signal)
+    }
+
+    /// What this Mac's system still has of the connections that were made to the
+    /// server, on the side of whoever connected, as `netstat` lists them: each with
+    /// its own port and its state. One that was closed in order while the server
+    /// does not answer is still there; one that was reset is not.
+    var leftOfConnections: [String] {
+        let listed = (try? Self.output(of: "/usr/sbin/netstat", "-anp", "tcp")) ?? "netstat did not run"
+
+        return listed.split(whereSeparator: \.isNewline).compactMap { line in
+            let columns = line.split(separator: " ")
+
+            guard columns.count >= 6, columns[4] == "127.0.0.1.\(port)" else {
+                return nil
+            }
+
+            return "\(columns[3]) \(columns[5])"
+        }
+    }
+
     private func waitUntilItListens() -> Bool {
         for _ in 0..<500 {
             if log.contains("Server listening on 127.0.0.1 port \(port)") {
