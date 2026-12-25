@@ -180,6 +180,59 @@ struct WorkspacesCatalogColorsTests {
         #expect(MachineCatalog.settings(of: Self.listed, colors: nil).settings?.restorePrograms == ["lazygit", "btop"])
     }
 
+    /// A config that is there and could not be read says nothing: the window keeps
+    /// the settings it had and tells no agent anything, where the defaults would
+    /// empty the list an agent keeps, and an agent that answers meanwhile is told the
+    /// colors alone. Once the config is read again, the agents are told what it says,
+    /// changed or not.
+    @Test func aConfigThatCouldNotBeReadTellsNoAgentItsDefaults() {
+        var state = CatalogWindowSamples.mirrored()
+
+        state.windowColors = .lightSample
+        workspacesReduce(state: &state, action: .config(.loaded(Self.listed)))
+
+        let unread = workspacesReduce(state: &state, action: .config(.loaded(.unread)))
+
+        #expect(unread.isEmpty)
+        #expect(state.config.restoredPrograms == ["lazygit", "btop"])
+        #expect(state.config.couldNotBeRead)
+        #expect(MachineCatalog.settings(of: state.config, colors: .lightSample).settings == CatalogSettings(colors: .lightSample))
+        #expect(MachineCatalog.settings(ofLinuxMachineWith: state.config, colors: nil).settings == CatalogSettings())
+
+        let readAgain = workspacesReduce(state: &state, action: .config(.loaded(Self.listed)))
+
+        #expect(!state.config.couldNotBeRead)
+        #expect(CatalogWindowSamples.sent(readAgain) == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(resumeClaude: true, colors: .lightSample, shellIntegration: "detect", restorePrograms: ["lazygit", "btop"])),
+        ])
+    }
+
+    /// The same at a launch whose first read fails: this Mac's agent, as it answers, is
+    /// told no setting of a config nobody read.
+    @Test func anAgentThatAnswersBeforeTheConfigCouldBeReadIsToldNoSettingOfIt() {
+        var state = CatalogWindowSamples.connected()
+
+        state.windowColors = .sample
+        workspacesReduce(state: &state, action: .config(.loaded(.unread)))
+        workspacesReduce(state: &state, action: .catalog(.told(.thisMac, .snapshot(Catalog(id: CatalogSamples.catalogID, revision: 1)))))
+
+        let effects = workspacesReduce(state: &state, action: .catalog(.replied(.thisMac, .done(id: 1, revision: 1))))
+
+        #expect(CatalogWindowSamples.sent(effects).filter { $0.ask == CatalogRequest.settingsWord } == [
+            .settings(id: MachineCatalog.settingsID, CatalogSettings(colors: .sample)),
+        ])
+
+        // A Linux machine is told the list again with the read that follows.
+        var linux = Self.withALinuxMachine()
+
+        workspacesReduce(state: &linux, action: .config(.loaded(Self.listed)))
+        workspacesReduce(state: &linux, action: .config(.loaded(.unread)))
+
+        let told = CatalogWindowSamples.sent(workspacesReduce(state: &linux, action: .config(.loaded(Self.listed))))
+
+        #expect(told.contains { $0.settings?.restorePrograms == ["lazygit", "btop"] && $0.settings?.resumeClaude == nil })
+    }
+
     /// A Linux machine has no Zutto of its own, so it is told the list as it connects,
     /// with how its shells start.
     @Test func aLinuxMachineIsToldTheProgramsAsItConnects() {

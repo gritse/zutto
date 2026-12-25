@@ -33,7 +33,11 @@ struct FileConfigLoader: ConfigLoading {
     private var folder: ConfigFolder { ConfigFolder(url: directory) }
 
     func load(isDark: Bool) -> Config {
-        let main = Self.read(folder.config)
+        guard let main = Self.read(folder.config) else {
+            Self.logOnce("The config is there and could not be read: the settings stay as they were")
+
+            return .unread
+        }
 
         var themed: [String: [String]] = [:]
 
@@ -41,7 +45,7 @@ struct FileConfigLoader: ConfigLoading {
             let setting = ThemeSetting(value: theme)
             let name = setting.name(isDark: isDark)
 
-            themed = Self.read(themeFile(named: name))
+            themed = Self.read(themeFile(named: name)) ?? [:]
 
             // With `dark:` alone there is none for the light appearance, and none is missing.
             if setting.names.contains(name), !ConfigThemes(own: folder.themes, bundled: bundledThemes).contains(name) {
@@ -93,10 +97,15 @@ struct FileConfigLoader: ConfigLoading {
 
     /// Reads the lines that set something, above the settings reference, and gathers the
     /// values each key is given, in the order they are written. A missing file reads as
-    /// empty, and bytes that are not UTF-8 as U+FFFD (`ConfigText`).
-    private static func read(_ file: URL) -> [String: [String]] {
+    /// empty, and bytes that are not UTF-8 as U+FFFD (`ConfigText`). `nil` for a file
+    /// that is there and cannot be read, also a link to one that is not there, as to a
+    /// drive that is not connected yet: that is no empty config.
+    private static func read(_ file: URL) -> [String: [String]]? {
         guard let data = try? Data(contentsOf: file) else {
-            return [:]
+            // The link itself is asked, not what it leads to.
+            let isThere = (try? FileManager.default.attributesOfItem(atPath: file.path)) != nil
+
+            return isThere ? nil : [:]
         }
 
         let text = ConfigText.decode(data)

@@ -46,6 +46,33 @@ final class FileConfigLoaderTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "font-size = 11")
     }
 
+    /// No config is the defaults; one that is there and cannot be read is not: it is
+    /// said so, so that nothing is taken from it, a link to a file that is not there
+    /// too, as one to a drive that is not connected yet.
+    @Test func configThatIsThereAndCannotBeReadIsNoEmptyConfig() throws {
+        #expect(loader.load(isDark: false) == Config())
+
+        let file = directory.appending(path: "config")
+
+        try write("tab-restore-programs = lazygit\n", to: "config")
+
+        #expect(loader.load(isDark: false).restoredPrograms == ["lazygit"])
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+
+        #expect(loader.load(isDark: false) == .unread)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(atPath: file.path, withDestinationPath: directory.path + "/not-there")
+
+        #expect(loader.load(isDark: false) == .unread)
+
+        try FileManager.default.removeItem(at: file)
+
+        #expect(!loader.load(isDark: false).couldNotBeRead)
+    }
+
     @Test func nothingBelowTheReferenceMarkerIsRead() throws {
         try write("font-size = 15\n\n\(ConfigReference.marker)\nfont-size = 30\nwindow-padding-x = 2\n", to: "config")
 

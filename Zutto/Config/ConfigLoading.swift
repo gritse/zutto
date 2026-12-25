@@ -7,8 +7,9 @@ import Foundation
 
 /// Reads the terminal settings from wherever they are stored, and changes them there.
 protocol ConfigLoading {
-    /// The settings for the light or the dark appearance. Whatever cannot be read
-    /// comes back as defaults.
+    /// The settings for the light or the dark appearance. No file is the defaults, as
+    /// is a setting that cannot be read; a file that is there and cannot be read is
+    /// `Config.unread`, which changes nothing.
     func load(isDark: Bool) -> Config
 
     /// Opens the config file in the person's text editor, after writing the default

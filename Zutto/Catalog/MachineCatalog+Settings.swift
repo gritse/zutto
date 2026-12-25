@@ -24,9 +24,16 @@ nonisolated extension MachineCatalog {
     static let settingsID = -2
 
     /// The settings the window tells this Mac's agent, as its config has them, with
-    /// the colors in effect once they are known.
+    /// the colors in effect once they are known. Of a config that could not be read
+    /// (`Config.couldNotBeRead`) the colors alone, here and for a Linux machine: what
+    /// is left out stays as the agent has it, where a default would take the person's
+    /// list away.
     static func settings(of config: Config, colors: WindowColors?) -> CatalogRequest {
-        settings(
+        guard !config.couldNotBeRead else {
+            return settings(CatalogSettings(colors: colors))
+        }
+
+        return settings(
             CatalogSettings(
                 resumeClaude: config.restoresClaudeSessions,
                 colors: colors,
@@ -41,7 +48,11 @@ nonisolated extension MachineCatalog {
     /// tabs, and the programs that come back with their tabs, as this Mac's config
     /// says. A Mac in the list is told neither of the two: its own Zutto says.
     static func settings(ofLinuxMachineWith config: Config, colors: WindowColors?) -> CatalogRequest {
-        settings(CatalogSettings(colors: colors, shellIntegration: config.shellIntegration, restorePrograms: config.restoredPrograms))
+        guard !config.couldNotBeRead else {
+            return settings(CatalogSettings(colors: colors))
+        }
+
+        return settings(CatalogSettings(colors: colors, shellIntegration: config.shellIntegration, restorePrograms: config.restoredPrograms))
     }
 
     /// The colors in effect alone, as a machine in the list is told them: its settings are

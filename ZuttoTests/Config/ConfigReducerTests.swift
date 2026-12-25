@@ -73,4 +73,25 @@ struct ConfigReducerTests {
         #expect(result.effects == [.apply(loaded)])
         #expect(!result.wasAskedToReload)
     }
+
+    /// A config that is there and could not be read changes no setting and applies
+    /// nothing: what was read before stays, marked, and the next one that is read
+    /// takes its place.
+    @Test func aConfigThatCouldNotBeReadLeavesTheSettingsAsTheyWere() {
+        let read = Config(values: ["font-size": ["18"]])
+        var config = read
+        var isDark = false
+        var openFailure: String?
+
+        let result = configReduce(config: &config, isDark: &isDark, openFailure: &openFailure, action: .loaded(.unread))
+
+        #expect(result.effects.isEmpty)
+        #expect(config.values == read.values)
+        #expect(config.couldNotBeRead)
+
+        let again = configReduce(config: &config, isDark: &isDark, openFailure: &openFailure, action: .loaded(read))
+
+        #expect(config == read)
+        #expect(again.effects == [.apply(read)])
+    }
 }
