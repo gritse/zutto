@@ -10,7 +10,7 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// How a connection to the agent's socket begins, and how long its lines may be:
-/// `hello` with a version first, in time, and lines up to 2 MiB after it.
+/// `hello` with a version first, in time, and lines up to 8 MiB after it.
 @Suite(.serialized)
 @MainActor
 struct CatalogHelloTests {
@@ -182,7 +182,7 @@ struct CatalogHelloTests {
     }
 
     /// A line before the hello has the per-build socket's limit; after it, one of
-    /// up to 2 MiB is taken.
+    /// up to 8 MiB is taken.
     @Test func longLineIsTakenAfterTheHelloAndRefusedBeforeIt() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
@@ -204,7 +204,7 @@ struct CatalogHelloTests {
         await daemon.end()
     }
 
-    @Test func lineOverTwoMiBAfterTheHelloIsRefusedAndTheConnectionClosed() async throws {
+    @Test func lineOverEightMiBAfterTheHelloIsRefusedAndTheConnectionClosed() async throws {
         let daemon = try ServedCatalog()
         let peer = try await daemon.peer()
 

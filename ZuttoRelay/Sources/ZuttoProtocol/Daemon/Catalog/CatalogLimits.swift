@@ -7,15 +7,15 @@ import Foundation
 
 /// How much a Zutto may put into the catalog, so that the whole of it, as a
 /// snapshot or the answer to `list`, always fits a line on the agent's socket
-/// (`DaemonLineReader.longLength`, 2 MiB): with every field at its longest, the
+/// (`DaemonLineReader.longLength`, 8 MiB): with every field at its longest, the
 /// workspaces come to about 120 KiB, the sessions to about 600 KiB and the folders,
 /// each in another, with every workspace in one and the order, to about 60 KiB. Each
-/// text being quotes, which are written twice, with every session's statuses and title,
-/// each status record with a time of the most digits for every state (0.1.9, about
-/// 150 KiB of it), and every session a pane of a split, the fullest snapshot is about
-/// 1.15 MiB without folders and 1.24 MiB with them (`CatalogLimitsTests`), which is why
-/// the line is 2 MiB from 0.1.6. A request over a limit does not fit the catalog, and is
-/// answered with 65.
+/// text being quotes, which are written twice, with every session's title, and every
+/// session a pane of a split, that is about 1 MiB. The statuses are the rest: as many
+/// records a session as a terminal has to keep, each with a time of the most digits for
+/// every state, about 5.6 MiB of the fullest snapshot's 6.6 MiB
+/// (`CatalogLimitsTests`), which is why the line is 8 MiB from 0.1.9. A request over a
+/// limit does not fit the catalog, and is answered with 65.
 ///
 /// What the agent writes itself, a session's Claude Code session, keeps to the
 /// limits of text too, and so do the statuses and titles it tells in a snapshot.
@@ -39,10 +39,20 @@ public nonisolated enum CatalogLimits {
     /// at most eight tabs of a machine attached over one `ssh` connection.
     public static let splitPanes = 8
 
-    /// The most records of a program's status the agent keeps of a session, and the
-    /// most bytes of a record's `id` and `app`: what a program reports is the agent's
-    /// to bound, as the snapshot that carries it, with the titles, has to fit its line.
-    public static let statusRecords = 4
+    /// The most records of a program's status the agent keeps of a session: as many as
+    /// the status protocol (OSC 7501) says that a terminal has to support at least. The
+    /// session's own terminal keeps up to 256, but what a program reports is the
+    /// agent's to bound, as the snapshot that carries it has to fit its line.
+    public static let statusRecords = 64
+
+    /// The most bytes of a record's `id` and `app`, which are the protocol's own
+    /// limits: the session's terminal refuses a report with a longer one, or with
+    /// another character than ASCII letters, digits and `_ . + -`, and `/` in an `id`,
+    /// so neither is ever cut here.
+    public static let statusIDBytes = 128
+    public static let statusAppBytes = 32
+
+    /// The most bytes of a word that says a state.
     public static let statusTextBytes = 16
 
     /// The most bytes of a session's title the agent keeps.
@@ -100,18 +110,28 @@ public nonisolated enum CatalogLimits {
         return cut
     }
 
-    /// What a program reported, bounded as the agent keeps it: of the times its
-    /// states began, those of the states this build knows, each after 1970, so at most
-    /// one for each state, and none where nothing is left.
+    /// What a program reported, bounded as the agent keeps it: of more records than are
+    /// kept, those that were updated last, as a terminal lists the one updated longest
+    /// ago first and the protocol has it drop that one first. Which record counts for
+    /// more is for whoever shows them to say, not for the agent. Of the times a
+    /// record's states began, it keeps those of the states this build knows, each after
+    /// 1970, so at most one for each state, and none where nothing is left. Quotes and
+    /// backslashes, which no terminal takes in these words and which are written twice,
+    /// are left out, so that the records fit their line whatever a holder says.
     public static func kept(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
-        records.prefix(statusRecords).map { record in
+        records.suffix(statusRecords).map { record in
             CatalogProgramStatus(
-                id: kept(record.id, bytes: statusTextBytes),
-                state: kept(record.state, bytes: statusTextBytes),
-                app: record.app.map { kept($0, bytes: statusTextBytes) },
+                id: kept(word: record.id, bytes: statusIDBytes),
+                state: kept(word: record.state, bytes: statusTextBytes),
+                app: record.app.map { kept(word: $0, bytes: statusAppBytes) },
                 entered: kept(entered: record.entered)
             )
         }
+    }
+
+    /// A word of a record as the agent keeps it: a text without quotes and backslashes.
+    private static func kept(word: String, bytes limit: Int) -> String {
+        kept(String(String.UnicodeScalarView(word.unicodeScalars.filter { $0 != "\"" && $0 != "\\" })), bytes: limit)
     }
 
     /// The times a record's states began, by the states' names, as the agent keeps

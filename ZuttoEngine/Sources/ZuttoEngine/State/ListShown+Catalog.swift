@@ -164,24 +164,27 @@ nonisolated extension ListShown {
     /// and cut to so many bytes. What an agent tells is so already, which its bytes
     /// say without a text being made anew.
     fileprivate static func bounded(_ text: String, bytes limit: Int) -> String {
-        let isAsKept = text.utf8.count <= limit && !text.utf8.contains { $0 < 0x20 || $0 == 0x7F }
+        isAsKept(text, bytes: limit) ? text : CatalogLimits.kept(text, bytes: limit)
+    }
 
-        return isAsKept ? text : CatalogLimits.kept(text, bytes: limit)
+    /// Whether a text is as an agent keeps it already.
+    private static func isAsKept(_ text: String, bytes limit: Int) -> Bool {
+        text.utf8.count <= limit && !text.utf8.contains { $0 < 0x20 || $0 == 0x7F }
     }
 
     /// What a program reported as an agent keeps it: no more records than it keeps,
     /// their texts bounded, and of the times those of the states this app knows,
     /// each after 1970. What an agent tells is so already.
     fileprivate static func bounded(_ records: [CatalogProgramStatus]) -> [CatalogProgramStatus] {
-        let limit = CatalogLimits.statusTextBytes
-
-        let isAsKept = records.count <= CatalogLimits.statusRecords && records.allSatisfy { record in
-            [record.id, record.state, record.app ?? ""].allSatisfy { bounded($0, bytes: limit).utf8.count == $0.utf8.count }
+        let areAsKept = records.count <= CatalogLimits.statusRecords && records.allSatisfy { record in
+            isAsKept(record.id, bytes: CatalogLimits.statusIDBytes)
+                && isAsKept(record.state, bytes: CatalogLimits.statusTextBytes)
+                && isAsKept(record.app ?? "", bytes: CatalogLimits.statusAppBytes)
                 && record.entered?.isEmpty != true
                 && (record.entered ?? [:]).allSatisfy { RelayProgramStatus.State(rawValue: $0.key) != nil && $0.value > 0 }
         }
 
-        return isAsKept ? records : CatalogLimits.kept(records)
+        return areAsKept ? records : CatalogLimits.kept(records)
     }
 
     /// What a workspace without a name and without tabs is called.

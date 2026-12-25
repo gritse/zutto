@@ -4,7 +4,7 @@
 //
 
 // How deep a line's JSON is nested, looked at before it is read: Foundation's
-// reading recurses for each level, and a line of up to 2 MiB can be nested that deep,
+// reading recurses for each level, and a line of up to 8 MiB can be nested that deep,
 // which runs out of the stack long before Foundation's own limit on a thread of
 // 128 KiB, as Linux's C library gives one (a Linux agent ended at 300 levels). No
 // message of the protocols nests deeper than a few levels, a split's layout of the

@@ -71,15 +71,47 @@ struct CatalogLimitsTests {
         #expect(catalog == full)
     }
 
-    /// What a program reports is kept bounded: a few records, short words, no
-    /// control characters; a title is cut at a character.
+    /// A program with many tasks at work has its own record, the one without an id,
+    /// anywhere in the list, last when it was updated last: every record is kept, and
+    /// its id whole. Claude Code's ids of its agents have 17 characters.
+    @Test func recordsOfAProgramWithManyTasksAreAllKept() {
+        let tasks = (0..<CatalogLimits.statusRecords - 1).map { number in
+            CatalogProgramStatus(id: "ae26da2f9bcb7eb\(number + 10)", state: "working", app: "claude-code")
+        }
+        let program = CatalogProgramStatus(id: "", state: "working", app: "claude-code")
+
+        #expect(CatalogLimits.kept(tasks + [program]) == tasks + [program])
+        #expect(CatalogLimits.kept([program] + tasks) == [program] + tasks)
+    }
+
+    /// Of more records than are kept, the ones updated longest ago go, which a
+    /// terminal lists first, as the status protocol has it.
+    @Test func recordsUpdatedLongestAgoGoFirst() {
+        let records = (0..<CatalogLimits.statusRecords + 3).map { CatalogProgramStatus(id: "\($0)", state: "working") }
+
+        #expect(CatalogLimits.kept(records) == Array(records[3...]))
+    }
+
+    /// The protocol's longest `id` and `app` are kept whole.
+    @Test func longestIdAndAppAreKeptWhole() {
+        let id = Array(repeating: String(repeating: "i", count: 31), count: 4).joined(separator: "/") + "x"
+        let record = CatalogProgramStatus(id: id, state: "working", app: String(repeating: "a", count: 32))
+
+        #expect(id.utf8.count == CatalogLimits.statusIDBytes)
+        #expect(CatalogLimits.kept([record]) == [record])
+    }
+
+    /// What a program reports is kept bounded, whatever a holder says: so many
+    /// records, words so long, no control characters; a title is cut at a character.
     @Test func reportsAreKeptBounded() {
-        let long = String(repeating: "x", count: 100)
-        let records = (0..<10).map { CatalogProgramStatus(id: "\($0)" + long, state: "working", app: long) }
+        let long = String(repeating: "x\"\\\u{1B}", count: 200)
+        let records = (0..<100).map { CatalogProgramStatus(id: "\($0)" + long, state: long, app: long) }
         let kept = CatalogLimits.kept(records)
 
         #expect(kept.count == CatalogLimits.statusRecords)
-        #expect(kept.allSatisfy { $0.id.utf8.count <= CatalogLimits.statusTextBytes && ($0.app?.utf8.count ?? 0) <= CatalogLimits.statusTextBytes })
+        #expect(kept.allSatisfy { $0.id.utf8.count == CatalogLimits.statusIDBytes && $0.app?.utf8.count == CatalogLimits.statusAppBytes })
+        #expect(kept.allSatisfy { $0.state == String(repeating: "x", count: CatalogLimits.statusTextBytes) })
+        #expect(kept.allSatisfy { !($0.id + ($0.app ?? "")).contains { $0 == "\"" || $0 == "\\" } })
         #expect(CatalogLimits.kept("vim\u{1B}[31m\u{07}", bytes: 256) == "vim[31m")
         #expect(CatalogLimits.kept(String(repeating: "é", count: 200), bytes: 256) == String(repeating: "é", count: 128))
         #expect(CatalogLimits.kept(CatalogFacts(directory: "/" + String(repeating: "d", count: 1100), executable: "/bin/sleep")).directory == nil)
@@ -112,10 +144,11 @@ struct CatalogLimitsTests {
         #expect(!CatalogSamples.line(CatalogEvent.status(["s": CatalogLimits.kept(Array(records[1...2]))])).contains("entered"))
     }
 
-    /// The fullest catalog, with every session's status and title at their longest,
-    /// as quotes that are written twice, each record with a time of the most digits
-    /// for every state, every session a pane of a split, and the most folders, each in
-    /// the one before, with every workspace in one, fits the line its snapshot goes in.
+    /// The fullest catalog, with every session's title at its longest, as quotes that
+    /// are written twice, the most records a session, each at its longest, in which
+    /// quotes are not kept, with a time of the most digits for every state,
+    /// every session a pane of a split, and the most folders, each in the one before,
+    /// with every workspace in one, fits the line its snapshot goes in.
     @Test func fullestSnapshotFitsItsLine() {
         let text = String(repeating: "\"", count: CatalogLimits.textBytes)
         let directory = "/" + String(repeating: "d", count: CatalogLimits.directoryBytes - 1)
@@ -152,13 +185,14 @@ struct CatalogLimitsTests {
             )
         }
         let catalog = Catalog(id: UUID().uuidString, revision: Int.max, workspaces: workspaces, sessions: sessions, splits: splits, folders: folders)
-        let word = String(repeating: "\"", count: CatalogLimits.statusTextBytes)
+        let word = String(repeating: "\"x", count: 200)
         let entered = ["idle": Int.max, "working": .max, "done": .max, "blocked": .max, "error": .max, "paused": .max]
-        let records = CatalogLimits.kept((0..<10).map { _ in CatalogProgramStatus(id: word, state: word, app: word, entered: entered) })
+        let records = CatalogLimits.kept((0..<100).map { _ in CatalogProgramStatus(id: word, state: word, app: word, entered: entered) })
         let statuses = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, records) })
         let titles = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, CatalogLimits.kept(text, bytes: CatalogLimits.titleBytes)) })
         let line = CatalogSamples.line(CatalogEvent.snapshot(catalog, statuses: statuses, titles: titles))
 
+        #expect(records.count == CatalogLimits.statusRecords)
         #expect(records.allSatisfy { $0.entered?.count == 5 })
         #expect(line.utf8.count < DaemonLineReader.longLength)
     }

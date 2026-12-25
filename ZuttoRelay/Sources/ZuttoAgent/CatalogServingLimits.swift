@@ -23,7 +23,7 @@ nonisolated struct CatalogServingLimits: Sendable {
     var connections = 64
 
     /// How many bytes a connection may have sent that were not read yet.
-    var backlog = 4 * DaemonLineReader.longLength
+    var backlog = 2 * DaemonLineReader.longLength
 
     /// How long an agent that hands the catalog over waits for the changes being
     /// answered, longer than a holder may take to listen, and then for the holders

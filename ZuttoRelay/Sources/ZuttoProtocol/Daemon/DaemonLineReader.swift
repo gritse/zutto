@@ -18,11 +18,12 @@ import Synchronization
 /// memory without end.
 public nonisolated struct DaemonLineReader {
     /// How many bytes a line may have on a connection that said `hello` with a
-    /// version: 2 MiB from 0.1.6 (catalog version 4), 1 MiB before, which the
-    /// fullest catalog with folders does not fit (`CatalogLimits`). A line that long
-    /// is a snapshot or the answer to `list`, which only an end that speaks version
-    /// 4 is sent, so an older end never meets one.
-    public static let longLength = 2 << 20
+    /// version: 8 MiB from 0.1.9, 2 MiB from 0.1.6 (catalog version 4), 1 MiB before.
+    /// The fullest catalog, with every record its sessions' programs may report, does
+    /// not fit in less (`CatalogLimits`). An end from 0.1.6 to 0.1.8 speaks version 4
+    /// too, and closes the connection at a line over 2 MiB: a snapshot that long takes
+    /// dozens of sessions whose programs report dozens of records each.
+    public static let longLength = 8 << 20
 
     /// How many bytes the next line may have, without its end.
     public var maxLength: Int

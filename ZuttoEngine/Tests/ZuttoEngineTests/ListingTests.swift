@@ -403,12 +403,29 @@ nonisolated struct ListingTests {
         var catalog = Listing.catalog(told: [Self.snapshot(sessions: [Self.session(1, in: workspace)], workspaces: ["{\"id\":\"\(workspace)\",\"number\":1}"])])
 
         catalog.titles[Listing.id("50", 1)] = long
-        catalog.statuses[Listing.id("50", 1)] = (1...9).map { CatalogProgramStatus(id: "task \($0)", state: "working") } + [CatalogProgramStatus(id: "", state: "blocked")]
+        // Of more records than an agent keeps, the first go, here the program's own.
+        catalog.statuses[Listing.id("50", 1)] = [CatalogProgramStatus(id: "", state: "blocked")] + Self.tasks(CatalogLimits.statusRecords)
 
         let bounded = try #require(ListShown(catalog, of: Listing.machine, called: "Attic")?.tabs[Listing.tab(1)])
 
         #expect(bounded.label.utf8.count == CatalogLimits.titleBytes)
         #expect(bounded.signal == nil)
+    }
+
+    /// A program with many tasks at work gives its tab its signal, wherever its own
+    /// record is among theirs: last, when it was updated last.
+    @Test func aProgramWithManyTasksGivesItsSignal() throws {
+        let workspace = Listing.id("A0", 1)
+        var catalog = Listing.catalog(told: [Self.snapshot(sessions: [Self.session(1, in: workspace)], workspaces: ["{\"id\":\"\(workspace)\",\"number\":1}"])])
+
+        catalog.statuses[Listing.id("50", 1)] = Self.tasks(9) + [CatalogProgramStatus(id: "", state: "blocked")]
+
+        #expect(ListShown(catalog, of: Listing.machine, called: "Attic")?.tabs[Listing.tab(1)]?.signal == .needsYou)
+    }
+
+    /// The records of so many tasks at work.
+    private static func tasks(_ count: Int) -> [CatalogProgramStatus] {
+        (0..<count).map { CatalogProgramStatus(id: "task-\($0)", state: "working") }
     }
 
     /// Since when a tab shows its signal is said by the record that gives the
