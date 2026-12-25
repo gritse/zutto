@@ -1,0 +1,533 @@
+//
+//  RealConnectionTests.swift
+//  ZuttoEngineLiveTests
+//
+
+#if os(macOS)
+import Foundation
+import Testing
+@testable import ZuttoClient
+@testable import ZuttoEngine
+import ZuttoProtocol
+import ZuttoSSH
+
+/// A machine's connection for real: the engine as whoever follows a machine's agent
+/// and a tab's client use it (`MachineConnection`), over the network to an `sshd` of
+/// the test's own on 127.0.0.1, and what the store says of the machine meanwhile.
+/// Time is the system's here, and what is measured is given room.
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(2)))
+struct RealConnectionTests {
+    /// A machine that is connected, with what the test plays around it.
+    private struct Connected {
+        let sshd: TestSSHD
+        let store: ZuttoStore
+        let machine: Machine
+        let background: FakeBackgroundTime
+        let network: FakeNetworkWatch
+
+        var id: Machine.ID {
+            machine.id
+        }
+
+        @MainActor var phase: ConnectionPhase? {
+            store.state.connections.records[id]?.phase
+        }
+
+        /// A way to the machine for one who asks.
+        @MainActor func asker() throws -> PhoneAsker {
+            try #require(store.connections.asker(for: id))
+        }
+    }
+
+    /// Adds the server as a machine to a store of the test's own, trusts its host key
+    /// and puts the phone's key there, and waits until it is connected.
+    private func connected(options: [String] = [], times: ConnectionTimes = ConnectionTimes()) async throws -> Connected {
+        let sshd = try TestSSHD(options: options)
+        let background = FakeBackgroundTime()
+        let network = FakeNetworkWatch()
+
+        let store = ZuttoStore(services: .real(
+            keeping: sshd.kept,
+            limits: SSHLimits(connecting: .seconds(5), login: .seconds(5)),
+            times: times,
+            background: background,
+            network: network
+        ))
+
+        // After every action the state and the connections that carry it out say the same.
+        store.afterSend = { [weak store] in
+            for disagreement in store?.disagreements ?? [] {
+                Issue.record("the state and the connections disagree: \(disagreement)")
+            }
+        }
+
+        store.becameActive()
+        await store.whenTheKeychainIsQuiet()
+
+        guard case .ready(let line) = store.phoneKey else {
+            throw TestSSHD.Failure(what: "the store has no key: \(store.phoneKey)")
+        }
+
+        try sshd.authorize([line])
+
+        var draft = MachineDraft()
+
+        draft.name = "This Mac"
+        draft.host = "127.0.0.1"
+        draft.port = String(sshd.port)
+        draft.user = sshd.user
+        draft.system = .mac
+
+        let id = try #require(store.add(draft))
+        let machine = try #require(store.machine(id))
+
+        #expect(await eventually { machine.hostKeyQuestion != nil })
+
+        store.trust(try #require(machine.hostKeyQuestion))
+
+        #expect(await eventually { machine.standing == .connected })
+
+        return Connected(sshd: sshd, store: store, machine: machine, background: background, network: network)
+    }
+
+    /// Waits until something holds on the main actor.
+    private func eventually(within limit: Duration = .seconds(20), _ holds: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + limit
+
+        while !holds() {
+            if ContinuousClock.now >= end {
+                return false
+            }
+
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        return true
+    }
+
+    /// Sends a program text and reads as much back.
+    private func echo(_ text: String, through program: any MachineProgram) async -> String {
+        let transport = program.transport
+        var back: [UInt8] = []
+
+        transport.send(Array(text.utf8))
+
+        for await bytes in transport.received {
+            back += bytes
+
+            if back.count >= text.utf8.count {
+                break
+            }
+        }
+
+        return String(decoding: back, as: UTF8.self)
+    }
+
+    /// Everything a program prints until its output ends.
+    private func output(of program: any MachineProgram) async -> String {
+        var printed: [UInt8] = []
+
+        for await bytes in program.transport.received {
+            printed += bytes
+        }
+
+        return String(decoding: printed, as: UTF8.self)
+    }
+
+    @Test func severalWhoAskShareOneLink() async throws {
+        let made = try await connected()
+
+        #expect(made.sshd.logins == 1)
+
+        // The app is left and comes back, and three ask at once with the store.
+        made.store.enteredBackground()
+
+        #expect(await eventually { made.sshd.connections.isEmpty })
+
+        made.store.becameActive()
+
+        let askers = [try made.asker(), try made.asker(), try made.asker()]
+
+        async let first = askers[0].whenOpen()
+        async let second = askers[1].whenOpen()
+        async let third = askers[2].whenOpen()
+
+        #expect(await first == nil)
+        #expect(await second == nil)
+        #expect(await third == nil)
+
+        // One try, and one login on the machine, for all four.
+        #expect(made.sshd.logins == 2)
+        #expect(made.machine.standing == .connected)
+
+        // Each runs a program of its own on the one link, and each has its own input and output.
+        var programs: [any MachineProgram] = []
+
+        for asker in askers {
+            programs.append(try await asker.run(line: "cat"))
+        }
+
+        for (number, program) in programs.enumerated() {
+            #expect(await echo("program \(number)\n", through: program) == "program \(number)\n")
+        }
+
+        #expect(made.sshd.logins == 2)
+
+        for program in programs {
+            program.transport.close()
+
+            #expect(await program.ending(within: .seconds(5)).how == .exited(0))
+        }
+    }
+
+    @Test func aServerThatRefusesOneMoreProgramSaysSoAndTheLinkStays() async throws {
+        let made = try await connected(options: ["MaxSessions 1"])
+        let agent = try made.asker()
+        let tab = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+        #expect(await tab.whenOpen() == nil)
+
+        let first = try await agent.run(line: "cat")
+
+        #expect(await echo("one\n", through: first) == "one\n")
+
+        await #expect(throws: SessionLaunchError.sessionsRefused) {
+            try await tab.run(line: "cat")
+        }
+
+        // Nothing is in doubt, and the program that rides the link goes on.
+        #expect(made.phase == .open)
+        #expect(made.machine.standing == .connected)
+        #expect(await echo("two\n", through: first) == "two\n")
+        #expect(made.sshd.logins == 1)
+
+        // Once the first is over, the machine takes the next. It says a program's
+        // status before it frees the program's place, so for a moment it may refuse
+        // one more still: it is asked again for two seconds while it does.
+        first.transport.close()
+
+        #expect(await first.ending(within: .seconds(5)).how == .exited(0))
+
+        let asked = ContinuousClock.now
+        var second: (any MachineProgram)?
+
+        while second == nil {
+            do {
+                second = try await tab.run(line: "cat")
+            } catch SessionLaunchError.sessionsRefused where ContinuousClock.now - asked < .seconds(2) {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+
+        #expect(await echo("three\n", through: try #require(second)) == "three\n")
+        #expect(made.sshd.logins == 1)
+    }
+
+    /// A machine that stops answering: the doubt of whoever rode the link has it
+    /// proven, and it is ended when the proof's three seconds are over.
+    @Test func aServerThatStopsAnsweringIsEndedWhenTheProofFails() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "cat")
+
+        #expect(await echo("before\n", through: program) == "before\n")
+
+        made.sshd.signalConnections(SIGSTOP)
+
+        let doubted = ContinuousClock.now
+
+        agent.doubt()
+
+        #expect(made.phase == .doubted)
+        #expect(made.machine.standing == .connected)
+        #expect(await eventually { made.phase == .unproven })
+
+        let took = ContinuousClock.now - doubted
+
+        #expect(took > .milliseconds(2500) && took < .seconds(5), "the proof took \(took)")
+        #expect(made.machine.standing == .troubled(Trouble(.noAnswer)))
+
+        // The program was closed here with its link: nothing is known of it, and it is no cut.
+        #expect(await program.ending(within: .seconds(1)).how == .unknown)
+
+        // Nothing is tried again by itself.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(made.sshd.logins == 1)
+
+        // The machine answers again, and the person's try connects anew.
+        made.sshd.signalConnections(SIGCONT)
+        made.store.tryAgain(made.id)
+
+        #expect(await eventually { made.machine.standing == .connected })
+        #expect(made.sshd.logins == 2)
+    }
+
+    /// The same machine, when a program is asked of it: no answer within the limit
+    /// of `run` puts the link in doubt by itself.
+    @Test func aProgramAStoppedServerDoesNotStartPutsTheLinkInDoubt() async throws {
+        let made = try await connected(times: ConnectionTimes(run: .seconds(1), proof: .seconds(1)))
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        made.sshd.signalConnections(SIGSTOP)
+
+        let asked = ContinuousClock.now
+
+        await #expect(throws: SessionLaunchError.hostNotReached(reason: "programNotStarted")) {
+            try await agent.run(line: "cat")
+        }
+
+        let took = ContinuousClock.now - asked
+
+        #expect(took > .milliseconds(800) && took < .seconds(3), "running took \(took)")
+        #expect(await eventually { made.phase == .unproven })
+        #expect(made.machine.standing == .troubled(Trouble(.noAnswer)))
+    }
+
+    /// A doubt of a machine that answers costs one question, and ends nothing.
+    @Test func aDoubtOfAMachineThatAnswersEndsNothing() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "cat")
+
+        agent.doubt()
+
+        // The proof is under way at once, and the machine's answer ends it.
+        #expect(made.phase == .doubted)
+        #expect(await eventually { made.phase == .open })
+        #expect(made.machine.standing == .connected)
+        #expect(await echo("after\n", through: program) == "after\n")
+        #expect(made.sshd.logins == 1)
+    }
+
+    @Test func aServerThatEndsTheConnectionIsATroubleAtOnce() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "cat")
+
+        #expect(await echo("before\n", through: program) == "before\n")
+
+        made.sshd.signalConnections(SIGKILL)
+
+        #expect(await eventually(within: .seconds(5)) { made.machine.standing == .troubled(Trouble(.connectionLost)) })
+
+        guard case .failed(.ended(let end)) = made.phase else {
+            Issue.record("the connection is \(String(describing: made.phase))")
+
+            return
+        }
+
+        #expect(end != .closedHere)
+
+        // What rode it was cut off, and says why in the engine's words.
+        let ending = await program.ending(within: .seconds(2))
+
+        #expect(ending.how == .cutShort)
+        #expect(ending.said == "the connection to the machine ended")
+
+        // Asked to run on the link that is gone, nothing is run; asked for the connection, another is made.
+        await #expect(throws: SessionLaunchError.hostNotReached(reason: "connectionLost")) {
+            try await agent.run(line: "cat")
+        }
+
+        #expect(await agent.whenOpen() == nil)
+        #expect(made.sshd.logins == 2)
+        #expect(made.machine.standing == .connected)
+    }
+
+    /// A program that is ended on the machine without a status is cut short, and its
+    /// link stays.
+    @Test func aProgramThatASignalEndsIsCutShortAndTheLinkStays() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+        let file = made.sshd.file("program.pid")
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "echo $$ > '\(file.path)'; exec sleep 300")
+
+        #expect(await eventually { (try? String(contentsOf: file, encoding: .utf8))?.hasSuffix("\n") == true })
+
+        let process = try #require(pid_t(try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+
+        kill(process, SIGKILL)
+
+        let ending = await program.ending(within: .seconds(5))
+
+        #expect(ending.how == .cutShort)
+        #expect(ending.said == "a signal ended the program on the machine")
+        #expect(made.phase == .open)
+
+        let next = try await agent.run(line: "cat")
+
+        #expect(await echo("after\n", through: next) == "after\n")
+        #expect(made.sshd.logins == 1)
+    }
+
+    @Test func aProgramsStatusIsSaidWithWhatItWrote() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        let failing = try await agent.run(line: "echo printed; echo complained >&2; exit 3")
+
+        #expect(await output(of: failing) == "printed\n")
+
+        let ending = await failing.ending(within: .seconds(5))
+
+        #expect(ending.how == .exited(3))
+        #expect(ending.said == "complained\n")
+
+        // A program the machine's shell does not find ends with the shell's status.
+        let missing = try await agent.run(line: "zutto-no-such-program-of-a-test")
+
+        #expect(await output(of: missing).isEmpty)
+        #expect(await missing.ending(within: .seconds(5)).how == .exited(127))
+
+        // And one whose input is ended here ends with its own.
+        let closed = try await agent.run(line: "cat")
+
+        closed.transport.close()
+
+        #expect(await closed.ending(within: .seconds(5)).how == .exited(0))
+    }
+
+    /// Leaving for real: the machine has no connection of the phone's left within
+    /// the two seconds, and the return makes another.
+    @Test func leavingClosesTheLinkOnTheMachineAndTheReturnMakesAnother() async throws {
+        let made = try await connected()
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "cat")
+
+        #expect(await echo("before\n", through: program) == "before\n")
+        #expect(!made.sshd.connections.isEmpty)
+
+        let left = ContinuousClock.now
+
+        made.store.enteredBackground()
+
+        #expect(made.background.begun == 1)
+        #expect(made.machine.standing == .connecting(.reaching))
+        #expect(await agent.whenOpen() == .hostNotReached(reason: "away"))
+        #expect(await eventually(within: .seconds(5)) { made.sshd.connections.isEmpty })
+
+        let took = ContinuousClock.now - left
+
+        #expect(took < .milliseconds(2500), "the machine kept the connection for \(took)")
+        #expect(await eventually { made.background.ended == 1 })
+        #expect(await program.ending(within: .seconds(2)).how != .cutShort)
+
+        // Away, nothing connects.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(made.sshd.logins == 1)
+
+        made.store.becameActive()
+
+        #expect(await eventually { made.machine.standing == .connected })
+        #expect(made.sshd.logins == 2)
+
+        // Whoever asked before asks again, and rides the new link.
+        #expect(await agent.whenOpen() == nil)
+
+        let next = try await agent.run(line: "cat")
+
+        #expect(await echo("after\n", through: next) == "after\n")
+        #expect(made.sshd.logins == 2)
+    }
+
+    /// What a program was sent and closed behind a moment before the app is left
+    /// arrives on the machine: the link is closed only behind the machine's word that
+    /// the program ended, which it says once the program read everything. That the
+    /// bytes left the phone is not enough, as the machine ends a program with its
+    /// link, whatever waits there unread. The program reads nothing for a second, so
+    /// most of it still waits here when the app is left.
+    ///
+    /// This is about the order, so the leaving has more than its two seconds here,
+    /// which a busy machine may need for 16 MiB; the limit itself is tried on the
+    /// played link.
+    @Test func whatWasSentAMomentBeforeLeavingArrives() async throws {
+        let made = try await connected(times: ConnectionTimes(leaving: .seconds(15)))
+        let agent = try made.asker()
+        let file = made.sshd.file("sent")
+        let sent = [UInt8](repeating: UInt8(ascii: "z"), count: 16 << 20)
+
+        #expect(await agent.whenOpen() == nil)
+
+        let program = try await agent.run(line: "sleep 1; cat > '\(file.path)'")
+
+        program.transport.send(sent)
+        program.transport.close()
+
+        // A few turns of the main actor pass between the close and the leaving, as
+        // between a tab's last word and the app's being left.
+        for _ in 0..<5 {
+            await Task.yield()
+        }
+
+        made.store.enteredBackground()
+
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(made.background.isHeld)
+        #expect(!made.sshd.connections.isEmpty)
+        #expect(await eventually { made.background.ended == 1 })
+
+        // The time was given back behind the program's end: everything is there by then.
+        #expect((try? Data(contentsOf: file))?.count == sent.count)
+        #expect(await eventually { made.sshd.connections.isEmpty })
+    }
+
+    /// A link nothing rides is let go, here after a second, and the machine stays
+    /// connected: whoever asks next has the link made again.
+    @Test func aLinkNothingRidesIsLetGoAndMadeAgainForWhoAsks() async throws {
+        let made = try await connected(times: ConnectionTimes(idle: .seconds(1)))
+
+        #expect(await eventually(within: .seconds(5)) { made.phase == .resting })
+        #expect(made.machine.standing == .connected)
+        #expect(await eventually(within: .seconds(5)) { made.sshd.connections.isEmpty })
+
+        let agent = try made.asker()
+
+        #expect(await agent.whenOpen() == nil)
+        #expect(made.phase == .open)
+        #expect(made.sshd.logins == 2)
+
+        // While a program rides it, it is kept.
+        let program = try await agent.run(line: "cat")
+
+        try await Task.sleep(for: .seconds(2))
+
+        #expect(made.phase == .open)
+        #expect(await echo("still\n", through: program) == "still\n")
+    }
+
+    /// The network changed under the app in front: the link there is has to answer.
+    @Test func aChangeOfTheNetworkHasTheLinkProven() async throws {
+        let made = try await connected()
+
+        made.network.change()
+
+        #expect(made.phase == .doubted)
+        #expect(await eventually { made.phase == .open })
+        #expect(made.sshd.logins == 1)
+    }
+}
+#endif

@@ -3,16 +3,19 @@
 # An sshd to test logins against, for the engine's tests on a Mac and for its test app
 # in the Simulator, which reaches the Mac's 127.0.0.1.
 #
-#   ZuttoEngine/Tools/test-sshd.sh <folder> <port>
+#   ZuttoEngine/Tools/test-sshd.sh <folder> <port> [<a line of sshd_config>...]
 #
 # It starts the Mac's own /usr/sbin/sshd as the current user on the port of 127.0.0.1,
 # with a configuration, a host key and an authorized_keys of its own in the folder,
 # which it makes and which must not be there yet. It reads nothing of the system's
 # sshd or of ~/.ssh, and writes nothing there. Nobody can log in until a key's line is
-# written into <folder>/authorized_keys.
+# written into <folder>/authorized_keys. Each further argument is a line of the
+# configuration, before the script's own: the first line that sets an option counts,
+# so a test has a server that takes one program a connection with "MaxSessions 1".
 #
 # Once sshd listens it says so in one line, "listening <port> <fingerprint>", the
-# fingerprint being the host key's as ssh-keygen prints it. It then runs until its
+# fingerprint being the host key's as ssh-keygen prints it, and its process is named
+# in <folder>/sshd.pid, under which a test finds its connections. It then runs until its
 # standard input ends, so a test holds it by a pipe and a person by the terminal
 # (Control-D), or until it is told to end (SIGTERM): then it ends sshd and every
 # process sshd started, and removes the folder with whatever a test put into it. It
@@ -29,9 +32,11 @@ case $port in
 esac
 
 if [ -z "$folder" ] || [ -e "$folder" ]; then
-    echo "usage: test-sshd.sh <a folder that is not there yet> <port>" >&2
+    echo "usage: test-sshd.sh <a folder that is not there yet> <port> [<a line of sshd_config>...]" >&2
     exit 64
 fi
+
+shift 2
 
 trap '' HUP INT
 
@@ -45,7 +50,11 @@ fi
 : > "$folder/authorized_keys"
 chmod 600 "$folder/authorized_keys"
 
-cat > "$folder/sshd_config" <<CONFIG
+for line in "$@"; do
+    printf '%s\n' "$line"
+done > "$folder/sshd_config"
+
+cat >> "$folder/sshd_config" <<CONFIG
 Port $port
 ListenAddress 127.0.0.1
 HostKey $folder/host_ed25519
@@ -65,6 +74,7 @@ CONFIG
 ( trap - HUP INT; exec /usr/sbin/sshd -D -e -f "$folder/sshd_config" 2>> "$folder/sshd.log" ) &
 sshd=$!
 reader=
+echo $sshd > "$folder/sshd.pid"
 
 # Every process below one, each named before what it started: the function calls
 # itself, so what it loops over is its own.

@@ -26,7 +26,9 @@ nonisolated final class TestSSHD: Sendable {
     private let ended = DispatchSemaphore(value: 0)
     private let isStopped = Mutex(false)
 
-    init() throws {
+    /// - Parameter options: Lines of `sshd_config` for this server, before the ones
+    ///   every test's server has: the first line that sets an option counts.
+    init(options: [String] = []) throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "zutto-engine-sshd-\(UUID().uuidString.prefix(8))")
         port = try Self.freePort()
 
@@ -39,7 +41,7 @@ nonisolated final class TestSSHD: Sendable {
             .appending(path: "Tools/test-sshd.sh")
 
         runner.executableURL = URL(filePath: "/bin/sh")
-        runner.arguments = [script.path, folder.path, "\(port)"]
+        runner.arguments = [script.path, folder.path, "\(port)"] + options
         runner.standardInput = hold
         runner.standardOutput = said
         runner.standardError = FileHandle.nullDevice
@@ -85,6 +87,67 @@ nonisolated final class TestSSHD: Sendable {
     /// What `sshd` and the processes of its connections logged so far.
     var log: String {
         (try? String(contentsOf: folder.appending(path: "sshd.log"), encoding: .utf8)) ?? ""
+    }
+
+    /// How many logins it took so far, as its log says.
+    var logins: Int {
+        log.components(separatedBy: "Accepted publickey for ").count - 1
+    }
+
+    /// A file in the server's folder, for a program a test runs there to write to.
+    func file(_ name: String) -> URL {
+        folder.appending(path: name)
+    }
+
+    /// The processes there are now below the one that listens: those that serve its
+    /// connections, and what was started on them.
+    var connections: [pid_t] {
+        guard let listener = (try? String(contentsOf: folder.appending(path: "sshd.pid"), encoding: .utf8)).flatMap({ pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) else {
+            return []
+        }
+
+        return Self.descendants(of: listener)
+    }
+
+    /// Sends a signal to every process of every connection.
+    func signalConnections(_ signal: Int32) {
+        for process in connections {
+            kill(process, signal)
+        }
+    }
+
+    private static func descendants(of process: pid_t) -> [pid_t] {
+        let children = output(of: "/usr/bin/pgrep", "-P", "\(process)")
+            .split(whereSeparator: \.isNewline)
+            .compactMap { pid_t($0) }
+
+        return children.flatMap { descendants(of: $0) + [$0] }
+    }
+
+    /// What a program prints, or nothing when it could not be run.
+    private static func output(of program: String, _ arguments: String...) -> String {
+        let process = Process()
+        let pipe = Pipe()
+        let ended = DispatchSemaphore(value: 0)
+
+        process.executableURL = URL(filePath: program)
+        process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { _ in
+            ended.signal()
+        }
+
+        guard (try? process.run()) != nil else {
+            return ""
+        }
+
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+
+        ended.wait()
+
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Ends `sshd` and everything it started, and removes its folder.
