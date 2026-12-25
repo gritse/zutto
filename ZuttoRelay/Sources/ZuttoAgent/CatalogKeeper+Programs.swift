@@ -105,14 +105,13 @@ extension CatalogKeeper {
         }
     }
 
-    /// Forgets the program of a session the catalog closed.
-    func forgetProgram(of id: String) {
+    /// Drops the program of a session the catalog closed, without writing the file:
+    /// whoever calls writes it once, for all the sessions that closed together
+    /// (`letGo`).
+    func dropProgram(of id: String) {
         reports.programLeaving.removeValue(forKey: id)?.cancel()
         reports.programsSeen[id] = nil
-
-        if reports.programs.removeValue(forKey: id) != nil {
-            writePrograms()
-        }
+        reports.programs[id] = nil
     }
 
     /// The line that starts the listed program a session ran again, typed into its
@@ -120,9 +119,9 @@ extension CatalogKeeper {
     /// not listed any more, and in a directory that is not there, as the new shell
     /// then starts at home, where the program was not started.
     ///
-    /// A script is typed by itself when it can be run from where the new shell
-    /// starts (`ListedProgram.line`): asked now and not when it was kept, as the file
-    /// may be gone by now.
+    /// A script is typed by itself when it can be run by itself from where the new
+    /// shell starts (`ListedProgram.line`): asked now and not when it was kept, as
+    /// the file may be gone by now.
     func programLine(for session: CatalogSession) -> String? {
         guard let arguments = reports.programs[session.id], let directory = session.directory, Self.isFolder(directory) else {
             return nil
@@ -133,12 +132,24 @@ extension CatalogKeeper {
         }
     }
 
-    /// Whether a path is a file that can be run, and no folder.
+    /// Whether a path is a script that can be run by itself: a file, and no folder,
+    /// with the right to be run and a `#!` line, which chooses its interpreter. One
+    /// without that line is a file the person handed an interpreter themselves, as in
+    /// `python3 ./tui.py`, where a Mac says python with its whole path too, and a
+    /// shell would hand it to `sh`.
     private static func canRun(_ path: String) -> Bool {
         var isFolder: ObjCBool = false
 
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && !isFolder.boolValue
-            && FileManager.default.isExecutableFile(atPath: path)
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), !isFolder.boolValue,
+              FileManager.default.isExecutableFile(atPath: path), let file = FileHandle(forReadingAtPath: path) else {
+            return false
+        }
+
+        defer {
+            try? file.close()
+        }
+
+        return (try? file.read(upToCount: 2)) == Data("#!".utf8)
     }
 
     /// Keeps the listed program in front of a session with its arguments, and says
@@ -249,7 +260,7 @@ extension CatalogKeeper {
         encoder.outputFormatting = .sortedKeys
 
         let error: Int32? = if let data = try? encoder.encode(kept) {
-            CatalogFile.replace(path, in: file.place.folder, with: Array(data))
+            file.replace(path, with: Array(data))
         } else {
             EINVAL
         }

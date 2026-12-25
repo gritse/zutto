@@ -159,11 +159,18 @@ extension CatalogKeeper {
     /// Ends the holders of the sessions that closed, and forgets what was kept of
     /// them.
     func letGo(ofWhatClosedIn events: [CatalogEvent]) {
+        let programs = reports.programs.count
+
         for event in events where event.event == CatalogEvent.sessionClosedWord {
             if let session = event.session {
                 holding.end(socket: session.socket)
                 forget(session.id)
             }
+        }
+
+        // One write, however many sessions closed, as a workspace's all do at once.
+        if reports.programs.count != programs {
+            writePrograms()
         }
     }
 
@@ -183,8 +190,9 @@ extension CatalogKeeper {
         }
     }
 
-    /// Forgets what was kept beside the catalog of a session it closed.
-    func forget(_ id: String) {
+    /// Forgets what was kept beside the catalog of a session it closed. Its program
+    /// is dropped in memory, and whoever calls writes the programs' file.
+    private func forget(_ id: String) {
         reports.statuses[id] = nil
         reports.titles[id] = nil
         reports.windows[id] = nil
@@ -194,7 +202,7 @@ extension CatalogKeeper {
         reports.titleChanged.remove(id)
         reports.windowChanged.remove(id)
         reports.lookups.forget(id)
-        forgetProgram(of: id)
+        dropProgram(of: id)
     }
 
     /// What changed of a session beside the catalog.

@@ -99,8 +99,9 @@ public nonisolated enum ListedProgram {
     /// said it: one the person chose, as in `bash ./wrapper.sh`, stays.
     ///
     /// - Parameter canRun: Whether the script the arguments name, handed over as they
-    ///   say it, is a file that can be run now: whoever knows the folder the new
-    ///   shell starts in says, as it may be said from there.
+    ///   say it, is a file that can be run by itself now, one with a `#!` line:
+    ///   whoever knows the folder the new shell starts in says, as it may be said
+    ///   from there.
     public static func line(for arguments: [String], among programs: [String], canRun: (String) -> Bool) -> String? {
         guard var kept = kept(arguments, among: programs), let first = kept.first else {
             return nil

@@ -118,7 +118,7 @@ nonisolated struct CatalogFile: Sendable {
             throw .cannotMakeFolder(error)
         }
 
-        if let error = Self.replace(place.file, in: place.folder, with: Array(data) + [UInt8(ascii: "\n")], keepingOld: true) {
+        if let error = replace(place.file, with: Array(data) + [UInt8(ascii: "\n")], keepingOld: true) {
             throw .cannotWrite(error)
         }
     }
@@ -129,17 +129,17 @@ nonisolated struct CatalogFile: Sendable {
     /// whole, the old or the new. Returns the system's error when it could not.
     ///
     /// - Parameter keepingOld: Whether what it replaces is kept beside it as `.old`.
-    static func replace(_ path: String, in folder: String, with bytes: [UInt8], keepingOld: Bool = false) -> Int32? {
+    func replace(_ path: String, with bytes: [UInt8], keepingOld: Bool = false) -> Int32? {
         let written = path + ".new"
 
-        if let error = write(bytes, to: written) {
+        if let error = Self.write(bytes, to: written) {
             unlink(written)
 
             return error
         }
 
         if keepingOld {
-            keep(path, as: path + ".old")
+            Self.keep(path, as: path + ".old")
         }
 
         guard rename(written, path) == 0 else {
@@ -150,7 +150,7 @@ nonisolated struct CatalogFile: Sendable {
             return error
         }
 
-        flush(folder: folder)
+        Self.flush(folder: place.folder)
 
         return nil
     }

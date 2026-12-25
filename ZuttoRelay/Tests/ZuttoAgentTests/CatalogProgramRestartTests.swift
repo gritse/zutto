@@ -78,8 +78,8 @@ struct CatalogProgramRestartTests {
         var arguments: [Int32: [String]] = [:]
     }
 
-    private func served(_ count: Int = 2, listing programs: [String] = ["lazygit", "wrapper.sh"], missingFolder: Int? = nil) async throws -> Served {
-        let daemon = try ServedCatalog()
+    private func served(_ count: Int = 2, listing programs: [String] = ["lazygit", "wrapper.sh"], missingFolder: Int? = nil, log: SessionLog = .none) async throws -> Served {
+        let daemon = try ServedCatalog(log: log)
         let peer = try await daemon.peer()
         let sessions = (0..<count).map { _ in UUID().uuidString }
         let folders = sessions.indices.map { daemon.folder.url.path + "/\($0)" }
@@ -344,6 +344,64 @@ struct CatalogProgramRestartTests {
         try FileManager.default.createDirectory(atPath: script, withIntermediateDirectories: true)
 
         #expect(served.keeper.programLine(for: try #require(served.daemon.kept.session(served.sessions[0]))) == "command /bin/bash \(script)")
+
+        await served.daemon.end()
+    }
+
+    /// A file with the right to be run and no `#!` line is one the person handed an
+    /// interpreter themselves, as in `python3 ./tui.py`, where a Mac says python with
+    /// its whole path: the interpreter stays, as a shell would hand the file to `sh`.
+    @Test func aFileWithoutAFirstLineThatChoosesItsInterpreterKeepsTheInterpreter() async throws {
+        let served = try await served(1, listing: ["tui.py"])
+        let script = served.folders[0] + "/tui.py"
+        let python = "/opt/Python.app/Contents/MacOS/Python"
+
+        served.keep([python, "./tui.py", "x"], for: 0)
+        served.lose([0])
+
+        let session = try #require(served.daemon.kept.session(served.sessions[0]))
+
+        for text in ["print('no first line')\n", "#", ""] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: script))
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script)
+
+            #expect(served.keeper.programLine(for: session) == "command \(python) ./tui.py x", "\(text)")
+        }
+
+        try Data("#!/usr/bin/env python3\nprint('a first line')\n".utf8).write(to: URL(fileURLWithPath: script))
+
+        #expect(served.keeper.programLine(for: session) == "command ./tui.py x")
+
+        await served.daemon.end()
+    }
+
+    /// The sessions of a workspace that closes lose their programs together, and the
+    /// file is written once for them all: with a folder where it is written first,
+    /// one try is said in the log, not one for each session.
+    @Test func aWorkspaceThatClosesHasTheProgramsWrittenOnce() async throws {
+        let lines = LogLines()
+        let served = try await served(3, log: lines.log)
+        let file = served.daemon.place.programs
+
+        for index in 0..<3 {
+            served.keep(["lazygit", "--debug"], for: index)
+        }
+
+        served.keeper.writePrograms()
+
+        #expect(try String(contentsOfFile: file, encoding: .utf8).contains(served.sessions[2]))
+
+        try FileManager.default.createDirectory(atPath: file + ".new", withIntermediateDirectories: false)
+
+        #expect(await served.peer.ask(.close(id: 40, workspace: Self.workspace))?.status == SessionExitStatus.done)
+        #expect(served.keeper.reports.programs.isEmpty)
+        #expect(lines.errors.filter { $0.contains("were not kept") }.count == 1)
+
+        // And written, with nothing in the way.
+        try FileManager.default.removeItem(atPath: file + ".new")
+        served.keeper.writePrograms()
+
+        #expect(try String(contentsOfFile: file, encoding: .utf8) == "{}")
 
         await served.daemon.end()
     }
