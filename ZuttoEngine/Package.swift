@@ -79,6 +79,7 @@ let package = Package(
         ),
 
         // The golden files are copied as they are: a kept file is compared byte by byte.
+        // So is what a machine's list says, which the Mac app's tests read too.
         // The shared library is named for its time that a test moves, and for the
         // words an agent is run with, which only it makes.
         .testTarget(
@@ -89,7 +90,7 @@ let package = Package(
                 .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
                 .product(name: "ZuttoSSH", package: "ZuttoSSH"),
             ],
-            resources: [.copy("Golden")],
+            resources: [.copy("Golden"), .copy("Listing")],
             swiftSettings: settings
         ),
 

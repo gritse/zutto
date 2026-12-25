@@ -1,0 +1,15 @@
+workspace "deploy" icon=swift color=- signal=failed needs=0 claude=no
+  tab "deploy" signal=failed claude=no
+  tab "logs" signal=- claude=no
+  tab "old" signal=- claude=no
+folder "Infra" signal=needs needs=1
+  workspace "Work" icon=hammer color=blue signal=working needs=0 claude=yes
+    tab "build" signal=working claude=yes
+    tab "vim notes.txt" signal=finished claude=no
+    tab "/srv/app" signal=- claude=no
+  folder "DNS" signal=needs needs=1
+    workspace "Attic" icon=- color=- signal=needs needs=1 claude=yes
+      tab "Attic" signal=- claude=no
+      tab "/var/log" signal=needs claude=yes
+folder "Empty" signal=- needs=0
+workspace "Workspace 3" icon=- color=- signal=- needs=0 claude=no
