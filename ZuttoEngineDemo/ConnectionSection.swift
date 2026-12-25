@@ -6,21 +6,13 @@
 import SwiftUI
 
 /// A machine's one connection as the engine keeps it, which no screen of an app
-/// reads, and a button that runs a harmless command on it, as what follows a
-/// machine's agent will run that agent: so that side of the engine can be tried by
-/// hand before anything uses it.
+/// reads: so that what is below a machine's standing can be seen by whoever tries the
+/// engine by hand, and by the test that drives this app.
 struct ConnectionSection: View {
     /// The connection's number, where the engine is with it, and whether the app counts as there.
     let number: Int?
     let phase: String
     let isAppThere: Bool
-
-    /// What came of the command that was run last, if one was, and how many were run.
-    let outcome: String?
-    let runs: Int
-
-    let isRunning: Bool
-    let run: () -> Void
 
     var body: some View {
         Section("Connection") {
@@ -36,17 +28,6 @@ struct ConnectionSection: View {
             LabeledContent("The app is", value: isAppThere ? "there" : "away")
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("presence")
-
-            Button("Run a Harmless Command", action: run)
-                .disabled(isRunning)
-
-            if isRunning {
-                Text("Running…")
-                    .accessibilityIdentifier("command outcome")
-            } else if let outcome {
-                Text("Run \(runs): \(outcome)")
-                    .accessibilityIdentifier("command outcome")
-            }
         }
     }
 }

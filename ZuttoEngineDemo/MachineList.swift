@@ -6,8 +6,8 @@
 import SwiftUI
 import ZuttoEngine
 
-/// The machines, each with where it stands, and the way to the form and to this
-/// phone's key.
+/// The machines, each with where it stands, the way to the form and to this phone's
+/// key, and what this app is. Pulled down, it has every machine tried again.
 struct MachineList: View {
     @Environment(ZuttoStore.self) private var store
     @State private var isAdding = false
@@ -35,6 +35,11 @@ struct MachineList: View {
                 Section {
                     NavigationLink("This Phone's Key", value: Route.phoneKey)
                 }
+
+                BuildSection(build: store.build)
+            }
+            .refreshable {
+                await store.refresh()
             }
             .animation(.default, value: store.machines)
             .navigationTitle("Machines")

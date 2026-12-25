@@ -24,6 +24,14 @@ struct TroubleSection: View {
             LabeledContent("Kind", value: trouble.kind.rawValue)
             LabeledContent("Failed at", value: trouble.stage.words)
 
+            LabeledContent("Tried again", value: trouble.isTriedAgain ? "by itself" : "when you ask")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("tried again")
+
+            if let said = trouble.said {
+                LabeledContent("The machine said", value: said)
+            }
+
             // `Remedy` grows: what this app does not know has no button.
             switch trouble.remedy {
             case .tryAgain:
@@ -45,6 +53,16 @@ struct TroubleSection: View {
 
             case .showPhoneKey:
                 NavigationLink("Show This Phone's Key", value: Route.phoneKey)
+
+            case .updateThere:
+                Text("Install or update Zutto on the machine, then try again.")
+                    .foregroundStyle(.secondary)
+
+                Button("Try Again", action: tryAgain)
+
+            case .updateThisApp:
+                Text("Update this app.")
+                    .foregroundStyle(.secondary)
 
             default:
                 EmptyView()

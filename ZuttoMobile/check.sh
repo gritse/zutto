@@ -23,8 +23,10 @@
 #      in a temporary folder, and ends. Only a Mac can run the latter. Then the same
 #      for ZuttoEngine: its tests on fakes, and those that log in and keep a machine's
 #      connection for real, to an sshd of their own started the same way
-#      (ZuttoEngine/Tools/test-sshd.sh); and it builds the engine once more in the
-#      Swift 6 language mode.
+#      (ZuttoEngine/Tools/test-sshd.sh); those that follow Zutto's own agent run when
+#      ZUTTO_ENGINE_AGENT names a zutto-session built for this Mac, as Xcode's target
+#      of that name is, and it says so when they were left out; and it builds the
+#      engine once more in the Swift 6 language mode.
 #   3. Builds the app, Debug, and runs its tests, ZuttoSSH's and ZuttoEngine's in a
 #      Simulator, where the packages' tests against a server inside the test or on
 #      fakes run and those against sshd do not, as the Simulator starts no program;
@@ -532,21 +534,33 @@ $found"
             fail "the $target target links $engine or ZuttoTerminal, which are the app for iOS's alone"
     done <<< "$(target_names)"
 
-    # The test app stands beside the app on a phone, under an identifier of its own
-    # that says `debug` in every configuration, so that it reaches the debug agents
-    # alone, and is offered on the iPhone alone, as the app is.
-    demo_identifier=$(setting "$demo" PRODUCT_BUNDLE_IDENTIFIER)
+    # The test app stands beside the app on a phone, and its two builds beside each
+    # other, each under an identifier of its own: a Debug build's says `debug`, so
+    # that it reaches the debug agents alone, as the tests need it, and a Release
+    # build's does not, so that a person sees the Zutto they use with it. It is
+    # offered on the iPhone alone, as the app is.
+    demo_identifier=$(setting "$demo" 'PRODUCT_BUNDLE_IDENTIFIER[config=Debug]')
+    demo_release_identifier=$(setting "$demo" 'PRODUCT_BUNDLE_IDENTIFIER[config=Release]')
 
     case .$demo_identifier. in
     *.debug.*) ;;
-    *) fail "the identifier of the $demo target, '$demo_identifier', has no part 'debug': the test app would reach the person's agents" ;;
+    *) fail "the Debug identifier of the $demo target, '$demo_identifier', has no part 'debug': the tests' app would reach the person's agents" ;;
     esac
 
-    [ "$demo_identifier" != "$debug_identifier" ] && [ "$demo_identifier" != "$release_identifier" ] ||
-        fail "the $demo target has the app's identifier, '$demo_identifier': it would take the app's place on a phone, with its key and its machines"
+    case .$demo_release_identifier. in
+    .. | *.debug.*) fail "the Release identifier of the $demo target, '$demo_release_identifier', is missing or has a part 'debug': it would reach the debug agents, and not the person's" ;;
+    esac
 
-    [ -z "$(target_block "$demo" | grep -F '"PRODUCT_BUNDLE_IDENTIFIER[' || true)" ] ||
-        fail "the $demo target has an identifier for one configuration: it has one, with 'debug' in it, for all"
+    [ "$demo_identifier" != "$demo_release_identifier" ] ||
+        fail "the $demo target has one identifier, '$demo_identifier', for both builds: one would take the other's place on a phone"
+
+    for id in "$demo_identifier" "$demo_release_identifier"; do
+        [ "$id" != "$debug_identifier" ] && [ "$id" != "$release_identifier" ] ||
+            fail "the $demo target has the app's identifier, '$id': it would take the app's place on a phone, with its key and its machines"
+    done
+
+    [ -z "$(setting "$demo" PRODUCT_BUNDLE_IDENTIFIER)" ] ||
+        fail "the $demo target has an identifier for every configuration: it has one for each, a Debug build's with 'debug' in it"
 
     for name in SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD SUPPORTS_MACCATALYST SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD; do
         [ "$(setting "$demo" "$name")" = NO ] ||
@@ -583,7 +597,7 @@ $found"
     demo_ids="$demo_ids $(target_block "$demo_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
     demo_ids="$demo_ids $(target_block "$demo_ui_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
 
-    for scheme in "$schemes/ZuttoMobile.xcscheme" "$schemes/ZuttoMobile (Release).xcscheme" "$schemes/$demo.xcscheme"; do
+    for scheme in "$schemes/ZuttoMobile.xcscheme" "$schemes/ZuttoMobile (Release).xcscheme" "$schemes/$demo.xcscheme" "$schemes/$demo (Release).xcscheme"; do
         [ -f "$scheme" ] ||
             fail "there is no scheme $(basename "$scheme")"
 
@@ -599,7 +613,7 @@ $found"
                 grep -qE "BlueprintIdentifier[[:space:]]*=[[:space:]]*\"$name\"" "$scheme" ||
                     fail "the scheme ZuttoMobile does not run $name, a package's tests"
             done
-        elif [ "$scheme" = "$schemes/$demo.xcscheme" ]; then
+        elif [ "$scheme" = "$schemes/$demo.xcscheme" ] || [ "$scheme" = "$schemes/$demo (Release).xcscheme" ]; then
             allowed=$demo_ids
         fi
 
@@ -617,7 +631,7 @@ $found"
     # No scheme of the Mac's builds the SSH package or the engine.
     for scheme in "$schemes"/*.xcscheme; do
         case $(basename "$scheme") in
-        ZuttoMobile* | "$demo.xcscheme") ;;
+        ZuttoMobile* | "$demo.xcscheme" | "$demo (Release).xcscheme") ;;
         *)
             ! grep -qE "$ssh|$engine|ZuttoTerminal" "$scheme" ||
                 fail "the scheme $(basename "$scheme") names $ssh or $engine, which only the schemes of the app for iOS build"
@@ -724,7 +738,7 @@ say_what_it_is() {
     echo "check.sh: a Debug build is $debug_identifier and reaches the debug agents, a Release build is $release_identifier and reaches the person's"
     echo "check.sh: $ssh's $ssh_pins packages are in Xcode's Package.resolved at the package's own revisions"
     echo "check.sh: the $engine_pins packages $engine's tests are built with are in Xcode's Package.resolved at the same revisions"
-    echo "check.sh: the engine's test app is $demo_identifier, beside the app on a phone"
+    echo "check.sh: the engine's test app is $demo_identifier in a Debug build, which reaches the debug agents, and $demo_release_identifier in a Release build, which reaches the person's: each beside the app on a phone"
 }
 
 # What commit.sh writes into an app built from this checkout now, by the same steps.
@@ -892,6 +906,15 @@ check_engine_on_the_mac() {
     grep -q 'Suite DeviceKeysTests passed' "$log" ||
         fail "$engine's test that no software key is used outside the Simulator did not run: $log"
 
+    # Zutto's own agent is no part of this package, and is built by Xcode: the tests
+    # that follow one run with the program whoever checks names.
+    if [ -n "${ZUTTO_ENGINE_AGENT:-}" ]; then
+        grep -q 'Suite RealAgentTests passed' "$log" ||
+            fail "$engine's tests against Zutto's own agent did not run with $ZUTTO_ENGINE_AGENT: $log"
+    else
+        echo "check.sh: $engine's tests against Zutto's own agent were LEFT OUT: ZUTTO_ENGINE_AGENT names no zutto-session built for this Mac"
+    fi
+
     echo "check.sh: $passed tests of $engine passed on this Mac"
 
     log=$build/engine-swift6.log
@@ -1018,7 +1041,7 @@ elif [ -n "$destination" ]; then
         [ -d "$build/Build/Products/Debug-iphonesimulator/$demo_ui_tests-Runner.app" ] ||
         fail "the build left the test app without the tests it hosts, or without the tests that drive it"
 
-    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests, which leaves the app and comes back, was built and NOT run, as it needs an sshd started for it ($engine/Tools/test-sshd.sh)"
+    echo "check.sh: $demo passed the tests it hosts ($demo_suites); $demo_ui_tests, which leaves the app and comes back, was built and NOT run, as it needs an sshd and Zutto's agent started for it ($engine/Tools/test-sshd.sh, test-agent.sh)"
 elif [ $simulator_if_any = yes ]; then
     # Said where nobody can take the run for one that tested: in the output, and on
     # GitHub as a warning on the run itself.
@@ -1041,9 +1064,16 @@ check_built "$build/Build/Products/Release-iphoneos/ZuttoMobile.app" "$release_i
 
 echo "== The engine's test app for an iPhone, Release, unsigned"
 
-xcode demo-iphone build -scheme "$demo" -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+xcode demo-iphone build -scheme "$demo (Release)" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 
 [ -d "$build/Build/Products/Release-iphoneos/$demo.app" ] ||
     fail "the build left no $demo.app for an iPhone"
+
+built=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$build/Build/Products/Release-iphoneos/$demo.app/Info.plist" 2> /dev/null || true)
+
+[ "$built" = "$demo_release_identifier" ] ||
+    fail "the test app built for an iPhone is '$built', not $demo_release_identifier"
+
+echo "check.sh: Release-iphoneos of the test app is $built"
 
 echo "check.sh: the app is as it has to be"
