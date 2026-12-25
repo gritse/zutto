@@ -11,14 +11,20 @@ internal import ZuttoSSH
 // programs were sent has left and those that were closed here said how they ended,
 // and waited for until it ended; and each try that was under way, until it answered
 // and a link it made ended. All of it has `ConnectionTimes.leaving`, counted from
-// when the links are told to close; what is not done by then is ended as it is.
+// when the links are told to close; what is not done by then is given up.
+//
+// A link is closed in order only behind the machine's word. One whose time ran out,
+// or whose time the system ended, is given up (`SSHLink.abort`): what was sent on it
+// and the machine has not said it read is in doubt, and nothing of it leaves the
+// phone any more, neither while the app is away nor when it is back.
 
 extension PhoneConnections {
     /// What a wait came to.
-    private enum Step {
+    private enum Step: Equatable {
         /// What a link's programs were sent has left, and those that were closed here
-        /// said how they ended or ran out of their time.
-        case sent
+        /// said how they ended, or one of them ran out of its time, of which nothing
+        /// is heard then.
+        case sent(isHeard: Bool)
 
         /// The link ended, or the try answered.
         case over
@@ -30,17 +36,18 @@ extension PhoneConnections {
     /// A link the app let go of: it is closed once what its programs were sent has
     /// left this side and the machine said of those that were closed here how they
     /// ended, so that it closes behind the machine's word and not over what the
-    /// machine has not read yet. It is done with once it ended, so that the close
-    /// itself has left the phone before the app says that it is done.
+    /// machine has not read yet. Without the machine's word of one of those
+    /// programs, and when the time is over or the system ends it, the link is given
+    /// up. Either way it is done with once it ended, so that the close has left the
+    /// phone, or the reset was made, before the app says that it is done.
     func wait(for link: (link: any SSHLink, riders: LinkRiders, ended: AsyncStream<Void>)) {
         let limit = limit()
 
-        add(Leaving(endNow: { link.link.close() }, isATryUnderWay: { false }) {
+        add(Leaving(endNow: { link.link.abort() }, isATryUnderWay: { false }) {
             let (steps, step) = AsyncStream.makeStream(of: Step.self)
 
             let draining = Task {
-                await link.riders.whenSent()
-                step.yield(.sent)
+                step.yield(.sent(isHeard: await link.riders.whenSent()))
             }
 
             let ending = Task {
@@ -54,18 +61,37 @@ extension PhoneConnections {
                 step.yield(.late)
             }
 
+            var isOver = false
+            var isGivenUp = false
+
+            // Until the link ended, in order or given up: the app says that it is
+            // done only then, so that the system does not halt it with a reset
+            // still to make, which would leave the system sending what it holds.
             for await next in steps {
-                if next == .sent {
-                    link.link.close()
-                } else {
+                if next == .over {
+                    isOver = true
+
                     break
+                }
+
+                // The machine did not say of a program that it is over, or the time
+                // ran out: whatever the link still holds stays on the phone.
+                if next == .sent(isHeard: true), !isGivenUp {
+                    link.link.close()
+                } else if !isGivenUp {
+                    isGivenUp = true
+                    link.link.abort()
                 }
             }
 
             draining.cancel()
             ending.cancel()
             late.cancel()
-            link.link.close()
+
+            // This wait was given up, as the system ended the app's time.
+            if !isOver {
+                link.link.abort()
+            }
         })
     }
 
@@ -127,7 +153,7 @@ extension PhoneConnections {
     }
 
     /// Ends at once what the leaving still waits for, as the system says that the
-    /// app's time is over.
+    /// app's time is over: a link is given up, and a try is cut.
     func closeLinksNow() {
         let waited = leaving
 

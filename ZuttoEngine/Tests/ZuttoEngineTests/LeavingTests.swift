@@ -92,6 +92,7 @@ struct LeavingTests {
         await bench.until { bench.closings == 1 }
 
         #expect(link.isClosed)
+        #expect(!link.isGivenUp)
         #expect(bench.timing.now == moment)
 
         // No report says so: the app's state knows that it left.
@@ -116,7 +117,8 @@ struct LeavingTests {
     }
 
     /// And a link whose end does not come is waited for no longer than the two
-    /// seconds.
+    /// seconds, and is given up then: a close that has not left the phone by then
+    /// does not leave it later.
     @Test func aLinkWhoseEndDoesNotComeIsWaitedForTwoSecondsAtMost() async throws {
         let link = await bench.open(bench.asker())
 
@@ -129,9 +131,12 @@ struct LeavingTests {
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(bench.closings == 0)
+        #expect(!link.isGivenUp)
 
         bench.timing.elapse(.milliseconds(100))
         await bench.until { bench.closings == 1 }
+
+        #expect(link.isGivenUp)
     }
 
     /// The links close once everything was sent.
@@ -157,6 +162,7 @@ struct LeavingTests {
         await bench.until { bench.closings == 1 }
 
         #expect(link.isClosed)
+        #expect(!link.isGivenUp)
         #expect(played.sent == Array("close\n".utf8))
 
         // The time did not move: nothing waited for the limit. And nobody asked a program that is still
@@ -209,8 +215,9 @@ struct LeavingTests {
     /// That a program's last words left the phone does not say that they arrived: a
     /// machine ends a program with its link, whatever that had not read yet. So a
     /// program that was closed here, or let go of, is waited for until the machine
-    /// said how it ended, or did not in the time a closed program has, and the link
-    /// is closed behind that.
+    /// said how it ended, or did not in the time a closed program has. Behind the
+    /// machine's word the link is closed in order; without it, it is given up, as
+    /// nothing says that the program will not read its last words later.
     @Test(arguments: ["the machine says how it ended", "the machine does not say so in time", "let go of"])
     func aProgramClosedHereIsWaitedForUntilTheMachineSaidHowItEnded(how: String) async throws {
         let agent = bench.asker()
@@ -249,13 +256,15 @@ struct LeavingTests {
         await bench.until { bench.closings == 1 }
 
         #expect(link.isClosed)
+        #expect(link.isGivenUp == (how == "the machine does not say so in time"))
         #expect(played.sent == Array("close\n".utf8))
         #expect(bench.timing.now == moment)
 
         _ = program
     }
 
-    /// Two seconds at most, for a machine that does not say how a program ended too.
+    /// Two seconds at most, for a machine that does not say how a program ended too:
+    /// its link is given up then.
     @Test func aProgramThatDoesNotSayHowItEndedIsWaitedForTwoSecondsAtMost() async throws {
         let agent = bench.asker()
         let link = await bench.open(agent)
@@ -279,9 +288,10 @@ struct LeavingTests {
         await bench.until { bench.closings == 1 }
 
         #expect(link.isClosed)
+        #expect(link.isGivenUp)
     }
 
-    /// Two seconds at most.
+    /// Two seconds at most: what has not left the phone by then never does.
     @Test func aLinkIsClosedAfterTwoSecondsWhateverStillWaitsToLeave() async throws {
         let agent = bench.asker()
         let link = await bench.open(agent)
@@ -304,6 +314,7 @@ struct LeavingTests {
         await bench.until { bench.closings == 1 }
 
         #expect(link.isClosed)
+        #expect(link.isGivenUp)
         #expect(ConnectionTimes().leaving == .seconds(2))
 
         // What rode it is no cut: it was closed here.
@@ -311,7 +322,7 @@ struct LeavingTests {
     }
 
     /// If the system says earlier that the app's time ends: at once, a link and a try
-    /// alike.
+    /// alike. The link is given up, with what it had not sent.
     @Test func whenTheSystemSaysThatTheTimeEndsEverythingIsEndedAtOnce() async throws {
         let agent = bench.asker()
         let link = await bench.open(agent)
@@ -328,6 +339,7 @@ struct LeavingTests {
         bench.connections.execute(.closeLinksNow)
 
         #expect(link.isClosed)
+        #expect(link.isGivenUp)
         #expect(bench.closings == 1)
     }
 

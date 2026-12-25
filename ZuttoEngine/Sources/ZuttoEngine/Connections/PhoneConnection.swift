@@ -22,6 +22,12 @@ internal import ZuttoSSH
 /// else now (`end()`), and when no program has ridden it for half a minute. Nothing
 /// else ends one, and nothing here makes one again by itself: the next who asks does.
 ///
+/// A link is closed in order, so that what was sent on it still arrives, or given up
+/// (`SSHLink.abort`), so that nothing more of it leaves the phone. It is given up
+/// when it did not prove itself, and when the app's leaving could not close it
+/// behind the machine's word in its time: whoever typed into it is told that this
+/// is in doubt, and it must not arrive later and answer another question.
+///
 /// A trouble only the person can mend is kept: while it is, whoever asks is told so
 /// at once, and no network is touched for the machine, until the person's go-ahead.
 /// Servers ban an address that keeps offering a key they refuse. So the connection

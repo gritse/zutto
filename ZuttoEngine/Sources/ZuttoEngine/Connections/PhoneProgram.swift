@@ -94,9 +94,10 @@ nonisolated final class PhoneProgram: MachineProgram, WireTransport {
             program.close()
 
             await program.drained()
-            _ = await program.ended(within: closing)
 
-            riders.done(number)
+            let end = await program.ended(within: closing)
+
+            riders.done(number, isHeard: end.isTheMachinesWord)
             tell()
         }
 

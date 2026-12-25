@@ -30,6 +30,7 @@ extension PhoneConnection {
     func away() -> Left {
         isThere = false
         awaitThePause()
+        holding?.riders.left()
 
         return Left(link: takeOut(isHeardOn: true).map { ($0.link, $0.riders, $0.ended) }, attempt: trying?.task)
     }
