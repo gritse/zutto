@@ -38,19 +38,60 @@ struct StoreConnectionTests {
 
     // MARK: Connected
 
-    /// Until something rides the connection, a machine stays connected when its link
-    /// is let go after half a minute: nothing went wrong, and nothing is made in its
-    /// place until somebody asks.
-    @Test func aMachineWhoseLinkWasLetGoStaysConnected() async throws {
+    /// The program that carries the agent's words rides the link, so a machine that is
+    /// connected keeps its link however long nothing else happens on it: the agent
+    /// is asked every few seconds whether it is still there, and answers.
+    @Test func aMachineThatIsConnectedKeepsItsLink() async throws {
         let (store, machine, link) = try await connected()
 
+        let agent = bench.agents["workshop.example"]
+        let pings = { agent.asked.filter { $0.ask == CatalogRequest.pingWord }.count }
+        let clock = ContinuousClock()
+
+        for _ in 0..<8 {
+            let before = pings()
+            let began = clock.now
+
+            bench.timing.elapse(.seconds(10))
+
+            // The agent is asked whether it is still there. Its answer has room to arrive before more of the
+            // played time passes: as long as the question took on a busy machine, and more.
+            _ = await eventually(within: .milliseconds(300)) { pings() > before }
+
+            try await Task.sleep(for: min(max(.milliseconds(20), (clock.now - began) * 3), .milliseconds(300)))
+        }
+
+        #expect(record(of: machine, in: store) == ConnectionRecord(number: 1, phase: .open))
+        #expect(!link.isClosed)
+        #expect(machine.standing == .connected)
+        #expect(bench.agents["workshop.example"].asked.contains { $0.ask == CatalogRequest.pingWord })
+        #expect(bench.ssh.asked.count == 1)
+    }
+
+    /// A machine without Zutto has nothing that rides its link: the link is let go
+    /// after half a minute, the machine stays what is wrong with it, and nothing is
+    /// made in the link's place until the person asks.
+    @Test func aMachineWithoutZuttoLetsItsLinkGoAndStaysWhatIsWrongWithIt() async throws {
+        bench.agents.none(at: "workshop.example")
+
+        let store = await bench.store()
+        let id = try #require(store.add(.sample()))
+        let machine = try #require(store.machine(id))
+        let missing = Standing.troubled(Trouble(.agentMissing))
+
+        #expect(await eventually { bench.ssh.held == 1 })
+
+        bench.ssh.answer(.loggedIn)
+
+        #expect(await eventually { machine.standing == missing })
+        #expect(record(of: machine, in: store)?.phase == .open)
         #expect(await eventually { bench.timing.waiting == 1 })
 
         bench.timing.elapse(.seconds(30))
 
         #expect(await eventually { record(of: machine, in: store)?.phase == .resting })
-        #expect(link.isClosed)
-        #expect(machine.standing == .connected)
+        #expect(try #require(bench.ssh.links.last).isClosed)
+        #expect(machine.standing == missing)
         #expect(machine.connectionShown == ConnectionShown(number: 1, phase: "resting", isThere: true))
 
         bench.timing.elapse(.seconds(3600))
@@ -59,7 +100,7 @@ struct StoreConnectionTests {
 
         #expect(bench.ssh.asked.count == 1)
 
-        // The person's try makes the link again.
+        // The person's try makes the link again, and asks for the agent.
         store.tryAgain(machine.id)
 
         #expect(machine.standing == .connecting(.reaching))
@@ -67,22 +108,29 @@ struct StoreConnectionTests {
 
         bench.ssh.answer(.loggedIn)
 
-        #expect(await eventually { machine.standing == .connected })
-        #expect(record(of: machine, in: store) == ConnectionRecord(number: 1, phase: .open))
+        #expect(await eventually { machine.standing == missing })
+        #expect(bench.ssh.asked.count == 2)
     }
 
-    /// While the link is there, its end by the machine is a trouble at once.
+    /// While the link is there, its end by the machine is a trouble at once, which is
+    /// tried again by itself after a moment.
     @Test func aLinkTheMachineEndsIsATrouble() async throws {
         let (store, machine, link) = try await connected()
 
         link.tell(.ended(.machineClosed))
 
-        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost)) })
+        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost, isTriedAgain: true)) })
         #expect(record(of: machine, in: store)?.phase == .failed(.ended(.machineClosed)))
 
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(bench.ssh.asked.count == 1)
+        #expect(await eventually { bench.timing.waits.last == .milliseconds(500) })
+
+        bench.timing.elapse(.milliseconds(500))
+
+        #expect(await eventually { bench.ssh.held == 1 })
+        #expect(machine.standing == .troubled(Trouble(.connectionLost, isTriedAgain: true)))
     }
 
     /// A doubt of whoever rides the link is in the state while it is proven, and the
@@ -106,7 +154,7 @@ struct StoreConnectionTests {
         asker.doubt()
         link.prove(false)
 
-        #expect(await eventually { machine.standing == .troubled(Trouble(.noAnswer)) })
+        #expect(await eventually { machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)) })
         #expect(record(of: machine, in: store)?.phase == .unproven)
     }
 
@@ -140,7 +188,7 @@ struct StoreConnectionTests {
 
         link.tell(.ended(.machineClosed))
 
-        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost)) })
+        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost, isTriedAgain: true)) })
         #expect(record(of: machine, in: store)?.notRun == .commandRefused)
 
         bench.ssh.willAnswer(.loggedIn)
@@ -195,7 +243,7 @@ struct StoreConnectionTests {
         bench.ssh.answerNewest(.loggedIn)
 
         #expect(await waiting.value == nil)
-        #expect(second.standing == .connected)
+        #expect(await eventually { second.standing == .connected })
         #expect(second.hostKeyQuestion == nil)
     }
 
@@ -258,37 +306,5 @@ struct StoreConnectionTests {
         }()
 
         #expect(await eventually { link.isClosed })
-    }
-
-    // MARK: The test app
-
-    /// The harmless command of the test app asks as whoever follows a machine's
-    /// agent will: for the connection, for a program on it, and how that ended.
-    @Test func theTestAppsHarmlessCommandRunsOnTheMachinesConnection() async throws {
-        let (store, machine, link) = try await connected()
-        let running = Task { await store.harmlessCommand(on: machine.id) }
-
-        #expect(await eventually { link.programs.count == 1 })
-
-        let program = try #require(link.programs.first)
-
-        #expect(link.ran.map(\.line) == ["cat"])
-        #expect(await eventually { program.sent == Array("zutto\n".utf8) })
-
-        program.output(Array("zutto\n".utf8))
-        program.end(.exited(0))
-
-        let outcome = await running.value
-
-        #expect(outcome == .ran(echoed: true, ending: "status 0"))
-        #expect(outcome.words == "cat sent the line back and ended: status 0")
-        #expect(bench.ssh.asked.count == 1)
-
-        // Away, it is told so, and nothing is made.
-        store.enteredBackground()
-
-        #expect(await store.harmlessCommand(on: machine.id) == .notOpen("away"))
-        #expect(await store.harmlessCommand(on: Bench.machineID(9)) == .notOpen("no connection"))
-        #expect(machine.connectionShown == ConnectionShown(number: 1, phase: "idle", isThere: false))
     }
 }

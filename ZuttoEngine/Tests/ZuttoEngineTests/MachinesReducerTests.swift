@@ -459,23 +459,74 @@ struct MachinesReducerTests {
     @Test func theInstallationsIdIsMadeOnlyWhenTheKeychainHasNone() {
         var machines = MachinesState()
 
-        #expect(reduce(&machines, .installationRead(.closed)).effects.isEmpty)
-        #expect(reduce(&machines, .installationRead(.unreadable(isFromANewerApp: true))).effects.isEmpty)
-        #expect(machines.installation == nil)
-
         #expect(reduce(&machines, .installationRead(.missing)).effects == [.makeInstallation])
-        #expect(reduce(&machines, .installationMade("an id")).effects.isEmpty)
+
+        let made = reduce(&machines, .installationMade("an id"))
+
+        #expect(made.effects.isEmpty)
+        #expect(made.changes.zutto == "an id")
         #expect(machines.installation == "an id")
 
-        // An id that is known stays, whatever is read afterwards.
-        #expect(reduce(&machines, .installationRead(.found("another id"))).effects.isEmpty)
-        #expect(reduce(&machines, .installationRead(.missing)).effects.isEmpty)
+        // An id that is known stays, whatever is read afterwards, and is said once.
+        #expect(reduce(&machines, .installationRead(.found("another id"))) == ([], MachineChanges()))
+        #expect(reduce(&machines, .installationRead(.missing)) == ([], MachineChanges()))
         #expect(machines.installation == "an id")
 
         var kept = MachinesState()
+        let found = reduce(&kept, .installationRead(.found("the id")))
 
-        #expect(reduce(&kept, .installationRead(.found("the id"))).effects.isEmpty)
+        #expect(found.effects.isEmpty)
+        #expect(found.changes.zutto == "the id")
         #expect(kept.installation == "the id")
+    }
+
+    /// An id the keychain does not hand out, cannot read or cannot keep is left as
+    /// it is there, and this run goes by an id of its own, which stays its id
+    /// whatever the keychain says later.
+    @Test(arguments: [Kept<String>.closed, .unreadable(isFromANewerApp: true), .unreadable(isFromANewerApp: false), .missing])
+    func whereTheKeychainHasNoIdForItTheRunGoesByOneOfItsOwn(read: Kept<String>) {
+        var machines = MachinesState()
+        var effects = reduce(&machines, .installationRead(read)).effects
+
+        // An id that could not be kept is none.
+        if read == .missing {
+            #expect(effects == [.makeInstallation])
+
+            effects = reduce(&machines, .installationMade(nil)).effects
+        }
+
+        #expect(effects == [.nameThisRun])
+        #expect(machines.installation == nil)
+
+        let named = reduce(&machines, .runNamed("this run"))
+
+        #expect(named.effects.isEmpty)
+        #expect(named.changes.zutto == "this run")
+        #expect(machines.run == "this run")
+
+        // The keychain is asked again when the app is in front, and what it says then is kept for the
+        // next launch: this run keeps its id.
+        #expect(machines.askingTheKeychainAgain().contains(.readInstallation))
+        #expect(reduce(&machines, .installationRead(.closed)) == ([], MachineChanges()))
+        #expect(machines.askingTheKeychainAgain().contains(.readInstallation))
+        #expect(reduce(&machines, .installationRead(.found("the id"))) == ([], MachineChanges()))
+        #expect(machines.installation == "the id")
+        #expect(machines.run == "this run")
+        #expect(reduce(&machines, .runNamed("another run")) == ([], MachineChanges()))
+        #expect(machines.run == "this run")
+    }
+
+    /// Made and kept at a later asking, the id is the next launch's too.
+    @Test func anIdThatIsKeptLaterIsNotThisRuns() {
+        var machines = MachinesState()
+
+        _ = reduce(&machines, .installationRead(.closed))
+        _ = reduce(&machines, .runNamed("this run"))
+
+        #expect(reduce(&machines, .installationRead(.missing)).effects == [.makeInstallation])
+        #expect(reduce(&machines, .installationMade("an id")) == ([], MachineChanges()))
+        #expect(machines.installation == "an id")
+        #expect(machines.run == "this run")
     }
 
     // MARK: Reading again

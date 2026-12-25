@@ -173,7 +173,7 @@ struct PresenceTests {
 
         let program = try await asker.run(line: "attach")
 
-        try #require(link.programs.first).holdWhatIsSent()
+        try #require(link.programs.last).holdWhatIsSent()
         program.transport.send(Array("close\n".utf8))
         program.transport.close()
 
@@ -199,7 +199,7 @@ struct PresenceTests {
 
         let program = try await asker.run(line: "attach")
 
-        try #require(link.programs.first).holdWhatIsSent()
+        try #require(link.programs.last).holdWhatIsSent()
         program.transport.send([1])
 
         store.enteredBackground()
@@ -229,7 +229,7 @@ struct PresenceTests {
 
         let program = try await asker.run(line: "attach")
 
-        try #require(old.programs.first).holdWhatIsSent()
+        try #require(old.programs.last).holdWhatIsSent()
         program.transport.send([1])
 
         store.enteredBackground()
@@ -418,7 +418,7 @@ struct PresenceTests {
 
         try await Task.sleep(for: .milliseconds(20))
 
-        #expect(machine.standing == .troubled(Trouble(.noAnswer)))
+        #expect(machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)))
         #expect(phase(of: machine, in: store) == .heldBack)
         #expect(store.state.connections.records[machine.id]?.waitsFor == nil)
         #expect(bench.ssh.asked.count == 3)
@@ -435,7 +435,7 @@ struct PresenceTests {
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(bench.ssh.asked.count == 3)
-        #expect(machine.standing == .troubled(Trouble(.noAnswer)))
+        #expect(machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)))
 
         // The minute since the third cut is over at the next return.
         leaveAndReturn(store, after: .seconds(10))
@@ -462,7 +462,7 @@ struct PresenceTests {
             }
         }
 
-        #expect(machine.standing == .troubled(Trouble(.noAnswer)))
+        #expect(machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)))
 
         store.tryAgain(machine.id)
 
@@ -528,7 +528,7 @@ struct PresenceTests {
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(bench.ssh.asked.count == 2)
-        #expect(machine.standing == .troubled(Trouble(.noAnswer)))
+        #expect(machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)))
 
         // The person's next try is a try at once.
         store.tryAgain(machine.id)
@@ -617,7 +617,10 @@ struct PresenceTests {
 
         bench.ssh.answer(.trouble(.tooSlow))
 
-        #expect(await eventually { machine.standing == .troubled(Trouble(.noAnswer, at: .login)) })
+        // It is tried again by itself, and not before the minute is over.
+        let standing = Standing.troubled(Trouble(.noAnswer, at: .login, isTriedAgain: true))
+
+        #expect(await eventually { machine.standing == standing })
 
         bench.network.change()
         leaveAndReturn(store, after: .seconds(10))
@@ -626,7 +629,7 @@ struct PresenceTests {
         try await Task.sleep(for: .milliseconds(20))
 
         #expect(bench.ssh.asked.count == 2)
-        #expect(machine.standing == .troubled(Trouble(.noAnswer, at: .login)))
+        #expect(machine.standing == standing)
 
         leaveAndReturn(store, after: .seconds(50))
 
@@ -699,37 +702,56 @@ struct PresenceTests {
         #expect(await eventually { bench.ssh.asked.count == 2 })
     }
 
-    /// What may pass by itself is asked again at a return and when the network
-    /// changes, and by nothing else: the engine has no retry of its own.
+    /// What may pass by itself is tried again by whoever follows the machine's agent:
+    /// after waits that grow from half a second, at once when the network changes,
+    /// the waits beginning anew, and at a return. The machine shows what was wrong
+    /// through each try.
     @Test(arguments: [SSHTrouble.offline, .localNetworkDenied, .unknownName, .noAnswer, .refused, .tooSlow, .ended(.machineClosed)])
-    func whatMayPassIsAskedAgainAtAReturnAndWhenTheNetworkChangesAndNotByTime(trouble: SSHTrouble) async throws {
+    func whatMayPassIsTriedAgainAfterWaitsThatGrowAndAtOnceWhenTheNetworkChanges(trouble: SSHTrouble) async throws {
         let (store, machine) = try await listed()
-        let standing = Standing.troubled(try #require(Trouble(of: trouble)))
+        let standing = Standing.troubled(try #require(Trouble(of: trouble, isTriedAgain: true)))
 
         bench.ssh.answer(.trouble(trouble))
 
         #expect(await eventually { machine.standing == standing })
 
-        bench.timing.elapse(.seconds(3600))
+        for (tries, wait) in [Duration.milliseconds(500), .seconds(1), .seconds(2)].enumerated() {
+            #expect(await eventually { bench.timing.waits.last == wait && bench.timing.waiting == 1 }, "the wait before try \(tries + 2)")
 
-        try await Task.sleep(for: .milliseconds(20))
+            bench.timing.elapse(wait - .milliseconds(1))
 
-        #expect(bench.ssh.asked.count == 1)
-        #expect(bench.timing.waiting == 0)
+            try await Task.sleep(for: .milliseconds(20))
 
+            #expect(bench.ssh.asked.count == tries + 1)
+
+            bench.timing.elapse(.milliseconds(1))
+
+            #expect(await eventually { bench.ssh.held == 1 })
+            #expect(bench.ssh.asked.count == tries + 2)
+            #expect(machine.standing == standing)
+
+            bench.ssh.answer(.trouble(trouble))
+        }
+
+        #expect(await eventually { bench.timing.waits.last == .seconds(4) && bench.timing.waiting == 1 })
+
+        // A change of the network tries at once, and the waits begin anew.
         bench.network.change()
 
-        #expect(machine.standing == .connecting(.reaching))
         #expect(await eventually { bench.ssh.held == 1 })
+        #expect(machine.standing == standing)
 
         bench.ssh.answer(.trouble(trouble))
 
-        #expect(await eventually { machine.standing == standing })
+        #expect(await eventually { bench.timing.waits.last == .milliseconds(500) && bench.timing.waiting == 1 })
 
+        // And so does a return, with nothing left waiting from before.
         leaveAndReturn(store)
 
         #expect(await eventually { bench.ssh.held == 1 })
-        #expect(bench.ssh.asked.count == 3)
+        #expect(machine.standing == .connecting(.reaching))
+        #expect(bench.ssh.asked.count == 6)
+        #expect(bench.timing.waiting == 0)
     }
 
     // MARK: A change of the network
@@ -754,13 +776,13 @@ struct PresenceTests {
         bench.network.change()
         link.prove(false)
 
-        #expect(await eventually { machine.standing == .troubled(Trouble(.noAnswer)) })
+        #expect(await eventually { machine.standing == .troubled(Trouble(.noAnswer, isTriedAgain: true)) })
         #expect(phase(of: machine, in: store) == .unproven)
         #expect(link.isClosed)
 
-        // Nothing is tried by itself, and the next change of the network tries.
-        try await Task.sleep(for: .milliseconds(20))
-
+        // It is tried again after a wait, which does not pass here, and at once at the next change of
+        // the network.
+        #expect(await eventually { bench.timing.waits.contains(.milliseconds(500)) })
         #expect(bench.ssh.asked.count == 1)
 
         bench.network.change()

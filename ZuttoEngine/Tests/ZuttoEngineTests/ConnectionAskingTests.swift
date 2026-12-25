@@ -112,8 +112,6 @@ struct ConnectionAskingTests {
             #expect(await asker.whenOpen() == .needsThePerson(reason: word))
         }
 
-        bench.connections.execute(.open(connection: 1))
-
         #expect(bench.ssh.asked.count == 1)
         #expect(bench.reports == [.trying, .failed(trouble)])
 
@@ -184,7 +182,7 @@ struct ConnectionAskingTests {
     /// to. Two machines are listed at one place: this one's try is under way without
     /// a host key, the person trusts the key through the other, this try fails for
     /// want of the key, and the store answers that in the same pass with its
-    /// go-ahead and a new try. Whoever waited for the old try waits for the new one,
+    /// go-ahead. Whoever waited for the old try makes the new one and waits for it,
     /// and is not told that the machine waits for the person.
     @Test func whoWaitedForATryThePersonSawToMeanwhileWaitsForTheNextOne() async throws {
         let agent = bench.asker()
@@ -193,7 +191,6 @@ struct ConnectionAskingTests {
         bench.onReport = { [bench] report in
             if report == .failed(.unknownHostKey(.golden)) {
                 bench.connections.execute(.goAhead(connection: 1))
-                bench.connections.execute(.open(connection: 1))
             }
         }
 
@@ -224,7 +221,6 @@ struct ConnectionAskingTests {
             if report == .failed(.unknownHostKey(.golden)), !answered {
                 answered = true
                 bench.connections.execute(.goAhead(connection: 1))
-                bench.connections.execute(.open(connection: 1))
             }
         }
 

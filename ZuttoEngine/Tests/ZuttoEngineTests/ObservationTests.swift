@@ -85,8 +85,8 @@ struct ObservationTests {
         #expect(await isTold(of: { await endLogin(.trouble(.loginRefused)) }, reading: { _ = one.standing }))
         #expect(one.standing == .troubled(Trouble(.loginRefused)))
 
-        // Each reader below is asked with a change of its own: a login that is taken, or the
-        // connection it made ended by the machine.
+        // Each reader below is asked with a change of its own: a login that is taken and the agent that
+        // answers behind it, or the connection ended by the machine, which is tried again by itself.
         for (what, read) in others {
             guard one.standing == .connected else {
                 // The second machine's login is held longest: it is put behind the first one's.
@@ -104,22 +104,32 @@ struct ObservationTests {
             let link = try #require(bench.ssh.links.last)
 
             #expect(await !isTold(of: { await end(link) }, reading: read), "\(what)")
-            #expect(one.standing == .troubled(Trouble(.connectionLost)), "\(what)")
+            #expect(one.standing == Self.lost, "\(what)")
         }
     }
 
-    /// Has the machine end a connection, and waits until the store took that.
+    /// A machine whose connection was lost, which whoever follows its agent tries again.
+    private static let lost = Standing.troubled(Trouble(.connectionLost, isTriedAgain: true))
+
+    /// Has the machine end a connection, and waits until the store took that and
+    /// whoever follows the machine's agent said so too.
     private func end(_ link: FakeSSHLink) async {
         link.tell(.ended(.machineClosed))
 
-        #expect(await eventually { store.state.connections.records[one.id]?.phase == .failed(.ended(.machineClosed)) })
+        #expect(await eventually { one.standing == Self.lost })
     }
 
-    /// Ends the login of the first machine, which is the newest that is held.
+    /// Ends the login of the first machine, which is the newest that is held, and
+    /// waits until the store took the answer: a login that is taken, until the
+    /// machine's agent answered behind it.
     private func endFirstMachinesLogin(_ answer: FakeSSHConnector.Answer) async {
         bench.ssh.answerNewest(answer)
 
         #expect(await eventually { !isUnderWay })
+
+        if case .loggedIn = answer {
+            #expect(await eventually { one.standing == .connected })
+        }
     }
 
     @Test func aHostKeyThatIsShownAndTrustedTellsItsMachinesReadersAndNoOtherMachines() async throws {

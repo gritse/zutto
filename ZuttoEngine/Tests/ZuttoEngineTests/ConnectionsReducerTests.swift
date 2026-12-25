@@ -4,13 +4,18 @@
 //
 
 import Testing
+@testable import ZuttoClient
 @testable import ZuttoEngine
 import ZuttoSSH
 
 /// The reducers of the connections and of the app's presence, as whole states and
 /// effects: what the state holds of a machine's connection, what each report makes of
-/// it, what the app being there or away means for it, and that nothing is tried again
-/// by itself.
+/// it, what the app being there or away means for it, which machines may be asked
+/// and on whose word, and that the connections' part makes no try itself.
+///
+/// The machines' agents are not followed yet in these states, so each machine that
+/// may be asked shows as one whose agent is connected to (`asks`). What is made of an
+/// asking where an agent is followed is `AskingTests`'.
 nonisolated struct ConnectionsReducerTests {
     private static let one = Bench.machineID(1)
     private static let two = Bench.machineID(2)
@@ -45,25 +50,44 @@ nonisolated struct ConnectionsReducerTests {
     private static func record(_ number: Int, _ phase: ConnectionPhase) -> ConnectionRecord {
         var record = ConnectionRecord(number: number, phase: phase)
 
-        if case .failed(let trouble) = phase, trouble.waitsForThePerson {
-            record.waitsFor = trouble
+        if case .failed(let trouble) = phase {
+            record.failedWith = trouble
+            record.waitsFor = trouble.waitsForThePerson ? trouble : nil
         }
 
         return record
     }
+
+    /// Applies an action to a state that follows no machine's agent yet, whatever
+    /// was asked before: each machine that may be asked then has its agent connected
+    /// to.
+    private func mobileReduce(state: inout MobileState, action: MobileAction) -> [MobileEffect] {
+        state.catalog = CatalogState(zutto: "this run")
+
+        return ZuttoEngine.mobileReduce(state: &state, action: action)
+    }
+
+    /// The effect that shows that a machine may be asked, and is.
+    private static func asks(_ machine: Machine.ID) -> MobileEffect {
+        .catalog(.connect(machine.catalog))
+    }
+
+    /// What the network's change is followed by, whatever is asked: whoever waits by
+    /// the engine's time is told.
+    private static let tellsOfTheNetwork = MobileEffect.presence(.tellOfTheNetwork)
 
     /// What the first machine's connection is kept with, under a number.
     private static func request(_ number: Int, user: String = "me") -> ConnectionRequest {
         ConnectionRequest(machine: one, connection: number, host: "workshop.example", port: 22, user: user)
     }
 
+    /// The effects of the connections, and those that ask a machine.
     private static func ofConnections(_ effects: [MobileEffect]) -> [MobileEffect] {
         effects.filter { effect in
-            if case .connections = effect {
-                return true
+            switch effect {
+            case .connections, .catalog: true
+            case .machines, .presence, .askSoon: false
             }
-
-            return false
         }
     }
 
@@ -95,7 +119,7 @@ nonisolated struct ConnectionsReducerTests {
         var effects = mobileReduce(state: &state, action: .machines(.add(Self.one, .sample())))
 
         #expect(state.connections.records == [Self.one: ConnectionRecord(number: 1)])
-        #expect(Self.ofConnections(effects) == [.connections(.keep(Self.request(1))), .connections(.open(connection: 1))])
+        #expect(Self.ofConnections(effects) == [.connections(.keep(Self.request(1))), Self.asks(Self.one)])
 
         // Many reports, one connection.
         for report in [ConnectionReport.trying, .failed(.noAnswer), .trying, .opened, .doubted, .proven, .rested, .trying, .opened, .ended(.machineClosed)] {
@@ -103,7 +127,7 @@ nonisolated struct ConnectionsReducerTests {
             #expect(state.connections.records[Self.one]?.number == 1)
         }
 
-        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.ended(.machineClosed))))
+        #expect(state.connections.records[Self.one] == Self.record(1, .failed(.ended(.machineClosed))))
 
         // Another name is the same connection.
         effects = mobileReduce(state: &state, action: .machines(.change(Self.one, to: .sample("Cellar"))))
@@ -118,7 +142,7 @@ nonisolated struct ConnectionsReducerTests {
         #expect(Self.ofConnections(effects) == [
             .connections(.end(connection: 1)),
             .connections(.keep(Self.request(2, user: "root"))),
-            .connections(.open(connection: 2)),
+            Self.asks(Self.one),
         ])
 
         #expect(mobileReduce(state: &state, action: reported(.opened, connection: 1)).isEmpty)
@@ -136,6 +160,9 @@ nonisolated struct ConnectionsReducerTests {
         let before: ConnectionPhase
         let report: ConnectionReport
         let after: ConnectionPhase
+
+        /// Whether the machine may be asked for it.
+        var isAsked = false
 
         var testDescription: String {
             "\(before), \(report)"
@@ -172,16 +199,20 @@ nonisolated struct ConnectionsReducerTests {
         Told(before: .doubted, report: .notRun(.programNotStarted), after: .doubted),
         Told(before: .open, report: .ran, after: .open),
         Told(before: .heldBack, report: .trying, after: .trying),
-        Told(before: .open, report: .pauseOver, after: .open),
-        Told(before: .failed(.tooSlow), report: .pauseOver, after: .failed(.tooSlow)),
+
+        // The moment a hold lasted until: a machine may be asked again, and is then
+        // one being connected to; one that waits for the person waits on.
+        Told(before: .open, report: .pauseOver, after: .open, isAsked: true),
+        Told(before: .failed(.tooSlow), report: .pauseOver, after: .idle, isAsked: true),
         Told(before: .failed(.loginRefused), report: .pauseOver, after: .failed(.loginRefused)),
     ])
     func aReportIsTheConnectionsPhase(told: Told) {
         var state = Self.listed(told.before)
         let effects = mobileReduce(state: &state, action: reported(told.report))
 
-        // Nothing follows a report but, where the machine did not take a login, the word of its hold.
-        #expect(effects == (told.report == .failed(.loginRefused) ? [Self.held(until: 60)] : []))
+        // Nothing follows a report but, where the machine did not take a login, the word of its hold, and
+        // where it may be asked again, the asking.
+        #expect(effects == (told.report == .failed(.loginRefused) ? [Self.held(until: 60)] : []) + (told.isAsked ? [Self.asks(Self.one)] : []))
         #expect(state.connections.records[Self.one]?.phase == told.after)
 
         // The other machine's connection is as it was.
@@ -206,15 +237,18 @@ nonisolated struct ConnectionsReducerTests {
         let refused = mobileReduce(state: &state, action: reported(.failed(.loginRefused), after: .seconds(7)))
 
         #expect(refused == [Self.held(until: 67)])
-        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.loginRefused), waitsFor: .loginRefused, loginNotTakenAt: Self.start + .seconds(7)))
+        #expect(state.connections.records[Self.one] == ConnectionRecord(
+            number: 1, phase: .failed(.loginRefused), waitsFor: .loginRefused, loginNotTakenAt: Self.start + .seconds(7), failedWith: .loginRefused
+        ))
         #expect(state.connections.records[Self.one]?.heldBackUntil == Self.start + .seconds(67))
 
         #expect(mobileReduce(state: &state, action: reported(.trying)).isEmpty)
         #expect(state.connections.records[Self.one]?.waitsFor == .loginRefused)
 
+        // Whoever follows its agent was told that it waits for the person: it is asked now.
         let opened = mobileReduce(state: &state, action: reported(.opened))
 
-        #expect(opened == [Self.held(until: nil)])
+        #expect(opened == [Self.held(until: nil), Self.asks(Self.one)])
         #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .open))
     }
 
@@ -270,12 +304,12 @@ nonisolated struct ConnectionsReducerTests {
         #expect(state.connections.records[Self.one]?.loginNotTakenAt == (notTaken.isALoginNotTaken ? Self.start + .seconds(605) : nil))
         #expect(effects == (notTaken.isALoginNotTaken ? [Self.held(until: 665)] : []))
 
-        // Held back, nothing asks it when the network changes; otherwise that asks at once what does not
-        // wait for the person.
+        // Held back, it may not be asked when the network changes; otherwise that asks at once what does
+        // not wait for the person.
         let waits = state.connections.records[Self.one]?.waitsFor != nil
         let following = mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(607)))
 
-        #expect(following == (notTaken.isALoginNotTaken || waits ? [] : [.connections(.open(connection: 1))]))
+        #expect(following == (notTaken.isALoginNotTaken || waits ? [] : [Self.asks(Self.one)]) + [Self.tellsOfTheNetwork])
     }
 
     struct Held: Sendable, CustomTestStringConvertible {
@@ -329,7 +363,7 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: reported(.trying))
         _ = mobileReduce(state: &state, action: reported(.failed(.noAnswer)))
 
-        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.noAnswer)))
+        #expect(state.connections.records[Self.one] == Self.record(1, .failed(.noAnswer)))
     }
 
     /// A program the machine did not run has a place of its own in the record, as
@@ -360,8 +394,10 @@ nonisolated struct ConnectionsReducerTests {
     // MARK: No retry of its own
 
     /// A trouble, however it reads, is followed by nothing that asks the machine: at
-    /// most its connection is told until when it is held back. And when that moment
-    /// has come, a machine that failed is still not asked by itself.
+    /// most its connection is told until when it is held back. When to try again is
+    /// decided by whoever follows the machine's agent. And when a hold's moment has
+    /// come, a machine may only be asked again, which one that waits for the person
+    /// may not.
     @Test(arguments: [
         ConnectionReport.failed(.noAnswer), .failed(.offline), .failed(.refused), .failed(.loginRefused), .failed(.tooSlow),
         .failed(.keyCannotSign), .failed(.unknownHostKey(.golden)), .unproven, .rested, .ended(.machineClosed), .notRun(.channelRefused),
@@ -372,34 +408,44 @@ nonisolated struct ConnectionsReducerTests {
         let effects = mobileReduce(state: &state, action: reported(report))
 
         #expect(effects == (report == .failed(.loginRefused) ? [Self.held(until: 60)] : []))
-        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(60))).isEmpty)
-        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(3600))).isEmpty)
+
+        let waits = state.connections.records[Self.one]?.waitsFor != nil
+
+        for second in [60, 3600] {
+            #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(second))) == (waits ? [] : [Self.asks(Self.one)]), "\(second) s")
+        }
     }
 
     // MARK: The person
 
     struct Asked: Sendable, CustomTestStringConvertible {
         let phase: ConnectionPhase
+
+        /// The effects of the connections' own.
         let effects: [ConnectionsEffect]
+
+        /// Whether the machine may be asked.
+        var isAsked = true
 
         var testDescription: String {
             "\(phase)"
         }
     }
 
-    /// The person's try: a trouble that was kept is let go of and the machine is
-    /// asked, also while it is held back; a link that is there has to answer; a try
-    /// under way is the try.
+    /// The person's try: a trouble that was kept is let go of and the machine may be
+    /// asked, also while it is held back, as the hold is lifted until the try begins;
+    /// a link that is there has to answer; a try under way is the try, which whoever
+    /// asks waits for.
     @Test(arguments: [
-        Asked(phase: .idle, effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .failed(.loginRefused), effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .failed(.unknownHostKey(.golden)), effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .failed(.noAnswer), effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .failed(.tooSlow), effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .heldBack, effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .unproven, effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .resting, effects: [.goAhead(connection: 1), .open(connection: 1)]),
-        Asked(phase: .withoutKey, effects: [.goAhead(connection: 1), .open(connection: 1)]),
+        Asked(phase: .idle, effects: [.goAhead(connection: 1)]),
+        Asked(phase: .failed(.loginRefused), effects: [.goAhead(connection: 1)]),
+        Asked(phase: .failed(.unknownHostKey(.golden)), effects: [.goAhead(connection: 1)]),
+        Asked(phase: .failed(.noAnswer), effects: [.goAhead(connection: 1)]),
+        Asked(phase: .failed(.tooSlow), effects: [.goAhead(connection: 1)]),
+        Asked(phase: .heldBack, effects: [.goAhead(connection: 1)]),
+        Asked(phase: .unproven, effects: [.goAhead(connection: 1)]),
+        Asked(phase: .resting, effects: [.goAhead(connection: 1)]),
+        Asked(phase: .withoutKey, effects: [.goAhead(connection: 1)]),
         Asked(phase: .open, effects: [.prove(connection: 1)]),
         Asked(phase: .doubted, effects: [.prove(connection: 1)]),
         Asked(phase: .trying, effects: []),
@@ -412,17 +458,21 @@ nonisolated struct ConnectionsReducerTests {
         state.connections.records[Self.one]?.cuts = [Self.start, Self.start + .seconds(1), Self.start + .seconds(2)]
 
         let effects = mobileReduce(state: &state, action: .connections(.tryAgain(Self.one)))
-        let isAsked = asked.effects.contains(.goAhead(connection: 1))
+        let isLetGo = asked.effects.contains(.goAhead(connection: 1))
 
-        // The cuts count anew, so the hold is the shorter one, which the connection is told first.
-        #expect(Self.ofConnections(effects) == (isAsked ? [Self.held(until: 60)] : []) + asked.effects.map(MobileEffect.connections))
+        // The hold is lifted for their try, which the connection is told first.
+        #expect(Self.ofConnections(effects) == (isLetGo ? [Self.held(until: nil)] : []) + asked.effects.map(MobileEffect.connections) + [Self.asks(Self.one)])
 
-        // What was kept is let go of. That the machine did not take a login a moment ago stays.
-        if isAsked {
-            #expect(state.connections.records[Self.one]?.waitsFor == nil)
-            #expect(state.connections.records[Self.one]?.cuts == [])
-            #expect(state.connections.records[Self.one]?.loginNotTakenAt == Self.start)
+        guard isLetGo else {
+            return
         }
+
+        // What was kept is let go of, and the machine is one being connected to. That it did not take a
+        // login a moment ago stays: once the try has begun, the hold holds again, the shorter one, as the
+        // cuts count anew.
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, loginNotTakenAt: Self.start, letsATryThrough: true))
+        #expect(mobileReduce(state: &state, action: reported(.trying, after: .seconds(3))) == [Self.held(until: 60)])
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .trying, loginNotTakenAt: Self.start))
     }
 
     @Test func whileTheAppIsAwayThePersonsTryAsksNothing() {
@@ -446,7 +496,7 @@ nonisolated struct ConnectionsReducerTests {
         let effects = mobileReduce(state: &state, action: .becameActive(at: Self.start))
 
         #expect(state.presence == .there)
-        #expect(Self.ofConnections(effects) == [.connections(.there), .connections(.open(connection: 1)), .connections(.open(connection: 2))])
+        #expect(Self.ofConnections(effects) == [.connections(.there), Self.asks(Self.one), Self.asks(Self.two)])
     }
 
     /// Active after inactive alone, a return twice, a return without leaving: only a
@@ -469,7 +519,7 @@ nonisolated struct ConnectionsReducerTests {
         let returning = mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(700)))
         let again = mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(701)))
 
-        #expect(Self.ofConnections(returning) == [.connections(.there), .connections(.open(connection: 1)), .connections(.askAgain(connection: 2))])
+        #expect(Self.ofConnections(returning) == [.connections(.there), .connections(.askAgain(connection: 2)), Self.asks(Self.one), Self.asks(Self.two)])
         #expect(Self.ofConnections(again).isEmpty)
     }
 
@@ -500,7 +550,7 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
         #expect(state.connections.records[Self.one]?.phase == .idle)
-        #expect(Standing(state.connections.records[Self.one]?.phase) == .connecting(.reaching))
+        #expect(Standing(connection: state.connections.records[Self.one], catalog: nil) == .connecting(.reaching))
     }
 
     /// What failed stays what it was through the leaving, and a try that is under way
@@ -568,18 +618,19 @@ nonisolated struct ConnectionsReducerTests {
         #expect(state.connections.records[Self.one] == expected)
         #expect(effects == (cuts.isHeldBack ? [Self.held(until: last + 60)] : []))
 
-        // To the person a machine that is held back is one that did not answer, which they can have tried again.
-        #expect(Standing(state.connections.records[Self.one]?.phase) == (cuts.isHeldBack ? Standing(.failed(.noAnswer)) : .connecting(.reaching)))
+        // To the person a machine that is held back is one that did not answer, which they can have tried
+        // again, and which is tried again by itself when its hold ends.
+        #expect(Standing(connection: state.connections.records[Self.one], catalog: nil) == (cuts.isHeldBack ? .troubled(Trouble(.noAnswer, isTriedAgain: true)) : .connecting(.reaching)))
 
         // A return right after it asks the machine again at once, unless it is held back.
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
         let returning = mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(last + 1)))
 
-        #expect(Self.ofConnections(returning) == [.connections(.there)] + (cuts.isHeldBack ? [] : [.connections(.open(connection: 1))]))
+        #expect(Self.ofConnections(returning) == [.connections(.there)] + (cuts.isHeldBack ? [] : [Self.asks(Self.one)]))
 
-        // One that is held back is asked once a minute is over since the last cut, by a return and by a
-        // change of the network alike, as any machine that was not asked yet.
+        // One that is held back may be asked once a minute is over since the last cut, by a return and by
+        // a change of the network alike, as any machine that was not asked yet.
         guard cuts.isHeldBack else {
             return
         }
@@ -587,13 +638,16 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
         #expect(Self.ofConnections(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(last + 59)))) == [.connections(.there)])
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(last + 59))).isEmpty)
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(last + 60))) == [.connections(.open(connection: 1))])
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(last + 59))) == [Self.tellsOfTheNetwork])
+        #expect(state.connections.records[Self.one] == expected)
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(last + 60))) == [Self.asks(Self.one), Self.tellsOfTheNetwork])
+
+        // Asked, it is one being connected to.
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, cuts: cuts.counted.map { Self.start + .seconds($0) }))
 
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
-        #expect(Self.ofConnections(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(last + 60)))) == [.connections(.there), .connections(.open(connection: 1))])
-        #expect(state.connections.records[Self.one] == expected)
+        #expect(Self.ofConnections(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(last + 60)))) == [.connections(.there), Self.asks(Self.one)])
 
         // That try is cut too: it is a first cut again, and the return asks at once. Two more hold back anew.
         for (count, second) in [61, 63, 65].enumerated() {
@@ -607,7 +661,7 @@ nonisolated struct ConnectionsReducerTests {
 
             // The connection is told what the hold is now: none after the first, and a new one with the third.
             #expect(effects == [[Self.held(until: nil)], [], [Self.held(until: last + 65 + 60)]][count], "\(second) s")
-            #expect(Self.ofConnections(returning) == [.connections(.there)] + (count < 2 ? [.connections(.open(connection: 1))] : []), "\(second) s")
+            #expect(Self.ofConnections(returning) == [.connections(.there)] + (count < 2 ? [Self.asks(Self.one)] : []), "\(second) s")
         }
     }
 
@@ -616,7 +670,7 @@ nonisolated struct ConnectionsReducerTests {
         var isAway = false
         var key = PhoneKeyState.ready(line: "a line")
 
-        /// Whether the machine is asked when its pause is over.
+        /// Whether the machine may be asked when its pause is over.
         let isAsked: Bool
 
         var testDescription: String {
@@ -625,23 +679,24 @@ nonisolated struct ConnectionsReducerTests {
     }
 
     /// When the moment a machine was held back until is over and the app is in front,
-    /// a machine whose try is owed is asked, once and by itself: no return and no
-    /// change of the network would come. Nothing else is: what failed is not tried
-    /// again by itself, and what waits for the person waits on.
+    /// the machine may be asked again, by itself: no return and no change of the
+    /// network would come. Whoever follows its agent decides what that means, and
+    /// tries one whose try is owed. What waits for the person waits on, and nothing
+    /// is asked while the app is away or this phone has no key.
     @Test(arguments: [
         Owed(phase: .heldBack, isAsked: true),
         Owed(phase: .heldBack, isAway: true, isAsked: false),
         Owed(phase: .heldBack, key: .unusable, isAsked: false),
-        Owed(phase: .failed(.tooSlow), isAsked: false),
-        Owed(phase: .failed(.noAnswer), isAsked: false),
+        Owed(phase: .failed(.tooSlow), isAsked: true),
+        Owed(phase: .failed(.noAnswer), isAsked: true),
         Owed(phase: .failed(.loginRefused), isAsked: false),
         Owed(phase: .failed(.keyCannotSign), isAsked: false),
-        Owed(phase: .idle, isAsked: false),
-        Owed(phase: .trying, isAsked: false),
-        Owed(phase: .open, isAsked: false),
-        Owed(phase: .resting, isAsked: false),
+        Owed(phase: .idle, isAsked: true),
+        Owed(phase: .trying, isAsked: true),
+        Owed(phase: .open, isAsked: true),
+        Owed(phase: .resting, isAsked: true),
     ])
-    func whenThePauseIsOverInFrontAMachineWhoseTryIsOwedIsAskedOnce(owed: Owed) {
+    func whenThePauseIsOverInFrontAMachineMayBeAskedAgain(owed: Owed) {
         var state = Self.alone(owed.phase)
 
         state.machines.phoneKey = owed.key
@@ -652,12 +707,15 @@ nonisolated struct ConnectionsReducerTests {
             state.presence = .away
         }
 
-        // A word that comes too early asks nothing: the moment is the state's.
-        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(61))).isEmpty)
+        // A word that comes too early asks nothing: the moment is the state's. Only what a try that is
+        // under way or a link that is there carries is not held back.
+        let isCarried = owed.phase == .trying || owed.phase.hasLink
+
+        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(61))) == (isCarried ? [Self.asks(Self.one)] : []))
 
         let effects = mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(62)))
 
-        #expect(effects == (owed.isAsked ? [.connections(.open(connection: 1))] : []))
+        #expect(effects == (owed.isAsked ? [Self.asks(Self.one)] : []))
 
         // And a word of a connection that is no more asks nothing.
         #expect(mobileReduce(state: &state, action: reported(.pauseOver, connection: 7, after: .seconds(62))).isEmpty)
@@ -772,12 +830,12 @@ nonisolated struct ConnectionsReducerTests {
         #expect(Self.ofConnections(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(10)))) == [.connections(.there)])
 
         // The person stays: when the minute after the refusal is over, the machine is asked.
-        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(60))) == [.connections(.open(connection: 1))])
+        #expect(mobileReduce(state: &state, action: reported(.pauseOver, after: .seconds(60))) == [Self.asks(Self.one)])
 
         // And so a return then does, had the person left.
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
-        #expect(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(60))).contains(.connections(.open(connection: 1))))
+        #expect(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(60))).contains(Self.asks(Self.one)))
     }
 
     /// A try that a return began for a machine that refused the login, and that the
@@ -791,12 +849,14 @@ nonisolated struct ConnectionsReducerTests {
 
         #expect(mobileReduce(state: &state, action: reported(.cut, after: .seconds(62))) == [Self.held(until: 122)])
         #expect(state.connections.records[Self.one] == ConnectionRecord(
-            number: 1, phase: .failed(.loginRefused), waitsFor: .loginRefused, loginNotTakenAt: Self.start + .seconds(62), cuts: [Self.start + .seconds(62)]
+            number: 1, phase: .failed(.loginRefused), waitsFor: .loginRefused, loginNotTakenAt: Self.start + .seconds(62), cuts: [Self.start + .seconds(62)],
+            failedWith: .loginRefused
         ))
     }
 
     /// A login the machine took after the app was left leaves nothing kept: the link
-    /// was closed again, and the return asks anew.
+    /// was closed again, and the return asks anew, also where whoever follows the
+    /// machine's agent was told that it waits for the person.
     @Test func aLoginTakenAfterTheAppWasLeftLeavesNothingKept() {
         var state = Self.listed(.failed(.loginRefused))
 
@@ -805,8 +865,9 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: .enteredBackground)
         _ = mobileReduce(state: &state, action: reported(.unused))
 
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, owesATry: true))
+        #expect(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(1))).contains(Self.asks(Self.one)))
         #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1))
-        #expect(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(1))).contains(.connections(.open(connection: 1))))
     }
 
     /// An app that goes to the background before it ever was in front left nothing.
@@ -838,7 +899,7 @@ nonisolated struct ConnectionsReducerTests {
         let returning = mobileReduce(state: &state, action: .becameActive(at: Self.start))
 
         #expect(state.presence == .there)
-        #expect(Self.ofConnections(returning) == [.connections(.there), .connections(.open(connection: 1)), .connections(.open(connection: 2))])
+        #expect(Self.ofConnections(returning) == [.connections(.there), Self.asks(Self.one), Self.asks(Self.two)])
         #expect(!returning.contains(.presence(.giveBackBackgroundTime)))
         #expect(mobileReduce(state: &state, action: .connections(.linksClosed)) == [.presence(.giveBackBackgroundTime)])
     }
@@ -848,7 +909,10 @@ nonisolated struct ConnectionsReducerTests {
     struct Returned: Sendable, CustomTestStringConvertible {
         let phase: ConnectionPhase
         let away: Duration
+
+        /// The effects of the connections' own, and whether the machine may be asked.
         let effects: [ConnectionsEffect]
+        let isAsked: Bool
 
         var testDescription: String {
             "\(phase) after \(away)"
@@ -858,21 +922,23 @@ nonisolated struct ConnectionsReducerTests {
     /// The table of what only the person can mend, at a return: a refused login is
     /// asked again once a minute at most, a key that did not sign each time unless
     /// the machine is held back, a host key and a server this app cannot speak with
-    /// never. Everything else is asked for.
+    /// never. Everything else may be asked. What is asked again has the one try the
+    /// engine begins itself, as the trouble stays kept through it, and whoever
+    /// follows the machine's agent asks beside it and waits for that try.
     @Test(arguments: [
-        Returned(phase: .failed(.loginRefused), away: .seconds(59), effects: []),
-        Returned(phase: .failed(.loginRefused), away: .seconds(60), effects: [.askAgain(connection: 1)]),
-        Returned(phase: .failed(.loginRefused), away: .seconds(3600), effects: [.askAgain(connection: 1)]),
-        Returned(phase: .failed(.keyCannotSign), away: .seconds(1), effects: [.askAgain(connection: 1)]),
-        Returned(phase: .failed(.unknownHostKey(.golden)), away: .seconds(3600), effects: []),
-        Returned(phase: .failed(.otherHostKey(shown: .golden, kept: .golden)), away: .seconds(3600), effects: []),
-        Returned(phase: .failed(.notSSH), away: .seconds(3600), effects: []),
-        Returned(phase: .failed(.nothingInCommon), away: .seconds(3600), effects: []),
-        Returned(phase: .failed(.noAnswer), away: .seconds(1), effects: [.open(connection: 1)]),
-        Returned(phase: .failed(.offline), away: .seconds(1), effects: [.open(connection: 1)]),
-        Returned(phase: .open, away: .seconds(1), effects: [.open(connection: 1)]),
-        Returned(phase: .resting, away: .seconds(1), effects: [.open(connection: 1)]),
-        Returned(phase: .unproven, away: .seconds(1), effects: [.open(connection: 1)]),
+        Returned(phase: .failed(.loginRefused), away: .seconds(59), effects: [], isAsked: false),
+        Returned(phase: .failed(.loginRefused), away: .seconds(60), effects: [.askAgain(connection: 1)], isAsked: true),
+        Returned(phase: .failed(.loginRefused), away: .seconds(3600), effects: [.askAgain(connection: 1)], isAsked: true),
+        Returned(phase: .failed(.keyCannotSign), away: .seconds(1), effects: [.askAgain(connection: 1)], isAsked: true),
+        Returned(phase: .failed(.unknownHostKey(.golden)), away: .seconds(3600), effects: [], isAsked: false),
+        Returned(phase: .failed(.otherHostKey(shown: .golden, kept: .golden)), away: .seconds(3600), effects: [], isAsked: false),
+        Returned(phase: .failed(.notSSH), away: .seconds(3600), effects: [], isAsked: false),
+        Returned(phase: .failed(.nothingInCommon), away: .seconds(3600), effects: [], isAsked: false),
+        Returned(phase: .failed(.noAnswer), away: .seconds(1), effects: [], isAsked: true),
+        Returned(phase: .failed(.offline), away: .seconds(1), effects: [], isAsked: true),
+        Returned(phase: .open, away: .seconds(1), effects: [], isAsked: true),
+        Returned(phase: .resting, away: .seconds(1), effects: [], isAsked: true),
+        Returned(phase: .unproven, away: .seconds(1), effects: [], isAsked: true),
     ])
     func aReturnAsksAgainWhatLeavingMayHaveMended(returned: Returned) {
         var state = Self.alone(returned.phase)
@@ -886,7 +952,7 @@ nonisolated struct ConnectionsReducerTests {
 
         let effects = mobileReduce(state: &state, action: .becameActive(at: Self.start + returned.away))
 
-        #expect(Self.ofConnections(effects) == ([.there] + returned.effects).map(MobileEffect.connections))
+        #expect(Self.ofConnections(effects) == ([.there] + returned.effects).map(MobileEffect.connections) + (returned.isAsked ? [Self.asks(Self.one)] : []))
 
         // What waits for the person stands as it stood until the machine answers.
         if returned.phase.waitsForThePerson {
@@ -896,9 +962,9 @@ nonisolated struct ConnectionsReducerTests {
     }
 
     /// How a try and a return meet: a try that is under way when the app comes back,
-    /// as the leaving left it running, is the return's try. Nothing is asked beside
-    /// it, whatever the connection kept before.
-    @Test func aReturnAsksNothingBesideATryThatIsUnderWay() {
+    /// as the leaving left it running, is the return's try. The engine begins none
+    /// beside it, whatever the connection kept before, and whoever asks waits for it.
+    @Test func aReturnBeginsNoTryBesideOneThatIsUnderWay() {
         var state = Self.listed(.trying, .failed(.loginRefused))
 
         _ = mobileReduce(state: &state, action: reported(.trying))
@@ -908,7 +974,7 @@ nonisolated struct ConnectionsReducerTests {
         let before = state.connections
         let returning = mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(3600)))
 
-        #expect(Self.ofConnections(returning) == [.connections(.there)])
+        #expect(Self.ofConnections(returning) == [.connections(.there), Self.asks(Self.one), Self.asks(Self.two)])
         #expect(state.connections == before)
     }
 
@@ -960,20 +1026,26 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: reported(.trying, after: .seconds(60)))
 
         #expect(mobileReduce(state: &state, action: reported(.failed(.tooSlow), after: .seconds(70))) == [Self.held(until: 130)])
-        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.tooSlow), loginNotTakenAt: Self.start + .seconds(70)))
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.tooSlow), loginNotTakenAt: Self.start + .seconds(70), failedWith: .tooSlow))
 
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(71))).isEmpty)
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(71))) == [Self.tellsOfTheNetwork])
 
         _ = mobileReduce(state: &state, action: .enteredBackground)
 
         #expect(Self.ofConnections(mobileReduce(state: &state, action: .becameActive(at: Self.start + .seconds(129)))) == [.connections(.there)])
         #expect(state.connections.records[Self.one]?.phase == .failed(.tooSlow))
 
-        // And the person's try is a try at any time.
-        #expect(Self.ofConnections(mobileReduce(state: &state, action: .connections(.tryAgain(Self.one)))) == [.connections(.goAhead(connection: 1)), .connections(.open(connection: 1))])
+        // And the person's try is a try at any time: the hold is lifted until it has begun.
+        #expect(Self.ofConnections(mobileReduce(state: &state, action: .connections(.tryAgain(Self.one)))) == [
+            Self.held(until: nil), .connections(.goAhead(connection: 1)), Self.asks(Self.one),
+        ])
 
-        // The minute is over: it is asked as any machine that was not reached.
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(130))) == [.connections(.open(connection: 1))])
+        #expect(mobileReduce(state: &state, action: reported(.trying, after: .seconds(129))) == [Self.held(until: 130)])
+        #expect(mobileReduce(state: &state, action: reported(.failed(.noAnswer), after: .seconds(129))).isEmpty)
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(129))) == [Self.tellsOfTheNetwork])
+
+        // The minute is over: it may be asked as any machine that was not reached.
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(130))) == [Self.asks(Self.one), Self.tellsOfTheNetwork])
     }
 
     /// A machine that refused long ago and whose try at a return never reached it, as
@@ -991,33 +1063,41 @@ nonisolated struct ConnectionsReducerTests {
         _ = mobileReduce(state: &state, action: reported(.trying, after: .seconds(600)))
 
         #expect(mobileReduce(state: &state, action: reported(.failed(.offline), after: .seconds(600))).isEmpty)
-        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.offline), loginNotTakenAt: Self.start))
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(602))) == [.connections(.open(connection: 1))])
+        #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1, phase: .failed(.offline), loginNotTakenAt: Self.start, failedWith: .offline))
+        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start + .seconds(602))) == [Self.asks(Self.one), Self.tellsOfTheNetwork])
     }
 
     // MARK: The network
 
-    /// A change of the network in front: a link that is there has to answer, what has
-    /// none is asked for, a try under way goes on, and what waits for the person is
-    /// left alone.
+    /// A change of the network in front: a link that is there has to answer, every
+    /// machine may be asked but one that waits for the person, a try under way goes
+    /// on, and whoever waits by the engine's time is told.
     @Test(arguments: [
         Asked(phase: .open, effects: [.prove(connection: 1)]),
         Asked(phase: .doubted, effects: [.prove(connection: 1)]),
-        Asked(phase: .resting, effects: [.open(connection: 1)]),
-        Asked(phase: .unproven, effects: [.open(connection: 1)]),
-        Asked(phase: .failed(.offline), effects: [.open(connection: 1)]),
-        Asked(phase: .failed(.ended(.machineClosed)), effects: [.open(connection: 1)]),
+        Asked(phase: .resting, effects: []),
+        Asked(phase: .unproven, effects: []),
+        Asked(phase: .failed(.offline), effects: []),
+        Asked(phase: .failed(.ended(.machineClosed)), effects: []),
         Asked(phase: .trying, effects: []),
-        Asked(phase: .failed(.loginRefused), effects: []),
-        Asked(phase: .failed(.keyCannotSign), effects: []),
-        Asked(phase: .failed(.unknownHostKey(.golden)), effects: []),
+        Asked(phase: .failed(.loginRefused), effects: [], isAsked: false),
+        Asked(phase: .failed(.keyCannotSign), effects: [], isAsked: false),
+        Asked(phase: .failed(.unknownHostKey(.golden)), effects: [], isAsked: false),
     ])
     func aChangeOfTheNetworkInFrontProvesWhatIsThereAndAsksForWhatIsNot(asked: Asked) {
         var state = Self.listed(asked.phase, .failed(.notSSH))
-        let before = state
+        let before = state.connections
 
-        #expect(mobileReduce(state: &state, action: .networkChanged(at: Self.start)) == asked.effects.map(MobileEffect.connections))
-        #expect(state == before)
+        let effects = mobileReduce(state: &state, action: .networkChanged(at: Self.start))
+
+        #expect(effects == asked.effects.map(MobileEffect.connections) + (asked.isAsked ? [Self.asks(Self.one)] : []) + [Self.tellsOfTheNetwork])
+
+        // What waits for the person, a try and a link are as they were; what failed is one being connected to.
+        if !asked.isAsked || asked.phase == .trying || asked.phase.hasLink {
+            #expect(state.connections == before)
+        } else {
+            #expect(state.connections.records[Self.one] == ConnectionRecord(number: 1))
+        }
     }
 
     @Test func aChangeOfTheNetworkWhileTheAppIsAwayAsksNothing() {
@@ -1048,7 +1128,7 @@ nonisolated struct ConnectionsReducerTests {
         // Once the key is there, the machine is asked with it.
         let made = mobileReduce(state: &state, action: .machines(.keyMade(.found("another line"))))
 
-        #expect(Self.ofConnections(made) == [.connections(.open(connection: 3))])
+        #expect(Self.ofConnections(made) == [Self.asks(Self.one)])
     }
 
     @Test func withoutAKeyNoConnectionIsAskedFor() {
@@ -1084,8 +1164,8 @@ nonisolated struct ConnectionsReducerTests {
 
         #expect(state.machines.hosts == [KnownHost(host: "workshop.example", port: 22, key: SSHHostKey.golden.line)])
         #expect(Self.ofConnections(effects) == [
-            .connections(.goAhead(connection: 1)), .connections(.open(connection: 1)),
-            .connections(.goAhead(connection: 3)), .connections(.open(connection: 3)),
+            .connections(.goAhead(connection: 1)), .connections(.goAhead(connection: 3)),
+            Self.asks(Self.one), Self.asks(Bench.machineID(3)),
         ])
         #expect(state.connections.records[Self.two] == Self.record(2, .failed(.unknownHostKey(.golden))))
     }
@@ -1100,7 +1180,7 @@ nonisolated struct ConnectionsReducerTests {
 
         let effects = mobileReduce(state: &state, action: reported(.failed(.unknownHostKey(.golden))))
 
-        #expect(effects == [.connections(.goAhead(connection: 1)), .connections(.open(connection: 1))])
+        #expect(effects == [.connections(.goAhead(connection: 1)), Self.asks(Self.one)])
         #expect(state.connections.records[Self.one]?.waitsFor == nil)
     }
 }

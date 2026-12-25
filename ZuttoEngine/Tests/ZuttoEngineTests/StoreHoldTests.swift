@@ -79,7 +79,7 @@ struct StoreHoldTests {
 
         #expect(try await asked() == 3)
         #expect(phase(of: id, in: store) == .heldBack)
-        #expect(machine.standing == .troubled(Trouble(.noAnswer, at: .reaching)))
+        #expect(machine.standing == .troubled(Trouble(.noAnswer, at: .reaching, isTriedAgain: true)))
 
         // Whoever asks is told at once, and a change of the network asks nothing.
         let asker = try #require(store.connections.asker(for: id))
@@ -111,8 +111,9 @@ struct StoreHoldTests {
     }
 
     /// The person's own try ends the hold and the wait for its end: it is a try at
-    /// any time, and a machine that still does not answer then is not asked once
-    /// more when the minute would have been over.
+    /// any time. A machine that still does not answer then is tried again as any
+    /// that was not reached, after the wait of whoever follows its agent, and by
+    /// nothing else when the minute would have been over.
     @Test func thePersonsTryEndsTheHoldForCuts() async throws {
         let (store, id) = try await trying()
 
@@ -132,11 +133,16 @@ struct StoreHoldTests {
         bench.ssh.answer(.trouble(.noAnswer))
 
         #expect(await eventually { phase(of: id, in: store) == .failed(.noAnswer) })
-
-        bench.timing.elapse(.seconds(3600))
-
+        #expect(await eventually { bench.timing.waits.last == .milliseconds(500) })
         #expect(try await asked() == 4)
-        #expect(bench.timing.waiting == 0)
+
+        // The one wait there is.
+        #expect(bench.timing.waiting == 1)
+
+        bench.timing.elapse(.milliseconds(500))
+
+        #expect(await eventually { bench.ssh.held == 1 })
+        #expect(bench.ssh.asked.count == 5)
     }
 
     /// A key that did not sign is asked again at each return, and each of those tries
@@ -206,7 +212,9 @@ struct StoreHoldTests {
 
         #expect(await eventually { phase(of: id, in: store) == .failed(.offline) })
 
-        bench.timing.elapse(.seconds(2))
+        // Whoever follows its agent waits to try again, and the network comes first.
+        #expect(await eventually { bench.timing.waits.last == .milliseconds(500) && bench.timing.waiting == 1 })
+
         bench.network.change()
 
         #expect(await eventually { bench.ssh.held == 1 })
@@ -216,8 +224,8 @@ struct StoreHoldTests {
     /// The minute holds for everyone: after a refusal, a return's try that the
     /// machine did not finish in time, neither a change of the network nor whoever
     /// asks through `MachineConnection` gets a login out of it within the minute.
-    /// Nor is it asked by itself when the minute is over: it failed, and waits to be
-    /// asked.
+    /// Whoever follows its agent tries it again by itself, and that try, which came
+    /// due within the minute, is made once when the minute is over.
     @Test func whoeverAsksThroughTheConnectionGetsNoLoginWithinTheMinuteEither() async throws {
         let (store, id) = try await trying()
 
@@ -239,6 +247,9 @@ struct StoreHoldTests {
 
         #expect(await eventually { phase(of: id, in: store) == .failed(.tooSlow) })
 
+        // Whoever follows its agent waits to try again.
+        #expect(await eventually { bench.timing.waits.contains(.milliseconds(500)) })
+
         bench.network.change()
 
         #expect(await asker.whenOpen() == Self.heldBack)
@@ -246,16 +257,19 @@ struct StoreHoldTests {
         bench.timing.elapse(.seconds(59))
 
         #expect(await asker.whenOpen() == Self.heldBack)
+        #expect(await eventually { store.state.connections.records[id]?.owesATry == true })
         #expect(try await asked() == 2)
 
         bench.timing.elapse(.seconds(1))
 
-        #expect(try await asked() == 2)
+        #expect(await eventually { bench.ssh.held == 1 })
+        #expect(try await asked() == 3)
+        #expect(store.state.connections.records[id]?.owesATry == false)
 
+        // Whoever asks meanwhile waits for that try.
         let asking = Task { await asker.whenOpen() }
 
-        #expect(await eventually { bench.ssh.held == 1 })
-        #expect(bench.ssh.asked.count == 3)
+        #expect(try await asked() == 3)
 
         bench.ssh.answer(.loggedIn)
 

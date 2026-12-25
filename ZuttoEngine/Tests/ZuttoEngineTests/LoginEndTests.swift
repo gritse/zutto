@@ -9,7 +9,8 @@ import Testing
 import ZuttoSSH
 
 /// What a screen is told of each way a login can fail, as a table with a row for
-/// everything `ZuttoSSH` can say.
+/// everything `ZuttoSSH` can say. What it is told of a machine's agent is
+/// `StandingTests`'.
 nonisolated struct LoginEndTests {
     private static let shown = SSHHostKey.fresh()
     private static let kept = SSHHostKey.golden
@@ -79,37 +80,22 @@ nonisolated struct LoginEndTests {
         #expect(trouble.stage == row.stage)
         #expect(trouble.remedy == row.remedy)
         #expect(String(localized: trouble.explanation) == row.sentence)
-        #expect(Standing(.failed(row.trouble)) == .troubled(trouble))
+        #expect(Standing(connection: ConnectionRecord(number: 1, phase: .failed(row.trouble)), catalog: nil) == .troubled(trouble))
+        #expect(!trouble.isTriedAgain)
+        #expect(trouble.said == nil)
     }
 
-    @Test func everyKindOfTroubleThereIsHasARow() {
-        #expect(Set(Self.rows.map(\.kind)) == Set(Trouble.Kind.allCases))
+    /// The kinds of trouble an agent's has are in `StandingTests`.
+    @Test func everyKindOfTroubleALoginCanHaveHasARow() {
+        #expect(Set(Self.rows.map(\.kind)) == Set(Trouble.Kind.allCases.filter { $0.usualStage != .agent }))
     }
 
     @Test func aLoginThatWasCancelledIsNoTrouble() {
         #expect(Trouble(of: .cancelled) == nil)
     }
 
-    @Test func whereTheEngineIsWithAConnectionIsWhereTheAppStandsWithTheMachine() {
-        #expect(Standing(nil) == .connecting(.reaching))
-        #expect(Standing(.idle) == .connecting(.reaching))
-        #expect(Standing(.trying) == .connecting(.reaching))
-        #expect(Standing(.open) == .connected)
-
-        // A doubt ends nothing, and neither does a link the engine let go as nothing rode it.
-        #expect(Standing(.doubted) == .connected)
-        #expect(Standing(.resting) == .connected)
-
-        // A link that did not prove itself is a machine that does not answer.
-        #expect(Standing(.unproven) == .troubled(Trouble(.noAnswer)))
-
-        // Without a key nothing was asked of the machine, so it failed before the machine was reached.
-        #expect(Standing(.withoutKey) == .troubled(Trouble(.phoneKeyUnusable, at: .reaching)))
-        #expect(Standing(.withoutKey) != .troubled(Trouble(.phoneKeyUnusable)))
-    }
-
     @Test func aTroubleMadeByAScreenHasItsKindsUsualStageAndRemedy() {
-        for kind in Trouble.Kind.allCases {
+        for kind in Trouble.Kind.allCases where kind.usualStage != .agent {
             let row = Self.rows.first { $0.kind == kind && $0.stage == Trouble(kind).stage }
 
             #expect(row?.remedy == Trouble(kind).remedy, "\(kind)")

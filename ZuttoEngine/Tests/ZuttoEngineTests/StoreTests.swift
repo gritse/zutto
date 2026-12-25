@@ -5,6 +5,7 @@
 
 import Foundation
 import Testing
+@testable import ZuttoClient
 @testable import ZuttoEngine
 import ZuttoSSH
 
@@ -437,24 +438,24 @@ struct StoreTests {
         #expect(!link.isClosed)
     }
 
-    @Test func aLoginThatWasCancelledIsNeitherShownNorTriedAgainAndCanBeAskedAgain() async throws {
+    /// A login the network cancelled, though nobody here gave it up, says nothing of
+    /// the machine: its connection is as one that was not asked yet. Whoever follows
+    /// the machine's agent was told that it got no connection, shows that, and tries
+    /// again after its wait, as with any machine that was not reached.
+    @Test func aLoginThatWasCancelledIsTriedAgainAsOneThatWasNotReached() async throws {
         let bench = Bench()
         let store = await bench.store()
         let id = try #require(store.add(.sample()))
         let machine = try #require(store.machine(id))
 
-        // The network says that the login was cancelled, though nobody here gave it up.
         bench.ssh.answer(.trouble(.cancelled))
 
-        #expect(await eventually { store.state.connections.records[id]?.phase == .idle })
-        #expect(machine.standing == .connecting(.reaching))
-
-        try await Task.sleep(for: .milliseconds(50))
-
+        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost, isTriedAgain: true)) })
+        #expect(store.state.connections.records[id] == ConnectionRecord(number: 1))
         #expect(bench.ssh.asked.count == 1)
+        #expect(await eventually { bench.timing.waits.last == .milliseconds(500) && bench.timing.waiting == 1 })
 
-        // It is over, so the person's try asks the machine.
-        store.tryAgain(id)
+        bench.timing.elapse(.milliseconds(500))
 
         #expect(await eventually { bench.ssh.asked.count == 2 })
     }

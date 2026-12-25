@@ -7,19 +7,30 @@ import Foundation
 import Testing
 @testable import ZuttoClient
 @testable import ZuttoEngine
+import ZuttoProtocol
 import ZuttoSSH
 
 /// Everything a store reaches the outside through, played: files and a keychain in
-/// memory, keys without a chip, machines that answer as the test says, ids that count
-/// up, a day that stands still, time that moves when the test says, the time the
-/// system gives an app that was left, and a network that changes when the test says.
+/// memory, keys without a chip, machines that answer as the test says, each with a
+/// Zutto whose agent the shared library plays, ids that count up, a day that stands
+/// still, time that moves when the test says, the time the system gives an app that
+/// was left, and a network that changes when the test says.
 @MainActor
 final class Bench {
     let files: FakeKeptFiles
     let keychain: FakeKeychain
     let keys = MemoryKeys()
     let ssh: FakeSSHConnector
+
+    /// Zutto on each played machine, by its host.
+    let agents = PlayedAgents()
+
     let timing = FakeRetryTiming()
+
+    /// How long what a connection does may take, which a test may shorten before it
+    /// makes a store: an agent's `hello` is waited for by the system's time.
+    var times = ConnectionTimes()
+
     let background = FakeBackgroundTime()
     let network = FakeNetworkWatch()
 
@@ -34,6 +45,7 @@ final class Bench {
         self.files = FakeKeptFiles(files)
         self.keychain = FakeKeychain(keychain)
         self.ssh = ssh
+        agents.play(on: ssh)
     }
 
     var services: EngineServices {
@@ -43,7 +55,7 @@ final class Bench {
             keys: keys,
             ssh: ssh,
             limits: SSHLimits(),
-            times: ConnectionTimes(),
+            times: times,
             timing: timing,
             background: background,
             network: network,
@@ -54,7 +66,9 @@ final class Bench {
             },
             today: { Date(timeIntervalSince1970: 1_798_070_400) },
             timeZone: .gmt,
-            deviceName: "Test iPhone"
+            deviceName: "Test iPhone",
+            build: AppBuild(version: "0.1.9", number: "1", commit: "b37838e9", reachesDebugAgents: true),
+            agents: .debug
         )
     }
 

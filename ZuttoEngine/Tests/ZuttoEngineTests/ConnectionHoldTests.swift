@@ -36,8 +36,8 @@ struct ConnectionHoldTests {
     // MARK: Whoever asks
 
     /// Whoever asks for the connection through `MachineConnection` while its machine
-    /// is held back is told so at once, and no network is touched: as the catalog's
-    /// channel will ask, again and again.
+    /// is held back is told so at once, and no network is touched, however often it
+    /// asks. It is told so as no trouble of the machine's (`StandBy`).
     @Test func whoeverAsksWhileTheMachineIsHeldBackIsToldSoAtOnce() async throws {
         let agent = bench.asker()
 
@@ -65,15 +65,14 @@ struct ConnectionHoldTests {
         #expect(made == [.trying, .opened])
     }
 
-    /// What the engine asks itself reaches the machine: the state looked at the hold
-    /// where it decided that, or it is the person's own try. Whoever asks meanwhile
-    /// waits for that try, and is told what it came to.
-    @Test(arguments: [ConnectionsEffect.open(connection: 1), .askAgain(connection: 1)])
-    func whatTheEngineAsksItselfReachesAMachineThatIsHeldBack(effect: ConnectionsEffect) async throws {
+    /// The one try the engine begins itself reaches the machine: the state looked at
+    /// the hold where it decided that. Whoever asks meanwhile waits for that try, and
+    /// is told what it came to.
+    @Test func theTryTheEngineBeginsItselfReachesAMachineThatIsHeldBack() async throws {
         let agent = bench.asker()
 
         hold(for: .seconds(60))
-        bench.connections.execute(effect)
+        bench.connections.execute(.askAgain(connection: 1))
         await bench.until { bench.ssh.held == 1 }
 
         let waiting = Task { await agent.whenOpen() }
@@ -88,11 +87,40 @@ struct ConnectionHoldTests {
 
         // The hold is as it was: whoever asks next gets no try.
         #expect(await agent.whenOpen() == Self.heldBack)
+        #expect(agent.stoodBy == .heldBack)
         #expect(bench.ssh.asked.count == 1)
     }
 
-    /// A link that is there is not held back, and a trouble that waits for the
-    /// person is said as that.
+    /// The person's own try passes a hold: the state lifts it with their go-ahead,
+    /// until the try has begun. Whoever asks then, as who follows the machine's
+    /// agent does, makes that try, and once it began the hold holds again.
+    @Test func thePersonsTryPassesAHoldThatTheStateLiftsUntilItBegan() async throws {
+        let agent = bench.asker()
+        let moment = bench.timing.now + .seconds(60)
+
+        hold(for: .seconds(60))
+
+        #expect(await agent.whenOpen() == Self.heldBack)
+
+        bench.onReport = { [bench] report in
+            if report == .trying {
+                bench.connections.execute(.holdBack(connection: 1, until: moment))
+            }
+        }
+
+        hold(for: nil)
+        bench.connections.execute(.goAhead(connection: 1))
+        bench.ssh.willAnswer(.trouble(.noAnswer))
+
+        #expect(await agent.whenOpen() == .hostNotReached(reason: "noAnswer"))
+        #expect(agent.stoodBy == nil)
+        #expect(bench.ssh.asked.count == 1)
+
+        // That was the try. The next one who asks is held back as before.
+        #expect(await bench.asker().whenOpen() == Self.heldBack)
+        #expect(bench.ssh.asked.count == 1)
+    }
+
     @Test func aLinkThatIsThereAndAKeptTroubleAreSaidAsTheyAre() async throws {
         let agent = bench.asker()
 
@@ -104,19 +132,16 @@ struct ConnectionHoldTests {
 
         #expect(await agent.whenOpen() == .needsThePerson(reason: "loginRefused"))
 
-        // The engine's own asking is stopped by the trouble too, until the person's go-ahead.
-        bench.connections.execute(.open(connection: 1))
-
-        try await Task.sleep(for: .milliseconds(20))
-
+        #expect(agent.stoodBy == nil)
         #expect(bench.ssh.asked.count == 1)
 
+        // The person's go-ahead lets go of the trouble, and lifts the hold for their try.
         bench.ssh.willAnswer(.loggedIn)
+        hold(for: nil)
         bench.connections.execute(.goAhead(connection: 1))
-        bench.connections.execute(.open(connection: 1))
-        await bench.until { bench.reports.contains(.opened) }
 
         #expect(await bench.asker().whenOpen() == nil)
+        #expect(bench.reports.contains(.opened))
         #expect(bench.ssh.asked.count == 2)
     }
 
@@ -197,8 +222,10 @@ struct ConnectionHoldTests {
     }
 
     /// At a return the state decides anew whether the machine is asked. A hold that
-    /// is not over then is waited for again, for what is left of it; one that ended
-    /// while the app was away is waited for no more.
+    /// is not over then is waited for again, for what is left of it. One whose moment
+    /// is past is said to be over at the return, once: the state looked an instant
+    /// before the connection is told, when the moment may still have been to come,
+    /// and nothing else would have the machine asked.
     @Test func aReturnWaitsForWhatIsLeftOfTheHold() async throws {
         hold(for: .seconds(60))
         await bench.until { bench.timing.waiting == 1 }
@@ -213,10 +240,15 @@ struct ConnectionHoldTests {
         bench.timing.elapse(.seconds(40))
         bench.connections.execute(.there)
 
-        try await Task.sleep(for: .milliseconds(20))
-
+        #expect(bench.reports == [.pauseOver])
         #expect(bench.timing.waiting == 0)
-        #expect(bench.reports.isEmpty)
+
+        bench.leave()
+        bench.timing.elapse(.seconds(3600))
+        bench.connections.execute(.there)
+
+        #expect(bench.reports == [.pauseOver])
+        #expect(bench.timing.waits == [.seconds(60), .seconds(40)])
 
         // Whoever asks now has the machine asked.
         bench.ssh.willAnswer(.loggedIn)

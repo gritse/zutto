@@ -38,7 +38,6 @@ struct LeavingTests {
             asker.doubt()
         }
 
-        bench.connections.execute(.open(connection: 1))
         bench.connections.execute(.askAgain(connection: 1))
         bench.connections.execute(.prove(connection: 1))
 
@@ -64,7 +63,7 @@ struct LeavingTests {
         ))
 
         connections.execute(.keep(ConnectionRequest(machine: ConnectionBench.machine, connection: 1, host: "workshop.example", port: 22, user: "me")))
-        connections.execute(.open(connection: 1))
+        connections.execute(.askAgain(connection: 1))
 
         let asker = try #require(connections.asker(for: ConnectionBench.machine))
 
@@ -477,9 +476,9 @@ struct LeavingTests {
         // The leaving has nothing left to wait for.
         #expect(bench.closings == 1)
 
-        // The store asks for the connection, and so does somebody else: one try.
-        bench.connections.execute(.open(connection: 1))
-
+        // Whoever follows the machine's agent asks for the connection, and so does somebody else: one try.
+        let returning = bench.asker()
+        let third = Task { await returning.whenOpen() }
         let tab = bench.asker()
         let second = Task { await tab.whenOpen() }
 
@@ -500,6 +499,7 @@ struct LeavingTests {
 
         #expect(await first.value == nil)
         #expect(await second.value == nil)
+        #expect(await third.value == nil)
         #expect(bench.ssh.links.count == 1 && bench.ssh.open == 1)
         #expect(bench.reports == [.trying, .opened])
 
