@@ -19,7 +19,7 @@
 ///
 /// The state follows what the tab's session reports, and not what the person asked
 /// for: a view goes, and a fresh one takes over, at a place the session marks.
-nonisolated enum SessionAttachmentPhase: Equatable, Sendable {
+public nonisolated enum SessionAttachmentPhase: Equatable, Sendable {
     /// The tab is on its way to its session and has no view of it yet: it connects,
     /// or waits for the session's holder to be started first, and its first view is
     /// painted by the session.
@@ -50,7 +50,7 @@ nonisolated enum SessionAttachmentPhase: Equatable, Sendable {
     case lost(SessionLoss)
 
     /// Why the tab's session is gone, or `nil` while it is not.
-    var loss: SessionLoss? {
+    public var loss: SessionLoss? {
         guard case .lost(let loss) = self else {
             return nil
         }
@@ -59,7 +59,7 @@ nonisolated enum SessionAttachmentPhase: Equatable, Sendable {
     }
 
     /// Whether the tab waits for its machine to be reached again.
-    var isReconnecting: Bool {
+    public var isReconnecting: Bool {
         if case .reconnecting = self {
             return true
         }

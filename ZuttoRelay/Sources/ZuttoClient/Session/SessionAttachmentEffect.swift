@@ -5,7 +5,7 @@
 
 /// What a tab's attachment asks the app to do about the tab's session
 /// (`SessionAttachment`). They come in the order they are to be done in.
-nonisolated enum SessionAttachmentEffect: Equatable, Sendable {
+public nonisolated enum SessionAttachmentEffect: Equatable, Sendable {
     /// Connect the tab to its session, which paints it a view.
     ///
     /// A tab that still has the connection of an earlier `attach`, which no `letGo`

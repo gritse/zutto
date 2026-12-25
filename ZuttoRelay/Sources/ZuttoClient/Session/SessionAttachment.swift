@@ -37,16 +37,16 @@
 /// `shownElsewhere`, `started`, `machineWentAway`, `machineIsBack`. `shownElsewhere`
 /// comes before `machineIsBack`, or a tab that waits makes one attach that the
 /// session refuses.
-nonisolated struct SessionAttachment: Equatable, Sendable {
+public nonisolated struct SessionAttachment: Equatable, Sendable {
     /// Where the tab is with its session and its view.
-    private(set) var phase: SessionAttachmentPhase
+    public private(set) var phase: SessionAttachmentPhase
 
     /// How often in a row the tab tried again after it could not attach: to a holder
     /// that did not listen yet, a session that said nothing, or a machine that was
     /// not reached. Back to 0 once it is attached, and whenever its tries count anew.
-    private(set) var tries: Int
+    public private(set) var tries: Int
 
-    init(phase: SessionAttachmentPhase, tries: Int = 0) {
+    public init(phase: SessionAttachmentPhase, tries: Int = 0) {
         self.phase = phase
         self.tries = tries
     }
@@ -61,7 +61,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// - Parameter sessionRuns: Whether the tab's session runs, and the app is not
     ///   having it started: one being started attaches when its holder listens
     ///   (`started`).
-    mutating func show(sessionRuns: Bool) -> [SessionAttachmentEffect] {
+    public mutating func show(sessionRuns: Bool) -> [SessionAttachmentEffect] {
         guard phase == .unattached, sessionRuns else {
             return []
         }
@@ -75,7 +75,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// screen, and it keeps no connection to its session meanwhile, or the attach it
     /// waited for is no longer its own. It waits to be shown again, as a tab not
     /// attached yet, its tries counted anew.
-    mutating func putAway() -> [SessionAttachmentEffect] {
+    public mutating func putAway() -> [SessionAttachmentEffect] {
         guard phase != .unattached else {
             return []
         }
@@ -94,7 +94,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     ///
     /// - Parameter attachesNow: Whether the tab is on screen and its session runs,
     ///   and the app is not having it started: what `show` would attach it by.
-    mutating func takeBack(attachesNow: Bool) -> [SessionAttachmentEffect] {
+    public mutating func takeBack(attachesNow: Bool) -> [SessionAttachmentEffect] {
         guard phase == .lost(.replaced) else {
             return []
         }
@@ -115,7 +115,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// a tab not attached yet, its tries counted anew, as it is the person's word.
     /// One another Zutto took is left to its Take Back (`takeBack`), and one that
     /// waits for its machine to its machine (`machineIsBack`).
-    mutating func tryAgain() -> [SessionAttachmentEffect] {
+    public mutating func tryAgain() -> [SessionAttachmentEffect] {
         switch phase {
         case .rejoining:
             return [.attach(takingBack: false)]
@@ -135,7 +135,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// attaches once the agent answers that its holder listens (`started`), its tries
     /// counted anew. Whether the session ended and the agent can be asked is the
     /// app's to know.
-    mutating func startAsked() -> [SessionAttachmentEffect] {
+    public mutating func startAsked() -> [SessionAttachmentEffect] {
         switch phase {
         case .unattached:
             phase = .rejoining
@@ -159,7 +159,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// The session painted the tab a view. A tab that waits for its machine goes on
     /// waiting, with the view, and one that says its session is lost goes on saying
     /// so; any other is attached. Its tries count anew.
-    mutating func attached() {
+    public mutating func attached() {
         tries = 0
 
         switch phase {
@@ -190,7 +190,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     ///   - onAnotherMachine: Whether the session is reached over a connection to
     ///     another machine, which can go while the session runs on.
     ///   - limits: How often the tab tries again, as the app has it.
-    mutating func lost(_ loss: SessionLoss, onAnotherMachine: Bool, tries limits: SessionAttachmentTries) -> [SessionAttachmentEffect] {
+    public mutating func lost(_ loss: SessionLoss, onAnotherMachine: Bool, tries limits: SessionAttachmentTries) -> [SessionAttachmentEffect] {
         if onAnotherMachine, let effects = waitForMachine(after: loss, tries: limits) {
             return effects
         }
@@ -263,7 +263,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     ///     that waits for its machine is asked.
     ///   - sessionRuns: Whether the tab's session runs: one that ended meanwhile
     ///     waits to be shown. Only a tab that waits for its machine is asked.
-    mutating func attachDue(machineIsReached: Bool, sessionRuns: Bool) -> [SessionAttachmentEffect] {
+    public mutating func attachDue(machineIsReached: Bool, sessionRuns: Bool) -> [SessionAttachmentEffect] {
         switch phase {
         case .reconnecting:
             return machineIsReached ? attachAfterWaiting(sessionRuns: sessionRuns) : []
@@ -281,7 +281,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// The tab's machine is not reached any more. An attached tab waits with its last
     /// screen and takes no typing: its connection, which rides the same way, may not
     /// have noticed yet. Nothing is ended.
-    mutating func machineWentAway() -> [SessionAttachmentEffect] {
+    public mutating func machineWentAway() -> [SessionAttachmentEffect] {
         guard phase == .attached else {
             return []
         }
@@ -296,7 +296,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// meanwhile waits to be shown.
     ///
     /// - Parameter sessionRuns: Whether the tab's session runs.
-    mutating func machineIsBack(sessionRuns: Bool) -> [SessionAttachmentEffect] {
+    public mutating func machineIsBack(sessionRuns: Bool) -> [SessionAttachmentEffect] {
         guard phase.isReconnecting else {
             return []
         }
@@ -309,7 +309,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// The agent answered that the holder of the tab's session, started at the app's
     /// request, listens: a tab that waits, or waits for this answer, attaches. One
     /// that was attached meanwhile stays as it is.
-    mutating func started() -> [SessionAttachmentEffect] {
+    public mutating func started() -> [SessionAttachmentEffect] {
         guard phase == .unattached || phase == .rejoining else {
             return []
         }
@@ -322,7 +322,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// The agent answered that the holder of the tab's session could not be started:
     /// the tab says that no session is there. Nothing tries by itself after that:
     /// the next attach is the person's (`tryAgain`, `startAsked`).
-    mutating func startRefused() {
+    public mutating func startRefused() {
         guard phase == .unattached || phase == .rejoining else {
             return
         }
@@ -333,7 +333,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// The tab's session, which had ended, runs again: started by the agent or by
     /// another window. A tab that lost its session waits to be shown, its tries
     /// counted anew. One another Zutto took stays as it is.
-    mutating func restarted() -> [SessionAttachmentEffect] {
+    public mutating func restarted() -> [SessionAttachmentEffect] {
         guard let loss = phase.loss, loss != .replaced else {
             return []
         }
@@ -348,7 +348,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// machine does not attach again by itself, which would take the session back:
     /// it says that another Zutto shows it. Any other is left as it is: its own
     /// connection says so when it is refused.
-    mutating func shownElsewhere() -> [SessionAttachmentEffect] {
+    public mutating func shownElsewhere() -> [SessionAttachmentEffect] {
         guard phase.isReconnecting else {
             return []
         }
@@ -361,7 +361,7 @@ nonisolated struct SessionAttachment: Equatable, Sendable {
     /// No window shows the tab's session any more, or the session ended: a tab that
     /// another Zutto took waits to be shown, as one that is not attached. That is no
     /// taking back, as nobody else shows it.
-    mutating func unshown() -> [SessionAttachmentEffect] {
+    public mutating func unshown() -> [SessionAttachmentEffect] {
         guard phase == .lost(.replaced) else {
             return []
         }

@@ -8,17 +8,17 @@
 /// makes it, so each app says how many are worth the wait. With 2, the third attach
 /// in a row that fails is the loss. One count is kept for both
 /// (`SessionAttachment.tries`).
-nonisolated struct SessionAttachmentTries: Equatable, Sendable {
+public nonisolated struct SessionAttachmentTries: Equatable, Sendable {
     /// With a holder that does not listen yet, as the agent tells a session before
     /// its holder listens, or with a machine that is not reached while the tab
     /// attaches. Such a try fails at once.
-    var notListening: Int
+    public var notListening: Int
 
     /// With a session that is there and does not answer. Such a try takes all the
     /// time an answer may take.
-    var withoutAnswer: Int
+    public var withoutAnswer: Int
 
-    init(notListening: Int, withoutAnswer: Int) {
+    public init(notListening: Int, withoutAnswer: Int) {
         self.notListening = notListening
         self.withoutAnswer = withoutAnswer
     }
