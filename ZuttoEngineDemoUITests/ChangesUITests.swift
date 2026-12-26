@@ -11,8 +11,8 @@ import XCTest
 /// order and moved to another workspace, the closing question with a tab another
 /// Zutto opens while it stands, the last tab, and a change the machine refuses, said
 /// as text; and a tab dragged while another Zutto moves tabs of its workspace,
-/// dropped and let go where nothing takes it, and a tab dragged down into the
-/// workspace below.
+/// dropped and let go where nothing takes it, a tab dropped at the end while another
+/// Zutto opens one there, and a tab dragged down into the workspace below.
 /// What the machine has after each change is asked of its agent itself (`list`),
 /// beside what the app shows.
 ///
@@ -108,7 +108,7 @@ final class ChangesUITests: XCTestCase {
         XCTAssertEqual(catalog.sessions.map(\.name), [nil, "tests"])
 
         // The second tab is dragged above the first: the order is the machine's too.
-        drag(tests.frame, above: building.frame, in: app)
+        drag(from: middle(of: tests.frame), to: CGPoint(x: building.frame.midX, y: building.frame.minY + 4), in: app)
         waitUntil("the second tab is above the first", timeout: 20, in: app) { tests.frame.minY < building.frame.minY }
         try waitUntil("the machine has the tabs in the new order", agent: agent) { $0.sessions.map(\.name) == ["tests", nil] }
         keep("c05 the workspace's tabs, dragged into another order", of: app)
@@ -144,7 +144,8 @@ final class ChangesUITests: XCTestCase {
         if let last = rows("tab building", in: app).last, last.maxY > app.windows.firstMatch.frame.height - 160 {
             scroll(by: 200, in: app)
         }
-        drag(element("tab tests", in: app).frame, above: rows("tab building", in: app)[1], in: app)
+
+        drag(from: middle(of: element("tab tests", in: app).frame), to: middle(of: rows("tab building", in: app)[1]), in: app)
         try waitUntil("the tab is in the other workspace on the machine", agent: agent) { catalog in
             catalog.sessions.first { $0.name == "tests" }?.workspace == play
         }
@@ -343,19 +344,7 @@ final class ChangesUITests: XCTestCase {
 
         // The other Zutto moves the third tab before the second while the tab is
         // in the air: three seconds from now, and the drag takes longer.
-        let asked = DispatchSemaphore(value: 0)
-        let line = #"{"ask":"move","id":\#(next()),"session":"\#(drag.sessions[2])","workspace":"\#(drag.workspace)","index":1}"# + "\n"
-
-        DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
-            if let file = try? FileHandle(forWritingTo: agent) {
-                _ = try? file.seekToEnd()
-                try? file.write(contentsOf: Data(line.utf8))
-                try? file.close()
-            }
-
-            asked.signal()
-        }
-
+        let asked = ask(#"{"ask":"move","id":\#(next()),"session":"\#(drag.sessions[2])","workspace":"\#(drag.workspace)","index":1}"#, in: agent, after: 3)
         let origin = app.coordinate(withNormalizedOffset: .zero)
 
         origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
@@ -390,6 +379,39 @@ final class ChangesUITests: XCTestCase {
         try leave(drag)
     }
 
+    /// A tab is let go at the end of its workspace while another Zutto opens a tab
+    /// there: it lands behind the last tab the list showed, and before the one that
+    /// came, which the person had not seen. That holds only because the drop is
+    /// reported before the drag says that it has ended, which lets the lists go.
+    @MainActor
+    func testADropAtTheEndLandsBeforeWhatCameMeanwhile() throws {
+        let drag = try workspaceToDragIn()
+        let app = drag.app
+        let agent = drag.agent
+        let from = element("tab one", in: app).frame
+        let to = element("tab four", in: app).frame
+        let theirs = "50000000-0000-4000-8000-0000000000D5"
+
+        // Three seconds from now the tab is in the air, and stays there for longer.
+        let asked = ask(#"{"ask":"create","id":\#(next()),"session":"\#(theirs)","workspace":"\#(drag.workspace)","name":"theirs"}"#, in: agent, after: 3)
+
+        self.drag(from: middle(of: from), to: CGPoint(x: to.midX, y: to.maxY + 20), in: app)
+        asked.wait()
+
+        let expected = ["two", "three", "four", "one", "theirs"]
+
+        try waitUntil("the tab is behind the last one shown, on the machine", agent: agent) { tabs(of: drag.workspace, in: $0) == expected }
+
+        waitUntil("the list shows both", timeout: 20, in: app) {
+            order(of: drag.names + ["theirs"], in: app) == expected
+        }
+
+        keep("f01 a tab dropped at the end while another came there", of: app)
+        XCTAssertFalse(element("failed changes", in: app).exists)
+
+        try leave(drag)
+    }
+
     /// A tab is dragged down into the workspace below, and lands in the gap the
     /// list shows: let go over the other workspace's header, at the end of its own,
     /// and then between two tabs of the other workspace, twice. Each time the
@@ -400,27 +422,6 @@ final class ChangesUITests: XCTestCase {
         let drag = try workspaceToDragIn(tabs: 3, with: ["o1", "o2", "o3"])
         let app = drag.app
         let agent = drag.agent
-
-        // Drags a tab to a place until the machine has another order: a row that
-        // is written anew while it is lifted, as when its machine tells a status in
-        // that moment, stays where it is and is lifted again.
-        func move(_ name: String, to place: () -> CGPoint) throws {
-            let before = try list(of: agent).sessions.map(\.id)
-
-            for _ in 0..<4 {
-                self.drag(from: middle(name), to: place(), in: app)
-
-                let end = Date().addingTimeInterval(6)
-
-                while Date() < end {
-                    if try list(of: agent).sessions.map(\.id) != before {
-                        return
-                    }
-
-                    usleep(300000)
-                }
-            }
-        }
 
         // What the machine has is what the list shows, in both workspaces.
         func settled(_ what: String, _ own: [String], _ other: [String]) throws {
@@ -433,29 +434,23 @@ final class ChangesUITests: XCTestCase {
             XCTAssertFalse(element("failed changes", in: app).exists)
         }
 
-        func middle(_ name: String) -> CGPoint {
-            let frame = element("tab " + name, in: app).frame
-
-            return CGPoint(x: frame.midX, y: frame.midY)
+        func tab(_ name: String) -> CGPoint {
+            middle(of: element("tab " + name, in: app).frame)
         }
 
         // Over the other workspace's header the gap is at the end of its own.
-        try move("one") {
-            let header = element("workspace Other", in: app).frame
-
-            return CGPoint(x: header.midX, y: header.midY)
-        }
+        self.drag(from: tab("one"), to: middle(of: element("workspace Other", in: app).frame), in: app)
         try settled("a tab at the end of its own workspace", ["two", "three", "one"], ["o1", "o2", "o3"])
         keep("g01 let go over the other workspace's header", of: app)
 
         // Onto the second tab of the other workspace, whose rows have moved up by
         // the row that was lifted: the gap is behind that tab.
-        try move("two") { middle("o2") }
+        self.drag(from: tab("two"), to: tab("o2"), in: app)
         try settled("a tab between the second and the third tab below", ["three", "one"], ["o1", "o2", "two", "o3"])
         keep("g02 a tab dragged down between two tabs of another workspace", of: app)
 
         // Onto its first tab: the gap is behind the first.
-        try move("three") { middle("o1") }
+        self.drag(from: tab("three"), to: tab("o1"), in: app)
         try settled("a tab between the first and the second tab below", ["one"], ["o1", "three", "o2", "two", "o3"])
 
         try leave(drag)
@@ -478,7 +473,9 @@ final class ChangesUITests: XCTestCase {
 
     /// Starts the app, connects it to the test's machine, has another Zutto open a
     /// workspace with so many tabs there, and a second one with the tabs named,
-    /// and moves the page up to them. Skipped without the test's sshd and agent.
+    /// and moves the page up to them. It returns once every tab has said what its
+    /// program reports, the last thing told of a new one, so that nothing moves the
+    /// page under a drag. Skipped without the test's sshd and agent.
     @MainActor
     private func workspaceToDragIn(tabs: Int = 4, with others: [String] = []) throws -> Drag {
         guard let port = environment["ZUTTO_SSHD_PORT"],
@@ -544,7 +541,7 @@ final class ChangesUITests: XCTestCase {
         }
 
         for name in names + others {
-            XCTAssertTrue(element("tab " + name, in: app).waitForExistence(timeout: 30), name)
+            wait(for: "needs you", in: element("tab " + name, in: app))
         }
 
         return Drag(app: app, agent: agent, workspace: workspace, sessions: sessions, names: names, other: other, others: others)
@@ -555,14 +552,17 @@ final class ChangesUITests: XCTestCase {
         listed.sessions.filter { $0.workspace == workspace }.compactMap(\.name)
     }
 
-    /// Presses a place until the row there lifts, and for as long as said, moves
-    /// it slowly to another place, and lets go after a moment.
+    /// Presses a place until the row there lifts, moves it slowly to another place,
+    /// and lets go after a moment.
+    /// The rest before the movement is short on purpose: a row that had rested for
+    /// 3 s did not follow the finger at all in the Simulator of iOS 27.3, 10 times of
+    /// 10, with nothing changed meanwhile; after 2.5 s it did.
     @MainActor
-    private func drag(from: CGPoint, to: CGPoint, pressing: TimeInterval = 1.5, in app: XCUIApplication) {
+    private func drag(from: CGPoint, to: CGPoint, in app: XCUIApplication) {
         let origin = app.coordinate(withNormalizedOffset: .zero)
 
         origin.withOffset(CGVector(dx: from.x, dy: from.y)).press(
-            forDuration: pressing,
+            forDuration: 1.5,
             thenDragTo: origin.withOffset(CGVector(dx: to.x, dy: to.y)),
             withVelocity: XCUIGestureVelocity(35),
             thenHoldForDuration: 2.0
@@ -694,6 +694,25 @@ final class ChangesUITests: XCTestCase {
         try file.write(contentsOf: Data((request + "\n").utf8))
     }
 
+    /// Has another Zutto ask for something so many seconds from now, while a row is
+    /// dragged, as a drag holds this thread. What is returned is signalled once it is
+    /// asked.
+    private func ask(_ request: String, in asked: URL, after seconds: TimeInterval) -> DispatchSemaphore {
+        let done = DispatchSemaphore(value: 0)
+
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
+            if let file = try? FileHandle(forWritingTo: asked) {
+                _ = try? file.seekToEnd()
+                try? file.write(contentsOf: Data((request + "\n").utf8))
+                try? file.close()
+            }
+
+            done.signal()
+        }
+
+        return done
+    }
+
     /// Asks the machine's agent what it has, and reads its answer where the agent's
     /// script writes what it was answered.
     private func list(of asked: URL) throws -> Listed {
@@ -760,15 +779,20 @@ final class ChangesUITests: XCTestCase {
     }
 
     /// Where the rows of a name are, from the top down. A row is found several times
-    /// under its name, as the link and as what is in it: each place counts once.
+    /// under its name, as the link and as what is in it, whose middles differ by less
+    /// than a point or so: each place counts once, as the link, which begins higher.
     @MainActor
     private func rows(_ identifier: String, in app: XCUIApplication) -> [CGRect] {
-        var seen: Set<Int> = []
-
-        return app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
+        let found = app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
             .map(\.frame)
-            .filter { !$0.isEmpty && seen.insert(Int($0.midY)).inserted }
+            .filter { !$0.isEmpty }
             .sorted { $0.minY < $1.minY }
+
+        return found.reduce(into: []) { rows, frame in
+            if !rows.contains(where: { $0.minY <= frame.midY && frame.midY <= $0.maxY }) {
+                rows.append(frame)
+            }
+        }
     }
 
     /// Moves a page up by so many points, slowly enough that it does not coast on.
@@ -785,18 +809,8 @@ final class ChangesUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.midX, dy: row.midY)).tap()
     }
 
-    /// Drags a row of a list to the place of another, as a person reorders: pressed
-    /// until it lifts, moved slowly, and held a moment before it is let go.
-    @MainActor
-    private func drag(_ from: CGRect, above to: CGRect, in app: XCUIApplication) {
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-
-        origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
-            forDuration: 1.2,
-            thenDragTo: origin.withOffset(CGVector(dx: to.midX, dy: to.minY + 4)),
-            withVelocity: XCUIGestureVelocity(70),
-            thenHoldForDuration: 1.5
-        )
+    private func middle(of frame: CGRect) -> CGPoint {
+        CGPoint(x: frame.midX, y: frame.midY)
     }
 
     /// Waits until something holds, and keeps a picture of the screen when it does not.
