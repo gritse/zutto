@@ -561,11 +561,15 @@ struct ChangesStoreTests {
         #expect(store.failedChanges == nil)
 
         // Each tab by itself, and then the workspace only if it is empty.
-        #expect(changes == [
-            .close(id: changes.first?.id ?? 0, workspace: Self.workspace(2), session: Self.session(4)),
-            .close(id: (changes.first?.id ?? 0) + 1, workspace: Self.workspace(2), session: Self.session(5)),
-            .close(id: (changes.first?.id ?? 0) + 2, workspace: Self.workspace(2), onlyIfEmpty: true),
-        ])
+        let first: Int = changes.first?.id ?? 0
+
+        let asked: [CatalogRequest] = [
+            CatalogRequest.close(id: first, workspace: Self.workspace(2), session: Self.session(4)),
+            CatalogRequest.close(id: first + 1, workspace: Self.workspace(2), session: Self.session(5)),
+            CatalogRequest.close(id: first + 2, workspace: Self.workspace(2), onlyIfEmpty: true),
+        ]
+
+        #expect(changes == asked)
     }
 
     /// The same race the other way round: the other Zutto's tab comes after the
