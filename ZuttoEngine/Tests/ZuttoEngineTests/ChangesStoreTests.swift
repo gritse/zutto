@@ -793,9 +793,26 @@ struct ChangesStoreTests {
         #expect(String(localized: FailedChanges([refused]).explanation) == String(localized: refused.explanation))
         #expect(String(localized: FailedChanges([refused, lost]).explanation) == "2 changes were not made.")
 
+        // What is gone is said as the thing itself, where the sentence before names
+        // it, or as the place it was to go to.
+        func sentence(_ what: FailedChange.What, _ label: String?, _ why: FailedChange.Why) -> String {
+            String(localized: FailedChange(id: 1, machine: Self.one, what: what, label: label, why: why).explanation)
+        }
+
+        #expect(sentence(.rename, "build", .gone) == "“build” was not renamed. It is not there any more.")
+        #expect(sentence(.rename, nil, .gone) == "The name was not changed. What it was about is not there any more.")
+        #expect(sentence(.move, "build", .placeGone) == "“build” was not moved. The place it was to go to is not there any more.")
+        #expect(sentence(.newTab, nil, .placeGone) == "No tab was made. The place it was to go to is not there any more.")
+        #expect(sentence(.move, "Infra", .intoItself) == "“Infra” was not moved. A folder cannot go into itself or into a folder inside it.")
+
+        // A new tab without a title is called after its machine, so a start that
+        // failed names no label.
+        #expect(sentence(.start, "Studio", .refused(said: "no shell")) == "The new tab was made, and its session did not start. Zutto on the machine refused it: “no shell”.")
+        #expect(sentence(.start, nil, .noAnswer) == sentence(.start, "Studio", .noAnswer))
+
         // Every kind and every reason has words of its own, with a label and without.
         let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .rename, .move, .close, .startAgain, .start]
-        let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .otherMachine, .intoItself]
+        let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .placeGone, .otherMachine, .intoItself]
         var sentences: Set<String> = []
 
         for kind in kinds {
@@ -806,7 +823,9 @@ struct ChangesStoreTests {
             }
         }
 
-        #expect(sentences.count == kinds.count * reasons.count * 2)
+        // But a start that failed, which names no label: its two are one, unless
+        // the reason itself goes by the label, as what is gone does.
+        #expect(sentences.count == kinds.count * reasons.count * 2 - (reasons.count - 1))
         #expect(sentences.allSatisfy { $0.hasSuffix(".") && !$0.contains("%") })
     }
 }

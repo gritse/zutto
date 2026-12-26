@@ -52,9 +52,19 @@ nonisolated extension MobileState {
     }
 
     /// Why nothing is asked about a thing a machine's list does not have: it is
-    /// gone, unless the machine takes no changes, whose list may be behind.
-    func whyMissing(on machine: Machine.ID) -> FailedChange.Why {
-        machines.record(machine) == nil || takesChanges(machine) ? .gone : .notConnected
+    /// gone, or the place it was to go to is, unless the machine takes no changes,
+    /// whose list may be behind. Of a machine that is not listed any more
+    /// everything is gone.
+    func whyMissing(on machine: Machine.ID, isPlace: Bool = false) -> FailedChange.Why {
+        guard machines.record(machine) != nil else {
+            return .gone
+        }
+
+        guard takesChanges(machine) else {
+            return .notConnected
+        }
+
+        return isPlace ? .placeGone : .gone
     }
 
     /// The doorway: has a machine's catalog make requests, each numbered and

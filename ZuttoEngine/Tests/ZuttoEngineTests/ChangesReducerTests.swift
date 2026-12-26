@@ -615,30 +615,34 @@ nonisolated struct ChangesReducerTests {
 
     // MARK: What is gone, and what is another machine's
 
+    /// What a change is about is gone, or the place it was to go to is: each is said
+    /// as that. A move that names both is about what is gone.
     @Test func whatIsGoneIsNoRequestAndAFailedChange() {
         let gone = Listing.tab(99)
         let nowhere = Listing.workspace(99)
 
-        let changes: [(MobileAction, FailedChange.What, String?)] = [
-            (.change(.newTab(Self.newTab, in: nowhere, directory: nil)), .newTab, nil),
-            (.change(.newWorkspace(Self.newWorkspace, tab: Self.newTab, in: Listing.folder(99), directory: nil)), .newWorkspace, nil),
-            (.change(.renameTab(gone, to: "x")), .rename, nil),
-            (.change(.renameWorkspace(nowhere, to: "x")), .rename, nil),
-            (.change(.moveTabs([gone], before: nil, in: Listing.workspace(1))), .move, nil),
-            (.change(.moveTabs([Listing.tab(1)], before: gone, in: Listing.workspace(1))), .move, "build"),
-            (.change(.moveTabs([Listing.tab(1)], before: Listing.tab(6), in: Listing.workspace(1))), .move, "build"),
-            (.change(.moveTabs([Listing.tab(1)], before: nil, in: nowhere)), .move, "build"),
-            (.change(.moveItems([.workspace(nowhere)], before: nil, in: .topLevel(of: Self.one))), .move, nil),
-            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .folder(Listing.folder(99)))), .move, "Work"),
-            (.change(.moveItems([.workspace(Listing.workspace(4))], before: .workspace(Listing.workspace(1)), in: .topLevel(of: Self.one))), .move, "deploy"),
-            (.tab(.startAgain(gone)), .startAgain, nil),
+        let changes: [(MobileAction, FailedChange.What, String?, FailedChange.Why)] = [
+            (.change(.newTab(Self.newTab, in: nowhere, directory: nil)), .newTab, nil, .placeGone),
+            (.change(.newWorkspace(Self.newWorkspace, tab: Self.newTab, in: Listing.folder(99), directory: nil)), .newWorkspace, nil, .placeGone),
+            (.change(.renameTab(gone, to: "x")), .rename, nil, .gone),
+            (.change(.renameWorkspace(nowhere, to: "x")), .rename, nil, .gone),
+            (.change(.moveTabs([gone], before: nil, in: Listing.workspace(1))), .move, nil, .gone),
+            (.change(.moveTabs([gone], before: nil, in: nowhere)), .move, nil, .gone),
+            (.change(.moveTabs([Listing.tab(1)], before: gone, in: Listing.workspace(1))), .move, "build", .placeGone),
+            (.change(.moveTabs([Listing.tab(1)], before: Listing.tab(6), in: Listing.workspace(1))), .move, "build", .placeGone),
+            (.change(.moveTabs([Listing.tab(1)], before: nil, in: nowhere)), .move, "build", .placeGone),
+            (.change(.moveItems([.workspace(nowhere)], before: nil, in: .topLevel(of: Self.one))), .move, nil, .gone),
+            (.change(.moveItems([.workspace(nowhere)], before: nil, in: .folder(Listing.folder(99)))), .move, nil, .gone),
+            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .folder(Listing.folder(99)))), .move, "Work", .placeGone),
+            (.change(.moveItems([.workspace(Listing.workspace(4))], before: .workspace(Listing.workspace(1)), in: .topLevel(of: Self.one))), .move, "deploy", .placeGone),
+            (.tab(.startAgain(gone)), .startAgain, nil, .gone),
         ]
 
-        for (action, what, label) in changes {
+        for (action, what, label, why) in changes {
             var state = Self.ready()
 
             expect(action, on: &state) {
-                $0.changes.show(Self.failed(what, label, .gone))
+                $0.changes.show(Self.failed(what, label, why))
             }
         }
     }
@@ -763,7 +767,7 @@ nonisolated struct ChangesReducerTests {
         #expect(state.changes.asked.isEmpty)
         #expect(state.changes.failed == FailedChanges([Self.failed(.rename, "build", .gone)]))
 
-        // So is a new tab whose workspace went.
+        // A new tab whose workspace went failed for the place it was to go to.
         var other = Self.ready()
         let workspace = try #require(Self.known(other).mirror?.workspace(Self.workspace(3)))
 
@@ -771,7 +775,23 @@ nonisolated struct ChangesReducerTests {
         _ = mobileReduce(state: &other, action: .catalog(.told(Self.machine, .workspace(CatalogEvent.workspaceClosedWord, workspace, revision: 8))))
         _ = mobileReduce(state: &other, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "no workspace \(Self.workspace(3))"))))
 
-        #expect(other.changes.failed == FailedChanges([Self.failed(.newTab, "Workspace 3", .gone)]))
+        #expect(other.changes.failed == FailedChanges([Self.failed(.newTab, "Workspace 3", .placeGone)]))
+
+        // So did a tab moved into a workspace that went, and one moved while it went
+        // itself is gone.
+        for (closes, why) in [(CatalogEvent.workspace(CatalogEvent.workspaceClosedWord, workspace, revision: 8), FailedChange.Why.placeGone),
+                              (.session(CatalogEvent.sessionClosedWord, closed, revision: 8), .gone)] {
+            var moved = Self.ready()
+
+            _ = mobileReduce(state: &moved, action: .change(.moveTabs([Listing.tab(1)], before: nil, in: Listing.workspace(3))))
+            _ = mobileReduce(state: &moved, action: .catalog(.told(Self.machine, closes)))
+
+            for id in Self.known(moved).pending.keys.sorted() {
+                _ = mobileReduce(state: &moved, action: .catalog(.replied(Self.machine, .notApplicable(id: id, "no such thing"))))
+            }
+
+            #expect(moved.changes.failed == FailedChanges([Self.failed(.move, "build", why)]), "\(why)")
+        }
 
         // What the agent refuses for another reason keeps its words.
         var third = Self.ready()
@@ -1011,7 +1031,7 @@ nonisolated struct ChangesReducerTests {
     @Test func whatFailedStaysAsItIsUntilItIsPutAway() {
         var state = Self.ready()
         let first = Self.failed(.rename, nil, .gone, id: 1)
-        let second = Self.failed(.newTab, nil, .gone, id: 2)
+        let second = Self.failed(.newTab, nil, .placeGone, id: 2)
         let third = Self.failed(.startAgain, nil, .gone, id: 3)
 
         expect(.change(.renameTab(Listing.tab(99), to: "x")), on: &state) {
@@ -1252,7 +1272,7 @@ nonisolated struct ChangesReducerTests {
     }
 
     /// A workspace moved into a folder that another Zutto closed a moment before:
-    /// the agent told that first, so the refusal is about what is gone.
+    /// the agent told that first, so the refusal is about a place that is gone.
     @Test func aFolderThatWentMeanwhileIsGone() throws {
         var state = Self.ready()
         let folder = try #require(Self.known(state).mirror?.folder(Self.folder(3)))
@@ -1264,7 +1284,7 @@ nonisolated struct ChangesReducerTests {
         _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, .folder(CatalogEvent.folderClosedWord, folder, revision: 8))))
         _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "no folder \(Self.folder(3))"))))
 
-        #expect(state.changes.failed == FailedChanges([Self.failed(.move, "deploy", .gone)]))
+        #expect(state.changes.failed == FailedChanges([Self.failed(.move, "deploy", .placeGone)]))
     }
 
     /// The agent makes a new tab in its catalog and starts its holder then. When

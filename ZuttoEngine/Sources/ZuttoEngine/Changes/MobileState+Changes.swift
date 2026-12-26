@@ -82,7 +82,7 @@ nonisolated extension MobileState {
         let machine = workspace.machine
 
         guard let shown = list(of: machine)?.shownWorkspaces[workspace] else {
-            return fail(.newTab, about: nil, on: machine, whyMissing(on: machine))
+            return fail(.newTab, about: nil, on: machine, whyMissing(on: machine, isPlace: true))
         }
 
         return change(.newTab, about: shown.label, on: machine) { known in
@@ -100,7 +100,7 @@ nonisolated extension MobileState {
             }
 
             guard let shown = list(of: machine)?.folders[folder] else {
-                return fail(.newWorkspace, about: nil, on: machine, whyMissing(on: machine))
+                return fail(.newWorkspace, about: nil, on: machine, whyMissing(on: machine, isPlace: true))
             }
 
             label = shown.name
@@ -137,12 +137,15 @@ nonisolated extension MobileState {
             return fail(.move, about: label, on: machine, .otherMachine)
         }
 
-        // The workspace, the tab to stand before, which is one of its tabs, and
-        // every tab that moves are in the list, or the move names what is gone.
-        guard let list = list(of: machine), list.shownWorkspaces[workspace] != nil,
-              other.map({ list.tabs[$0]?.workspace == workspace }) ?? true,
-              tabs.allSatisfy({ list.tabs[$0] != nil }) else {
+        // Every tab that moves is in the list, or the move is about what is gone;
+        // and so are the workspace and the tab to stand before, which is one of its
+        // tabs, or the place it was to go to is gone.
+        guard let list = list(of: machine), tabs.allSatisfy({ list.tabs[$0] != nil }) else {
             return fail(.move, about: label, on: machine, whyMissing(on: machine))
+        }
+
+        guard list.shownWorkspaces[workspace] != nil, other.map({ list.tabs[$0]?.workspace == workspace }) ?? true else {
+            return fail(.move, about: label, on: machine, whyMissing(on: machine, isPlace: true))
         }
 
         return change(.move, about: label, on: machine) { known in
@@ -179,12 +182,15 @@ nonisolated extension MobileState {
             return fail(.move, about: label, on: machine, .otherMachine)
         }
 
-        // The place, the item to stand before, which stands there, and every item
-        // that moves are in the list, or the move names what is gone.
-        guard let list = list(of: machine), let siblings = list.items(at: place),
-              other.map({ siblings.contains($0) }) ?? true,
-              items.allSatisfy({ list.label(of: $0) != nil }) else {
+        // Every item that moves is in the list, or the move is about what is gone;
+        // and so are the place and the item to stand before, which stands there, or
+        // the place it was to go to is gone.
+        guard let list = list(of: machine), items.allSatisfy({ list.label(of: $0) != nil }) else {
             return fail(.move, about: label, on: machine, whyMissing(on: machine))
+        }
+
+        guard let siblings = list.items(at: place), other.map({ siblings.contains($0) }) ?? true else {
+            return fail(.move, about: label, on: machine, whyMissing(on: machine, isPlace: true))
         }
 
         guard takesChanges(machine), let known = catalog?.machines[machine.catalog] else {

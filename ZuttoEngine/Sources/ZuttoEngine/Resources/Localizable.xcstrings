@@ -7,11 +7,13 @@
     "%lld changes were not made." : {
       "comment" : "Only for two or more."
     },
-    "A folder cannot go into itself." : {},
+    "A folder cannot go into itself or into a folder inside it." : {},
     "A port is a number from 1 to 65535." : {},
-    "A tab was made, and its session did not start." : {},
     "Another Zutto shows this tab now." : {},
     "Another machine has this name." : {},
+    "It is not there any more." : {
+      "comment" : "It is what the sentence before it names: a tab, a workspace or a folder, which is not known here."
+    },
     "It names things of more than one machine." : {},
     "No change failed." : {},
     "No machine is known by this name." : {},
@@ -24,7 +26,6 @@
     },
     "No workspace was made." : {},
     "Not everything was closed." : {},
-    "Something it names is not there any more." : {},
     "Terminal" : {},
     "The connection to the machine was lost." : {},
     "The connection to this tab's session failed." : {},
@@ -40,6 +41,10 @@
     "The machine's SSH server takes no more sessions on one connection." : {},
     "The move was not made." : {},
     "The name was not changed." : {},
+    "The new tab was made, and its session did not start." : {},
+    "The place it was to go to is not there any more." : {
+      "comment" : "The place is a workspace, a folder or a place in a list, which is not known here; it is what the sentence before this one is about."
+    },
     "The tab was not started again." : {},
     "This app may not reach the local network. Allow it in Settings, under Privacy & Security, Local Network." : {},
     "This iPhone is offline." : {},
@@ -55,6 +60,7 @@
     "This tab's session was lost: its machine restarted, or its process was ended." : {},
     "This tab's shell ended as soon as it started." : {},
     "What answers on this port is no SSH server this app can speak with." : {},
+    "What it was about is not there any more." : {},
     "Workspace %lld" : {},
     "Zutto is not running on the machine. On a Mac it runs while somebody is logged in there." : {},
     "Zutto on the machine could not be reached." : {},
@@ -65,9 +71,6 @@
       "comment" : "%@ is what Zutto on the machine said, in its own words, which are not translated."
     },
     "Zutto was not found on the machine. On a Mac, install Zutto and open it once. On Linux, install zutto-session." : {},
-    "“%@” was made, and its session did not start." : {
-      "comment" : "%@ is what the list calls the new tab."
-    },
     "“%@” was not closed." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },

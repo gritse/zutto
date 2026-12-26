@@ -62,9 +62,15 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         /// without the change. Said only then: a change that was made after all is no failure.
         case noAnswer
 
-        /// Something it names is not in its machine's list any more, or its machine is not listed any more: nothing
+        /// What it was about is not in its machine's list any more, or its machine is not listed any more: nothing
         /// was sent, or Zutto on the machine refused it for that.
         case gone
+
+        /// What it was about is there, and the place it was to go to is not any more: the workspace of a new tab,
+        /// the folder of a new workspace, the workspace or the folder a thing was to be moved to, or the thing it
+        /// was to stand before, which went or only stands in another workspace or folder by now. Nothing was sent,
+        /// or Zutto on the machine refused it for that.
+        case placeGone
 
         /// A folder was to go into itself, or into a folder inside it: nothing was sent.
         case intoItself
@@ -88,8 +94,8 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case (.close, nil): .engine("Not everything was closed.")
         case (.startAgain, let label?): .engine("“\(label)” was not started again.")
         case (.startAgain, nil): .engine("The tab was not started again.")
-        case (.start, let label?): .engine("“\(label)” was made, and its session did not start.")
-        case (.start, nil): .engine("A tab was made, and its session did not start.")
+        // A tab without a title is called after its machine: the label would name the machine.
+        case (.start, _): .engine("The new tab was made, and its session did not start.")
         }
     }
 
@@ -98,8 +104,10 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case .notConnected: .engine("The machine is not connected.")
         case .refused(let said): .engine("Zutto on the machine refused it: “\(said)”.")
         case .noAnswer: .engine("The connection was lost before the machine answered.")
-        case .gone: .engine("Something it names is not there any more.")
-        case .intoItself: .engine("A folder cannot go into itself.")
+        case .gone where label == nil: .engine("What it was about is not there any more.")
+        case .gone: .engine("It is not there any more.")
+        case .placeGone: .engine("The place it was to go to is not there any more.")
+        case .intoItself: .engine("A folder cannot go into itself or into a folder inside it.")
         case .otherMachine: .engine("It names things of more than one machine.")
         }
     }

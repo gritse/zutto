@@ -14,7 +14,8 @@ internal import ZuttoProtocol
 //
 // - Answered: the agent replied to a request that is awaited, and the library took
 //   it off its pending ones. One the agent refused failed, with the agent's words,
-//   or as gone when the agent had told by then that what it names went. A new tab
+//   or as gone when the agent had told by then that what it is about went, or the
+//   place it was to go to. A new tab
 //   that the agent made and whose session it could not start is a failed start: the
 //   tab is in the list, ended.
 // - Given up: a request that is awaited is not pending any more and no reply took
@@ -35,7 +36,8 @@ nonisolated extension MobileState {
     /// refuses a request because another Zutto closed what it names a moment
     /// before, the event of that closing was told first: the catalog as the agent
     /// told it lacks the thing by now, and the change failed as one about what is
-    /// gone, not with the agent's words for it, which name it by its id.
+    /// gone, or whose place is, not with the agent's words for it, which name it by
+    /// its id.
     mutating func settle(_ reply: CatalogReply, of machine: CatalogMachine) {
         guard let id = Machine.ID(machine), let number = reply.id, let known = catalog?.machines[machine] else {
             return
@@ -51,8 +53,8 @@ nonisolated extension MobileState {
             return
         }
 
-        if known.lacksWhatIsNamed(by: request) {
-            changes.answered(number, by: id, failing: .gone)
+        if let gone = known.whatIsGone(of: request) {
+            changes.answered(number, by: id, failing: gone)
 
             return
         }
@@ -139,29 +141,52 @@ nonisolated extension MobileState {
 }
 
 nonisolated extension MachineCatalog {
-    /// Whether the catalog, as the agent told it, lacks something a request names
-    /// as being there: the session it is about, the workspace it is about or its
-    /// session goes into, the folder it is about or goes into. What a `create`
-    /// makes is not named as being there.
-    fileprivate func lacksWhatIsNamed(by request: CatalogRequest) -> Bool {
+    /// What the catalog, as the agent told it, lacks of what a request names as
+    /// being there, or `nil` when it has it all: the thing the request is about
+    /// (`.gone`: a session, a workspace or a folder that is named, moved or closed),
+    /// or else the place that thing was to go to (`.placeGone`: the workspace of a
+    /// session, the folder of a workspace, the folder a folder goes into). What a
+    /// `create` makes is not named as being there.
+    fileprivate func whatIsGone(of request: CatalogRequest) -> FailedChange.Why? {
         guard let mirror else {
-            return false
+            return nil
         }
 
         let makes = request.ask == CatalogRequest.createWord
 
-        if let session = request.session, !makes, mirror.session(session) == nil {
-            return true
-        }
-
-        if let workspace = request.workspace, request.session != nil || !makes, mirror.workspace(workspace) == nil {
-            return true
-        }
-
-        // A folder a request names, where an empty one is the top level: the one a
-        // workspace goes into, or the folder that is moved and the one it goes into.
-        return [request.folder, request.parent].contains { folder in
+        // A folder that is named, where an empty one is the top level.
+        func lacks(_ folder: String?) -> Bool {
             folder.map { !$0.isEmpty && mirror.folder($0) == nil } ?? false
         }
+
+        if let session = request.session {
+            if !makes, mirror.session(session) == nil {
+                return .gone
+            }
+
+            // The workspace its session goes into, or is in: where it is in is the
+            // session's own, and gone with it.
+            guard request.workspace.map({ mirror.workspace($0) == nil }) == true else {
+                return nil
+            }
+
+            return makes || request.ask == CatalogRequest.moveWord ? .placeGone : .gone
+        }
+
+        if let workspace = request.workspace {
+            if !makes, mirror.workspace(workspace) == nil {
+                return .gone
+            }
+
+            // The folder a workspace goes into.
+            return lacks(request.folder) ? .placeGone : nil
+        }
+
+        // A folder that is moved, and the one it goes into.
+        if lacks(request.folder) {
+            return .gone
+        }
+
+        return lacks(request.parent) ? .placeGone : nil
     }
 }
