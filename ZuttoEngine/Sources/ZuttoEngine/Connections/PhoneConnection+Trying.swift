@@ -97,7 +97,8 @@ extension PhoneConnection {
     /// it go again when nothing rides it.
     ///
     /// - Returns: The link's number.
-    private func keep(_ link: any SSHLink) -> Int {
+    @discardableResult
+    func keep(_ link: any SSHLink) -> Int {
         links += 1
 
         let number = links

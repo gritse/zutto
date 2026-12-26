@@ -30,10 +30,12 @@ final class PhoneAgents {
     ///     channel a way of its own.
     ///   - build: The build kind whose agents are reached.
     ///   - timing: What the handlers' waits go by, and the wait before a next try.
-    init(connections: PhoneConnections, build: SessionBuild, timing: any RetryTiming) {
+    ///   - times: How a machine's agent is tried, and when it is asked whether its
+    ///     connection still is there.
+    init(connections: PhoneConnections, build: SessionBuild, timing: any RetryTiming, times: CatalogHandler.Times = .remoteMachine) {
         self.connections = connections
         self.build = build
-        handlers = CatalogHandlers(agent: nil, build: build, timing: timing)
+        handlers = CatalogHandlers(agent: nil, build: build, timing: timing, remoteTimes: times)
 
         handlers.onAction = { [weak self] action in
             self?.took(action)

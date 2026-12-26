@@ -68,6 +68,13 @@ public final class ZuttoStore {
     /// (`disagreements`).
     @ObservationIgnored var afterSend: () -> Void = {}
 
+    /// Called with each action before it is taken. For a made-up store, whose played
+    /// machines answer what the person asks for themselves.
+    @ObservationIgnored var beforeTaking: (MobileAction) -> Void = { _ in }
+
+    /// What makes things happen in a made-up store; `nil` in the real one.
+    @ObservationIgnored var madeUp: PreviewDirector?
+
     @ObservationIgnored private let kept: KeptHandler
     @ObservationIgnored let showing = Showing()
 
@@ -104,7 +111,8 @@ public final class ZuttoStore {
             makeID: services.makeID,
             today: services.today,
             timeZone: services.timeZone,
-            deviceName: services.deviceName
+            deviceName: services.deviceName,
+            signer: services.signer
         )
 
         let whatIsKept = WhatIsKept()
@@ -130,7 +138,7 @@ public final class ZuttoStore {
             hostKey: { whatIsKept.hostKey($0) }
         ))
 
-        agents = PhoneAgents(connections: connections, build: services.agents, timing: services.timing)
+        agents = PhoneAgents(connections: connections, build: services.agents, timing: services.timing, times: services.agentTimes)
 
         tabs = TabHandler(
             clients: services.tabClients ?? PhoneTabClients(connections: connections, build: services.agents, hello: services.tabTimes.hello),
@@ -345,6 +353,8 @@ public final class ZuttoStore {
     }
 
     private func take(_ action: MobileAction) {
+        beforeTaking(action)
+
         for effect in mobileReduce(state: &state, action: action) {
             switch effect {
             case .machines(let effect): kept.execute(effect)

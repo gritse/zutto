@@ -46,6 +46,14 @@ struct EngineServices {
     /// How long the open tab waits.
     var tabTimes = TabTimes()
 
+    /// How whoever follows a machine's agent tries and when it asks whether the
+    /// connection still is there.
+    var agentTimes = CatalogHandler.Times.remoteMachine
+
+    /// What logs in with the key the keychain keeps, where that is known before the
+    /// keychain is asked, as of a keychain that is played; `nil` for the phone's own.
+    var signer: SSHSigner?
+
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 

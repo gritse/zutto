@@ -45,6 +45,9 @@ final class KeptHandler {
     ///   - today: The moment a new key is made, whose day it is named after.
     ///   - timeZone: Where the phone is, which says what day that is.
     ///   - deviceName: What this phone is called, which a new key is named after too.
+    ///   - signer: What logs in with the key the keychain keeps, where that is known
+    ///     before the keychain is asked, as of a keychain that is played; else `nil`,
+    ///     and the keychain says.
     init(
         files: any KeptFiling,
         keychain: any KeychainKeeping,
@@ -52,7 +55,8 @@ final class KeptHandler {
         makeID: @escaping () -> UUID,
         today: @escaping () -> Date,
         timeZone: TimeZone,
-        deviceName: String
+        deviceName: String,
+        signer: SSHSigner? = nil
     ) {
         self.files = files
         self.keychain = keychain
@@ -61,6 +65,7 @@ final class KeptHandler {
         self.today = today
         self.timeZone = timeZone
         self.deviceName = deviceName
+        self.signer = signer
     }
 
     func execute(_ effect: MachinesEffect) {
