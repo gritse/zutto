@@ -40,12 +40,16 @@ struct TabPage: View {
                         store.newTab(in: tab.workspace, startingIn: tab.directory)
                     }
 
-                    Menu("Move to Workspace") {
+                    Menu {
                         ForEach(store.machine(id.machine)?.workspaces ?? []) { workspace in
                             Button(workspace.label) {
                                 store.move([id], before: nil, in: workspace.id)
                             }
                         }
+                    } label: {
+                        // The whole row opens the menu, as a button's row does.
+                        Text("Move to Workspace")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
                     Button("Start Again") {

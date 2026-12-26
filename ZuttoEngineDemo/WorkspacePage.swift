@@ -39,7 +39,7 @@ struct WorkspacePage: View {
                         store.rename(id, to: $0)
                     }
 
-                    Menu("Move to") {
+                    Menu {
                         Button("The Top Level") {
                             store.move([.workspace(id)], before: nil, in: .topLevel(of: id.machine))
                         }
@@ -49,6 +49,10 @@ struct WorkspacePage: View {
                                 store.move([.workspace(id)], before: nil, in: .folder(folder.id))
                             }
                         }
+                    } label: {
+                        // The whole row opens the menu, as a button's row does.
+                        Text("Move to")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
                     CloseButton(title: "Close Workspace…") {

@@ -81,8 +81,8 @@ final class ChangesUITests: XCTestCase {
 
         // A second tab, made there, and named on its own page.
         app.buttons["New Tab"].tap()
-        waitUntil("the workspace has two tabs", timeout: 30) { app.descendants(matching: .any).matching(identifier: "tab building").count == 2 }
-        app.descendants(matching: .any).matching(identifier: "tab building").element(boundBy: 1).tap()
+        waitUntil("the workspace has two tabs", timeout: 30, in: app) { rows("tab building", in: app).count == 2 }
+        tap(rows("tab building", in: app)[1], in: app)
         XCTAssertTrue(element("fact Label", in: app).waitForExistence(timeout: 10))
         try rename(to: "tests", in: app)
         XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
@@ -104,8 +104,8 @@ final class ChangesUITests: XCTestCase {
         XCTAssertEqual(catalog.sessions.map(\.name), [nil, "tests"])
 
         // The second tab is dragged above the first: the order is the machine's too.
-        drag(tests, above: building)
-        waitUntil("the second tab is above the first", timeout: 20) { tests.frame.minY < building.frame.minY }
+        drag(tests.frame, above: building.frame, in: app)
+        waitUntil("the second tab is above the first", timeout: 20, in: app) { tests.frame.minY < building.frame.minY }
         try waitUntil("the machine has the tabs in the new order", agent: agent) { $0.sessions.map(\.name) == ["tests", nil] }
         keep("c05 the workspace's tabs, dragged into another order", of: app)
         goBack(in: app)
@@ -130,9 +130,10 @@ final class ChangesUITests: XCTestCase {
         let play = try XCTUnwrap(catalog.workspaces.last?.id)
 
         // On the machine's page a tab is dragged into the other workspace.
-        let playsTab = app.descendants(matching: .any).matching(identifier: "tab building").element(boundBy: 1)
-
-        drag(element("tab tests", in: app), above: playsTab)
+        // A list makes only the rows near the screen: the second workspace's is below it.
+        scroll(by: 300, in: app)
+        waitUntil("each workspace has a tab called building", timeout: 30, in: app) { rows("tab building", in: app).count == 2 }
+        drag(element("tab tests", in: app).frame, above: rows("tab building", in: app)[1], in: app)
         try waitUntil("the tab is in the other workspace on the machine", agent: agent) { catalog in
             catalog.sessions.first { $0.name == "tests" }?.workspace == play
         }
@@ -142,7 +143,8 @@ final class ChangesUITests: XCTestCase {
         element("tab tests", in: app).tap()
         XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
         wait(for: "Play", in: element("fact Workspace", in: app))
-        app.buttons["Move to Workspace"].tap()
+        tapOnPage("Move to Workspace", in: app)
+        XCTAssertTrue(app.buttons["Work"].waitForExistence(timeout: 10))
         app.buttons["Work"].tap()
         wait(for: "Work", in: element("fact Workspace", in: app))
         goBack(in: app)
@@ -202,14 +204,14 @@ final class ChangesUITests: XCTestCase {
 
         XCTAssertTrue(failed.waitForExistence(timeout: 30))
         XCTAssertEqual(failed.label, "No workspace was made. Zutto on the machine refused it: “a catalog has at most 128 workspaces”.")
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "failed change").count, 1)
+        XCTAssertEqual(rows("failed change", in: app).count, 1)
         wait(for: "new workspace, refused: a catalog has at most 128 workspaces", in: element("failed change", in: app))
         XCTAssertEqual(try list(of: agent).workspaces.count, 128)
         keep("c10 a change the machine refused, said as text", of: app)
 
         // What is the machine's again after the notice is put away.
         app.buttons["Put Away"].tap()
-        waitUntil("the notice is gone", timeout: 10) { !failed.exists }
+        waitUntil("the notice is gone", timeout: 10, in: app) { !failed.exists }
 
         for number in 2...128 {
             try ask(#"{"ask":"close","id":\#(next()),"workspace":"\#(Self.filler(number))"}"#, in: agent)
@@ -390,13 +392,37 @@ final class ChangesUITests: XCTestCase {
         app.alerts.buttons["Rename"].tap()
     }
 
+    /// Where the rows of a name are, from the top down. A row is found several times
+    /// under its name, as the link and as what is in it: each place counts once.
+    @MainActor
+    private func rows(_ identifier: String, in app: XCUIApplication) -> [CGRect] {
+        var seen: Set<Int> = []
+
+        return app.descendants(matching: .any).matching(identifier: identifier).allElementsBoundByIndex
+            .map(\.frame)
+            .filter { !$0.isEmpty && seen.insert(Int($0.midY)).inserted }
+            .sorted { $0.minY < $1.minY }
+    }
+
+    /// Moves a page up by so many points, slowly enough that it does not coast on.
+    @MainActor
+    private func scroll(by points: CGFloat, in app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -points)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// Taps the middle of a row.
+    @MainActor
+    private func tap(_ row: CGRect, in app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.midX, dy: row.midY)).tap()
+    }
+
     /// Drags a row of a list to the place of another, as a person reorders: pressed
     /// until it lifts, moved slowly, and held a moment before it is let go.
     @MainActor
-    private func drag(_ row: XCUIElement, above other: XCUIElement) {
-        let origin = XCUIApplication().coordinate(withNormalizedOffset: .zero)
-        let from = row.frame
-        let to = other.frame
+    private func drag(_ from: CGRect, above to: CGRect, in app: XCUIApplication) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
 
         origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
             forDuration: 1.2,
@@ -406,12 +432,14 @@ final class ChangesUITests: XCTestCase {
         )
     }
 
-    /// Waits until something holds.
-    private func waitUntil(_ what: String, timeout: TimeInterval, _ holds: () -> Bool) {
+    /// Waits until something holds, and keeps a picture of the screen when it does not.
+    @MainActor
+    private func waitUntil(_ what: String, timeout: TimeInterval, in app: XCUIApplication, _ holds: () -> Bool) {
         let end = Date().addingTimeInterval(timeout)
 
         while !holds() {
             guard Date() < end else {
+                keep("failed, " + what, of: app)
                 XCTFail("not within \(timeout) s: \(what)")
 
                 return
@@ -427,14 +455,19 @@ final class ChangesUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
-    /// Taps a button of a page, wherever on the page it is.
+    /// Taps a button of a page, wherever on the page it is: the page is moved up
+    /// until the button is well above the screen's lower edge, where a touch is the
+    /// system's and not the page's.
     @MainActor
     private func tapOnPage(_ name: String, in app: XCUIApplication) {
-        for _ in 0..<4 where !(app.buttons[name].exists && app.buttons[name].isHittable) {
-            app.swipeUp()
+        let button = app.buttons[name]
+        let lowest = app.windows.firstMatch.frame.height - 140
+
+        for _ in 0..<8 where !(button.exists && button.isHittable && button.frame.maxY < lowest) {
+            scroll(by: 220, in: app)
         }
 
-        app.buttons[name].tap()
+        button.tap()
     }
 
     /// Types into a field, after taking out what it holds.
