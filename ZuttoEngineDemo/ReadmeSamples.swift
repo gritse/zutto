@@ -17,10 +17,16 @@ struct HomeScreen: View {
     @Environment(ZuttoStore.self) private var store
 
     var body: some View {
-        List(store.machines) { machine in
-            Section(machine.name) {
+        List {
+            ForEach(store.machines) { machine in
+                if case .troubled(let trouble) = machine.standing {
+                    Section(machine.name) { Text(trouble.explanation) }
+                }
+
                 ForEach(machine.workspaces ?? []) { workspace in
-                    ForEach(workspace.tabs) { TabLine(tab: $0) }
+                    Section("\(machine.name): \(workspace.label)") {
+                        ForEach(workspace.tabs) { TabLine(tab: $0) }
+                    }
                 }
             }
         }
@@ -68,6 +74,9 @@ struct TabLine: View {
 }
 
 // sample: change
+import SwiftUI
+import ZuttoEngine
+
 struct NewTabButton: View {
     @Environment(ZuttoStore.self) private var store
     let workspace: Workspace
@@ -95,6 +104,8 @@ struct FailureAlert: ViewModifier {
 }
 
 // sample: terminal
+import SwiftUI
+import ZuttoEngine
 import ZuttoTerminal
 
 struct TabScreen: View {

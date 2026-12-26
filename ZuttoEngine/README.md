@@ -2,7 +2,9 @@
 
 Everything Zutto's iPhone app does below its screens: it knows the machines, keeps an SSH connection to each, follows the Zutto there, asks it for changes and runs a tab's terminal. **A screen reads objects and calls functions**, and never meets SSH, a protocol, a file or the keychain. You draw the screens in `ZuttoMobile/`, which is yours; this page is all you need of the rest.
 
-**Your first five minutes.** Open `Zutto.xcodeproj`, scheme `ZuttoMobile` (under `ZuttoMobile (Release)` every preview is empty), an iPhone Simulator with iOS 27. The first build stops at the terminal library's build plug-in: choose Product > Build, click the issue "SwiftTermBuildInfoPlugin … must be enabled", and **Trust & Enable**, once on a Mac. The canvas starts paused: click its arrow. **The first preview takes a few minutes**, as it builds everything and starts a Simulator; every later one about a quarter of a minute.
+**Your first five minutes.** Open `Zutto.xcodeproj`, scheme `ZuttoMobile` (under `ZuttoMobile (Release)` Xcode draws no preview: "Cannot use previews in this file"), an iPhone Simulator with iOS 27. The first build stops at the terminal library's build plug-in: choose Product > Build, click the issue "SwiftTermBuildInfoPlugin … must be enabled", and **Trust & Enable**, once on a Mac. The canvas starts paused: click its arrow. **The first preview takes a few minutes**, as it builds everything and starts a Simulator; every later one about a quarter of a minute. For dark mode take the canvas's Color Scheme switch: its Color Scheme Variants ended the preview of a `List` when we tried them (Xcode 27.2).
+
+**Rows missing in the canvas are Xcode's fault, not yours.** From the second section of a `List` on, the canvas of Xcode 27.2 draws only the first row of a nested `ForEach` and leaves the others blank, with plain SwiftUI and fixed texts too. The running app draws them all: to see a list as it is, run it on made-up data (`-preview`, in the last section).
 
 ## Import, and the first preview
 
@@ -15,10 +17,16 @@ struct HomeScreen: View {
     @Environment(ZuttoStore.self) private var store
 
     var body: some View {
-        List(store.machines) { machine in
-            Section(machine.name) {
+        List {
+            ForEach(store.machines) { machine in
+                if case .troubled(let trouble) = machine.standing {
+                    Section(machine.name) { Text(trouble.explanation) }
+                }
+
                 ForEach(machine.workspaces ?? []) { workspace in
-                    ForEach(workspace.tabs) { TabLine(tab: $0) }
+                    Section("\(machine.name): \(workspace.label)") {
+                        ForEach(workspace.tabs) { TabLine(tab: $0) }
+                    }
                 }
             }
         }
@@ -80,6 +88,9 @@ struct TabLine: View {
 
 <!-- sample: change -->
 ```swift
+import SwiftUI
+import ZuttoEngine
+
 struct NewTabButton: View {
     @Environment(ZuttoStore.self) private var store
     let workspace: Workspace
@@ -112,6 +123,8 @@ struct FailureAlert: ViewModifier {
 
 <!-- sample: terminal -->
 ```swift
+import SwiftUI
+import ZuttoEngine
 import ZuttoTerminal
 
 struct TabScreen: View {
