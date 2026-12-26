@@ -31,8 +31,27 @@ extension TabTerminal {
         return .copy
     }
 
+    /// What a drop would do as the drag moves on, or rests, over the terminal, with the
+    /// pointer that says so.
+    ///
+    /// macOS brings an app to the front when a drag from another one stays over it for a
+    /// second or so, and the pointer loses its plus sign then, though a drop would still
+    /// copy: AppKit sets the pointer only when the answer changes. So its own pointer for
+    /// a copy is set again. AppKit takes it away once the drag leaves or the answer is
+    /// another one.
+    func dropOperationWhileOver(_ drag: any NSDraggingInfo) -> NSDragOperation {
+        let operation = dropOperation(for: drag)
+
+        if operation == .copy {
+            NSCursor.dragCopy.set()
+        }
+
+        return operation
+    }
+
     /// Pastes what was dropped, as ⌘V would, and takes the keyboard, so that the person
-    /// types on where they dropped it. The app the drag came from stays in front.
+    /// types on where they dropped it. It does not bring Zutto to the front: macOS does
+    /// that by itself when the drag stays over the window for a second or so.
     ///
     /// All that is needed of the drag's pasteboard is read here: it is the drop's only
     /// until this returns.

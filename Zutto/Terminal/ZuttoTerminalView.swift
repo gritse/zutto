@@ -133,7 +133,7 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        dropOperation(for: sender)
+        dropOperationWhileOver(sender)
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {

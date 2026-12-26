@@ -182,7 +182,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        dropOperation(for: sender)
+        dropOperationWhileOver(sender)
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {

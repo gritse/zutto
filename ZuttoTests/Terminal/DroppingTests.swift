@@ -165,6 +165,30 @@ struct DroppingTests {
         #expect(view.draggingUpdated(drag) == [])
     }
 
+    /// The pointer is AppKit's own for a copy, set again as the drag goes on, as macOS
+    /// takes it away when it brings the app to the front. Where a drop is refused the
+    /// pointer is left to AppKit.
+    @Test(arguments: Kind.allCases)
+    func thePointerSaysCopyWhileTheDragGoesOn(kind: Kind) {
+        let view = Shown(kind).view
+        let drag = FakeDrag([Self.file("/tmp/a.png")], allowing: .move)
+
+        defer {
+            drag.end()
+            NSCursor.arrow.set()
+        }
+
+        NSCursor.arrow.set()
+
+        #expect(view.draggingUpdated(drag) == [])
+        #expect(NSCursor.current == .arrow)
+
+        drag.draggingSourceOperationMask = .copy
+
+        #expect(view.draggingUpdated(drag) == .copy)
+        #expect(NSCursor.current == .dragCopy)
+    }
+
     // MARK: While the terminal takes nothing
 
     /// What is pasted into a tab that waits for its machine is lost, so there is no plus
