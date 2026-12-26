@@ -2,7 +2,7 @@
 
 Everything Zutto's iPhone app does below its screens: it knows the machines, keeps an SSH connection to each, follows the Zutto there, asks it for changes and runs a tab's terminal. **A screen reads objects and calls functions**, and never meets SSH, a protocol, a file or the keychain. You draw the screens in `ZuttoMobile/`, which is yours; this page is all you need of the rest.
 
-**Your first five minutes.** Open `Zutto.xcodeproj`, scheme `ZuttoMobile`, an iPhone Simulator with iOS 27. (Under the scheme `ZuttoMobile (Release)` every preview is empty.) The first build stops at the terminal library's build plug-in: choose Product > Build, click the issue "SwiftTermBuildInfoPlugin … must be enabled", and **Trust & Enable**, once on a Mac. The canvas starts paused: click its arrow. **The first preview takes a few minutes**, as it builds the SSH and terminal libraries and starts a Simulator (3 min 45 s on a small four-core Mac); every later one about a quarter of a minute.
+**Your first five minutes.** Open `Zutto.xcodeproj`, scheme `ZuttoMobile` (under `ZuttoMobile (Release)` every preview is empty), an iPhone Simulator with iOS 27. The first build stops at the terminal library's build plug-in: choose Product > Build, click the issue "SwiftTermBuildInfoPlugin … must be enabled", and **Trust & Enable**, once on a Mac. The canvas starts paused: click its arrow. **The first preview takes a few minutes**, as it builds everything and starts a Simulator; every later one about a quarter of a minute.
 
 ## Import, and the first preview
 
@@ -43,9 +43,9 @@ struct TabLine: View {
 }
 ```
 
-`machine.workspaces` is every workspace in one flat list; the folders the person made are in `machine.items`.
+`workspaces` is every workspace in one flat list; `machine.items` has the person's folders too.
 
-`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a name, a move, closing, a machine added and its host key trusted). Only a Debug build has its data. The scenes are `PreviewScene`'s cases, each named for what it shows: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.unreadableList`, `.keyUnusable`, `.quiet`, `.noWorkspaces`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
+`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a move, closing, a machine added and its host key trusted). The scenes: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.unreadableList`, `.keyUnusable`, `.quiet`, `.noWorkspaces`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
 
 <!-- sample: own-data -->
 ```swift
@@ -74,8 +74,8 @@ struct TabLine: View {
 
 ## Five things a screen must know
 
-1. **What is observed.** `Machine`, `WorkspaceFolder`, `Workspace`, `WorkspaceTab` and `TabTerminal` are `@Observable` objects, one for one id for the whole run. A view that reads `tab.signal` in `body` is drawn again for that dot and for nothing else, so hand a row its object, as `TabLine` above. The lists (`machines`, `items`, `tabs`) change only when something comes, goes or moves. A path holds ids, never objects (`Machine.ID`, `Workspace.ID`, `WorkspaceTab.ID` are `Hashable` and `Codable`); `store.tab(id)` is `nil` for what is gone, or not known yet after a launch.
-2. **What to call at the tap, and not in `body`.** Everything that changes something: `newTab`, `newWorkspace`, `rename`, `move`, `close`, `startAgain`, `add`, `change`, `remove`, `trust`, `tryAgain`, and a terminal's `send`, `press`, `type`, `showHere`. None waits or throws: the change is in the list when the function returns, and if the machine refuses it, the list goes back and `failedChanges` says so: show that in one place, at the root, not at every button. `store.closingQuestion(for:)` belongs to the tap too, as `CloseButton` in the test app has it. Fine in `body`: `store.problems(in:)`, and `store.terminal(for:)` in the tab's own screen, never in a row.
+1. **What is observed.** `Machine`, `WorkspaceFolder`, `Workspace`, `WorkspaceTab` and `TabTerminal` are `@Observable` objects, one for one id for the whole run. Hand a row its object, as `TabLine` above: it is drawn again for what it reads and for nothing else. The lists (`machines`, `items`, `tabs`) change only when something comes, goes or moves. A path holds ids, never objects (`Machine.ID`, `Workspace.ID`, `WorkspaceTab.ID` are `Hashable` and `Codable`); `store.tab(id)` is `nil` for what is gone, or not known yet after a launch.
+2. **What to call at the tap, and not in `body`.** Everything that changes something: `newTab`, `newWorkspace`, `rename`, `move`, `close`, `startAgain`, `add`, `change`, `remove`, `trust`, `tryAgain`, and a terminal's `send`, `press`, `type`, `showHere`. None waits or throws: the change is in the list when the function returns, and if the machine refuses it, the list goes back and `failedChanges` says so. Show that once, at the root, as `FailureAlert` below; the system closes a sheet that is up for such an alert, which a bar, as `FailedChangesBar`, does not. At the tap too: `store.closingQuestion(for:)`, as in `CloseButton`. Fine in `body`: `store.problems(in:)`, and `store.terminal(for:)` in the tab's own screen, never in a row.
 3. **What `takesChanges` says.** Whether a machine, a workspace or a tab can be changed now: false while its machine is not connected, and for a second or two after every return to the app. Disable by it; a function called all the same fails as `.notConnected`.
 
 <!-- sample: change -->
@@ -124,13 +124,12 @@ extension View {
 }
 ```
 
-5. **What is in doubt.** What covers a terminal is one value, `cover`; under any cover, and for up to 3 s while a connection proves itself, `takesInput` is false and what is typed is refused, counted in `refusedInputs` and never sent later. Disable a button by it, never a text field, which would lose the keyboard in the middle of a sentence: `send` answers `false`, and the field keeps its text. What was typed just before a connection went may not have arrived: `doubtfulInput` then has the message, up to seven seconds after the screen was closed, for you to put back.
+5. **What is in doubt.** What covers a terminal is one value, `cover`; under any cover, and for up to 3 s while a connection proves itself, `takesInput` is false and what is typed is refused, counted in `refusedInputs` and never sent later. Disable a button by it, never a text field, which would lose the keyboard in the middle of a sentence. What was typed just before a connection went may not have arrived: `doubtfulInput` then has the message, up to seven seconds after the screen was closed, for you to put back.
 
 <!-- sample: terminal -->
 ```swift
 import ZuttoTerminal
 
-/// The screen on a path, which holds the id.
 struct TabScreen: View {
     @Environment(ZuttoStore.self) private var store
     let id: WorkspaceTab.ID
@@ -174,21 +173,20 @@ struct TerminalScreen: View {
 
 #Preview("A tab of a store, by its id") {
     let store = ZuttoStore.preview()
-
     TabScreen(id: store.tabsWithNews[0].id).environment(store)
 }
 ```
 
-`import ZuttoTerminal` only where the terminal is shown, and in the entry file. In sight a `TerminalSurface` attaches its tab; popped, it lets go. `TabTerminal.preview(_:cover:hasPicture:…)` is a made-up terminal that echoes what is typed; a screen that takes the terminal, not the id, can be previewed under every cover.
+`import ZuttoTerminal` only where the terminal is shown, and in the entry file. In sight a `TerminalSurface` attaches its tab; popped, it lets go. `TabTerminal.preview(_:cover:hasPicture:…)` is a made-up terminal that echoes what is typed, for a screen that takes the terminal and not the id.
 
 ## Where the model code is
 
-`ZuttoEngineDemo/` is our very plain test app over the same interface, with every case of every closed enum listed. Take from it how a thing is written, not how it looks: `MachineList` (the list, pull to refresh), `ItemRows`, `FolderRows`, `WorkspaceRows`, `TabLink` (rows that read objects), `MachineForm` (a draft and its problems), `HostKeyQuestionSection`, `TroubleSection` (a trouble's sentence and its button), `TerminalPage` with `CoverNotice`, `KeyButtons`, `MessageField`, `MachinePage` with `ReorderPosition+Item` and `View+HoldingLists` (reordering), `CloseButton` (the closing question), `FailedChangesBar`. `ScenesPage` shows every scene and made-up terminal; its "Happen" menu is the director.
+`ZuttoEngineDemo/` is our very plain test app. Take from it how a thing is written, not how it looks: `MachineList` (the list, pull to refresh), `ItemRows`, `FolderRows`, `WorkspaceRows`, `TabLink` (rows that read objects), `MachineForm` (a draft and its problems), `HostKeyQuestionSection`, `TroubleSection` (a trouble's sentence and its button), `TerminalPage` with `CoverNotice`, `KeyButtons`, `MessageField`, `MachinePage` with `ReorderPosition+Item` and `View+HoldingLists` (reordering), `CloseButton` (the closing question), `FailedChangesBar`. `ScenesPage` shows every scene and made-up terminal; its "Happen" menu is the director.
 
 ## From the preview to the app
 
 1. **Your screen in the app.** In `ZuttoMobile/App/ZuttoMobileApp.swift` put it in place of `FirstScreen()`, whose file goes then, with `.modifier(FailureAlert())` before the `.environment(…)`.
-2. **Run it on made-up data.** Product > Scheme > Edit Scheme… > Run > Arguments, and tick `-preview`. A Debug build then takes `ZuttoStore.preview()`, as it does in the canvas and under its tests.
+2. **Run it on made-up data.** Product > Scheme > Edit Scheme… > Run > Arguments, and tick `-preview`. The app then takes `ZuttoStore.preview()`.
 3. **Real machines.** Without the tick the store is `ZuttoStore.live`, which begins with no machine, so the app needs a form of yours first; `MachineForm` is the model. Then put the phone's key line (`store.phoneKey`) into `~/.ssh/authorized_keys` on the machine, add it, and trust its host key.
 
-**A Debug build reaches only the Zuttos of Debug builds** on a machine, so that trying a build never touches your sessions (`store.build.reachesDebugAgents`); the scheme `ZuttoMobile (Release)` is for your own iPhone and your everyday Zutto. It has no made-up data: a store that `preview()` makes there is empty, keeps nothing and connects to nothing (`store.isMadeUp`), so `.preview(` in the entry file stays inside its `#if DEBUG`. `ZuttoMobile/check.sh` checks that and the app's other borders, and the engine whole.
+**A Debug build reaches only the Zuttos of Debug builds** on a machine, so that trying a build never touches your sessions (`store.build.reachesDebugAgents`); the scheme `ZuttoMobile (Release)` is for your own iPhone and your everyday Zutto. It has no made-up data: a store that `preview()` makes there is empty and connects to nothing, so `.preview(` in the entry file stays inside its `#if DEBUG`; `store.isMadeUp` says which a store is. `ZuttoMobile/check.sh` checks the app's borders, and the engine whole.

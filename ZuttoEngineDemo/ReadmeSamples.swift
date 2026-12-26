@@ -110,7 +110,6 @@ extension View {
 // sample: terminal
 import ZuttoTerminal
 
-/// The screen on a path, which holds the id.
 struct TabScreen: View {
     @Environment(ZuttoStore.self) private var store
     let id: WorkspaceTab.ID
@@ -154,7 +153,6 @@ struct TerminalScreen: View {
 
 #Preview("A tab of a store, by its id") {
     let store = ZuttoStore.preview()
-
     TabScreen(id: store.tabsWithNews[0].id).environment(store)
 }
 
