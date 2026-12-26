@@ -16,6 +16,9 @@ struct FolderRows: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $isOpen) {
+            NavigationLink("Arrange " + folder.name, value: Route.place(.folder(folder.id)))
+                .font(.footnote)
+
             ItemRows(items: folder.items)
         } label: {
             VStack(alignment: .leading) {

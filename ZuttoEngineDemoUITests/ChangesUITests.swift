@@ -1,0 +1,463 @@
+//
+//  ChangesUITests.swift
+//  ZuttoEngineDemoUITests
+//
+
+import XCTest
+
+/// Changes a machine's workspaces and tabs from the engine's test app as a person
+/// would, in the Simulator, against the `sshd` and the agent `DemoUITests` describes,
+/// with the same environment: a workspace and a tab made, named, dragged into another
+/// order and moved to another workspace, the closing question with a tab another
+/// Zutto opens while it stands, the last tab, and a change the machine refuses, said
+/// as text. What the machine has after each change is asked of its agent itself
+/// (`list`), beside what the app shows.
+///
+/// It begins with no machine in the app's list, as `DemoUITests` leaves it, and ends
+/// so, with nothing open on the machine.
+final class ChangesUITests: XCTestCase {
+    private var environment: [String: String] {
+        ProcessInfo.processInfo.environment
+    }
+
+    /// The numbers of what this test asks of the agent as another Zutto, apart from
+    /// those of `DemoUITests`.
+    private var asks = 1000
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testWorkspacesAndTabsAreChangedAndWhatFailsIsSaid() throws {
+        guard let port = environment["ZUTTO_SSHD_PORT"],
+              let user = environment["ZUTTO_SSHD_USER"],
+              let keys = environment["ZUTTO_SSHD_KEYS"],
+              let asked = environment["ZUTTO_SSHD_ASKED"] else {
+            throw XCTSkip("no sshd and no agent were started for this test: see ZuttoEngine/Tools/test-sshd.sh and test-agent.sh")
+        }
+
+        // The files are a test server's and a test agent's own, never a person's.
+        guard asked.hasSuffix("/asked"), FileManager.default.fileExists(atPath: asked),
+              !keys.contains("/.ssh/"), keys.hasSuffix("/authorized_keys") else {
+            XCTFail("\(asked) and \(keys) are not the files of a test's own agent and sshd")
+
+            return
+        }
+
+        let agent = URL(filePath: asked)
+        let app = XCUIApplication()
+
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Machines"].waitForExistence(timeout: 30))
+
+        try connect(app, port: port, user: user, keys: keys)
+
+        let counts = element("machine counts", in: app)
+
+        wait(for: "yes", in: element("takes changes", in: app))
+        wait(for: "0 tabs", in: counts)
+        keep("c01 the machine takes changes, nothing open there", of: app)
+
+        // A workspace with its first tab: in the list at once, and on the machine.
+        app.buttons["New Workspace"].tap()
+        XCTAssertTrue(element("tab building", in: app).waitForExistence(timeout: 30))
+        wait(for: "1 tab", in: counts)
+
+        var catalog = try list(of: agent)
+
+        XCTAssertEqual(catalog.workspaces.count, 1)
+        XCTAssertEqual(catalog.workspaces.first?.number, 1)
+        XCTAssertEqual(catalog.sessions.count, 1)
+        keep("c02 a new workspace with its tab", of: app)
+
+        // The workspace is named, on its page.
+        element("workspace building", in: app).tap()
+        XCTAssertTrue(app.navigationBars["building"].waitForExistence(timeout: 10))
+        try rename(to: "Work", in: app)
+        XCTAssertTrue(app.navigationBars["Work"].waitForExistence(timeout: 10))
+        wait(for: "Work", in: element("fact Name", in: app))
+        keep("c03 the workspace's page, named", of: app)
+
+        // A second tab, made there, and named on its own page.
+        app.buttons["New Tab"].tap()
+        waitUntil("the workspace has two tabs", timeout: 30) { app.descendants(matching: .any).matching(identifier: "tab building").count == 2 }
+        app.descendants(matching: .any).matching(identifier: "tab building").element(boundBy: 1).tap()
+        XCTAssertTrue(element("fact Label", in: app).waitForExistence(timeout: 10))
+        try rename(to: "tests", in: app)
+        XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
+        wait(for: "tests", in: element("fact Name", in: app))
+        wait(for: "Work", in: element("fact Workspace", in: app))
+        wait(for: "yes", in: element("fact Takes Changes", in: app))
+        keep("c04 the second tab's page, named", of: app)
+        goBack(in: app)
+
+        let building = element("tab building", in: app)
+        let tests = element("tab tests", in: app)
+
+        XCTAssertTrue(tests.waitForExistence(timeout: 10))
+        XCTAssertLessThan(building.frame.minY, tests.frame.minY)
+
+        catalog = try list(of: agent)
+
+        XCTAssertEqual(catalog.workspaces.first?.name, "Work")
+        XCTAssertEqual(catalog.sessions.map(\.name), [nil, "tests"])
+
+        // The second tab is dragged above the first: the order is the machine's too.
+        drag(tests, above: building)
+        waitUntil("the second tab is above the first", timeout: 20) { tests.frame.minY < building.frame.minY }
+        try waitUntil("the machine has the tabs in the new order", agent: agent) { $0.sessions.map(\.name) == ["tests", nil] }
+        keep("c05 the workspace's tabs, dragged into another order", of: app)
+        goBack(in: app)
+
+        // A second workspace, named Play.
+        XCTAssertTrue(app.buttons["New Workspace"].waitForExistence(timeout: 10))
+        app.buttons["New Workspace"].tap()
+        XCTAssertTrue(element("workspace building", in: app).waitForExistence(timeout: 30))
+        wait(for: "3 tabs", in: counts)
+        element("workspace building", in: app).tap()
+        XCTAssertTrue(app.navigationBars["building"].waitForExistence(timeout: 10))
+        try rename(to: "Play", in: app)
+        XCTAssertTrue(app.navigationBars["Play"].waitForExistence(timeout: 10))
+        goBack(in: app)
+        XCTAssertTrue(element("workspace Play", in: app).waitForExistence(timeout: 10))
+
+        catalog = try list(of: agent)
+
+        XCTAssertEqual(catalog.workspaces.map(\.name), ["Work", "Play"])
+        XCTAssertEqual(catalog.workspaces.map(\.number), [1, 2])
+
+        let play = try XCTUnwrap(catalog.workspaces.last?.id)
+
+        // On the machine's page a tab is dragged into the other workspace.
+        let playsTab = app.descendants(matching: .any).matching(identifier: "tab building").element(boundBy: 1)
+
+        drag(element("tab tests", in: app), above: playsTab)
+        try waitUntil("the tab is in the other workspace on the machine", agent: agent) { catalog in
+            catalog.sessions.first { $0.name == "tests" }?.workspace == play
+        }
+        keep("c06 a tab dragged into another workspace", of: app)
+
+        // A tab is moved back by the menu of its page.
+        element("tab tests", in: app).tap()
+        XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
+        wait(for: "Play", in: element("fact Workspace", in: app))
+        app.buttons["Move to Workspace"].tap()
+        app.buttons["Work"].tap()
+        wait(for: "Work", in: element("fact Workspace", in: app))
+        goBack(in: app)
+        try waitUntil("the tab is back in its workspace on the machine", agent: agent) { catalog in
+            catalog.sessions.first { $0.name == "tests" }?.workspace != play
+        }
+
+        // The question about closing Play stands while another Zutto opens a tab
+        // there: that tab survives the closing, and the workspace with it.
+        element("workspace Play", in: app).tap()
+        XCTAssertTrue(app.navigationBars["Play"].waitForExistence(timeout: 10))
+        tapOnPage("Close Workspace…", in: app)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10))
+        keep("c07 the question about closing a workspace", of: app)
+
+        let theirs = "50000000-0000-4000-8000-0000000000C1"
+
+        try ask(#"{"ask":"create","id":\#(next()),"session":"\#(theirs)","workspace":"\#(play)","name":"theirs"}"#, in: agent)
+        try waitUntil("the other Zutto's tab is on the machine", agent: agent) { $0.sessions.contains { $0.id == theirs } }
+
+        app.buttons["Close"].tap()
+        XCTAssertTrue(element("tab theirs", in: app).waitForExistence(timeout: 20))
+        try waitUntil("only the other Zutto's tab is left in the workspace", agent: agent) { catalog in
+            catalog.sessions.filter { $0.workspace == play }.map(\.id) == [theirs]
+        }
+
+        XCTAssertTrue(app.navigationBars["Play"].exists)
+        XCTAssertFalse(element("failed changes", in: app).exists)
+        keep("c08 the tab another Zutto opened meanwhile survived", of: app)
+
+        // The last tab takes its workspace along: the question says so.
+        element("tab theirs", in: app).tap()
+        XCTAssertTrue(app.navigationBars["theirs"].waitForExistence(timeout: 10))
+        tapOnPage("Close Tab…", in: app)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "and the workspace Play")).firstMatch.waitForExistence(timeout: 5))
+        keep("c09 the question about the last tab of a workspace", of: app)
+        app.buttons["Close"].tap()
+        XCTAssertTrue(element("tab gone", in: app).waitForExistence(timeout: 20))
+        try waitUntil("the workspace went with its last tab", agent: agent) { $0.workspaces.map(\.name) == ["Work"] }
+        goBack(in: app)
+        XCTAssertTrue(element("workspace gone", in: app).waitForExistence(timeout: 10))
+        goBack(in: app)
+        wait(for: "2 tabs", in: counts)
+
+        // The machine has as many workspaces as a catalog takes: one more is refused,
+        // and its tab with it. One failed change, said in the machine's words.
+        for number in 2...128 {
+            try ask(#"{"ask":"create","id":\#(next()),"workspace":"\#(Self.filler(number))","number":\#(number + 100),"name":"filler \#(number)"}"#, in: agent)
+        }
+
+        try waitUntil("the machine has 128 workspaces", agent: agent, timeout: 60) { $0.workspaces.count == 128 }
+        XCTAssertTrue(element("workspace filler 2", in: app).waitForExistence(timeout: 30))
+        app.buttons["New Workspace"].tap()
+
+        let failed = element("failed changes", in: app)
+
+        XCTAssertTrue(failed.waitForExistence(timeout: 30))
+        XCTAssertEqual(failed.label, "No workspace was made. Zutto on the machine refused it: “a catalog has at most 128 workspaces”.")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "failed change").count, 1)
+        wait(for: "new workspace, refused: a catalog has at most 128 workspaces", in: element("failed change", in: app))
+        XCTAssertEqual(try list(of: agent).workspaces.count, 128)
+        keep("c10 a change the machine refused, said as text", of: app)
+
+        // What is the machine's again after the notice is put away.
+        app.buttons["Put Away"].tap()
+        waitUntil("the notice is gone", timeout: 10) { !failed.exists }
+
+        for number in 2...128 {
+            try ask(#"{"ask":"close","id":\#(next()),"workspace":"\#(Self.filler(number))"}"#, in: agent)
+        }
+
+        try waitUntil("the fillers are gone from the machine", agent: agent, timeout: 60) { $0.workspaces.count == 1 }
+
+        // The workspace that is left is closed, with its two tabs, after its question.
+        element("workspace Work", in: app).tap()
+        XCTAssertTrue(app.navigationBars["Work"].waitForExistence(timeout: 10))
+        tapOnPage("Close Workspace…", in: app)
+        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 10))
+        app.buttons["Close"].tap()
+        XCTAssertTrue(element("workspace gone", in: app).waitForExistence(timeout: 20))
+        try waitUntil("nothing is open on the machine", agent: agent) { $0.workspaces.isEmpty && $0.sessions.isEmpty }
+        goBack(in: app)
+        XCTAssertTrue(app.staticTexts["No workspace there"].waitForExistence(timeout: 20))
+        XCTAssertFalse(element("failed changes", in: app).exists)
+        keep("c11 everything closed again", of: app)
+
+        // Removed, the machine is gone from the list, as the test found it.
+        tapOnPage("Remove…", in: app)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(app.staticTexts["No machine yet"].waitForExistence(timeout: 10))
+    }
+
+    // MARK: The machine
+
+    /// Adds the test's machine, puts the phone's key there, trusts its host key, and
+    /// opens its page, connected. A machine that an earlier run left is removed first.
+    @MainActor
+    private func connect(_ app: XCUIApplication, port: String, user: String, keys: String) throws {
+        let row = element("machine This Mac", in: app)
+
+        if row.exists {
+            row.tap()
+            tapOnPage("Remove…", in: app)
+            app.buttons["Remove"].tap()
+            XCTAssertTrue(app.staticTexts["No machine yet"].waitForExistence(timeout: 10))
+        }
+
+        app.buttons["This Phone's Key"].tap()
+
+        let line = app.staticTexts["key line"]
+
+        XCTAssertTrue(line.waitForExistence(timeout: 20))
+        try (line.label + "\n").write(toFile: keys, atomically: false, encoding: .utf8)
+        goBack(in: app)
+
+        app.buttons["Add"].tap()
+        XCTAssertTrue(app.textFields["name"].waitForExistence(timeout: 10))
+        type("This Mac", into: app.textFields["name"])
+        type("127.0.0.1", into: app.textFields["host"])
+        type(port, into: app.textFields["port"], replacing: "22")
+        type(user, into: app.textFields["user"])
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        wait(for: "hostKeyUnknown", in: row)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["fingerprint"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.buttons["Trust This Key"].tap()
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 30))
+    }
+
+    /// The id of a workspace that only fills the machine's catalog.
+    private static func filler(_ number: Int) -> String {
+        String(format: "AF000000-0000-4000-8000-%012d", number)
+    }
+
+    // MARK: The machine's agent, asked as another Zutto
+
+    /// What the machine has, as its agent answers `list`.
+    private struct Listed: Decodable {
+        struct Workspace: Decodable {
+            let id: String
+            let number: Int
+            let name: String?
+        }
+
+        struct Session: Decodable {
+            let id: String
+            let workspace: String?
+            let name: String?
+        }
+
+        let id: Int
+        let workspaces: [Workspace]
+        let sessions: [Session]
+    }
+
+    /// The agent did not answer `list` in its time.
+    private struct NoAnswer: Error {}
+
+    private func next() -> Int {
+        asks += 1
+
+        return asks
+    }
+
+    /// Has another Zutto ask the machine's agent for something: a request as a line,
+    /// written where the agent's script reads them.
+    private func ask(_ request: String, in asked: URL) throws {
+        let file = try FileHandle(forWritingTo: asked)
+
+        defer {
+            try? file.close()
+        }
+
+        try file.seekToEnd()
+        try file.write(contentsOf: Data((request + "\n").utf8))
+    }
+
+    /// Asks the machine's agent what it has, and reads its answer where the agent's
+    /// script writes what it was answered.
+    private func list(of asked: URL) throws -> Listed {
+        let number = next()
+        let answered = asked.deletingLastPathComponent().appending(path: "answered")
+        let end = Date().addingTimeInterval(20)
+
+        try ask(#"{"ask":"list","id":\#(number)}"#, in: asked)
+
+        while Date() < end {
+            let lines = (try? String(contentsOf: answered, encoding: .utf8)) ?? ""
+
+            for line in lines.split(whereSeparator: \.isNewline).reversed() where line.contains("\"id\":\(number),") {
+                if let listed = try? JSONDecoder().decode(Listed.self, from: Data(line.utf8)), listed.id == number {
+                    return listed
+                }
+            }
+
+            usleep(50000)
+        }
+
+        throw NoAnswer()
+    }
+
+    /// Waits until the machine's agent says that something holds there.
+    private func waitUntil(_ what: String, agent asked: URL, timeout: TimeInterval = 30, _ holds: (Listed) -> Bool) throws {
+        let end = Date().addingTimeInterval(timeout)
+
+        while try !holds(list(of: asked)) {
+            guard Date() < end else {
+                XCTFail("not within \(timeout) s on the machine: \(what)")
+
+                return
+            }
+
+            usleep(200000)
+        }
+    }
+
+    // MARK: The app
+
+    @MainActor
+    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    /// Names what the page is of, by its Rename… button and the system's alert.
+    @MainActor
+    private func rename(to name: String, in app: XCUIApplication) throws {
+        tapOnPage("Rename…", in: app)
+
+        let field = app.textFields["new name"]
+
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+
+        if let old = field.value as? String, old != "Name" {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        }
+
+        field.typeText(name)
+        app.alerts.buttons["Rename"].tap()
+    }
+
+    /// Drags a row of a list to the place of another, as a person reorders: pressed
+    /// until it lifts, moved slowly, and held a moment before it is let go.
+    @MainActor
+    private func drag(_ row: XCUIElement, above other: XCUIElement) {
+        let origin = XCUIApplication().coordinate(withNormalizedOffset: .zero)
+        let from = row.frame
+        let to = other.frame
+
+        origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
+            forDuration: 1.2,
+            thenDragTo: origin.withOffset(CGVector(dx: to.midX, dy: to.minY + 4)),
+            withVelocity: XCUIGestureVelocity(70),
+            thenHoldForDuration: 1.5
+        )
+    }
+
+    /// Waits until something holds.
+    private func waitUntil(_ what: String, timeout: TimeInterval, _ holds: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+
+        while !holds() {
+            guard Date() < end else {
+                XCTFail("not within \(timeout) s: \(what)")
+
+                return
+            }
+
+            usleep(50000)
+        }
+    }
+
+    /// Goes back to the screen before. The button has an arrow and no words.
+    @MainActor
+    private func goBack(in app: XCUIApplication) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    /// Taps a button of a page, wherever on the page it is.
+    @MainActor
+    private func tapOnPage(_ name: String, in app: XCUIApplication) {
+        for _ in 0..<4 where !(app.buttons[name].exists && app.buttons[name].isHittable) {
+            app.swipeUp()
+        }
+
+        app.buttons[name].tap()
+    }
+
+    /// Types into a field, after taking out what it holds.
+    @MainActor
+    private func type(_ text: String, into field: XCUIElement, replacing old: String = "") {
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+    }
+
+    /// Waits until an element says something.
+    @MainActor
+    private func wait(for words: String, in element: XCUIElement, timeout: TimeInterval = 30) {
+        let says = NSPredicate(format: "label CONTAINS %@", words)
+
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: says, evaluatedWith: element)], timeout: timeout), .completed, "\(element.label) does not say \(words)")
+    }
+
+    /// Keeps a picture of the screen, when a folder for pictures was said.
+    @MainActor
+    private func keep(_ name: String, of app: XCUIApplication) {
+        guard let folder = environment["ZUTTO_SHOTS"] else {
+            return
+        }
+
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: folder).appending(path: name + ".png"))
+    }
+}

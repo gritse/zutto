@@ -6,8 +6,9 @@
 import SwiftUI
 import ZuttoEngine
 
-/// Everything the engine says of one tab. The tab is looked up by its id, as a
-/// navigation path holds it: one that went shows that it is gone.
+/// Everything the engine says of one tab, and what can be changed of it. The tab
+/// is looked up by its id, as a navigation path holds it: one that went shows that
+/// it is gone.
 struct TabPage: View {
     @Environment(ZuttoStore.self) private var store
 
@@ -28,6 +29,34 @@ struct TabPage: View {
                     NavigationLink("Terminal", value: Route.terminal(id))
                 }
 
+                Section("Changes") {
+                    fact("Takes Changes", tab.takesChanges ? "yes" : "no")
+
+                    RenameButton(name: tab.name) {
+                        store.rename(id, to: $0)
+                    }
+
+                    Button("New Tab Beside It") {
+                        store.newTab(in: tab.workspace, startingIn: tab.directory)
+                    }
+
+                    Menu("Move to Workspace") {
+                        ForEach(store.machine(id.machine)?.workspaces ?? []) { workspace in
+                            Button(workspace.label) {
+                                store.move([id], before: nil, in: workspace.id)
+                            }
+                        }
+                    }
+
+                    Button("Start Again") {
+                        store.startAgain(id)
+                    }
+
+                    CloseButton(title: "Close Tab…") {
+                        store.closingQuestion(for: id)
+                    }
+                }
+
                 Section("Its Program") {
                     fact("Signal", tab.signal?.words ?? "none")
 
@@ -39,7 +68,7 @@ struct TabPage: View {
 
                     fact("Claude Code", tab.runsClaudeCode ? "yes" : "no")
                     fact("Session", phase(tab.phase))
-                    fact("Running", running(tab.running))
+                    fact("Running", tab.running.words)
                 }
             }
             .navigationTitle(tab.label)
@@ -62,16 +91,6 @@ struct TabPage: View {
         case .starting: "starting"
         case .running: "running"
         case .ended(let ending): "ended: " + String(localized: ending.explanation)
-        }
-    }
-
-    private func running(_ running: WorkspaceTab.Running) -> String {
-        // `Running` grows: what this app does not know is said as not known.
-        switch running {
-        case .nothing: "nothing"
-        case .prompt: "a shell at its prompt"
-        case .program(let name): name
-        default: "not known"
         }
     }
 }

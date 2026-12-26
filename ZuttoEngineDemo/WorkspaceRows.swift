@@ -7,29 +7,34 @@ import SwiftUI
 import ZuttoEngine
 
 /// A workspace and its tabs: what it is called, its icon, what its tabs say together,
-/// and a row for each tab. It reads the workspace's object.
+/// and a row for each tab. Its own row leads to its page; its tabs are dragged into
+/// another order, and into another workspace, by whichever list they are in. It
+/// reads the workspace's object.
 struct WorkspaceRows: View {
     let workspace: Workspace
 
     var body: some View {
-        Label {
-            VStack(alignment: .leading) {
-                Text(workspace.label)
+        NavigationLink(value: Route.workspace(workspace.id)) {
+            Label {
+                VStack(alignment: .leading) {
+                    Text(workspace.label)
 
-                Text(summary)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    Text(summary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                // The icon is one of the Mac's picker's symbols, or none.
+                Image(systemName: workspace.icon ?? (workspace.runsClaudeCode ? "sparkles" : "terminal"))
             }
-        } icon: {
-            // The icon is one of the Mac's picker's symbols, or none.
-            Image(systemName: workspace.icon ?? (workspace.runsClaudeCode ? "sparkles" : "terminal"))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("workspace " + workspace.label)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("workspace " + workspace.label)
 
         ForEach(workspace.tabs) { tab in
             TabLink(tab: tab)
         }
+        .reorderable(collectionID: workspace.id)
     }
 
     private var summary: String {

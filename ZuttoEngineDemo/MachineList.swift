@@ -8,7 +8,8 @@ import ZuttoEngine
 
 /// The machines, each with where it stands, the tabs with news of all of them, the way
 /// to the form and to this phone's key, and what this app is. Pulled down, it has
-/// every machine tried again.
+/// every machine tried again. Under every page that it leads to, the changes that
+/// failed are said until they are put away.
 struct MachineList: View {
     @Environment(ZuttoStore.self) private var store
     @State private var isAdding = false
@@ -49,6 +50,8 @@ struct MachineList: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .machine(let id): MachinePage(id: id)
+                case .workspace(let id): WorkspacePage(id: id)
+                case .place(let place): PlacePage(place: place)
                 case .tab(let id): TabPage(id: id)
                 case .terminal(let id): TerminalPage(id: id)
                 case .terminalAgain(let id): TerminalPage(id: id, isSecond: true)
@@ -63,6 +66,9 @@ struct MachineList: View {
             .sheet(isPresented: $isAdding) {
                 MachineForm(editing: nil)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            FailedChangesBar()
         }
     }
 }

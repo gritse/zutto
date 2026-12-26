@@ -8,7 +8,8 @@ import SwiftUI
 
 /// One machine: what it is, where the app stands with it, its workspaces and tabs as
 /// Zutto there tells them, which Zutto that is, its connection, its host keys, what is wrong
-/// with it and what can be done about that.
+/// with it and what can be done about that. A tab is dragged to another place of its
+/// workspace or into another workspace, and a workspace is made here.
 struct MachinePage: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -51,6 +52,16 @@ struct MachinePage: View {
                     if let items = machine.items {
                         CountsLine(counts: machine.counts)
                             .accessibilityIdentifier("machine counts")
+
+                        LabeledContent("Takes Changes", value: machine.takesChanges ? "yes" : "no")
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("takes changes")
+
+                        Button("New Workspace") {
+                            store.newWorkspace(on: id)
+                        }
+
+                        NavigationLink("Arrange Workspaces and Folders", value: Route.place(.topLevel(of: id)))
 
                         if items.isEmpty {
                             Text("No workspace there")
@@ -102,6 +113,10 @@ struct MachinePage: View {
                 Section("How Far It Got") {
                     StageRows(standing: machine.standing)
                 }
+            }
+            .reorderContainer(for: WorkspaceTab.self, in: Workspace.ID.self) { difference in
+                // What the system reports is what the engine's `move` takes.
+                store.move(difference.sources, before: difference.destination.position.item, in: difference.destination.collectionID)
             }
             .navigationTitle(machine.name)
             .sheet(isPresented: $isEditing) {

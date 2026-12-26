@@ -9,6 +9,12 @@ import ZuttoEngine
 /// holds an object, which may be gone by the time the path is walked.
 enum Route: Hashable {
     case machine(Machine.ID)
+
+    /// A workspace's page, and a place of a machine's list whose items are put in
+    /// another order.
+    case workspace(Workspace.ID)
+    case place(ListPlace)
+
     case tab(WorkspaceTab.ID)
     case terminal(WorkspaceTab.ID)
 
