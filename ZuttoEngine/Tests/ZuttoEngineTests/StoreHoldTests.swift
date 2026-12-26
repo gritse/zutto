@@ -333,6 +333,10 @@ struct StoreHoldTests {
 
         #expect(await eventually { phase(of: id, in: store) == .failed(.refused) })
 
+        // The return's try is over, and is let go of a few turns later, however busy
+        // the main actor is. What is waited for still is the first one's link.
+        #expect(await eventually { store.connections.leaving.count == 1 })
+
         try await Task.sleep(for: .milliseconds(30))
 
         #expect(bench.background.isHeld)
