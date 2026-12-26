@@ -6,7 +6,7 @@
 #
 # It has four parts, and stops at the first thing that is wrong:
 #
-#   1. Without Xcode, on a Mac or on Linux: the rules of the app, of its SSH package,
+#   1. Without Xcode, on a Mac or on Linux: the rules of the app's SSH package,
 #      ZuttoSSH, of its engine, ZuttoEngine, and of the engine's test app,
 #      ZuttoEngineDemo, that no build holds, looked for as text in their files; what
 #      build.sh reads of the project's file and compares with the package (build.sh
@@ -16,6 +16,16 @@
 #      the app is built as: the version, the app's build number, and the catalog
 #      versions and the least Linux agent it is compiled with, which decide whether it
 #      works with the Zutto on a machine.
+#
+#      The app's own folders, ZuttoMobile and ZuttoMobileTests, are their owner's, who
+#      writes the screens there, and of them only this is held: of Zutto's code the app
+#      and its tests import ZuttoEngine and ZuttoTerminal alone, and the app links
+#      nothing else of it; it names neither ZuttoRelay nor ZuttoAgent; it takes the
+#      argument -preview, which starts it on made-up data, and only in a Debug build;
+#      the scheme's test action passes that argument, so that the tests the app hosts
+#      never run on the real store; and the target's identifiers, version, build
+#      number and schemes are as the project's rules say. What a screen keeps, prints
+#      or reads is not looked at.
 #   2. Builds ZuttoSSH for the Mac, a warning in it being an error, and runs all of its
 #      tests there: those against a server inside the test, and those against the
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
@@ -33,6 +43,7 @@
 #   3. Builds the app, Debug, and runs its tests, ZuttoSSH's and ZuttoEngine's in a
 #      Simulator, where the packages' tests against a server inside the test or on
 #      fakes run and those against sshd do not, as the Simulator starts no program;
+#      the app's own say that it was started on made-up data (ZuttoMobileAppTests);
 #      then reads from the built app that it says the project's version, its own build
 #      number, the Debug identifier and this checkout's commit. Then the engine's test
 #      app with the tests it hosts, which are there for what only an app has, the
@@ -120,53 +131,66 @@ refuse() {
 $found"
 }
 
+# The lines of the app's files that name the argument -preview outside of what only a
+# Debug build compiles (#if DEBUG, up to its #else or #endif), each with its file and
+# its number, or nothing.
+preview_outside_debug() {
+    local file
+
+    while IFS= read -r file; do
+        [ -n "$file" ] || continue
+
+        awk -v name="$file" '
+            /^[[:space:]]*#if([[:space:]]|$)/ {
+                depth++
+                debug[depth] = ($0 ~ /^[[:space:]]*#if[[:space:]]+DEBUG[[:space:]]*$/)
+                next
+            }
+            /^[[:space:]]*#(else|elseif)([[:space:]]|$)/ { debug[depth] = 0; next }
+            /^[[:space:]]*#endif/ { if (depth > 0) depth--; next }
+            /"-preview"/ {
+                inside = 0
+
+                for (i = 1; i <= depth; i++) if (debug[i]) inside = 1
+
+                if (!inside) print name ":" FNR ":" $0
+            }
+        ' "$file"
+    done <<< "$(find "$app" -name '*.swift' | LC_ALL=C sort)"
+}
+
+# The rules of the app's own folders that no build holds. The folders are their
+# owner's, who writes the screens there: only what has to stay true whatever is
+# written is held, the app's borders and how it is started for its tests. What a
+# screen keeps, prints or reads is the owner's to decide.
 check_text() {
-    local found files status
+    local found
 
     [ -d "$app" ] && [ -d "$tests" ] ||
         fail "$app and $tests are not both in $repository"
 
-    # The app speaks SSH through one library of its own, which alone may name NIO, a
-    # whole module of it or one declaration (`import struct NIOCore.ByteBuffer`).
-    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?NIO' "$app" "$tests")
-    refuse "no file of the app imports a module of NIO" "$found"
+    # A screen reads the engine's objects and calls its functions: of Zutto's code the
+    # app and its tests import the engine's two libraries and nothing below them, so
+    # that no screen meets SSH, a protocol or the terminal library, as the engine's
+    # test app does not.
+    found=$(found_in "$(import_of 'Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$app" "$tests")
+    refuse "the app imports $engine and ZuttoTerminal alone of Zutto's code" "$found"
 
-    # The session side and the agent's program do not build for iOS, and the app is a
-    # client of them alone.
+    # The session side and the agent's program do not build for iOS.
     found=$(found_in 'ZuttoRelay|ZuttoAgent' "$app" "$tests")
     refuse "the app names neither ZuttoRelay nor ZuttoAgent" "$found"
 
-    # Only the person takes a session from another Zutto, in one place.
-    found=$(found_in 'takingBack:[[:space:]]*true' "$app")
-    files=$(printf '%s\n' "$found" | sed -n 's/^\([^:]*\):.*/\1/p' | sort -u)
+    # Started with -preview, the app takes the made-up store in place of the real
+    # one: the tests it hosts start it so, and never read a keychain or connect to a
+    # machine. Only a Debug build takes the argument: a Release build has no made-up
+    # data, and what a person installs is always the real thing.
+    found=$(found_in '"-preview"' "$app")
 
-    [ "$(printf '%s' "$files" | grep -c . || true)" -le 1 ] ||
-        fail "takingBack: true is written in one file of the app, and is in:
-$files"
+    [ -n "$found" ] ||
+        fail "no file of $app takes the argument -preview: the tests the app hosts start it with it, and would run on the real store without"
 
-    # One place keeps things.
-    found=$(found_in 'SecItem|SecureEnclave|SecKey' "$app")
-    found=$(printf '%s\n' "$found" | grep -v "^$app/Kept/" || true)
-    refuse "the keychain and the Secure Enclave are named in $app/Kept alone" "$found"
-
-    found=$(found_in 'UserDefaults|@AppStorage' "$app")
-    refuse "the app keeps nothing in the user defaults" "$found"
-
-    # The log is the system's.
-    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|NSLog)\(' "$app")
-    refuse "the app prints nothing (Logger)" "$found"
-
-    # A view reads the parts of the state the store hands out, never the whole state:
-    # the lines that name it, of the files that import SwiftUI.
-    found=$(found_in 'store\.state' "$app")
-    files=$(found_in '^[[:space:]]*import[[:space:]]+SwiftUI' "$app")
-    files=$(printf '%s\n' "$files" | sed -n 's/^\([^:]*\):.*/\1/p' | sort -u)
-    found=$(awk '
-        NR == FNR { view[$0] = 1; next }
-        { file = $0; sub(/:.*/, "", file) }
-        file in view
-    ' <(printf '%s\n' "$files") <(printf '%s\n' "$found"))
-    refuse "no file that imports SwiftUI names store.state" "$found"
+    found=$(preview_outside_debug)
+    refuse "the app takes the argument -preview only in a Debug build (#if DEBUG)" "$found"
 }
 
 # The rules of the SSH package that no build holds, or that hold the build to them.
@@ -512,10 +536,7 @@ check_project() {
 $found"
     done
 
-    # The app links the SSH package, and nothing of the Mac's does.
-    target_block ZuttoMobile | grep -q "\"product-name\": \"$ssh\"" ||
-        fail "the ZuttoMobile target does not link $ssh"
-
+    # Nothing of the Mac's links the SSH package, which comes to the app with its engine.
     while IFS= read -r target; do
         is_ios "$target" || ! target_block "$target" | grep -q "\"product-name\": \"$ssh" ||
             fail "the $target target links $ssh, which is the app for iOS's alone"
@@ -524,9 +545,11 @@ $found"
     grep -qF "{ \"path\": \"$ssh\" }" "$project" ||
         fail "$ssh is not in the project's tree as { \"path\": \"$ssh\" }: only a package in the tree has its tests in a scheme"
 
-    # The engine is in the tree as the SSH package is. The test app links its two
-    # libraries and nothing else, as it is there to use the engine as an app does; the
-    # app links them beside what it had; and nothing of the Mac's links them.
+    # The engine is in the tree as the SSH package is. The app and the test app link
+    # its two libraries, and nothing of the Mac's links them. The test app links
+    # nothing else, as it is there to use the engine as an app does. The app links
+    # nothing else of Zutto's: what is below the engine comes with it, and a library
+    # that is linked is one a screen can import. What else it links is its owner's.
     grep -qF "{ \"path\": \"$engine\" }" "$project" ||
         fail "$engine is not in the project's tree as { \"path\": \"$engine\" }: only a package in the tree has its tests in a scheme"
 
@@ -541,6 +564,18 @@ $found"
 
     [ -z "$found" ] ||
         fail "the $demo target links more than $engine and ZuttoTerminal:
+$found"
+
+    found=$(target_block ZuttoMobile | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol)|$ssh|SwiftTerm" || true)
+
+    [ -z "$found" ] ||
+        fail "the ZuttoMobile target links what is below its engine, which it gets with $engine and ZuttoTerminal:
+$found"
+
+    found=$(target_block ZuttoMobileTests | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol)|$ssh|$engine|ZuttoTerminal|SwiftTerm" || true)
+
+    [ -z "$found" ] ||
+        fail "the ZuttoMobileTests target links a library of Zutto's, which the tests get through the app that hosts them, and would have in their process twice:
 $found"
 
     for name in "$demo_tests" "$demo_ui_tests"; do
@@ -646,6 +681,17 @@ $found"
         ! grep -qE 'codeCoverageEnabled[[:space:]]*=[[:space:]]*"YES"|shouldAutocreateTestPlan' "$scheme" ||
             fail "the scheme $(basename "$scheme") gathers code coverage, or has a test plan made for it"
     done
+
+    # The tests the app hosts start the app, and start it on made-up data: the test
+    # action passes -preview itself, and takes nothing from the launch action, whose
+    # arguments are the owner's to change.
+    found=$(sed -n '/<TestAction/,/<\/TestAction>/p' "$schemes/ZuttoMobile.xcscheme" | tr '\n' ' ')
+
+    printf '%s' "$found" | grep -qE 'shouldUseLaunchSchemeArgsEnv[[:space:]]*=[[:space:]]*"NO"' ||
+        fail "the test action of the scheme ZuttoMobile takes the launch action's arguments: it has its own (shouldUseLaunchSchemeArgsEnv = \"NO\")"
+
+    printf '%s' "$found" | grep -qE '<CommandLineArgument[[:space:]]+argument[[:space:]]*=[[:space:]]*"-preview"[[:space:]]+isEnabled[[:space:]]*=[[:space:]]*"YES"' ||
+        fail "the test action of the scheme ZuttoMobile does not pass -preview: the tests the app hosts would start it on the real store"
 
     # No scheme of the Mac's builds the SSH package or the engine.
     for scheme in "$schemes"/*.xcscheme; do
@@ -1040,6 +1086,11 @@ elif [ -n "$destination" ]; then
 
     [ "$(printf '%s\n' "$runs" | grep -c .)" -ge 4 ] && ! printf '%s\n' "$runs" | grep -qx 0 ||
         fail "the app's tests, $ssh's and $engine's two bundles did not each run a test and pass: $build/simulator.log"
+
+    # The app that hosted its tests was started on made-up data, which one of them
+    # says: a test run never reads a keychain or connects to a person's machines.
+    grep -q 'Suite ZuttoMobileAppTests passed' "$build/simulator.log" ||
+        fail "the app's test that it was started on made-up data, ZuttoMobileAppTests, did not run and pass in the Simulator: $build/simulator.log"
 
     # And every suite of the SSH package that is not the Mac's alone passed there, by
     # its name: the suites are the test files, each named after its own.

@@ -420,15 +420,6 @@
       ],
       "package-product-members": [
         {
-          "product-name": "ZuttoClient",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "ZuttoProtocol",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "ZuttoSSH",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
           "product-name": "ZuttoEngine",
           "build-phase": { "build-phase": "frameworks" },
         }, {

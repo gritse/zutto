@@ -4,8 +4,9 @@
 # resources: the short name of the checkout's commit, with `+` after it when a file
 # that git does not ignore, one it does not follow yet too, says something else than
 # the commit does, and an empty line when the source is no checkout or git cannot say.
-# The app reads it at its launch and says it on Home (`AppBuild`, `BuildLine`), so that
-# a person can tell which Zutto is on the phone.
+# The app's engine reads it when the store is made and hands it to the screens
+# (`ZuttoStore.build`, `AppBuild.commit`), so that a person can tell which Zutto is on
+# the phone.
 #
 # The source is a checkout only when its top is the project's folder: a copy without
 # git that lies inside another repository would otherwise say that repository's commit.
