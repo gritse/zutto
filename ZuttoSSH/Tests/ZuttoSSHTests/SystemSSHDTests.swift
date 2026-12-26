@@ -149,10 +149,14 @@ struct SystemSSHDTests {
     }
 
     /// What was sent before a close arrives, all of it, and the status says that the
-    /// program read it to the end.
+    /// program read it to the end. It is not about how long a write may wait, or a
+    /// closed program's channel, which is closed behind what was sent: on a Mac that
+    /// was busy, five megabytes took longer than the second the short limits give
+    /// each, so both have ten here.
     @Test func whatWasSentBeforeACloseArrives() async throws {
         let sshd = try SystemSSHD(authorized: [key])
-        let link = try await connect(to: sshd)
+        let limits = SSHLimits(connecting: .seconds(3), login: .seconds(2), write: .seconds(10), closing: .seconds(10))
+        let link = try await connect(to: sshd, limits: limits)
         let file = sshd.file("received")
         let program = try await link.run("cat > \(file.path)", within: .seconds(3))
         let megabyte = [UInt8](repeating: 0x2e, count: 1 << 20)
@@ -163,7 +167,7 @@ struct SystemSSHDTests {
 
         program.close()
 
-        #expect(await program.ended(within: .seconds(5)) == .exited(0))
+        #expect(await program.ended(within: .seconds(10)) == .exited(0))
         #expect((try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) == 5 << 20)
 
         link.close()
