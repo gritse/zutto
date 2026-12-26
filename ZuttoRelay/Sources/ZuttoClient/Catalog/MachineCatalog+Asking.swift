@@ -85,6 +85,40 @@ nonisolated extension MachineCatalog {
         return ask { .restart(id: $0, session: session) }
     }
 
+    /// The lowest number no workspace of the catalog has, as it is shown, which the
+    /// next workspace takes: for an app that shows one machine's workspaces by
+    /// themselves. The Mac's window numbers across all it shows, and has its own.
+    public var freeWorkspaceNumber: Int {
+        let taken = Set(view?.workspaces.map(\.number) ?? [])
+
+        return (1...).first { !taken.contains($0) } ?? 1
+    }
+
+    /// Whether what was asked and given up without an answer was done after all:
+    /// the requests of one change, in the order they were asked, applied to the
+    /// catalog as the agent told it, are each taken and together leave it as it is.
+    /// So it is asked once the agent told its catalog again.
+    ///
+    /// Taken, as a request the agent would refuse changes nothing either
+    /// (`Catalog.apply` hands back no events for it): a new tab whose workspace went
+    /// meanwhile is not done. Together, as each `move` of several has its index once
+    /// those before it moved, and alone would move what is in its place.
+    public func isDone(_ requests: [CatalogRequest]) -> Bool {
+        guard let mirror else {
+            return false
+        }
+
+        var applied = mirror
+
+        for request in requests {
+            guard applied.apply(request, socketFolder: "").reply.status == SessionExitStatus.done else {
+                return false
+            }
+        }
+
+        return applied.items == mirror.items && applied.sessions == mirror.sessions && applied.splits == mirror.splits
+    }
+
     /// A directory the agent takes, or `nil`, for the home folder, for one longer than
     /// it takes, which would have the whole request refused.
     static func fitting(_ directory: String?) -> String? {

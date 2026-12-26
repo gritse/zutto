@@ -256,4 +256,45 @@ struct SharedLibraryTests {
 
         #expect(catalog.machines[Self.machine]?.isStarting(tabs[2]) == true)
     }
+
+    /// What an app that lists one machine's panes as rows asks beside that, called
+    /// here for the same reason: the number of a new workspace, a tab moved to any
+    /// place of any strip, and whether what was given up was done after all.
+    @Test func anAppThatListsPanesAsksByTheCatalogsIdsToo() throws {
+        let work = "0C1D2E3F-4A5B-4C6D-8E9F-000000000001"
+        let lab = "0C1D2E3F-4A5B-4C6D-8E9F-000000000003"
+        let tabs = (1...3).map { "8F3A1C02-77E4-4B19-9A2B-00000000000\($0)" }
+
+        let told = Catalog(
+            id: "6B1F2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+            revision: 1,
+            workspaces: [CatalogWorkspace(id: work, number: 1), CatalogWorkspace(id: lab, number: 3)],
+            sessions: [
+                CatalogSession(id: tabs[0], socket: "", workspace: work),
+                CatalogSession(id: tabs[1], socket: "", workspace: work),
+                CatalogSession(id: tabs[2], socket: "", workspace: lab),
+            ]
+        )
+
+        var catalog = CatalogState(zutto: "a phone")
+
+        _ = beginCatalog(of: Self.machine, in: &catalog)
+        catalogReduce(catalog: &catalog, action: .connected(Self.machine, seed: UUID(), build: .debug))
+        catalogReduce(catalog: &catalog, action: .told(Self.machine, .snapshot(told)))
+        catalogReduce(catalog: &catalog, action: .replied(Self.machine, .done(id: 1, revision: 1)))
+
+        var known = try #require(catalog.machines[Self.machine])
+
+        #expect(known.freeWorkspaceNumber == 2)
+
+        // A tab of another workspace before a tab of this one.
+        let asked = known.askForChanges(known.moving(tabs: [tabs[2]], before: tabs[1], into: work))
+
+        #expect(asked.map(\.index) == [1])
+        #expect(known.view?.sessions(in: work).map(\.id) == [tabs[0], tabs[2], tabs[1]])
+
+        // The agent has not made it, and a tab that is gone is closed already.
+        #expect(!known.isDone(asked))
+        #expect(known.isDone([.close(id: 9, workspace: work, session: "8F3A1C02-77E4-4B19-9A2B-000000000009")]))
+    }
 }

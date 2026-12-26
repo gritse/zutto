@@ -108,6 +108,94 @@ nonisolated extension MachineCatalog {
         return requests
     }
 
+    /// Tabs moved to a place of a workspace's strip, before another tab there or to
+    /// its end with `nil`, from that workspace and from the catalog's others: for an
+    /// app that lists every pane as a row of its own and is handed any of them. From
+    /// workspace to workspace in the order of the list, and in the order of the
+    /// strip within each.
+    ///
+    /// It differs from `moving(sessions:before:in:)` and `moving(sessions:toEndOf:)`,
+    /// which the Mac's window calls with the whole entries of its strip, in this:
+    ///
+    /// - A pane takes its whole split along within the workspace too, where
+    ///   `moving(sessions:before:in:)` moves the sessions it is handed and no other.
+    /// - A place before a later pane of a split is the place before that split: no
+    ///   tab is put between two panes, where a Zutto that lists a split as one entry,
+    ///   at its earliest session, would show it elsewhere.
+    /// - A place before a tab that moves itself is the place before the next tab that
+    ///   stays, as for the list's items, and not the end.
+    /// - Tabs come from other workspaces to any place, not to the end alone.
+    /// - Nothing is asked for a place that is gone: a workspace the catalog does not
+    ///   have, or a tab that is not in it.
+    ///
+    /// Within the workspace each pane has a `move` of its own, as the agent brings a
+    /// split along only to another workspace; from another workspace it is one `move`,
+    /// of the split's earliest session. Each index is the one the agent finds once
+    /// the moves before it were made, which are made here on a copy of the catalog to
+    /// find it. A session whose id is no UUID is passed over, as it is no tab. None
+    /// when the sessions would stay as they are.
+    public func moving(tabs sessions: [String], before anchor: String?, into workspace: String) -> [(Int) -> CatalogRequest] {
+        guard let view, view.workspace(workspace) != nil else {
+            return []
+        }
+
+        let picked = Set(sessions)
+
+        // A strip's entries: a tab alone, or the panes of its split that are in the
+        // workspace, in the strip's order, where the first of them stands.
+        func entries(of strip: String) -> [[String]] {
+            let order = view.sessions(in: strip).map(\.id).filter { UUID(uuidString: $0) != nil }
+            var placed: Set<String> = []
+            var entries: [[String]] = []
+
+            for session in order where !placed.contains(session) {
+                let panes = Set(view.split(of: session)?.sessions ?? [])
+                let entry = panes.isEmpty ? [session] : order.filter(panes.contains)
+
+                placed.formUnion(entry)
+                entries.append(entry)
+            }
+
+            return entries
+        }
+
+        func isPicked(_ entry: [String]) -> Bool {
+            entry.contains(where: picked.contains)
+        }
+
+        // The session to stand before: the first of the entry the place names, or
+        // of the next one that stays.
+        var before: String?
+
+        if let anchor {
+            let there = entries(of: workspace)
+
+            guard let index = there.firstIndex(where: { $0.contains(anchor) }) else {
+                return []
+            }
+
+            before = there[index...].first { !isPicked($0) }?.first
+        }
+
+        var moved = view
+        var requests: [(Int) -> CatalogRequest] = []
+
+        for source in view.listedWorkspaces {
+            for entry in entries(of: source.id) where isPicked(entry) {
+                for session in source.id == workspace ? entry : Array(entry.prefix(1)) {
+                    let others = moved.sessions(in: workspace).map(\.id).filter { $0 != session }
+                    let index = before.flatMap { others.firstIndex(of: $0) } ?? others.count
+                    let request = { (id: Int) in CatalogRequest.move(id: id, workspace: workspace, session: session, to: index) }
+
+                    _ = moved.apply(request(0), socketFolder: "")
+                    requests.append(request)
+                }
+            }
+        }
+
+        return moved.sessions == view.sessions ? [] : requests
+    }
+
     /// Workspaces and folders moved to a place of the list: into a folder, or to the
     /// top level with `nil`, before another item there, or to its end with `nil`,
     /// keeping the order they are listed in: those that are in the place's folder
