@@ -47,7 +47,13 @@ struct RowLayoutTests {
 
         var height: CGFloat { view.intrinsicContentSize.height }
 
-        init(_ name: String, badge: String?, size: SidebarRowSize, direction: LayoutDirection = .leftToRight) {
+        init(
+            _ name: String,
+            badge: String?,
+            size: SidebarRowSize,
+            direction: LayoutDirection = .leftToRight,
+            width: CGFloat = RowLayoutTests.width
+        ) {
             look = OutlineRowLook(size: size)
 
             let places = places
@@ -65,8 +71,19 @@ struct RowLayoutTests {
             )
 
             view = NSHostingView(rootView: root.environment(\.layoutDirection, direction))
-            view.frame = NSRect(x: 0, y: 0, width: RowLayoutTests.width, height: view.intrinsicContentSize.height)
+            view.frame = NSRect(x: 0, y: 0, width: width, height: view.intrinsicContentSize.height)
             view.layoutSubtreeIfNeeded()
+        }
+
+        /// The row as it is drawn now.
+        func picture() throws -> Data {
+            view.layoutSubtreeIfNeeded()
+
+            let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+
+            view.cacheDisplay(in: view.bounds, to: picture)
+
+            return try #require(picture.tiffRepresentation)
         }
 
         func showButton() async throws {
@@ -118,7 +135,8 @@ struct RowLayoutTests {
         #expect(sizes.count == 1)
     }
 
-    /// Also when the badge is wider than the button, which leaves the name more room then.
+    /// Also when the badge is wider than the button, which leaves the name more room then. The
+    /// name's own end is at a letter's, so it is less than two letters before its room's end.
     @Test(arguments: ["3", "1234567", nil] as [String?])
     func aLongNameEndsBeforeTheButton(badge: String?) async throws {
         let shown = Shown("A very long name that does not fit the sidebar", badge: badge, size: .medium)
@@ -127,8 +145,47 @@ struct RowLayoutTests {
         try await wait {
             shown.view.layoutSubtreeIfNeeded()
 
-            return abs(shown.places.title.maxX - (shown.places.button.minX - OutlineBadge.spaceBefore)) < 1.01
+            let room = shown.places.button.minX - OutlineButtons.spaceBefore - shown.places.title.maxX
+
+            return room > -0.01 && room < 15
         }
+    }
+
+    /// A name is cut only when it would come nearer to the button than that.
+    @Test(arguments: [SidebarRowSize.small, .medium, .large], ["3", nil] as [String?])
+    func aNameThatEndsRightBeforeTheButtonIsWhole(size: SidebarRowSize, badge: String?) async throws {
+        let wide = Shown("Charlie", badge: badge, size: size)
+
+        try await wide.showButton()
+
+        let whole = wide.places.title
+        let narrowest = whole.maxX + OutlineButtons.spaceBefore + wide.places.button.width + OutlineBadge.spaceAfter
+
+        for (width, isWhole) in [(narrowest, true), (narrowest - 1, false)] {
+            let shown = Shown("Charlie", badge: badge, size: size, width: width)
+
+            try await shown.showButton()
+            try await wait { !shown.places.title.isNull && (shown.places.title.width == whole.width) == isWhole }
+            #expect(shown.places.title.minX == whole.minX)
+        }
+    }
+
+    /// The button is in the badge's place: nothing of the badge is drawn beside or under it.
+    @Test(arguments: [SidebarRowSize.small, .medium, .large])
+    func theBadgeIsNotDrawnWhileTheButtonShows(size: SidebarRowSize) async throws {
+        let badged = Shown("Infra", badge: "37", size: size)
+        let plain = Shown("Infra", badge: nil, size: size)
+        let picture = try badged.picture()
+
+        #expect(try picture != plain.picture())
+
+        try await badged.showButton()
+        try await plain.showButton()
+        #expect(try badged.picture() == plain.picture())
+        #expect(try badged.picture() != picture)
+
+        badged.look.showsActions = false
+        #expect(try badged.picture() == picture)
     }
 
     @Test func fromRightToLeftTheButtonIsAtTheLeft() async throws {

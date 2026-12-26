@@ -45,7 +45,7 @@ The outline draws the arrow itself, in the header's row and at the same place (`
 
 ## The buttons of other rows
 
-The `List` has none: only a section has actions. In the outline any row can have them (`rowActions`), by the same rule as a header's and drawn as those are, at every icon size, but anywhere on the row, to its edges, as a click there is the row's. They end 4 before the row's end, where the badge ends, and are in the middle of the title's capital letters; the title ends 10 before them. The badge is not drawn meanwhile (`OutlineRowLayout`, `OutlineBadge`), and nothing in the row moves.
+The `List` has none: only a section has actions. In the outline any row can have them (`rowActions`), by the same rule as a header's and drawn as those are, at every icon size, but anywhere on the row, to its edges, as a click there is the row's. They end 4 before the row's end, where the badge ends, and are in the middle of the title's capital letters; the title ends 4 before them, as an icon has some room of its own around it. The badge is not drawn meanwhile (`OutlineRowLayout`, `OutlineBadge`), and nothing in the row moves.
 
 ## What is dropped on it
 

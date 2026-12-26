@@ -9,7 +9,11 @@ import SwiftUI
 /// the grey a sidebar's `List` gives those of a group's header, in any row.
 struct OutlineButtons: View {
     /// From one button to the next.
-    static var spacing: CGFloat { 8 }
+    static let spacing: CGFloat = 8
+
+    /// From what is before the buttons to the first of them, in a row that is no header. Less
+    /// than before a badge, as an icon has some room of its own around it.
+    static let spaceBefore: CGFloat = 4
 
     let actions: AnyView
 

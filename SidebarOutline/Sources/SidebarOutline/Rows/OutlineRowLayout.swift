@@ -28,7 +28,7 @@ struct OutlineRowLayout<Row: View>: View {
                 .fixedSize()
                 // They have no part in the row's height, however low the row is.
                 .frame(height: 0)
-                .padding(.leading, OutlineBadge.spaceBefore)
+                .padding(.leading, OutlineButtons.spaceBefore)
                 .padding(.trailing, OutlineBadge.spaceAfter)
             }
         }
