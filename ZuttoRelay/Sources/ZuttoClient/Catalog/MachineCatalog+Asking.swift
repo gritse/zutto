@@ -94,10 +94,18 @@ nonisolated extension MachineCatalog {
         return (1...).first { !taken.contains($0) } ?? 1
     }
 
+    /// Whether what the agent told is its catalog as it is now: it answered
+    /// `subscribe`, and no snapshot is awaited, as after a change it refused or an
+    /// event that did not follow. Until then what it told may be behind, and what
+    /// was given up cannot be held against it (`isDone`).
+    public var isCatalogKnown: Bool {
+        phase == .ready && subscription == nil && !awaitsSnapshot && mirror != nil
+    }
+
     /// Whether what was asked and given up without an answer was done after all:
     /// the requests of one change, in the order they were asked, applied to the
     /// catalog as the agent told it, are each taken and together leave it as it is.
-    /// So it is asked once the agent told its catalog again.
+    /// So it is asked once the agent told its catalog again (`isCatalogKnown`).
     ///
     /// Taken, as a request the agent would refuse changes nothing either
     /// (`Catalog.apply` hands back no events for it): a new tab whose workspace went

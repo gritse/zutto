@@ -108,11 +108,11 @@ nonisolated extension MachineCatalog {
         return requests
     }
 
-    /// Tabs moved to a place of a workspace's strip, before another tab there or to
-    /// its end with `nil`, from that workspace and from the catalog's others: for an
-    /// app that lists every pane as a row of its own and is handed any of them. From
-    /// workspace to workspace in the order of the list, and in the order of the
-    /// strip within each.
+    /// Panes moved to a place of a workspace's strip, before another pane there or
+    /// to its end with `nil`, from that workspace and from the catalog's others: for
+    /// an app that lists every pane as a row of its own and is handed any of them,
+    /// where a tab alone is a pane too. From workspace to workspace in the order of
+    /// the list, and in the order of the strip within each.
     ///
     /// It differs from `moving(sessions:before:in:)` and `moving(sessions:toEndOf:)`,
     /// which the Mac's window calls with the whole entries of its strip, in this:
@@ -134,7 +134,7 @@ nonisolated extension MachineCatalog {
     /// the moves before it were made, which are made here on a copy of the catalog to
     /// find it. A session whose id is no UUID is passed over, as it is no tab. None
     /// when the sessions would stay as they are.
-    public func moving(tabs sessions: [String], before anchor: String?, into workspace: String) -> [(Int) -> CatalogRequest] {
+    public func moving(panes sessions: [String], before anchor: String?, into workspace: String) -> [(Int) -> CatalogRequest] {
         guard let view, view.workspace(workspace) != nil else {
             return []
         }
@@ -238,6 +238,39 @@ nonisolated extension MachineCatalog {
                     : .move(id: id, workspace: placement.id, into: folder, to: placement.index)
             }
         }
+    }
+
+    /// What the catalog, as it is shown, would refuse of these changes, made one
+    /// after the other, in the words its agent would answer with, as both go by the
+    /// same rules; `nil` when it takes them all. `askForChanges` leaves such a change
+    /// out without a word, as one that changes nothing: an app that has to say why
+    /// nothing happened asks here first.
+    public func wordsRefusing(_ requests: [(Int) -> CatalogRequest]) -> String? {
+        guard var shown = view else {
+            return nil
+        }
+
+        for request in requests {
+            let reply = shown.apply(request(0), socketFolder: "").reply
+
+            if reply.status != SessionExitStatus.done {
+                return Self.words(refusing: reply)
+            }
+        }
+
+        return nil
+    }
+
+    /// What an agent refused a change with: its words, or its status where it gave
+    /// none.
+    static func words(refusing reply: CatalogReply) -> String {
+        reply.message ?? words(refusingWith: reply.status)
+    }
+
+    /// What is said of a refusal that has no words: its status. For an app too
+    /// that cleans an agent's words for a person and has none left then.
+    public static func words(refusingWith status: Int32?) -> String {
+        "status \(status ?? 0)"
     }
 
     /// Asks for changes, in order: each gets the next number and waits for its reply

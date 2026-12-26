@@ -258,8 +258,9 @@ struct SharedLibraryTests {
     }
 
     /// What an app that lists one machine's panes as rows asks beside that, called
-    /// here for the same reason: the number of a new workspace, a tab moved to any
-    /// place of any strip, and whether what was given up was done after all.
+    /// here for the same reason: the number of a new workspace, a pane moved to any
+    /// place of any strip, whether what was given up was done after all, and what
+    /// the catalog would refuse.
     @Test func anAppThatListsPanesAsksByTheCatalogsIdsToo() throws {
         let work = "0C1D2E3F-4A5B-4C6D-8E9F-000000000001"
         let lab = "0C1D2E3F-4A5B-4C6D-8E9F-000000000003"
@@ -288,13 +289,24 @@ struct SharedLibraryTests {
         #expect(known.freeWorkspaceNumber == 2)
 
         // A tab of another workspace before a tab of this one.
-        let asked = known.askForChanges(known.moving(tabs: [tabs[2]], before: tabs[1], into: work))
+        let asked = known.askForChanges(known.moving(panes: [tabs[2]], before: tabs[1], into: work))
 
         #expect(asked.map(\.index) == [1])
         #expect(known.view?.sessions(in: work).map(\.id) == [tabs[0], tabs[2], tabs[1]])
 
-        // The agent has not made it, and a tab that is gone is closed already.
+        // The agent has not made it, and a tab that is gone is closed already; what it
+        // told is its catalog as it is now.
+        #expect(known.isCatalogKnown)
         #expect(!known.isDone(asked))
         #expect(known.isDone([.close(id: 9, workspace: work, session: "8F3A1C02-77E4-4B19-9A2B-000000000009")]))
+
+        // What the catalog would refuse, in its words, where `askForChanges` asks nothing.
+        let gone = MachineCatalog.renaming(session: "8F3A1C02-77E4-4B19-9A2B-000000000009", in: work, to: "late")
+
+        #expect(known.wordsRefusing(gone)?.isEmpty == false)
+        #expect(known.askForChanges(gone).isEmpty)
+
+        // And what is said of a refusal whose words an app cleaned away.
+        #expect(MachineCatalog.words(refusingWith: 70) == "status 70")
     }
 }

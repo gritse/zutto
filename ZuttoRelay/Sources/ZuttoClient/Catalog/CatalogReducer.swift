@@ -367,7 +367,7 @@ private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: C
         known.refusal = nil
         changes.started = starts
     } else {
-        known.refusal = reply.message ?? "status \(reply.status ?? 0)"
+        known.refusal = MachineCatalog.words(refusing: reply)
         changes.refused = starts
         changes.effects = [.send(machine, known.subscribe(since: 0))]
 

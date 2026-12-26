@@ -12,9 +12,10 @@ import Testing
 @testable import ZuttoRelayTestSupport
 
 /// What a machine's catalog has for an app that lists one machine's panes as rows,
-/// as the app for iOS does, by the catalog's ids alone and with no window: tabs
-/// moved to any place of any strip, the number of a new workspace, and whether what
-/// was given up was made after all. The Mac's window calls none of these.
+/// as the app for iOS does, by the catalog's ids alone and with no window: panes
+/// moved to any place of any strip, the number of a new workspace, whether what was
+/// given up was made after all, and what the catalog would refuse. The Mac's window
+/// calls none of these.
 struct MachineCatalogPaneRowsTests {
     private typealias Samples = MachineCatalogSamples
 
@@ -62,7 +63,7 @@ struct MachineCatalogPaneRowsTests {
     ] as [([Int], Int?, [(Int, Int)])])
     func tabsMoveToAPlaceOfPlay(_ moving: [Int], _ anchor: Int?, _ moves: [(Int, Int)]) {
         let known = Samples.ready()
-        let made = known.moving(tabs: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play)
+        let made = known.moving(panes: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play)
 
         #expect(Self.requests(made) == moves.map { .move(id: 7, workspace: Samples.play, session: Self.session($0.0), to: $0.1) })
     }
@@ -80,7 +81,7 @@ struct MachineCatalogPaneRowsTests {
     func theStripShowsThemWhereTheyWereDropped(_ moving: [Int], _ anchor: Int?, _ order: [Int]) {
         var known = Samples.ready()
 
-        let asked = known.askForChanges(known.moving(tabs: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play))
+        let asked = known.askForChanges(known.moving(panes: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play))
 
         #expect(!asked.isEmpty)
         #expect(Samples.sessions(in: Samples.play, of: known) == order.map(Self.session))
@@ -90,13 +91,13 @@ struct MachineCatalogPaneRowsTests {
         #expect(known.view?.split(Samples.triple)?.sessions == [7, 8, 9].map(Self.session))
 
         // Asked again, it is so already.
-        #expect(known.askForChanges(known.moving(tabs: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play)).isEmpty)
+        #expect(known.askForChanges(known.moving(panes: moving.map(Self.session), before: anchor.map(Self.session), into: Samples.play)).isEmpty)
     }
 
     @Test func aSplitComesFromAnotherWorkspaceByOneMoveAndLeavesItsOwn() {
         var known = Samples.ready()
 
-        let asked = known.askForChanges(known.moving(tabs: [Self.session(9), Self.session(1)], before: Self.session(10), into: Samples.deep))
+        let asked = known.askForChanges(known.moving(panes: [Self.session(9), Self.session(1)], before: Self.session(10), into: Samples.deep))
 
         #expect(asked == [
             .move(id: 1, workspace: Samples.deep, session: Self.session(1), to: 0),
@@ -110,8 +111,8 @@ struct MachineCatalogPaneRowsTests {
     @Test func nothingIsAskedForAWorkspaceThatIsGoneOrBeforeTheFirstSnapshot() {
         let known = Samples.ready()
 
-        #expect(known.moving(tabs: [Self.session(6)], before: nil, into: Samples.workspace(77)).isEmpty)
-        #expect(MachineCatalog().moving(tabs: [Self.session(6)], before: nil, into: Samples.play).isEmpty)
+        #expect(known.moving(panes: [Self.session(6)], before: nil, into: Samples.workspace(77)).isEmpty)
+        #expect(MachineCatalog().moving(panes: [Self.session(6)], before: nil, into: Samples.play).isEmpty)
     }
 
     /// A session whose id is no UUID is no tab: it is neither moved nor a place, and
@@ -125,9 +126,9 @@ struct MachineCatalogPaneRowsTests {
         let known = Samples.ready(catalog)
 
         #expect(Samples.sessions(in: Samples.play, of: known) == [odd] + [6, 7, 8, 9].map(Self.session))
-        #expect(known.moving(tabs: [odd], before: nil, into: Samples.play).isEmpty)
-        #expect(known.moving(tabs: [Self.session(6)], before: odd, into: Samples.play).isEmpty)
-        #expect(Self.requests(known.moving(tabs: [Self.session(9)], before: Self.session(6), into: Samples.play)) == [
+        #expect(known.moving(panes: [odd], before: nil, into: Samples.play).isEmpty)
+        #expect(known.moving(panes: [Self.session(6)], before: odd, into: Samples.play).isEmpty)
+        #expect(Self.requests(known.moving(panes: [Self.session(9)], before: Self.session(6), into: Samples.play)) == [
             .move(id: 7, workspace: Samples.play, session: Self.session(7), to: 1),
             .move(id: 7, workspace: Samples.play, session: Self.session(8), to: 2),
             .move(id: 7, workspace: Samples.play, session: Self.session(9), to: 3),
@@ -234,5 +235,86 @@ struct MachineCatalogPaneRowsTests {
     @Test func nothingIsDoneBeforeTheFirstSnapshot() {
         #expect(!MachineCatalog().isDone([]))
         #expect(Self.told().isDone([]))
+    }
+
+    /// What an agent told is its catalog as it is now once it answered `subscribe`
+    /// with no snapshot awaited: not while it is being connected to, not after a
+    /// change it refused, until the snapshot it is asked for then came and its
+    /// `subscribe` was answered.
+    @Test func theCatalogIsKnownOnceTheAgentAnsweredSubscribe() {
+        let machine = CatalogMachine.machine("attic")
+        var catalog = CatalogState(machines: [machine: MachineCatalog()], zutto: "this run")
+
+        func known() -> Bool {
+            catalog.machines[machine]?.isCatalogKnown == true
+        }
+
+        catalogReduce(catalog: &catalog, action: .connected(machine, seed: CatalogWindowSamples.seed, build: .tests))
+
+        #expect(!known())
+
+        catalogReduce(catalog: &catalog, action: .told(machine, .snapshot(Samples.catalog())))
+
+        #expect(!known())
+
+        catalogReduce(catalog: &catalog, action: .replied(machine, .done(id: 1, revision: 7)))
+
+        #expect(known())
+
+        // A change the agent refuses has the window subscribe from 0.
+        let asked = catalog.machines[machine]?.askForTab(Samples.session(90), in: Samples.work)
+
+        #expect(known())
+
+        catalogReduce(catalog: &catalog, action: .replied(machine, .notApplicable(id: asked?.id, "no room")))
+
+        #expect(!known())
+
+        catalogReduce(catalog: &catalog, action: .told(machine, .snapshot(Samples.catalog())))
+
+        #expect(!known())
+
+        catalogReduce(catalog: &catalog, action: .replied(machine, .done(id: 3, revision: 7)))
+
+        #expect(known())
+
+        // Not reached: what it told may be behind.
+        catalogReduce(catalog: &catalog, action: .unreachable(machine, .noReply))
+
+        #expect(!known())
+        #expect(!MachineCatalog().isCatalogKnown)
+    }
+
+    // MARK: What the catalog would refuse
+
+    /// `askForChanges` leaves out what the catalog would refuse, as what changes
+    /// nothing, without a word: the words are asked for apart, and are those the
+    /// agent would answer with.
+    @Test func whatTheCatalogWouldRefuseIsSaidInItsWords() {
+        var known = Samples.ready()
+
+        let intoItself = known.moving(items: [Samples.infra], before: nil, inFolder: Samples.dns)
+        let gone = MachineCatalog.renaming(session: Samples.session(77), in: Samples.work, to: "late")
+        let fine = MachineCatalog.renaming(session: Samples.session(3), in: Samples.work, to: "deploy")
+
+        #expect(known.wordsRefusing(intoItself)?.isEmpty == false)
+        #expect(known.wordsRefusing(gone) == "no session \(Samples.session(77))")
+        #expect(known.wordsRefusing(fine) == nil)
+        #expect(known.wordsRefusing(fine + gone) == "no session \(Samples.session(77))")
+        #expect(known.wordsRefusing([]) == nil)
+        #expect(MachineCatalog().wordsRefusing(gone) == nil)
+
+        // Neither is asked, and what it is asked for is.
+        #expect(known.askForChanges(intoItself).isEmpty)
+        #expect(known.askForChanges(gone).isEmpty)
+        #expect(known.askForChanges(fine).count == 1)
+
+        // An agent that refuses without words is quoted by its status, here and
+        // where its reply is taken, in the one wording there is of it, which an app
+        // that cleaned the words away says too.
+        #expect(MachineCatalog.words(refusing: CatalogReply(id: 4, status: 70)) == "status 70")
+        #expect(MachineCatalog.words(refusing: .notApplicable(id: 4, "no room")) == "no room")
+        #expect(MachineCatalog.words(refusingWith: 70) == "status 70")
+        #expect(MachineCatalog.words(refusingWith: nil) == "status 0")
     }
 }
