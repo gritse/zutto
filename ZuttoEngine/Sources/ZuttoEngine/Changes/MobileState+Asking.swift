@@ -45,6 +45,14 @@ nonisolated extension MobileState {
         return ListShown(known, of: machine, called: record.name, directories: directories[machine] ?? [:])
     }
 
+    /// The other panes of the split a tab is in, on its machine as it is now: none
+    /// for a tab of its own.
+    func panes(besides tab: WorkspaceTab.ID) -> [WorkspaceTab.ID] {
+        let panes = catalog?.machines[tab.machine.catalog]?.view?.split(of: tab.session)?.sessions ?? []
+
+        return panes.filter { $0 != tab.session }.map { WorkspaceTab.ID(machine: tab.machine, session: $0) }
+    }
+
     /// Whether a new tab was asked of its machine and is not answered yet: what the
     /// function that asked for it answers by, whatever the lists show by then.
     func isAsked(for tab: WorkspaceTab.ID) -> Bool {

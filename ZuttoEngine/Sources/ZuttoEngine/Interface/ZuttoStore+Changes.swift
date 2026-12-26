@@ -38,10 +38,16 @@ extension ZuttoStore {
     /// loses the drag, and the row is not moved.
     ///
     /// Say it at every update of a drag (`onDragSessionUpdated`), not only when the drag begins, and let go when
-    /// the drag has ended, dropped or not. The engine lets go by itself too: at a change of the person's own,
-    /// which is shown at once, also during a drag, where the next update holds again; when the app is left; and
-    /// when it becomes active again, as after the system took a drag away. So a screen that forgets to let go
-    /// holds nothing for long, and there is nothing to read here: what was held a moment ago need not be now.
+    /// the drag has ended, dropped or not: a drop is reported before that. This leaves the time between the lift
+    /// and the finger's first movement: a drag's session begins only with that movement, and nothing of SwiftUI
+    /// says that a row was lifted before. A list that changes in that time can send the drop to a wrong place, as
+    /// a tab that comes above the lifted one does; the engine's test app says how far that goes and what was
+    /// tried against it (`holdingLists(of:)` there).
+    ///
+    /// The engine lets go by itself too: at a change of the person's own, which is shown at once, also during a
+    /// drag, where the next update holds again; when the app is left; and when it becomes active again, as after
+    /// the system took a drag away. So a screen that forgets to let go holds nothing for long, and there is
+    /// nothing to read here: what was held a moment ago need not be now.
     ///
     /// Everything else goes on: names, signals and counts are written as ever, a thing that went says what it
     /// said last and is still looked up, one that came is nowhere yet, a tab says the workspace it was in, and
@@ -96,16 +102,28 @@ extension ZuttoStore {
     /// One call is one change: when it names a tab of another machine, or one that is gone, nothing moves, and it
     /// is one failed change. A workspace that the move leaves without a tab is closed, if it is empty then, and
     /// goes from the list at once: its page may be on the path of a screen that shows the move.
+    ///
+    /// The end is the end the person sees: while the lists are held, behind every tab that is shown there, wherever
+    /// another Zutto moved it, and before what came behind them meanwhile.
     public func move(_ tabs: [WorkspaceTab.ID], before other: WorkspaceTab.ID?, in workspace: Workspace.ID) {
-        send(.change(.moveTabs(tabs, before: other, in: workspace)))
+        let end = other == nil && state.holdsLists
+            ? showing.endShown(of: workspace, without: tabs, in: state)
+            : nil
+
+        send(.change(.moveTabs(tabs, before: other ?? end, in: workspace)))
     }
 
     /// Moves workspaces and folders to a place of a machine's list, its top level or a folder of it: before
     /// another item there, or to the end with `nil`. They keep the order the list has them in. The place names its
     /// machine, so it serves as the id of the list that is reordered (`reorderable(collectionID:)`). Nothing moves
     /// to another machine, and no folder into itself or into a folder inside it: such a move is a failed change.
+    /// The end is the end the person sees, as for tabs.
     public func move(_ items: [ListItem.ID], before other: ListItem.ID?, in place: ListPlace) {
-        send(.change(.moveItems(items, before: other, in: place)))
+        let end = other == nil && state.holdsLists
+            ? showing.endShown(of: place, without: items, in: state)
+            : nil
+
+        send(.change(.moveItems(items, before: other ?? end, in: place)))
     }
 
     /// What closing a tab would end, to ask the person. With its workspace when the tab is the last one there, as

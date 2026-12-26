@@ -251,6 +251,142 @@ struct ListsHeldTests {
         #expect(store.failedChanges == nil)
     }
 
+    /// "To the end" under a hold is the end the person sees: behind the last thing
+    /// that is shown there, and so before what came behind it meanwhile. Without a
+    /// hold it is the machine's end.
+    @Test func theEndUnderAHoldIsTheEndThatIsShown() async throws {
+        let (store, machine) = try await connected()
+        let work = try #require(store.workspace(Listing.workspace(1)))
+        let workspace = CatalogWorkspace(id: Listing.id("A0", 9), number: 9, name: "New")
+
+        store.holdLists(true)
+
+        try await another([
+            .create(id: 1, session: Self.session(9), in: Self.workspace(1), name: "theirs"),
+            .create(id: 2, workspace),
+        ], seenBy: store)
+
+        #expect(work.tabs.map(\.id) == [1, 2, 3].map(Listing.tab))
+
+        // A tab to the end of what is shown: before the tab that came.
+        store.move([Listing.tab(1)], before: nil, in: work.id)
+
+        #expect(work.tabs.map(\.id) == [2, 3, 1, 9].map(Listing.tab))
+        #expect(await eventually { agent.catalog?.sessions(in: Self.workspace(1)).map(\.id) == [2, 3, 1, 9].map(Self.session) })
+        #expect(store.failedChanges == nil)
+
+        // The lists were let go: the end is the machine's.
+        store.move([Listing.tab(2)], before: nil, in: work.id)
+
+        #expect(work.tabs.map(\.id) == [3, 1, 9, 2].map(Listing.tab))
+
+        // A workspace to the end of the top level, under a hold again: before the
+        // workspace that comes meanwhile.
+        let last = try #require(machine.items?.last)
+        let first = try #require(machine.items?.first)
+        let later = CatalogWorkspace(id: Listing.id("A0", 8), number: 8, name: "Later")
+
+        store.holdLists(true)
+
+        try await another([.create(id: 1, later)], seenBy: store)
+
+        #expect(machine.items?.last == last)
+
+        store.move([first.id], before: nil, in: .topLevel(of: machine.id))
+
+        let items = try #require(machine.items)
+
+        #expect(items.count >= 3)
+        #expect(Array(items.suffix(2).map(\.id)) == [first.id, .workspace(Listing.workspace(8))])
+        #expect(items.dropLast(2).last == last)
+        #expect(store.failedChanges == nil)
+    }
+
+    /// Under a hold another Zutto moves the last tab shown to the front, or splits
+    /// it: "to the end" is behind every tab that is shown, and never between two
+    /// panes or before the split. The same for the list's items.
+    @Test func theEndUnderAHoldIsBehindEverythingThatIsShown() async throws {
+        let (store, machine) = try await connected()
+        let work = try #require(store.workspace(Listing.workspace(1)))
+
+        store.holdLists(true)
+
+        try await another([.move(id: 1, workspace: Self.workspace(1), session: Self.session(3), to: 0)], seenBy: store)
+
+        #expect(work.tabs.map(\.id) == [1, 2, 3].map(Listing.tab))
+
+        store.move([Listing.tab(1)], before: nil, in: work.id)
+
+        #expect(work.tabs.map(\.id) == [3, 2, 1].map(Listing.tab))
+        #expect(await eventually { agent.catalog?.sessions(in: Self.workspace(1)).map(\.id) == [3, 2, 1].map(Self.session) })
+
+        // The last tab is split, and another one comes behind the split.
+        let panes = CatalogSplitNode.split(axis: .horizontal, ratio: 0.5, first: .pane(session: Self.session(1)), second: .pane(session: Self.session(9)))
+
+        store.holdLists(true)
+
+        try await another([
+            .create(id: 1, session: Self.session(9), in: Self.workspace(1), name: "pane"),
+            .split(id: 2, split: Listing.id("90", 9), layout: panes),
+            .create(id: 3, session: Self.session(10), in: Self.workspace(1), name: "theirs"),
+        ], seenBy: store)
+
+        #expect(work.tabs.map(\.id) == [3, 2, 1].map(Listing.tab))
+
+        store.move([Listing.tab(3)], before: nil, in: work.id)
+
+        #expect(work.tabs.map(\.id) == [2, 1, 9, 3, 10].map(Listing.tab))
+        #expect(await eventually { agent.catalog?.sessions(in: Self.workspace(1)).map(\.id) == [2, 1, 9, 3, 10].map(Self.session) })
+
+        // The list's last item is moved to the front.
+        let items = try #require(machine.items?.map(\.id))
+        let last = try #require(items.last)
+
+        store.holdLists(true)
+
+        // The last item of the played machine is a workspace.
+        guard case .workspace(let moved) = last else {
+            Issue.record("the last item is no workspace")
+
+            return
+        }
+
+        try await another([.move(id: 1, workspace: moved.inCatalog, into: nil, to: 0)], seenBy: store)
+
+        #expect(machine.items?.map(\.id) == items)
+
+        store.move([items[0]], before: nil, in: .topLevel(of: machine.id))
+
+        #expect(machine.items?.map(\.id) == [last] + items[1..<(items.count - 1)] + [items[0]])
+        #expect(store.failedChanges == nil)
+    }
+
+    /// What stands behind the last thing that was seen, as a value.
+    @Test func whatStandsBehindTheLastThingSeen() {
+        // Nothing came behind: the end is the end.
+        #expect(Showing.firstBehind([1, 2, 3], in: [1, 2, 3], without: [1]) == nil)
+        #expect(Showing.firstBehind([1, 2, 3], in: [0, 1, 2, 3], without: [2]) == nil)
+
+        // What came behind the last one seen, and stays.
+        #expect(Showing.firstBehind([1, 2, 3], in: [1, 2, 3, 9, 8], without: [1]) == 9)
+        #expect(Showing.firstBehind([1, 2, 3], in: [1, 2, 3, 9, 8], without: [1, 9]) == 8)
+
+        // The last one seen went, or is what moves: the one before it counts.
+        #expect(Showing.firstBehind([1, 2, 3], in: [1, 2, 9], without: [1]) == 9)
+        #expect(Showing.firstBehind([1, 2, 3], in: [1, 2, 3, 9], without: [3]) == 9)
+
+        // The last one seen was moved up: the end is behind all that were seen.
+        #expect(Showing.firstBehind([1, 2, 3], in: [3, 1, 2], without: [1]) == nil)
+        #expect(Showing.firstBehind([1, 2, 3, 4], in: [4, 1, 2, 3], without: [1]) == nil)
+        #expect(Showing.firstBehind([1, 2, 3], in: [3, 1, 2, 9], without: [1]) == 9)
+        #expect(Showing.firstBehind([1, 2, 3], in: [3, 9, 1, 2], without: [2]) == nil)
+
+        // Nothing that was seen is there: everything came since.
+        #expect(Showing.firstBehind([1, 2], in: [8, 9], without: []) == 8)
+        #expect(Showing.firstBehind([Int](), in: [], without: []) == nil)
+        #expect(Showing.firstBehind([], in: [8, 9], without: []) == 8)
+    }
+
     /// Leaving the app lets the lists go, and so does becoming active again when it
     /// was not left, as after the system's own screens: a screen that was not told
     /// how its drag ended holds nothing for good. Nothing is held while the app is

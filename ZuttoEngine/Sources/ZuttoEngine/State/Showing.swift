@@ -158,6 +158,71 @@ final class Showing {
         held.formIntersection(next.order)
     }
 
+    // MARK: The end of a held list
+
+    // "To the end" is said by a person who sees a list: under a hold that is behind
+    // the last thing shown there, and so before whatever came behind it meanwhile,
+    // which is not shown yet. Asked of the machine as "the end", the thing would land
+    // behind what the person never saw.
+
+    /// The tab that a tab moved to the end of a workspace is to stand before, while
+    /// its machine's list is held and is another by now; `nil` for the end as the
+    /// machine has it. A tab that another Zutto split meanwhile ends behind its last
+    /// pane, as no tab is put between two panes.
+    ///
+    /// - Parameter state: What the machine has now.
+    func endShown(of workspace: Workspace.ID, without moving: [WorkspaceTab.ID], in state: MobileState) -> WorkspaceTab.ID? {
+        guard held.contains(workspace.machine),
+              let seen = shown.machines[workspace.machine]?.list?.shownWorkspaces[workspace]?.tabs,
+              let tabs = state.list(of: workspace.machine)?.shownWorkspaces[workspace]?.tabs else {
+            return nil
+        }
+
+        return Self.firstBehind(seen + seen.flatMap(state.panes(besides:)), in: tabs, without: moving)
+    }
+
+    /// The same for a workspace or a folder moved to the end of a place of a
+    /// machine's list.
+    func endShown(of place: ListPlace, without moving: [ListItem.ID], in state: MobileState) -> ListItem.ID? {
+        guard held.contains(place.machine), let old = shown.machines[place.machine]?.list, let now = state.list(of: place.machine) else {
+            return nil
+        }
+
+        let seen: [ListItem.ID]?
+        let items: [ListItem.ID]?
+
+        switch place {
+        case .topLevel:
+            seen = old.items
+            items = now.items
+
+        case .folder(let folder):
+            seen = old.folders[folder]?.items
+            items = now.folders[folder]?.items
+        }
+
+        guard let seen, let items else {
+            return nil
+        }
+
+        return Self.firstBehind(seen, in: items, without: moving)
+    }
+
+    /// What stands behind everything that was seen of a list, of what stays where it
+    /// is: `nil` when nothing does. The last place counts that has something seen in
+    /// the list as it is now, not where the last thing seen is by now: another Zutto
+    /// may have moved that one up, before others that were seen. When nothing that
+    /// was seen is there any more, everything came since, and it is the first of all.
+    nonisolated static func firstBehind<ID: Equatable>(_ seen: [ID], in now: [ID], without moving: [ID]) -> ID? {
+        let stays = now.filter { !moving.contains($0) }
+
+        guard let index = stays.lastIndex(where: seen.contains) else {
+            return stays.first
+        }
+
+        return stays[(index + 1)...].first
+    }
+
     // MARK: A terminal
 
     /// The terminal of a tab: the one there is while anyone holds it, or a fresh one
