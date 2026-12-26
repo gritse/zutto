@@ -9,9 +9,10 @@ internal import ZuttoProtocol
 
 // What the person changes on a machine, each asked through the one doorway
 // (`MobileState+Asking.swift`). Before anything is asked, what the change names is
-// looked up in the machine's list as the objects show it: a thing that is gone, or
-// of another machine than the place it was to go to, is a failed change and never a
-// request, as the shared library would leave such a request out without a word.
+// looked up in the machine's list as it is now, which the objects show unless the
+// lists are held: a thing that is gone, or of another machine than the place it was
+// to go to, is a failed change and never a request, as the shared library would
+// leave such a request out without a word.
 //
 // These are functions of the whole state, which `mobileReduce` calls, and no
 // reducer of a part: each needs the machines, the connections and the shared

@@ -36,6 +36,49 @@ nonisolated struct ListShown: Equatable, Sendable {
     var counts = TabCounts(tabs: 0)
 }
 
+nonisolated extension ListShown {
+    /// This list as it is shown while the lists are held: what the list before
+    /// had, in the order and the places it had it, each thing saying what it says
+    /// now. Nothing comes, goes or moves, a tab says the workspace it was in, and
+    /// what went says what it said last. The sums are those of now.
+    func holding(_ old: ListShown) -> ListShown {
+        var held = old
+
+        held.catalog = catalog
+        held.counts = counts
+        held.news = news
+
+        for (id, was) in old.tabs {
+            guard var now = tabs[id] else {
+                continue
+            }
+
+            now.workspace = was.workspace
+            held.tabs[id] = now
+        }
+
+        for (id, was) in old.shownWorkspaces {
+            guard var now = shownWorkspaces[id] else {
+                continue
+            }
+
+            now.tabs = was.tabs
+            held.shownWorkspaces[id] = now
+        }
+
+        for (id, was) in old.folders {
+            guard var now = folders[id] else {
+                continue
+            }
+
+            now.items = was.items
+            held.folders[id] = now
+        }
+
+        return held
+    }
+}
+
 /// A tab that is news, and how urgent.
 nonisolated struct TabNews: Equatable, Sendable {
     let tab: WorkspaceTab.ID

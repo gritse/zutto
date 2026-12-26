@@ -51,6 +51,10 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
     case .becameActive(let now):
         let reading = state.machines.readingAgain().map(MobileEffect.machines)
 
+        // A screen that held the lists and was not told how its drag ended holds
+        // them no longer: a drag that still goes on says so at its next update.
+        state.holdsLists = false
+
         // Active again after it only was inactive: nothing was left, so nothing
         // returns.
         guard state.presence != .there else {
@@ -77,6 +81,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
         state.presence = .away
         state.timeHeldFor = .links
+        state.holdsLists = false
         state.connections.leave()
 
         let leaving = state.tab.open.map { state.tab.leave(state.facts(of: $0.id)) } ?? []
@@ -164,6 +169,11 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         let (effects, machineToTry, sessionToStart) = tabReduce(tab: &state.tab, action: action) { before.facts(of: $0) }
         var result = effects.map(MobileEffect.tab)
 
+        // A start is the person's own change, and shown at once as any.
+        if case .startAgain = action {
+            state.holdsLists = false
+        }
+
         // The last answer the closed links waited for is in.
         if state.timeHeldFor == .answers, state.tab.asked.isEmpty {
             state.timeHeldFor = .nothing
@@ -183,7 +193,20 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         return result
 
     case .change(let action):
+        // What the person changes themselves is shown at once, whoever holds the lists.
+        if action != .putAwayWhatFailed {
+            state.holdsLists = false
+        }
+
         return state.take(action)
+
+    // Nothing is held while the app is away: a screen that is not there says
+    // nothing more of its drag. Besides the screen, a change of the person's own
+    // lets go, leaving the app, and becoming active again.
+    case .holdLists(let holds):
+        state.holdsLists = holds && state.isThere
+
+        return []
 
     case .askNow(let id, let now):
         guard let record = state.machines.record(id), state.connections.records[id]?.owesATry == true else {

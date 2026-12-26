@@ -31,6 +31,28 @@ extension ZuttoStore {
         }
     }
 
+    /// Holds the machines' lists as they are from now on, or lets them go, for a screen whose rows are dragged.
+    /// Held, `items`, `workspaces`, a workspace's `tabs` and a folder's `items` keep what they have, in the places
+    /// it has, so that nothing comes, goes or moves under a row that is dragged. A system `List` in which a row
+    /// moved while another of its rows was dragged ended the app when that was tried on iOS 27.3; on iOS 27.2 it
+    /// loses the drag, and the row is not moved.
+    ///
+    /// Say it at every update of a drag (`onDragSessionUpdated`), not only when the drag begins, and let go when
+    /// the drag has ended, dropped or not. The engine lets go by itself too: at a change of the person's own,
+    /// which is shown at once, also during a drag, where the next update holds again; when the app is left; and
+    /// when it becomes active again, as after the system took a drag away. So a screen that forgets to let go
+    /// holds nothing for long, and there is nothing to read here: what was held a moment ago need not be now.
+    ///
+    /// Everything else goes on: names, signals and counts are written as ever, a thing that went says what it
+    /// said last and is still looked up, one that came is nowhere yet, a tab says the workspace it was in, and
+    /// every change is asked and settled as without it. A tab that came under the hold is in the `counts`
+    /// already, and in `tabsWithNews` only once it is listed.
+    public func holdLists(_ holds: Bool) {
+        if holds != state.holdsLists {
+            send(.holdLists(holds))
+        }
+    }
+
     /// A tab at the end of a workspace. Its id can be pushed at once: the tab is in the list, `.starting`. `nil`
     /// when nothing was asked, which `failedChanges` says then: the machine takes no changes, or the workspace is
     /// gone. The shell starts in the directory, a path on that machine, or in the home folder: pass a tab's

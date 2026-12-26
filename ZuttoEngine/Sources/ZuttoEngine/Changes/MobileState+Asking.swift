@@ -33,9 +33,10 @@ nonisolated extension MobileState {
         return Standing(connection: connections.records[machine], catalog: known) == .connected
     }
 
-    /// What a machine's list shows now, as the objects say it: what a change is
-    /// about is looked up in it, and called what the list calls it. `nil` for a
-    /// machine that is not listed, and until its agent ever told its catalog.
+    /// A machine's list as it is now, which is what the objects say unless the
+    /// lists are held: what a change is about is looked up in it, and called what
+    /// it calls it. `nil` for a machine that is not listed, and until its agent
+    /// ever told its catalog.
     func list(of machine: Machine.ID) -> ListShown? {
         guard let record = machines.record(machine), let known = catalog?.machines[machine.catalog] else {
             return nil

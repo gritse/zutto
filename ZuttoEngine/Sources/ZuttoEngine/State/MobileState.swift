@@ -35,6 +35,12 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// of it failed.
     var changes = ChangesState()
 
+    /// Whether the lists are held as they are, as a screen asks while a row is
+    /// dragged: nothing comes, goes or moves in them, and everything else is taken
+    /// and shown as ever. Let go when the person changes something themselves, when
+    /// the app is left, and when it becomes active again.
+    var holdsLists = false
+
     /// What this run of the app is called to the sessions, once the keychain said
     /// it: what the shared library's part was made with, and what each attach says.
     var zutto: String?

@@ -40,8 +40,23 @@ final class Showing {
     private(set) var listedWorkspaces: [Workspace.ID: Workspace] = [:]
     private(set) var listedTabs: [WorkspaceTab.ID: WorkspaceTab] = [:]
 
+    /// The machines whose lists are shown as they were when the lists were held,
+    /// and are other ones by now.
+    private var held: Set<Machine.ID> = []
+
     func show(_ state: MobileState, in store: ZuttoStore) {
-        let (next, made) = maker.make(state)
+        var (next, made) = maker.make(state)
+        var letsGo = false
+
+        // While the lists are held, each machine's list keeps what it had, where it
+        // had it; let go, every list that was kept so is written as it is.
+        if state.holdsLists {
+            hold(&next, made: made)
+        } else if !held.isEmpty {
+            made.formUnion(held)
+            held = []
+            letsGo = true
+        }
 
         if next.storage != shown.storage {
             store.storage = next.storage
@@ -92,8 +107,13 @@ final class Showing {
             store.counts = next.counts
         }
 
-        if next.news != shown.news {
-            store.tabsWithNews = next.news.compactMap { listedTabs[$0] }
+        // A tab that came while the lists were held is news only once it is listed.
+        if next.news != shown.news || letsGo {
+            let news = next.news.compactMap { listedTabs[$0] }
+
+            if news != store.tabsWithNews {
+                store.tabsWithNews = news
+            }
         }
 
         // Whoever looked an id up is told that something came or went.
@@ -106,6 +126,36 @@ final class Showing {
         for terminal in terminals.objects {
             write(TerminalShown(of: terminal.id, in: state), into: terminal)
         }
+    }
+
+    /// Keeps the lists as they are shown: a machine whose list changed keeps what
+    /// its list had, in its places, with what each thing says now
+    /// (`ListShown.holding`), and one of which nothing changed since keeps what is
+    /// shown of it.
+    private func hold(_ next: inout Shown, made: Set<Machine.ID>) {
+        for id in next.order {
+            guard let old = shown.machines[id]?.list, let now = next.machines[id]?.list else {
+                held.remove(id)
+
+                continue
+            }
+
+            if made.contains(id) {
+                let kept = now.holding(old)
+
+                next.machines[id]?.list = kept
+
+                if kept == now {
+                    held.remove(id)
+                } else {
+                    held.insert(id)
+                }
+            } else if held.contains(id) {
+                next.machines[id]?.list = old
+            }
+        }
+
+        held.formIntersection(next.order)
     }
 
     // MARK: A terminal

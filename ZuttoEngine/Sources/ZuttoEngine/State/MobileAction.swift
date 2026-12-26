@@ -37,6 +37,9 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// What the person asks to change on a machine.
     case change(ChangeAction)
 
+    /// A screen holds the lists as they are, or lets them go.
+    case holdLists(Bool)
+
     /// A machine whose try is owed may be asked for it, at this moment: sent a turn
     /// after the pass that found it owed (`MobileEffect.askSoon`).
     case askNow(Machine.ID, at: ContinuousClock.Instant)
