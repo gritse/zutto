@@ -41,7 +41,7 @@ extension ZuttoStore {
 
         send(.change(.newTab(tab, in: workspace, directory: directory)))
 
-        return showing.listedTabs[tab] == nil ? nil : tab
+        return state.isAsked(for: tab) ? tab : nil
     }
 
     /// A workspace with a first tab, at the end of a folder or of the top level. **It returns the tab's id**, which
@@ -54,7 +54,7 @@ extension ZuttoStore {
 
         send(.change(.newWorkspace(workspace, tab: tab, in: folder, directory: directory)))
 
-        return showing.listedTabs[tab] == nil ? nil : tab
+        return state.isAsked(for: tab) ? tab : nil
     }
 
     /// Names a tab. A name that is empty, or of blanks alone, gives the automatic one back; a long one is cut.
@@ -71,27 +71,29 @@ extension ZuttoStore {
     /// `reorderContainer` of iOS 27 reports. They may come from other workspaces of the same machine, and keep the
     /// order the list has them in. A pane takes its whole split along; a place before a later pane of a split is
     /// the place before that split, and a place before a tab that moves itself is before the next one that stays.
-    /// Nothing moves to another machine: such a tab stays where it is, and is a failed change.
+    /// One call is one change: when it names a tab of another machine, or one that is gone, nothing moves, and it
+    /// is one failed change.
     public func move(_ tabs: [WorkspaceTab.ID], before other: WorkspaceTab.ID?, in workspace: Workspace.ID) {
         send(.change(.moveTabs(tabs, before: other, in: workspace)))
     }
 
-    /// Moves workspaces and folders to a place of a machine's list: into a folder, or to the top level with `nil`,
-    /// before another item there, or to the end with `nil`. They keep the order the list has them in. The machine
-    /// is the folder's, else the other item's, else the first moved item's; an item of another machine stays
-    /// where it is, and is a failed change.
-    public func move(_ items: [ListItem.ID], before other: ListItem.ID?, in folder: WorkspaceFolder.ID?) {
-        send(.change(.moveItems(items, before: other, in: folder)))
+    /// Moves workspaces and folders to a place of a machine's list, its top level or a folder of it: before
+    /// another item there, or to the end with `nil`. They keep the order the list has them in. The place names its
+    /// machine, so it serves as the id of the list that is reordered (`reorderable(collectionID:)`). Nothing moves
+    /// to another machine, and no folder into itself or into a folder inside it: such a move is a failed change.
+    public func move(_ items: [ListItem.ID], before other: ListItem.ID?, in place: ListPlace) {
+        send(.change(.moveItems(items, before: other, in: place)))
     }
 
     /// What closing a tab would end, to ask the person. With its workspace when the tab is the last one there, as
-    /// the workspace goes with it. `nil` when the tab is gone already.
+    /// the workspace goes with it. `nil` when the tab is gone already. Ask it at the tap, not in a row's `body`: it
+    /// is made anew from the machine's whole list each time, and tells nobody when what it says changes.
     public func closingQuestion(for tab: WorkspaceTab.ID) -> ClosingQuestion? {
         state.closingQuestion(for: tab)
     }
 
     /// What closing a workspace would end, to ask the person: each of its tabs, and the workspace. `nil` when the
-    /// workspace is gone already.
+    /// workspace is gone already. Ask it at the tap, as a tab's.
     public func closingQuestion(for workspace: Workspace.ID) -> ClosingQuestion? {
         state.closingQuestion(for: workspace)
     }

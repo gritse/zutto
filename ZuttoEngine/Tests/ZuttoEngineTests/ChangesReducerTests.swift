@@ -76,8 +76,9 @@ nonisolated struct ChangesReducerTests {
         requests.map { .catalog(.send(machine, $0)) }
     }
 
-    private static func failed(_ what: FailedChange.What, _ label: String?, _ why: FailedChange.Why) -> FailedChange {
-        FailedChange(machine: one, what: what, label: label, why: why)
+    /// A failed change of the machine's: the first of its run, unless told otherwise.
+    private static func failed(_ what: FailedChange.What, _ label: String?, _ why: FailedChange.Why, id: Int = 1) -> FailedChange {
+        FailedChange(id: id, machine: one, what: what, label: label, why: why)
     }
 
     /// Applies one action and compares the whole state and every effect.
@@ -286,7 +287,7 @@ nonisolated struct ChangesReducerTests {
         let move = CatalogRequest.move(id: 1, workspace: Self.workspace(1), into: nil, to: 2)
 
         expect(
-            .change(.moveItems([.workspace(Listing.workspace(1))], before: .folder(Listing.folder(3)), in: nil)),
+            .change(.moveItems([.workspace(Listing.workspace(1))], before: .folder(Listing.folder(3)), in: .topLevel(of: Self.one))),
             on: &state,
             effects: Self.send([move])
         ) {
@@ -303,7 +304,7 @@ nonisolated struct ChangesReducerTests {
         #expect(list.folders[Listing.folder(1)]?.items == [.folder(Listing.folder(2))])
 
         // Where it stands already, nothing is asked, and nothing failed.
-        expect(.change(.moveItems([.workspace(Listing.workspace(1))], before: .folder(Listing.folder(3)), in: nil)), on: &state)
+        expect(.change(.moveItems([.workspace(Listing.workspace(1))], before: .folder(Listing.folder(3)), in: .topLevel(of: Self.one))), on: &state)
     }
 
     // MARK: Closing
@@ -475,7 +476,7 @@ nonisolated struct ChangesReducerTests {
         // The agent refuses: the tab is ended again, and the change failed.
         expect(agent: .replied(Self.machine, .notApplicable(id: 1, "no session \(Self.session(4))")), on: &state) {
             $0.changes.asked = [:]
-            $0.changes.failed = FailedChanges([Self.failed(.startAgain, "Attic", .refused(said: "no session \(Self.session(4))"))])
+            $0.changes.show(Self.failed(.startAgain, "Attic", .refused(said: "no session \(Self.session(4))")))
         }
 
         #expect(state.list(of: Self.one)?.tabs[Listing.tab(4)]?.phase == .ended(.lost))
@@ -523,7 +524,7 @@ nonisolated struct ChangesReducerTests {
             (.change(.renameTab(Listing.tab(1), to: "x")), .rename, "build"),
             (.change(.renameWorkspace(Listing.workspace(1), to: "x")), .rename, "Work"),
             (.change(.moveTabs([Listing.tab(1)], before: nil, in: Listing.workspace(1))), .move, "build"),
-            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: nil)), .move, "Work"),
+            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .topLevel(of: one))), .move, "Work"),
             (.change(.close(question)), .close, "build"),
             (.tab(.startAgain(Listing.tab(4))), .startAgain, "Attic"),
         ]
@@ -542,7 +543,7 @@ nonisolated struct ChangesReducerTests {
             #expect(!state.takesChanges(Self.one))
 
             expect(change.action, on: &state) {
-                $0.changes.failed = FailedChanges([Self.failed(change.what, change.label, .notConnected)])
+                $0.changes.show(Self.failed(change.what, change.label, .notConnected))
             }
         }
     }
@@ -578,10 +579,10 @@ nonisolated struct ChangesReducerTests {
             (.change(.moveTabs([gone], before: nil, in: Listing.workspace(1))), .move, nil),
             (.change(.moveTabs([Listing.tab(1)], before: gone, in: Listing.workspace(1))), .move, "build"),
             (.change(.moveTabs([Listing.tab(1)], before: Listing.tab(6), in: Listing.workspace(1))), .move, "build"),
-            (.change(.moveTabs([Listing.tab(1)], before: nil, in: nowhere)), .move, nil),
-            (.change(.moveItems([.workspace(nowhere)], before: nil, in: nil)), .move, nil),
-            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: Listing.folder(99))), .move, "Work"),
-            (.change(.moveItems([.workspace(Listing.workspace(4))], before: .workspace(Listing.workspace(1)), in: nil)), .move, "deploy"),
+            (.change(.moveTabs([Listing.tab(1)], before: nil, in: nowhere)), .move, "build"),
+            (.change(.moveItems([.workspace(nowhere)], before: nil, in: .topLevel(of: Self.one))), .move, nil),
+            (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .folder(Listing.folder(99)))), .move, "Work"),
+            (.change(.moveItems([.workspace(Listing.workspace(4))], before: .workspace(Listing.workspace(1)), in: .topLevel(of: Self.one))), .move, "deploy"),
             (.tab(.startAgain(gone)), .startAgain, nil),
         ]
 
@@ -589,7 +590,7 @@ nonisolated struct ChangesReducerTests {
             var state = Self.ready()
 
             expect(action, on: &state) {
-                $0.changes.failed = FailedChanges([Self.failed(what, label, .gone)])
+                $0.changes.show(Self.failed(what, label, .gone))
             }
         }
     }
@@ -602,15 +603,15 @@ nonisolated struct ChangesReducerTests {
         let changes: [(MobileAction, String?)] = [
             (.change(.moveTabs([theirTab], before: nil, in: Listing.workspace(1))), nil),
             (.change(.moveTabs([Listing.tab(1)], before: theirTab, in: Listing.workspace(1))), "build"),
-            (.change(.moveItems([.workspace(theirWorkspace)], before: nil, in: Listing.folder(1))), nil),
-            (.change(.moveItems([.workspace(Listing.workspace(1))], before: .workspace(theirWorkspace), in: Listing.folder(1))), "Work"),
+            (.change(.moveItems([.workspace(theirWorkspace)], before: nil, in: .folder(Listing.folder(1)))), nil),
+            (.change(.moveItems([.workspace(Listing.workspace(1))], before: .workspace(theirWorkspace), in: .folder(Listing.folder(1)))), "Work"),
         ]
 
         for (action, label) in changes {
             var state = Self.ready()
 
             expect(action, on: &state) {
-                $0.changes.failed = FailedChanges([Self.failed(.move, label, .otherMachine)])
+                $0.changes.show(Self.failed(.move, label, .otherMachine))
             }
         }
 
@@ -618,49 +619,61 @@ nonisolated struct ChangesReducerTests {
         var state = Self.ready()
 
         expect(.change(.newWorkspace(Self.newWorkspace, tab: Self.newTab, in: WorkspaceFolder.ID(machine: other, folder: Self.folder(1)), directory: nil)), on: &state) {
-            $0.changes.failed = FailedChanges([Self.failed(.newWorkspace, nil, .otherMachine)])
+            $0.changes.show(Self.failed(.newWorkspace, nil, .otherMachine))
         }
     }
 
-    /// Of several things moved at once, what is this machine's and there is moved,
-    /// and the rest is said: what is another machine's, and what is gone.
-    @Test func whatCanBeMovedIsMovedAndTheRestIsSaid() {
-        var state = Self.ready()
+    /// One drag is one change: a move that names something of another machine, or
+    /// something that is gone, fails whole and once, and moves nothing.
+    @Test func aMoveThatNamesWhatCannotMoveFailsWholeAndOnce() {
         let theirTab = WorkspaceTab.ID(machine: Bench.machineID(2), session: Self.session(1))
-        let move = CatalogRequest.move(id: 1, workspace: Self.workspace(1), session: Self.session(1), to: 2)
+        let theirWorkspace = Workspace.ID(machine: Bench.machineID(2), workspace: Self.workspace(1))
 
-        expect(
-            .change(.moveTabs([Listing.tab(1), theirTab, Listing.tab(99)], before: nil, in: Listing.workspace(1))),
-            on: &state,
-            effects: Self.send([move])
-        ) {
-            $0.catalog?.machines[Self.machine]?.pending = [1: move]
-            $0.catalog?.machines[Self.machine]?.asked = 1
-            $0.changes.asked = [Self.one: [AskedChange(what: .move, label: nil, open: [1: move])]]
-            $0.changes.failed = FailedChanges([Self.failed(.move, nil, .otherMachine), Self.failed(.move, nil, .gone)])
+        let moves: [(MobileAction, FailedChange.Why)] = [
+            (.change(.moveTabs([Listing.tab(1), theirTab, Listing.tab(99)], before: nil, in: Listing.workspace(1))), .otherMachine),
+            (.change(.moveTabs([Listing.tab(1), Listing.tab(99)], before: nil, in: Listing.workspace(1))), .gone),
+            (.change(.moveItems([.workspace(Listing.workspace(1)), .workspace(theirWorkspace), .folder(Listing.folder(99))], before: nil, in: .topLevel(of: Self.one))), .otherMachine),
+            (.change(.moveItems([.workspace(Listing.workspace(1)), .folder(Listing.folder(99))], before: nil, in: .topLevel(of: Self.one))), .gone),
+        ]
+
+        for (action, why) in moves {
+            var state = Self.ready()
+
+            expect(action, on: &state) {
+                $0.changes.show(Self.failed(.move, nil, why))
+            }
         }
     }
 
-    /// What the catalog's own rules refuse is said in its words and never sent:
-    /// the shared library would leave it out without a word.
-    @Test func aFolderIsNotMovedIntoItself() throws {
+    /// The place says whose list is meant: a workspace dropped at the end of
+    /// another machine's top level goes nowhere, and to no end of its own.
+    @Test func aWorkspaceIsNotMovedToAnotherMachinesTopLevel() {
         var state = Self.ready()
-        let effects = mobileReduce(state: &state, action: .change(.moveItems([.folder(Listing.folder(1))], before: nil, in: Listing.folder(2))))
-        let failed = try #require(state.changes.failed?.changes.first)
+        let other = Bench.machineID(2)
 
-        #expect(effects == [])
-        #expect(Self.known(state).pending.isEmpty)
-        #expect(state.changes.asked.isEmpty)
-        #expect(failed.what == .move)
-        #expect(failed.label == "Infra")
+        expect(.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .topLevel(of: other))), on: &state) {
+            $0.changes.show(FailedChange(id: 1, machine: other, what: .move, label: "Work", why: .otherMachine))
+        }
+    }
 
-        guard case .refused(let said) = failed.why else {
-            Issue.record("the move was not refused: \(failed.why)")
+    /// A folder into itself, or into a folder inside it, is asked of no machine, and
+    /// has a reason of its own.
+    @Test func aFolderIsNotMovedIntoItself() {
+        for target in [Listing.folder(1), Listing.folder(2)] {
+            var state = Self.ready()
 
-            return
+            expect(.change(.moveItems([.folder(Listing.folder(1))], before: nil, in: .folder(target))), on: &state) {
+                $0.changes.show(Self.failed(.move, "Infra", .intoItself))
+            }
         }
 
-        #expect(!said.isEmpty)
+        // Into another folder it goes.
+        var state = Self.ready()
+        let effects = mobileReduce(state: &state, action: .change(.moveItems([.folder(Listing.folder(2))], before: nil, in: .folder(Listing.folder(3)))))
+
+        #expect(effects.count == 1)
+        #expect(state.changes.failed == nil)
+        #expect(state.list(of: Self.one)?.folders[Listing.folder(3)]?.items == [.folder(Listing.folder(2))])
     }
 
     // MARK: Refused
@@ -675,7 +688,7 @@ nonisolated struct ChangesReducerTests {
 
         expect(agent: .replied(Self.machine, .notApplicable(id: 1, "a catalog has at most 256 sessions")), on: &state) {
             $0.changes.asked = [:]
-            $0.changes.failed = FailedChanges([Self.failed(.newTab, "Work", .refused(said: "a catalog has at most 256 sessions"))])
+            $0.changes.show(Self.failed(.newTab, "Work", .refused(said: "a catalog has at most 256 sessions")))
         }
 
         // The library subscribes from 0, and the tab is gone: its terminal's cover says so.
@@ -683,6 +696,42 @@ nonisolated struct ChangesReducerTests {
         #expect(state.list(of: Self.one)?.tabs[Self.newTab] == nil)
         #expect(state.facts(of: Self.newTab).isGone)
         #expect(TerminalShown(of: Self.newTab, in: state).cover == .gone)
+    }
+
+    /// Another Zutto closes a tab a moment before the agent comes to what the phone
+    /// asked of it: the agent tells the closing first, and then refuses. The change
+    /// failed as one about what is gone, not with the agent's words for it.
+    @Test func whatTheAgentRefusesBecauseItWentMeanwhileIsGone() throws {
+        var state = Self.ready()
+        let closed = try #require(Self.known(state).mirror?.session(Self.session(1)))
+
+        _ = mobileReduce(state: &state, action: .change(.renameTab(Listing.tab(1), to: "late")))
+        _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, .session(CatalogEvent.sessionClosedWord, closed, revision: 8))))
+
+        #expect(state.changes.failed == nil)
+
+        _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "no session \(Self.session(1))"))))
+
+        #expect(state.changes.asked.isEmpty)
+        #expect(state.changes.failed == FailedChanges([Self.failed(.rename, "build", .gone)]))
+
+        // So is a new tab whose workspace went.
+        var other = Self.ready()
+        let workspace = try #require(Self.known(other).mirror?.workspace(Self.workspace(3)))
+
+        _ = mobileReduce(state: &other, action: .change(.newTab(Self.newTab, in: Listing.workspace(3), directory: nil)))
+        _ = mobileReduce(state: &other, action: .catalog(.told(Self.machine, .workspace(CatalogEvent.workspaceClosedWord, workspace, revision: 8))))
+        _ = mobileReduce(state: &other, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "no workspace \(Self.workspace(3))"))))
+
+        #expect(other.changes.failed == FailedChanges([Self.failed(.newTab, "Workspace 3", .gone)]))
+
+        // What the agent refuses for another reason keeps its words.
+        var third = Self.ready()
+
+        _ = mobileReduce(state: &third, action: .change(.newTab(Self.newTab, in: Listing.workspace(3), directory: nil)))
+        _ = mobileReduce(state: &third, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "a catalog has at most 256 sessions"))))
+
+        #expect(third.changes.failed == FailedChanges([Self.failed(.newTab, "Workspace 3", .refused(said: "a catalog has at most 256 sessions"))]))
     }
 
     /// The agent's words are another machine's text: one line of it, cleaned and
@@ -703,7 +752,7 @@ nonisolated struct ChangesReducerTests {
 
         _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, CatalogReply(id: asked, status: 70))))
 
-        #expect(state.changes.failed?.changes == [Self.failed(.rename, "vim notes.txt", .refused(said: "status 70"))])
+        #expect(state.changes.failed?.changes == [Self.failed(.rename, "vim notes.txt", .refused(said: "status 70"), id: 2)])
     }
 
     /// One tap that is several requests fails as one change, with the first reason:
@@ -726,7 +775,7 @@ nonisolated struct ChangesReducerTests {
         // The second one does: one change failed, and no workspace is left to close.
         expect(agent: .replied(Self.machine, .notApplicable(id: 2, "no workspace \(Self.newWorkspace.inCatalog)")), on: &state) {
             $0.changes.asked = [:]
-            $0.changes.failed = FailedChanges([Self.failed(.newWorkspace, nil, .refused(said: "a catalog has at most 128 workspaces"))])
+            $0.changes.show(Self.failed(.newWorkspace, nil, .refused(said: "a catalog has at most 128 workspaces")))
         }
 
         #expect(Self.known(state).pending.isEmpty)
@@ -904,6 +953,7 @@ nonisolated struct ChangesReducerTests {
 
         #expect(Self.known(state).pending.isEmpty)
         #expect(state.changes.failed == FailedChanges([Self.failed(.rename, "vim notes.txt", .notConnected)]))
+        #expect(state.changes.failures == 1)
     }
 
     // MARK: The notice
@@ -912,20 +962,23 @@ nonisolated struct ChangesReducerTests {
     /// is the next one.
     @Test func whatFailedStaysAsItIsUntilItIsPutAway() {
         var state = Self.ready()
-        let first = Self.failed(.rename, nil, .gone)
-        let second = Self.failed(.newTab, nil, .gone)
-        let third = Self.failed(.startAgain, nil, .gone)
+        let first = Self.failed(.rename, nil, .gone, id: 1)
+        let second = Self.failed(.newTab, nil, .gone, id: 2)
+        let third = Self.failed(.startAgain, nil, .gone, id: 3)
 
         expect(.change(.renameTab(Listing.tab(99), to: "x")), on: &state) {
             $0.changes.failed = FailedChanges([first])
+            $0.changes.failures = 1
         }
 
         expect(.change(.newTab(Self.newTab, in: Listing.workspace(99), directory: nil)), on: &state) {
             $0.changes.failedSince = [second]
+            $0.changes.failures = 2
         }
 
         expect(.tab(.startAgain(Listing.tab(99))), on: &state) {
             $0.changes.failedSince = [second, third]
+            $0.changes.failures = 3
         }
 
         expect(.change(.putAwayWhatFailed), on: &state) {
@@ -938,6 +991,30 @@ nonisolated struct ChangesReducerTests {
         }
 
         expect(.change(.putAwayWhatFailed), on: &state)
+    }
+
+    /// Two failures that read the same are two: the one that waited behind the
+    /// notice is another value than the one put away, so a notice comes for it.
+    @Test func twoFailuresThatReadTheSameAreTwo() throws {
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.renameTab(Listing.tab(99), to: "x")))
+        _ = mobileReduce(state: &state, action: .change(.renameTab(Listing.tab(99), to: "x")))
+
+        let first = try #require(state.changes.failed)
+
+        #expect(first == FailedChanges([Self.failed(.rename, nil, .gone, id: 1)]))
+        #expect(state.changes.failedSince == [Self.failed(.rename, nil, .gone, id: 2)])
+
+        _ = mobileReduce(state: &state, action: .change(.putAwayWhatFailed))
+
+        let second = try #require(state.changes.failed)
+
+        #expect(second != first)
+        #expect(second.id != first.id)
+        #expect(second.changes.map(\.what) == first.changes.map(\.what))
+        #expect(second.changes.map(\.why) == first.changes.map(\.why))
+        #expect(Shown(showing: first) != Shown(showing: second))
     }
 
     // MARK: A machine that goes
@@ -979,7 +1056,7 @@ nonisolated struct ChangesReducerTests {
         let actions = Self.everyChange.map { $0.action } + [
             .change(.close(question)),
             .change(.moveTabs([Listing.tab(3)], before: Listing.tab(6), in: Listing.workspace(4))),
-            .change(.moveItems([.folder(Listing.folder(3))], before: nil, in: Listing.folder(1))),
+            .change(.moveItems([.folder(Listing.folder(3))], before: nil, in: .folder(Listing.folder(1)))),
         ]
 
         for action in actions {
@@ -998,5 +1075,21 @@ nonisolated struct ChangesReducerTests {
             #expect(!line.contains(CatalogSettings.restoreProgramsKey))
             #expect(!line.contains("settings"))
         }
+    }
+}
+
+nonisolated extension ChangesState {
+    /// As after these changes failed, the first of their run, and are shown.
+    fileprivate mutating func show(_ changes: FailedChange...) {
+        failed = FailedChanges(changes)
+        failures = changes.last?.id ?? failures
+    }
+}
+
+nonisolated extension Shown {
+    /// What the objects say with nothing but this notice.
+    fileprivate init(showing failed: FailedChanges) {
+        self.init()
+        self.failed = failed
     }
 }

@@ -5,7 +5,7 @@
 
 /// What closing a tab or a workspace would end, as the person is asked: `closingQuestion(for:)` makes it, and
 /// `close(_:)` closes exactly what it lists, whatever changed since.
-public nonisolated struct ClosingQuestion: Hashable, Sendable {
+public nonisolated struct ClosingQuestion: Hashable, Sendable, Identifiable {
     /// The tabs that are closed, in the list's order. None for a workspace without tabs.
     public let tabs: [Entry]
 
@@ -17,6 +17,11 @@ public nonisolated struct ClosingQuestion: Hashable, Sendable {
     /// workspace without tabs, which close without a question.
     public var needsAsking: Bool {
         tabs.contains { $0.running != .nothing }
+    }
+
+    /// What it lists: a question about the same things is the same question.
+    public var id: ClosingQuestion {
+        self
     }
 
     public init(tabs: [Entry], workspace: WorkspaceEntry?) {

@@ -138,16 +138,13 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         // What the open tab's machine showed before, which says what was started
         // again since.
         let before = state.tab.open?.id.machine.catalog == action.machine ? catalog.machines[action.machine]?.view : nil
-
-        // Which request of the person's the agent answers is read before its reply
-        // is taken, as it is pending no more afterwards.
-        let answered = state.requestAnswered(by: action)
         let changes = catalogReduce(catalog: &catalog, action: action)
 
         state.catalog = catalog
 
-        if let answered {
-            state.settle(answered, on: action.machine)
+        // An answer to something the person asked settles it.
+        if case .replied(let machine, let reply) = action {
+            state.settle(reply, of: machine)
         }
 
         if let told, let now = catalog.machines[told.machine], now.facts != told.facts || now.mirror?.sessions != told.sessions {

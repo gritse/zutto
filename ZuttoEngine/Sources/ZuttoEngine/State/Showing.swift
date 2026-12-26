@@ -414,6 +414,10 @@ final class Showing {
         if next.counts != old.counts {
             object.counts = next.counts
         }
+
+        if next.takesChanges != old.takesChanges {
+            object.takesChanges = next.takesChanges
+        }
     }
 }
 
@@ -441,6 +445,6 @@ extension WorkspaceShown {
 
 extension FolderShown {
     init(_ folder: WorkspaceFolder) {
-        self.init(name: folder.name, items: folder.items.map(\.id), signal: folder.signal, counts: folder.counts)
+        self.init(name: folder.name, items: folder.items.map(\.id), signal: folder.signal, counts: folder.counts, takesChanges: folder.takesChanges)
     }
 }

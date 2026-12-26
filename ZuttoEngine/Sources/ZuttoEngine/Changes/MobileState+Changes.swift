@@ -12,6 +12,12 @@ internal import ZuttoProtocol
 // looked up in the machine's list as the objects show it: a thing that is gone, or
 // of another machine than the place it was to go to, is a failed change and never a
 // request, as the shared library would leave such a request out without a word.
+//
+// These are functions of the whole state, which `mobileReduce` calls, and no
+// reducer of a part: each needs the machines, the connections and the shared
+// library's catalogs at once, and its whole work is on that last part, which is not
+// the engine's own. What the engine keeps of a change is the books
+// (`ChangesState`).
 
 nonisolated extension MobileState {
     mutating func take(_ action: ChangeAction) -> [MobileEffect] {
@@ -47,8 +53,8 @@ nonisolated extension MobileState {
         case .moveTabs(let tabs, let other, let workspace):
             return move(tabs, before: other, in: workspace)
 
-        case .moveItems(let items, let other, let folder):
-            return move(items, before: other, in: folder)
+        case .moveItems(let items, let other, let place):
+            return move(items, before: other, in: place)
 
         case .close(let question):
             return close(question)
@@ -109,9 +115,10 @@ nonisolated extension MobileState {
 
     // MARK: Moving
 
-    /// Tabs to a place of a workspace. The place decides the machine: a tab of
-    /// another machine stays where it is, a tab that is gone is nothing to move,
-    /// and each is said once. The rest is moved.
+    // One drag is one change: a move that names something of another machine, or
+    // something that is gone, fails whole and once, and moves nothing.
+
+    /// Tabs to a place of a workspace, which decides the machine.
     private mutating func move(_ tabs: [WorkspaceTab.ID], before other: WorkspaceTab.ID?, in workspace: Workspace.ID) -> [MobileEffect] {
         let machine = workspace.machine
 
@@ -119,89 +126,69 @@ nonisolated extension MobileState {
             return []
         }
 
-        guard let list = list(of: machine), list.shownWorkspaces[workspace] != nil else {
-            return fail(.move, about: nil, on: machine, whyMissing(on: machine))
-        }
+        // The one thing that is moved, as its own machine's list calls it.
+        let label = tabs.count == 1 ? list(of: tabs[0].machine)?.tabs[tabs[0]]?.label : nil
 
-        let here = tabs.filter { $0.machine == machine }
-        let listed = here.filter { list.tabs[$0] != nil }
-        let label = listed.count == 1 && tabs.count == 1 ? list.tabs[listed[0]]?.label : nil
-
-        if let other, other.machine != machine {
+        if tabs.contains(where: { $0.machine != machine }) || other.map({ $0.machine != machine }) == true {
             return fail(.move, about: label, on: machine, .otherMachine)
         }
 
-        // The place is a tab of this workspace, or it is gone.
-        if let other, list.tabs[other]?.workspace != workspace {
+        // The workspace, the tab to stand before, which is one of its tabs, and
+        // every tab that moves are in the list, or the move names what is gone.
+        guard let list = list(of: machine), list.shownWorkspaces[workspace] != nil,
+              other.map({ list.tabs[$0]?.workspace == workspace }) ?? true,
+              tabs.allSatisfy({ list.tabs[$0] != nil }) else {
             return fail(.move, about: label, on: machine, whyMissing(on: machine))
-        }
-
-        if let elsewhere = tabs.first(where: { $0.machine != machine }) {
-            let known = tabs.count == 1 ? self.list(of: elsewhere.machine)?.tabs[elsewhere]?.label : nil
-
-            _ = fail(.move, about: known, on: machine, .otherMachine)
-        }
-
-        if listed.count < here.count {
-            _ = fail(.move, about: nil, on: machine, whyMissing(on: machine))
-        }
-
-        guard !listed.isEmpty else {
-            return []
         }
 
         return change(.move, about: label, on: machine) { known in
-            known.askForChanges(known.moving(tabs: listed.map(\.session), before: other?.session, into: workspace.inCatalog))
+            known.askForChanges(known.moving(panes: tabs.map(\.session), before: other?.session, into: workspace.inCatalog))
         }
     }
 
-    /// Workspaces and folders to a place of a machine's list. The machine is the
-    /// folder's, else the other item's, else the first moved item's.
-    private mutating func move(_ items: [ListItem.ID], before other: ListItem.ID?, in folder: WorkspaceFolder.ID?) -> [MobileEffect] {
-        guard !items.isEmpty, let machine = folder?.machine ?? other?.machine ?? items.first?.machine else {
+    /// Workspaces and folders to a place of a machine's list.
+    private mutating func move(_ items: [ListItem.ID], before other: ListItem.ID?, in place: ListPlace) -> [MobileEffect] {
+        let machine = place.machine
+
+        guard !items.isEmpty else {
             return []
         }
 
-        guard let list = list(of: machine) else {
-            return fail(.move, about: nil, on: machine, whyMissing(on: machine))
-        }
+        let label = items.count == 1 ? list(of: items[0].machine)?.label(of: items[0]) : nil
 
-        let here = items.filter { $0.machine == machine }
-        let listed = here.filter { list.has($0) }
-        let label = listed.count == 1 && items.count == 1 ? list.label(of: listed[0]) : nil
-
-        if let other, other.machine != machine {
+        if items.contains(where: { $0.machine != machine }) || other.map({ $0.machine != machine }) == true {
             return fail(.move, about: label, on: machine, .otherMachine)
         }
 
-        // The place is a folder the list has, or its top level, and the other item
-        // stands there; else it is gone.
-        let siblings: [ListItem.ID]? = folder == nil ? list.items : folder.flatMap { list.folders[$0]?.items }
-
-        guard let siblings, other.map({ siblings.contains($0) }) ?? true else {
+        // The place, the item to stand before, which stands there, and every item
+        // that moves are in the list, or the move names what is gone.
+        guard let list = list(of: machine), let siblings = list.items(at: place),
+              other.map({ siblings.contains($0) }) ?? true,
+              items.allSatisfy({ list.label(of: $0) != nil }) else {
             return fail(.move, about: label, on: machine, whyMissing(on: machine))
         }
 
-        if let elsewhere = items.first(where: { $0.machine != machine }) {
-            let known = items.count == 1 ? self.list(of: elsewhere.machine)?.label(of: elsewhere) : nil
-
-            _ = fail(.move, about: known, on: machine, .otherMachine)
+        guard takesChanges(machine), let known = catalog?.machines[machine.catalog] else {
+            return fail(.move, about: label, on: machine, .notConnected)
         }
 
-        if listed.count < here.count {
-            _ = fail(.move, about: nil, on: machine, whyMissing(on: machine))
+        // A folder into itself, or into a folder inside it, is asked of no machine.
+        if case .folder(let target) = place, items.contains(where: { list.isFolder($0, orHolds: target) }) {
+            return fail(.move, about: label, on: machine, .intoItself)
         }
 
-        guard !listed.isEmpty, let known = catalog?.machines[machine.catalog] else {
-            return []
+        var folder: String?
+
+        if case .folder(let target) = place {
+            folder = target.inCatalog
         }
 
-        let moves = known.moving(items: listed.map(\.inCatalog), before: other?.inCatalog, inFolder: folder?.inCatalog)
+        let moves = known.moving(items: items.map(\.inCatalog), before: other?.inCatalog, inFolder: folder)
 
-        // What the catalog's rules refuse, as a folder moved into itself, the shared
-        // library would leave out without a word: it is said, in the catalog's words.
+        // Whatever else the catalog's rules refuse, the shared library would leave
+        // out without a word: it is said, in the catalog's words.
         if let said = known.wordsRefusing(moves) {
-            return fail(.move, about: label, on: machine, takesChanges(machine) ? .refused(said: said) : .notConnected)
+            return fail(.move, about: label, on: machine, .refused(said: RemoteStatus.reason(in: said)))
         }
 
         return change(.move, about: label, on: machine) { known in
@@ -250,17 +237,17 @@ nonisolated extension MobileState {
             return []
         }
 
-        let here = question.tabs.filter { $0.id.machine == machine }
         let label = question.workspace?.label ?? (question.tabs.count == 1 ? question.tabs.first?.label : nil)
 
-        if let elsewhere = question.tabs.first(where: { $0.id.machine != machine }) {
-            _ = fail(.close, about: question.tabs.count == 1 ? elsewhere.label : nil, on: machine, .otherMachine)
+        // A question is about one machine, as the engine makes it.
+        if question.tabs.contains(where: { $0.id.machine != machine }) {
+            return fail(.close, about: label, on: machine, .otherMachine)
         }
 
         return change(.close, about: label, on: machine) { known in
             var requests: [CatalogRequest] = []
 
-            for tab in here {
+            for tab in question.tabs {
                 if let workspace = known.view?.session(tab.id.session)?.workspace {
                     requests += known.askToClose(sessions: [tab.id.session], in: workspace)
                 }
@@ -276,11 +263,6 @@ nonisolated extension MobileState {
 }
 
 nonisolated extension ListShown {
-    /// Whether the list has a workspace or a folder.
-    fileprivate func has(_ item: ListItem.ID) -> Bool {
-        label(of: item) != nil
-    }
-
     /// What the list calls a workspace or a folder, or `nil` for one it does not have.
     fileprivate func label(of item: ListItem.ID) -> String? {
         switch item {
@@ -288,25 +270,21 @@ nonisolated extension ListShown {
         case .folder(let id): folders[id]?.name
         }
     }
-}
 
-nonisolated extension MachineCatalog {
-    /// What the catalog, as it is shown, would refuse of these changes, made one
-    /// after the other, in its own words: what the machine's agent would say, as
-    /// both go by the same rules. `nil` when it takes them all.
-    fileprivate func wordsRefusing(_ changes: [(Int) -> CatalogRequest]) -> String? {
-        guard var shown = view else {
-            return nil
+    /// What stands at a place of the list, or `nil` for a folder it does not have.
+    fileprivate func items(at place: ListPlace) -> [ListItem.ID]? {
+        switch place {
+        case .topLevel: items
+        case .folder(let folder): folders[folder]?.items
+        }
+    }
+
+    /// Whether an item is this folder, or a folder that holds it, at any depth.
+    fileprivate func isFolder(_ item: ListItem.ID, orHolds folder: WorkspaceFolder.ID) -> Bool {
+        guard case .folder(let id) = item else {
+            return false
         }
 
-        for change in changes {
-            let reply = shown.apply(change(0), socketFolder: "").reply
-
-            if reply.status != SessionExitStatus.done {
-                return RemoteStatus.reason(in: reply.message ?? "status \(reply.status ?? 0)")
-            }
-        }
-
-        return nil
+        return id == folder || (folders[id]?.items ?? []).contains { isFolder($0, orHolds: folder) }
     }
 }

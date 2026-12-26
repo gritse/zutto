@@ -42,8 +42,10 @@ struct ChangesStoreTests {
         Listing.id("A0", number)
     }
 
-    private static func failed(_ what: FailedChange.What, _ label: String?, _ why: FailedChange.Why) -> FailedChanges {
-        FailedChanges([FailedChange(machine: one, what: what, label: label, why: why)])
+    /// One failed change of the machine's as the notice has it: the first of its
+    /// run, unless told otherwise.
+    private static func failed(_ what: FailedChange.What, _ label: String?, _ why: FailedChange.Why, id: Int = 1) -> FailedChanges {
+        FailedChanges([FailedChange(id: id, machine: one, what: what, label: label, why: why)])
     }
 
     /// The agent's catalog and what it tells beside it, as the fixture has them.
@@ -244,7 +246,7 @@ struct ChangesStoreTests {
         #expect(await eventually { agent.catalog?.sessions(in: Self.workspace(4)).map(\.id) == [6, 7, 2, 8].map(Self.session) })
 
         // A workspace out of its folder, to the end of the top level.
-        store.move([.workspace(work.id)], before: nil, in: nil)
+        store.move([.workspace(work.id)], before: nil, in: .topLevel(of: machine.id))
 
         #expect(machine.items?.last == .workspace(work))
         #expect(await eventually { agent.catalog?.workspace(Self.workspace(1))?.folder == nil })
@@ -301,8 +303,8 @@ struct ChangesStoreTests {
         store.failedChanges = nil
 
         #expect(store.failedChanges == FailedChanges([
-            FailedChange(machine: Self.one, what: .newWorkspace, label: nil, why: .notConnected),
-            FailedChange(machine: Self.one, what: .rename, label: "build", why: .notConnected),
+            FailedChange(id: 2, machine: Self.one, what: .newWorkspace, label: nil, why: .notConnected),
+            FailedChange(id: 3, machine: Self.one, what: .rename, label: "build", why: .notConnected),
         ]))
 
         store.failedChanges = nil
@@ -662,14 +664,47 @@ struct ChangesStoreTests {
         #expect(store.failedChanges == nil)
     }
 
+    /// Two failures that read the same are two notices: the second one waits
+    /// behind the first, and is told when that one is put away, as another value.
+    @Test func aSecondFailureThatReadsTheSameIsAnotherNotice() async throws {
+        let (store, _) = try await connected()
+        let told = Told()
+
+        store.rename(Listing.tab(99), to: "gone")
+        store.rename(Listing.tab(99), to: "gone")
+
+        let first = try #require(store.failedChanges)
+
+        #expect(first == Self.failed(.rename, nil, .gone))
+
+        withObservationTracking {
+            _ = store.failedChanges
+        } onChange: {
+            told.count += 1
+        }
+
+        store.failedChanges = nil
+
+        let second = try #require(store.failedChanges)
+
+        #expect(told.count == 1)
+        #expect(second == Self.failed(.rename, nil, .gone, id: 2))
+        #expect(second != first)
+        #expect(second.id != first.id)
+
+        store.failedChanges = nil
+
+        #expect(store.failedChanges == nil)
+    }
+
     private nonisolated final class Told: @unchecked Sendable {
         var count = 0
     }
 
     /// The sentences, for one change and for several.
     @Test func aFailedChangeHasASentence() {
-        let refused = FailedChange(machine: Self.one, what: .rename, label: "build", why: .refused(said: "no session"))
-        let lost = FailedChange(machine: Self.one, what: .newWorkspace, label: nil, why: .noAnswer)
+        let refused = FailedChange(id: 1, machine: Self.one, what: .rename, label: "build", why: .refused(said: "no session"))
+        let lost = FailedChange(id: 2, machine: Self.one, what: .newWorkspace, label: nil, why: .noAnswer)
 
         #expect(String(localized: refused.explanation) == "“build” was not renamed. Zutto on the machine refused it: “no session”.")
         #expect(String(localized: lost.explanation) == "No workspace was made. The connection was lost before the machine answered.")
@@ -678,13 +713,13 @@ struct ChangesStoreTests {
 
         // Every kind and every reason has words of its own, with a label and without.
         let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .rename, .move, .close, .startAgain]
-        let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .otherMachine]
+        let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .otherMachine, .intoItself]
         var sentences: Set<String> = []
 
         for kind in kinds {
             for reason in reasons {
                 for label in ["a tab", nil] {
-                    sentences.insert(String(localized: FailedChange(machine: Self.one, what: kind, label: label, why: reason).explanation))
+                    sentences.insert(String(localized: FailedChange(id: 1, machine: Self.one, what: kind, label: label, why: reason).explanation))
                 }
             }
         }

@@ -21,9 +21,9 @@ nonisolated enum ChangeAction: Equatable, Sendable {
     /// Tabs to a place of a workspace: before another tab of it, or its end.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?, in: Workspace.ID)
 
-    /// Workspaces and folders to a place of their machine's list: into a folder or
-    /// to the top level, before another item there, or to the end.
-    case moveItems([ListItem.ID], before: ListItem.ID?, in: WorkspaceFolder.ID?)
+    /// Workspaces and folders to a place of a machine's list, before another item
+    /// there, or to its end.
+    case moveItems([ListItem.ID], before: ListItem.ID?, in: ListPlace)
 
     /// What the person was asked about is closed.
     case close(ClosingQuestion)

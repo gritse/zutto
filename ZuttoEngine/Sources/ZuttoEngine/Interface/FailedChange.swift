@@ -7,7 +7,11 @@ public import Foundation
 
 /// One thing the person did that was not done: what it was, what it was about, and why not. The list shows what
 /// its machine has by then, without it.
-public nonisolated struct FailedChange: Hashable, Sendable {
+public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
+    /// Which failure of this run it is, counted up from 1: two that read the same are two all the same, so a
+    /// notice that is put away is never taken for the one that follows it.
+    public let id: Int
+
     public let machine: Machine.ID
     public let what: What
 
@@ -27,7 +31,8 @@ public nonisolated struct FailedChange: Hashable, Sendable {
         return .engine("\(first) \(second)")
     }
 
-    public init(machine: Machine.ID, what: What, label: String?, why: Why) {
+    public init(id: Int, machine: Machine.ID, what: What, label: String?, why: Why) {
+        self.id = id
         self.machine = machine
         self.what = what
         self.label = label
@@ -53,8 +58,12 @@ public nonisolated struct FailedChange: Hashable, Sendable {
         /// without the change. Said only then: a change that was made after all is no failure.
         case noAnswer
 
-        /// What it names is not in its machine's list any more: nothing was sent.
+        /// What it names is not in its machine's list any more: nothing was sent, or Zutto on the machine refused it
+        /// for that.
         case gone
+
+        /// A folder was to go into itself, or into a folder inside it: nothing was sent.
+        case intoItself
 
         /// It names something of another machine than the place it was to go to: nothing moves from one machine to
         /// another, and nothing was sent.
@@ -84,6 +93,7 @@ public nonisolated struct FailedChange: Hashable, Sendable {
         case .refused(let said): .engine("Zutto on the machine refused it: “\(said)”.")
         case .noAnswer: .engine("The connection was lost before the machine answered.")
         case .gone: .engine("What it was about is not there any more.")
+        case .intoItself: .engine("A folder cannot go into itself.")
         case .otherMachine: .engine("Nothing moves from one machine to another.")
         }
     }

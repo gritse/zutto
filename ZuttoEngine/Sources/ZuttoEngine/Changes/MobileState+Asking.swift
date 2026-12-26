@@ -21,15 +21,12 @@ internal import ZuttoProtocol
 
 nonisolated extension MobileState {
     /// Whether a change can be asked of a machine now: the app is in front, the
-    /// machine is listed, and its agent is followed over a link that is there, with
-    /// its list known. An agent that is being connected to, or was left with the
-    /// app, is not `ready`, so nothing is asked of it either.
+    /// machine is listed, and it is connected, which is its agent followed over a
+    /// link that is there (`Standing+Agent.swift`). An agent that is being
+    /// connected to, or was left with the app, is not followed, so nothing is asked
+    /// of it either.
     func takesChanges(_ machine: Machine.ID) -> Bool {
         guard isThere, machines.record(machine) != nil, let known = catalog?.machines[machine.catalog] else {
-            return false
-        }
-
-        guard known.phase == .ready, known.view != nil else {
             return false
         }
 
@@ -45,6 +42,12 @@ nonisolated extension MobileState {
         }
 
         return ListShown(known, of: machine, called: record.name, directories: directories[machine] ?? [:])
+    }
+
+    /// Whether a new tab was asked of its machine and is not answered yet: what the
+    /// function that asked for it answers by, whatever the lists show by then.
+    func isAsked(for tab: WorkspaceTab.ID) -> Bool {
+        catalog?.machines[tab.machine.catalog]?.isStarting(tab.session) == true
     }
 
     /// Why nothing is asked about a thing a machine's list does not have: it is
@@ -90,9 +93,7 @@ nonisolated extension MobileState {
         _ make: (inout MachineCatalog) -> [CatalogRequest]
     ) -> [MobileEffect] {
         guard let requests = askAgent(of: machine, make) else {
-            changes.fail(FailedChange(machine: machine, what: what, label: label, why: .notConnected))
-
-            return []
+            return fail(what, about: label, on: machine, .notConnected)
         }
 
         guard !requests.isEmpty else {
@@ -114,7 +115,7 @@ nonisolated extension MobileState {
 
     /// A change that is not asked, and why.
     mutating func fail(_ what: FailedChange.What, about label: String?, on machine: Machine.ID, _ why: FailedChange.Why) -> [MobileEffect] {
-        changes.fail(FailedChange(machine: machine, what: what, label: label, why: why))
+        changes.fail(what, about: label, on: machine, why)
 
         return []
     }

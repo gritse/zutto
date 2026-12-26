@@ -6,9 +6,14 @@
 public import Foundation
 
 /// The changes that failed, as one value for one notice.
-public nonisolated struct FailedChanges: Hashable, Sendable {
+public nonisolated struct FailedChanges: Hashable, Sendable, Identifiable {
     /// Oldest first; one for each thing the person did, not for each request that was made of it.
     public let changes: [FailedChange]
+
+    /// Its first change's: no two values of a run have the same.
+    public var id: Int {
+        changes.first?.id ?? 0
+    }
 
     /// A sentence for it, in the app's language: the one change's, or how many there are.
     public var explanation: LocalizedStringResource {

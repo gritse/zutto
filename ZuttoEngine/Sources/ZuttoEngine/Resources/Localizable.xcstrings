@@ -1,15 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ %@" : {},
-    "%lld changes were not made." : {},
+    "%@ %@" : {
+      "comment" : "Two whole sentences, one after the other: what was not done, then why. Both are in this catalog. Keep both, in the order that reads best."
+    },
+    "%lld changes were not made." : {
+      "comment" : "Only for two or more."
+    },
+    "A folder cannot go into itself." : {},
     "A port is a number from 1 to 65535." : {},
     "Another Zutto shows this tab now." : {},
     "Another machine has this name." : {},
     "No machine is known by this name." : {},
-    "No tab was made in “%@”." : {},
+    "No tab was made in “%@”." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
     "No tab was made." : {},
-    "No workspace was made in “%@”." : {},
+    "No workspace was made in “%@”." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
     "No workspace was made." : {},
     "Not everything was closed." : {},
     "Nothing moves from one machine to another." : {},
@@ -50,12 +59,22 @@
     "Zutto on the machine does not answer." : {},
     "Zutto on the machine is newer than this app. Update this app." : {},
     "Zutto on the machine is older than this app needs. Update it there." : {},
-    "Zutto on the machine refused it: “%@”." : {},
+    "Zutto on the machine refused it: “%@”." : {
+      "comment" : "%@ is what Zutto on the machine said, in its own words, which are not translated."
+    },
     "Zutto was not found on the machine. On a Mac, install Zutto and open it once. On Linux, install zutto-session." : {},
-    "“%@” was not closed." : {},
-    "“%@” was not moved." : {},
-    "“%@” was not renamed." : {},
-    "“%@” was not started again." : {}
+    "“%@” was not closed." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
+    "“%@” was not moved." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
+    "“%@” was not renamed." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
+    "“%@” was not started again." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    }
   },
   "version" : "1.0"
 }

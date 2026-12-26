@@ -23,12 +23,17 @@ public final class WorkspaceFolder: Identifiable {
     /// The tabs in it, at any depth.
     public internal(set) var counts: TabCounts
 
+    /// Whether a change can be asked of its machine now (`Machine.takesChanges`): here too, as a row does not have
+    /// its machine at hand.
+    public internal(set) var takesChanges: Bool
+
     init(id: ID, showing shown: FolderShown) {
         self.id = id
         name = shown.name
         items = []
         signal = shown.signal
         counts = shown.counts
+        takesChanges = shown.takesChanges
     }
 
     /// It names its machine too. A text and `Codable`: one id fits `@SceneStorage` as it is; several, as the folders

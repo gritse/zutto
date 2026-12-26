@@ -48,6 +48,9 @@ nonisolated struct FolderShown: Equatable, Sendable {
     var items: [ListItem.ID]
     var signal: TabSignal?
     var counts: TabCounts
+
+    /// Its machine's.
+    var takesChanges = false
 }
 
 /// What a workspace shows.

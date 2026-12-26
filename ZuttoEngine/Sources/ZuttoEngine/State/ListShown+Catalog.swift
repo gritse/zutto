@@ -144,7 +144,8 @@ nonisolated extension ListShown {
                         name: Self.bounded(folder.name, bytes: CatalogLimits.textBytes),
                         items: inside.items,
                         signal: shown.compactMap(\.signal).max(),
-                        counts: shown.reduce(TabCounts(tabs: 0)) { $0 + $1.counts }
+                        counts: shown.reduce(TabCounts(tabs: 0)) { $0 + $1.counts },
+                        takesChanges: takesChanges
                     )
 
                     items.append(.folder(id))

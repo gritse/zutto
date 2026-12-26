@@ -9,40 +9,47 @@ internal import ZuttoProtocol
 // How what was asked of a machine's agent is settled. The shared library's part of
 // the state lays what was asked over the catalog, asks it again after a
 // reconnection, and takes it off when the agent answers or when it is given up.
-// The engine reads from that part what became of each request of the person's:
+// The engine keeps each request of the person's that it awaits, and reads from that
+// part what became of it:
 //
-// - Answered: the request is among the pending ones before the agent's reply is
-//   taken and gone after it. One the agent refused failed, with the agent's words.
-// - Given up: a request the engine still awaits is not pending any more and no
-//   reply took it, as after about two minutes of tries, or when the app was left.
-//   No answer comes for these, so nothing is said until the machine told its list
-//   again. Then they are held against it: what was made after all is no failure,
-//   and only the rest is (`.noAnswer`).
+// - Answered: the agent replied to a request that is awaited, and the library took
+//   it off its pending ones. One the agent refused failed, with the agent's words,
+//   or as gone when the agent had told by then that what it names went.
+// - Given up: a request that is awaited is not pending any more and no reply took
+//   it, as after about two minutes of tries, or when the app was left. No answer
+//   comes for these, so nothing is said until the machine told its catalog again.
+//   Then they are held against it: what was made after all is no failure, and only
+//   the rest is (`.noAnswer`).
 //
 // The requests of one thing the person did fail as one change, with the first
 // reason there was, once none of them is awaited any more.
 
 nonisolated extension MobileState {
-    /// The request that a word of a machine's agent answers, before the shared
-    /// library's reducer takes it: its number, and whether the agent made it.
-    /// `nil` for anything but a reply to a request that is pending.
-    func requestAnswered(by action: CatalogAction) -> (id: Int, isDone: Bool)? {
-        guard case .replied(let machine, let reply) = action, let id = reply.id, catalog?.machines[machine]?.pending[id] != nil else {
-            return nil
-        }
-
-        return (id, reply.status == SessionExitStatus.done)
-    }
-
-    /// The shared library's reducer took an agent's reply: the request it answers
-    /// is awaited no more, and one that was refused has the agent's words, which
-    /// the library keeps of the last change it refused.
-    mutating func settle(_ answered: (id: Int, isDone: Bool), on machine: CatalogMachine) {
-        guard let id = Machine.ID(machine), let known = catalog?.machines[machine], known.pending[answered.id] == nil else {
+    /// The shared library's reducer took a reply of a machine's agent: a request of
+    /// the person's that it answers is awaited no more, and one the agent did not
+    /// make says why.
+    ///
+    /// What the agent tells comes in the order it happened there, so when it
+    /// refuses a request because another Zutto closed what it names a moment
+    /// before, the event of that closing was told first: the catalog as the agent
+    /// told it lacks the thing by now, and the change failed as one about what is
+    /// gone, not with the agent's words for it, which name it by its id.
+    mutating func settle(_ reply: CatalogReply, of machine: CatalogMachine) {
+        guard let id = Machine.ID(machine), let number = reply.id, let known = catalog?.machines[machine] else {
             return
         }
 
-        changes.answered(answered.id, by: id, refusing: answered.isDone ? nil : known.refusal ?? "")
+        guard known.pending[number] == nil, let request = changes.awaited(number, of: id) else {
+            return
+        }
+
+        var why: FailedChange.Why?
+
+        if reply.status != SessionExitStatus.done {
+            why = known.lacksWhatIsNamed(by: request) ? .gone : .refused(said: RemoteStatus.reason(in: known.refusal ?? ""))
+        }
+
+        changes.answered(number, by: id, failing: why)
     }
 
     /// What holds after every action: a request that is awaited and not pending any
@@ -63,9 +70,6 @@ nonisolated extension MobileState {
                 continue
             }
 
-            // Its agent answered `subscribe` and no snapshot is awaited: what the
-            // machine told is its list as it is now.
-            let isListKnown = known.phase == .ready && known.subscription == nil
             var awaited: [AskedChange] = []
             var left: [String] = []
 
@@ -76,7 +80,7 @@ nonisolated extension MobileState {
                     }
                 }
 
-                if isListKnown, !change.givenUp.isEmpty {
+                if known.isCatalogKnown, !change.givenUp.isEmpty {
                     if !known.isDone(change.givenUp), change.why == nil {
                         change.why = .noAnswer
                     }
@@ -91,7 +95,7 @@ nonisolated extension MobileState {
                 }
 
                 if let why = change.why {
-                    changes.fail(FailedChange(machine: machine, what: change.what, label: change.label, why: why))
+                    changes.fail(change.what, about: change.label, on: machine, why)
                     left += [change.madeWorkspace].compactMap { $0 }
                 }
             }
@@ -108,5 +112,33 @@ nonisolated extension MobileState {
         }
 
         return effects
+    }
+}
+
+nonisolated extension MachineCatalog {
+    /// Whether the catalog, as the agent told it, lacks something a request names
+    /// as being there: the session it is about, the workspace it is about or its
+    /// session goes into, the folder it is about or goes into. What a `create`
+    /// makes is not named as being there.
+    fileprivate func lacksWhatIsNamed(by request: CatalogRequest) -> Bool {
+        guard let mirror else {
+            return false
+        }
+
+        let makes = request.ask == CatalogRequest.createWord
+
+        if let session = request.session, !makes, mirror.session(session) == nil {
+            return true
+        }
+
+        if let workspace = request.workspace, request.session != nil || !makes, mirror.workspace(workspace) == nil {
+            return true
+        }
+
+        // A folder a request names, where an empty one is the top level: the one a
+        // workspace goes into, or the folder that is moved and the one it goes into.
+        return [request.folder, request.parent].contains { folder in
+            folder.map { !$0.isEmpty && mirror.folder($0) == nil } ?? false
+        }
     }
 }
