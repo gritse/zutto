@@ -149,7 +149,7 @@ struct PreviewTerminalTests {
         // What covers it is there again, over a picture the surface's own view
         // painted where there is one.
         #expect(await eventually(painting: surface) {
-            Self.word(terminal.cover) == Self.word(cover) && terminal.hasPicture == hasPicture
+            store.showing.heldTerminal == nil && Self.word(terminal.cover) == Self.word(cover) && terminal.hasPicture == hasPicture
                 && (!hasPicture || surface.terminals.shells.contains { $0.calls.contains(.place(surface: surface.number)) })
         }, "\(Self.word(cover)): it is \(Self.word(terminal.cover)), with a picture: \(terminal.hasPicture)")
 
@@ -159,14 +159,41 @@ struct PreviewTerminalTests {
         #expect(store.state.tab.surfaces.map(\.id) == [surface.number])
     }
 
+    /// What a preview of a cover shows as it is first drawn: from the moment a
+    /// surface shows the terminal, what it says of itself never changes, though the
+    /// tab attaches, is painted and is covered again behind it.
+    @Test(arguments: 0..<covers.count)
+    func inItsFirstSurfaceACoverDoesNotBlink(_ index: Int) async throws {
+        let (cover, hasPicture) = Self.covers[index]
+        let terminal = TabTerminal.preview(.shell, cover: cover, hasPicture: hasPicture)
+        let store = try Self.store(of: terminal)
+        let surface = Surface()
+        var seen: Set<String> = []
+
+        store.afterSend = {
+            seen.insert("\(Self.word(terminal.cover)), picture \(terminal.hasPicture), input \(terminal.takesInput)")
+        }
+
+        terminal.appeared(in: surface.number, shownBy: surface.terminals)
+
+        #expect(await eventually(painting: surface) { store.showing.heldTerminal == nil })
+
+        await store.director?.settle()
+        surface.paint()
+        await store.director?.settle()
+
+        #expect(seen == ["\(Self.word(cover)), picture \(hasPicture), input \(cover == nil)"], "\(Self.word(cover))")
+    }
+
     @Test
     func aTabAnotherZuttoShowsIsTakenBack() async throws {
         let terminal = TabTerminal.preview(cover: .shownElsewhere)
+        let store = try Self.store(of: terminal)
         let surface = Surface()
 
         terminal.appeared(in: surface.number, shownBy: surface.terminals)
 
-        #expect(await eventually(painting: surface) { terminal.cover == .shownElsewhere && terminal.hasPicture })
+        #expect(await eventually(painting: surface) { store.showing.heldTerminal == nil && terminal.cover == .shownElsewhere && terminal.hasPicture })
 
         terminal.showHere()
 

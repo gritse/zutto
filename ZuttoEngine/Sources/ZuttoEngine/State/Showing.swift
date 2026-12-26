@@ -35,6 +35,11 @@ final class Showing {
     /// The terminals of the tabs, each for as long as anyone holds it.
     private(set) var terminals = WeakTable<WorkspaceTab.ID, TabTerminal>()
 
+    /// The tab whose terminal goes on saying what it said, whatever the state says
+    /// meanwhile; `nil` for none, as in every store but a made-up terminal's, while
+    /// what covers that terminal happens once more behind its first real picture.
+    var heldTerminal: WorkspaceTab.ID?
+
     /// The workspaces and the tabs that are in a list now, which the store looks an
     /// id up in.
     private(set) var listedWorkspaces: [Workspace.ID: Workspace] = [:]
@@ -123,7 +128,7 @@ final class Showing {
 
         shown = next
 
-        for terminal in terminals.objects {
+        for terminal in terminals.objects where terminal.id != heldTerminal {
             write(TerminalShown(of: terminal.id, in: state), into: terminal)
         }
     }

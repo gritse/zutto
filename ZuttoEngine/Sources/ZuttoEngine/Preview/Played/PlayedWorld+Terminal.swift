@@ -308,6 +308,15 @@ extension PlayedWorld {
         }
     }
 
+    /// Whether a terminal is covered with the kind of thing it is to be covered
+    /// with: which trouble or failure the engine says may come a moment later.
+    private nonisolated static func isCovered(_ cover: TerminalCover?, as wanted: TerminalCover?) -> Bool {
+        switch (cover, wanted) {
+        case (.reconnecting, .reconnecting), (.failed, .failed), (.ended, .ended): true
+        default: cover == wanted
+        }
+    }
+
     // MARK: A real surface
 
     /// A surface shows a tab's terminal. For the made-up terminal's first real
@@ -328,6 +337,10 @@ extension PlayedWorld {
         guard staged.awaitsItsPicture, let machine = machine(tab.machine) else {
             return
         }
+
+        // Meanwhile the terminal goes on saying what it said: a preview of a cover
+        // does not blink as it is first shown.
+        store.showing.heldTerminal = tab
 
         if staged.isConnectionInDoubt, let link = ssh.link(to: machine.host) {
             link.proveAlways(true)
@@ -372,9 +385,18 @@ extension PlayedWorld {
         staged.awaitsItsPicture = false
         self.staged = staged
 
-        // Behind this action, which says that the picture is there.
+        // Behind this action, which says that the picture is there; and once the
+        // store found out what came of it, the terminal says what the state says again.
         Task { [weak self] in
             self?.cause(behindThePictureOf: staged.tab, in: store, atOnce: false)
+
+            // Two seconds at most: whatever the state says then is said.
+            for _ in 0..<200 where !Self.isCovered(TerminalShown(of: staged.tab, in: store.state).cover, as: staged.cover) {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+
+            store.showing.heldTerminal = nil
+            store.send(.holdLists(store.state.holdsLists))
         }
     }
 }

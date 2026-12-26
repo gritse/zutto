@@ -75,7 +75,7 @@ nonisolated struct PlayedScreen {
     private static let prompt: Row = [
         Piece(text: "kim@workshop", style: "1;32"),
         Piece(text: ":"),
-        Piece(text: "~/work/storefront", style: "1;34"),
+        Piece(text: "~/storefront", style: "1;34"),
         Piece(text: " (main)", style: "33"),
         Piece(text: " $ "),
     ]
@@ -103,7 +103,7 @@ nonisolated struct PlayedScreen {
         [Piece(text: " Tests  ", style: "2"), Piece(text: "1 failed", style: "1;31"), Piece(text: " | "), Piece(text: "41 passed", style: "1;32"), Piece(text: " (42)", style: "2")],
         [],
         command("ls"),
-        [Piece(text: "README.md  "), Piece(text: "docs", style: "1;34"), Piece(text: "  "), Piece(text: "node_modules", style: "1;34"), Piece(text: "  "), Piece(text: "notes", style: "1;34"), Piece(text: "  package.json  "), Piece(text: "src", style: "1;34")],
+        [Piece(text: "README.md  "), Piece(text: "docs", style: "1;34"), Piece(text: "  "), Piece(text: "notes", style: "1;34"), Piece(text: "  package.json  "), Piece(text: "src", style: "1;34")],
     ]
 
     private func shell(cols: Int, rows: Int) -> String {
@@ -129,29 +129,30 @@ nonisolated struct PlayedScreen {
     // MARK: Claude Code
 
     private static let orange = "38;5;208"
-    private static let added = "48;5;22"
-    private static let removed = "48;5;52"
+    // White on a dark green and a dark red, which read on a light and on a dark screen.
+    private static let added = "97;48;5;22"
+    private static let removed = "97;48;5;52"
 
     private static let said: [Row] = [
-        [Piece(text: "> ", style: "2"), Piece(text: "the coupon is applied twice when a cart is saved again, fix it")],
+        [Piece(text: "> ", style: "2"), Piece(text: "the coupon is applied twice, fix it")],
         [],
-        [Piece(text: "● "), Piece(text: "I'll look at how the cart applies a coupon.")],
+        [Piece(text: "● "), Piece(text: "I'll look at how the cart applies it.")],
         [],
         [Piece(text: "● ", style: "32"), Piece(text: "Read", style: "1"), Piece(text: "(src/cart/checkout.ts)")],
         [Piece(text: "  ⎿  Read 212 lines", style: "2")],
         [],
         [Piece(text: "● ", style: "32"), Piece(text: "Update", style: "1"), Piece(text: "(src/cart/checkout.ts)")],
         [Piece(text: "  ⎿  Updated with 3 additions and 1 removal", style: "2")],
-        [Piece(text: "       41    const total = subtotal(cart)", style: "2")],
-        [Piece(text: "       42 -  return applyCoupon(total, cart.coupon)", style: removed)],
-        [Piece(text: "       42 +  if (cart.couponApplied) return total", style: added)],
-        [Piece(text: "       43 +  cart.couponApplied = true", style: added)],
-        [Piece(text: "       44 +  return applyCoupon(total, cart.coupon)", style: added)],
+        [Piece(text: "  41    const total = subtotal(cart)", style: "2")],
+        [Piece(text: "  42 -  return applyCoupon(total, cart.coupon)", style: removed)],
+        [Piece(text: "  42 +  if (cart.couponApplied) return total", style: added)],
+        [Piece(text: "  43 +  cart.couponApplied = true", style: added)],
+        [Piece(text: "  44 +  return applyCoupon(total, cart.coupon)", style: added)],
         [],
         [Piece(text: "● ", style: "32"), Piece(text: "Bash", style: "1"), Piece(text: "(npm test)")],
         [Piece(text: "  ⎿  Tests  42 passed (42)", style: "2")],
         [],
-        [Piece(text: "● "), Piece(text: "The coupon is applied once now, and the test that failed passes.")],
+        [Piece(text: "● "), Piece(text: "The coupon is applied once now.")],
     ]
 
     private func claudeCode(cols: Int, rows: Int) -> String {
@@ -239,7 +240,12 @@ nonisolated struct PlayedScreen {
             text += cursor(row: first + index, column: 1)
 
             for piece in row where left > 0 {
-                let cut = String(piece.text.prefix(left))
+                var cut = String(piece.text.prefix(left))
+
+                // A row with a background of its own has it to the grid's edge.
+                if piece.style.contains("48;"), row.count == 1 {
+                    cut += String(repeating: " ", count: left - cut.count)
+                }
 
                 left -= cut.count
                 text += piece.style.isEmpty ? cut : "\u{1B}[\(piece.style)m\(cut)\u{1B}[0m"
