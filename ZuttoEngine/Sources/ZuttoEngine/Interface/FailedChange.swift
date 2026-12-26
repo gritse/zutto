@@ -54,8 +54,8 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case notConnected
 
         /// Zutto on the machine refused it, in its words: one line of another machine's text, without control
-        /// characters and cut where it gets long. Also what its rules refuse before anything is sent, as a folder
-        /// moved into itself.
+        /// characters and cut where it gets long, or "status N" where it gave none. Also what the rules of its list
+        /// refuse before anything is sent, in the same words.
         case refused(said: String)
 
         /// The connection went, or the app was left, before the machine answered, and its list, known again, is
