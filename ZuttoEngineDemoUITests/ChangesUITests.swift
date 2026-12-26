@@ -119,6 +119,10 @@ final class ChangesUITests: XCTestCase {
         app.buttons["New Workspace"].tap()
         XCTAssertTrue(element("workspace building", in: app).waitForExistence(timeout: 30))
         wait(for: "3 tabs", in: counts)
+
+        // Each workspace is a section: the new one's header is further down the
+        // page, which is moved up until a touch there is the page's.
+        bringUp(element("workspace building", in: app), in: app)
         element("workspace building", in: app).tap()
         XCTAssertTrue(app.navigationBars["building"].waitForExistence(timeout: 10))
         try rename(to: "Play", in: app)
@@ -135,8 +139,11 @@ final class ChangesUITests: XCTestCase {
 
         // On the machine's page a tab is dragged into the other workspace.
         // A list makes only the rows near the screen: the second workspace's is below it.
-        scroll(by: 300, in: app)
         waitUntil("each workspace has a tab called building", timeout: 30, in: app) { rows("tab building", in: app).count == 2 }
+
+        if let last = rows("tab building", in: app).last, last.maxY > app.windows.firstMatch.frame.height - 160 {
+            scroll(by: 200, in: app)
+        }
         drag(element("tab tests", in: app).frame, above: rows("tab building", in: app)[1], in: app)
         try waitUntil("the tab is in the other workspace on the machine", agent: agent) { catalog in
             catalog.sessions.first { $0.name == "tests" }?.workspace == play
@@ -158,6 +165,7 @@ final class ChangesUITests: XCTestCase {
 
         // The question about closing Play stands while another Zutto opens a tab
         // there: that tab survives the closing, and the workspace with it.
+        bringUp(element("workspace Play", in: app), in: app)
         element("workspace Play", in: app).tap()
         XCTAssertTrue(app.navigationBars["Play"].waitForExistence(timeout: 10))
         tapOnPage("Close Workspace…", in: app)
@@ -224,6 +232,7 @@ final class ChangesUITests: XCTestCase {
         try waitUntil("the fillers are gone from the machine", agent: agent, timeout: 60) { $0.workspaces.count == 1 }
 
         // The workspace that is left is closed, with its two tabs, after its question.
+        bringUp(element("workspace Work", in: app), in: app)
         element("workspace Work", in: app).tap()
         XCTAssertTrue(app.navigationBars["Work"].waitForExistence(timeout: 10))
         tapOnPage("Close Workspace…", in: app)
@@ -811,6 +820,17 @@ final class ChangesUITests: XCTestCase {
     @MainActor
     private func goBack(in app: XCUIApplication) {
         app.navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
+    /// Moves the page up until an element is well above the screen's lower edge,
+    /// where a touch is the system's and not the page's.
+    @MainActor
+    private func bringUp(_ element: XCUIElement, in app: XCUIApplication) {
+        let lowest = app.windows.firstMatch.frame.height - 160
+
+        for _ in 0..<4 where !(element.exists && element.frame.maxY < lowest) {
+            scroll(by: 200, in: app)
+        }
     }
 
     /// Taps a button of a page, wherever on the page it is: the page is moved up
