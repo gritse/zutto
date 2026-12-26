@@ -133,11 +133,10 @@ struct AskingOverAnHourTests {
 
     /// A machine that refused once and does not finish a login from then on, for an
     /// hour in front: each such login holds it back anew for a minute. Whoever
-    /// follows its agent tries again after its own waits, which grow: a try that
-    /// comes due within the hold is told to stand by, and is made when the hold
-    /// ends; and once its wait is longer than the hold, it tries when that wait is
-    /// over, and the hold's end asks nothing. Never more than one login a minute,
-    /// and nothing asks between.
+    /// follows its agent tries again after its own waits, which grow to a quarter
+    /// of a minute on the phone: every one of them comes due within the hold, is
+    /// told to stand by, and is made when the hold ends. Never more than one login
+    /// a minute, however short the waits are, and nothing asks between.
     @Test func aMachineThatRefusedAndIsSlowFromThenOnIsAskedOnceAMinuteAtMost() async throws {
         answer(.trouble(.loginRefused))
 
@@ -200,14 +199,15 @@ struct AskingOverAnHourTests {
             moments.append(passed + max(wait, hold))
         }
 
-        // The tries whose waits were shorter than the hold were a minute apart: seven, with waits from
-        // half a second to 32 s. Then 64 s, and two minutes each.
-        #expect(stoodBy >= 7)
+        // Every wait was shorter than the hold, so every try stood by and was made when the hold
+        // ended: a minute apart, each of them, for the whole hour.
+        #expect(bench.timing.waits.filter { $0 != hold && $0 != .seconds(2) }.max() == CatalogState.phonesLongestWait)
+        #expect(stoodBy == moments.count - 1)
         #expect(moments.prefix(8).map { $0 / .seconds(1) } == [60, 120, 180, 240, 300, 360, 420, 480])
         #expect(zip(moments, moments.dropFirst()).allSatisfy { $1 - $0 >= hold })
-        #expect(Set(zip(moments, moments.dropFirst()).map { ($1 - $0) / .seconds(1) }) == [60, 64, 120])
+        #expect(Set(zip(moments, moments.dropFirst()).map { ($1 - $0) / .seconds(1) }) == [60])
         #expect(asked == 1 + moments.count)
-        #expect(asked == 35)
+        #expect(asked == 61)
         #expect(store.disagreements.isEmpty)
     }
 
@@ -292,8 +292,9 @@ struct AskingOverAnHourTests {
     // MARK: A machine that does not answer
 
     /// A machine that does not answer, for an hour in front: it is tried again after
-    /// waits that double from half a second to two minutes, and by nothing else.
-    @Test func aMachineThatDoesNotAnswerIsTriedAfterWaitsThatGrowToTwoMinutes() async throws {
+    /// waits that double from half a second to the phone's quarter of a minute, and
+    /// by nothing else.
+    @Test func aMachineThatDoesNotAnswerIsTriedAfterWaitsThatGrowToAQuarterOfAMinute() async throws {
         answer(.trouble(.noAnswer))
 
         let (store, id) = try await listed()
@@ -304,13 +305,15 @@ struct AskingOverAnHourTests {
 
         #expect(tries == Self.triesInAnHour)
         #expect(asked == 1 + tries)
-        #expect(bench.timing.waits.max() == .seconds(120))
-        #expect(bench.timing.waits.prefix(9) == [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(16), .seconds(32), .seconds(64), .seconds(120)])
+        #expect(bench.timing.waits.max() == .seconds(15))
+        #expect(bench.timing.waits.prefix(7) == [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15), .seconds(15)])
     }
 
-    /// How many tries the waits that grow from half a second to two minutes make in
-    /// an hour: eight within the first 127.5 s, and one every two minutes after.
-    private static let triesInAnHour = 36
+    /// How many tries the waits that grow from half a second to a quarter of a
+    /// minute make in an hour: five within the first 15.5 s, and one every quarter
+    /// of a minute after. Each is a connection that is tried, and no login, as
+    /// nothing answers.
+    private static let triesInAnHour = 243
 
     /// Lets the time pass from one wait of the agent's follower to the next, while
     /// the machine is not reached, and counts the tries that were made in it.

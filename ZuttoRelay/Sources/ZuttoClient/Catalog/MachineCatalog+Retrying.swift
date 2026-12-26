@@ -5,9 +5,15 @@
 
 nonisolated extension MachineCatalog {
     /// Counts the next try of an agent that was not reached for this reason, and
-    /// returns the wait before it, or `nil` when it is not tried again by itself
-    /// (`CatalogRetry`).
-    mutating func planRetry(after trouble: CatalogTrouble, on machine: CatalogMachine) -> Duration? {
+    /// returns the wait before it, with whether what was asked and not answered is
+    /// given up at it, or `nil` when it is not tried again by itself (`CatalogRetry`).
+    ///
+    /// - Parameter longest: The longest wait of the app (`CatalogState.longestWait`).
+    mutating func planRetry(
+        after trouble: CatalogTrouble,
+        on machine: CatalogMachine,
+        longest: Duration
+    ) -> (wait: Duration, givesUpWhatWasAsked: Bool)? {
         switch CatalogRetry(after: trouble, on: machine) {
         case .never:
             return nil
@@ -19,14 +25,15 @@ nonisolated extension MachineCatalog {
 
             handOvers += 1
 
-            return CatalogRetry.handOverWait
+            return (CatalogRetry.handOverWait, false)
 
         case .growing:
-            let wait = CatalogRetry.wait(afterTries: retries)
+            let wait = CatalogRetry.wait(afterTries: retries, longest: longest)
+            let givesUp = CatalogRetry.givesUpWhatWasAsked(afterTries: retries, longest: longest)
 
             retries += 1
 
-            return wait
+            return (wait, givesUp)
         }
     }
 

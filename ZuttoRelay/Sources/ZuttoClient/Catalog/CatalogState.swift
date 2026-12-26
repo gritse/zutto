@@ -14,8 +14,20 @@ public nonisolated struct CatalogState: Equatable, Sendable {
     /// says it, and a session shown under another id is shown elsewhere.
     let zutto: String
 
-    public init(machines: [CatalogMachine: MachineCatalog] = [:], zutto: String) {
+    /// The longest an agent that is not reached waits for its next try, which the
+    /// waits grow to (`CatalogRetry`): the app's to say, as it knows whether anybody
+    /// waits for the machine. Two minutes for an app that says nothing, a window
+    /// that runs on in the background; an app that connects only while a person
+    /// looks at it says less.
+    let longestWait: Duration
+
+    public init(
+        machines: [CatalogMachine: MachineCatalog] = [:],
+        zutto: String,
+        longestWait: Duration = .seconds(120)
+    ) {
         self.machines = machines
         self.zutto = zutto
+        self.longestWait = longestWait
     }
 }

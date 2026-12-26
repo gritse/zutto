@@ -175,19 +175,20 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         let before = known.view
 
-        let wait = known.planRetry(after: trouble, on: machine)
+        let retry = known.planRetry(after: trouble, on: machine, longest: catalog.longestWait)
 
         // Tried again by itself, it asks again what was not answered, with the same
-        // ids, but only for about two minutes of tries: after a longer while what was
-        // asked is no longer what the person wants, and the snapshot settles it.
-        // Otherwise it is given up at once.
-        if wait == nil || wait == CatalogRetry.longestWait {
+        // ids, but only for about two minutes of tries, however long the app's waits
+        // grow (`CatalogRetry.askedAgainFor`): after a longer while what was asked is
+        // no longer what the person wants, and the snapshot settles it. Otherwise it
+        // is given up at once.
+        if retry?.givesUpWhatWasAsked != false {
             giveUpWhatWasAsked(of: &known, into: &changes)
         }
 
-        if let wait {
+        if let retry {
             known.phase = .reconnecting(trouble)
-            changes.effects = [.retryLater(machine, after: wait)]
+            changes.effects = [.retryLater(machine, after: retry.wait)]
         } else {
             known.phase = .unreachable(trouble)
         }

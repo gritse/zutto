@@ -484,7 +484,13 @@ nonisolated struct AskingTests {
         let effects = mobileReduce(state: &state, action: .machines(said))
 
         #expect(Self.ofTheAgents(effects) == [Self.connect])
-        #expect(state.catalog == CatalogState(machines: [Self.machine: MachineCatalog()], zutto: "the id"))
+
+        // The phone's own: with its longest wait before a machine is tried again.
+        var made = CatalogState(ofThePhone: "the id")
+
+        made.machines = [Self.machine: MachineCatalog()]
+        #expect(state.catalog == made)
+        #expect(state.catalog?.longestWait == CatalogState.phonesLongestWait)
 
         // What the keychain or anyone says later changes nothing: the id a run began with stays its id.
         let before = state.catalog

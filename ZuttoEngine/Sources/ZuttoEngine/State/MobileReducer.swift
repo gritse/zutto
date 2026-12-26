@@ -276,7 +276,7 @@ nonisolated extension MobileState {
         // The keychain said what this run is called: the agents can be followed.
         if let zutto = changes.zutto, catalog == nil {
             self.zutto = zutto
-            catalog = CatalogState(zutto: zutto)
+            catalog = CatalogState(ofThePhone: zutto)
             effects += open(machines.records, onThePersonsWord: false)
         }
 
