@@ -12,7 +12,12 @@ import Testing
 /// the store finds out as the real one does: a tab begins to need the person, a
 /// machine goes and comes back, another Zutto opens, shows and closes a tab, a shell
 /// ends, and time passes.
+///
+/// One at a time: a made-up store's handlers settle over many turns of the main
+/// actor, and many of them at once would keep it from the tests that wait by the
+/// system's time.
 @MainActor
+@Suite(.serialized)
 struct PreviewDirectorTests {
     private let store = ZuttoStore.preview()
 

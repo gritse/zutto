@@ -12,7 +12,12 @@ import ZuttoSSH
 /// Every function of the store does in a made-up store what it does for real: what
 /// the person changes is in the list when the function returns, the played machine's
 /// agent applies it, and what a machine refuses comes back with its notice.
+///
+/// One at a time: a made-up store's handlers settle over many turns of the main
+/// actor, and many of them at once would keep it from the tests that wait by the
+/// system's time.
 @MainActor
+@Suite(.serialized)
 struct PreviewStoreTests {
     private let store = ZuttoStore.preview()
 

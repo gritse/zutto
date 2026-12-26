@@ -562,7 +562,7 @@ final class PlayedWorld {
         var last = activity
 
         while quiet < 4, ContinuousClock.now < end {
-            for _ in 0..<32 {
+            for _ in 0..<8 {
                 await Task.yield()
             }
 

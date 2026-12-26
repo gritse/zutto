@@ -16,7 +16,12 @@ import Testing
 /// So, for every scene and for a machine at every standing: nothing a screen can
 /// read changes from the first picture on, while the handlers settle and through the
 /// waits behind them, and the state and what carries it out agree in the end.
+///
+/// One at a time: a made-up store's handlers settle over many turns of the main
+/// actor, and many of them at once would keep it from the tests that wait by the
+/// system's time.
 @MainActor
+@Suite(.serialized)
 struct PreviewFirstPictureTests {
     /// Follows a store from its first picture until its machines are settled and
     /// the waits of the first two minutes are over, and says every change of what a

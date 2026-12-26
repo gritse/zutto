@@ -10,7 +10,12 @@ import Testing
 /// A made-up terminal says what it was asked to say when it is made, with no surface
 /// at all, and stays so; in a surface it is painted, and what covers it over a
 /// picture comes again behind the paint; and its buttons do what they do for real.
+///
+/// One at a time: a made-up store's handlers settle over many turns of the main
+/// actor, and many of them at once would keep it from the tests that wait by the
+/// system's time.
 @MainActor
+@Suite(.serialized)
 struct PreviewTerminalTests {
     /// What can lie over a terminal, each with and without a picture under it
     /// where that can be.

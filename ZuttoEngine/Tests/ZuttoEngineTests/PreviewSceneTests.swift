@@ -9,7 +9,12 @@ import Testing
 
 /// Every scene of the made-up data shows what it is called after, in its first
 /// picture: what a designer opens it for is there before anything is waited for.
+///
+/// One at a time: a made-up store's handlers settle over many turns of the main
+/// actor, and many of them at once would keep it from the tests that wait by the
+/// system's time.
 @MainActor
+@Suite(.serialized)
 struct PreviewSceneTests {
     private static func kind(of machine: Machine?) -> Trouble.Kind? {
         if case .troubled(let trouble) = machine?.standing {
