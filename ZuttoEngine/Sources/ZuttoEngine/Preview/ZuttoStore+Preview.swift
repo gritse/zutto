@@ -4,6 +4,7 @@
 //
 
 internal import Foundation
+internal import ZuttoProtocol
 internal import ZuttoSSH
 
 extension ZuttoStore {
