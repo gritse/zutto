@@ -1,0 +1,371 @@
+//
+//  PlayedAgent.swift
+//  ZuttoEngine
+//
+
+#if DEBUG
+
+internal import Foundation
+internal import ZuttoClient
+internal import ZuttoProtocol
+internal import ZuttoSSH
+
+/// Zutto on a played machine: its agent, with the catalog it keeps and what it tells
+/// beside it, and the program that reaches it, as the engine runs it on a played
+/// link. A change is applied as an agent applies it (`Catalog.apply`), told to
+/// everyone who subscribed, and answered; so what a made-up store shows of a change
+/// is what the real one shows of a real machine's.
+///
+/// Like the machine's logins, an agent that fails answers so only as often as
+/// somebody asks for it (`answers`): the tries the engine makes again by itself
+/// wait at `hello`, until a person tries (`wake`).
+final class PlayedAgent {
+    /// What the program that reaches the agent does once it runs.
+    enum Answer {
+        /// The agent answers `hello`, and everything after it.
+        case answers
+
+        /// The program runs and says nothing, as while its agent is being started.
+        case holds
+
+        /// The program ends, with a status and what it wrote to its standard error:
+        /// one that is not found, an agent that does not run, a link that failed.
+        case ends(status: Int32, said: String)
+
+        /// The agent answers `hello` with this: a refusal, or versions this app
+        /// does not speak.
+        case greets(CatalogReply)
+
+        /// The agent hands the catalog over to a newer one: the program ends as one
+        /// whose agent is retiring.
+        case handsOver
+    }
+
+    var answer = Answer.answers
+
+    /// How many more answers that are no connection are given before the rest wait.
+    var answers = 1
+
+    /// What the agent says of itself in its answer to `hello`.
+    var version: String? = "0.1.9"
+    var number: Int? = 13
+    var endsAtLogout = false
+
+    /// The agent's catalog, and what it tells beside it, by session.
+    var catalog: Catalog
+    var statuses: [String: [CatalogProgramStatus]] = [:]
+    var titles: [String: String] = [:]
+    var facts: [String: CatalogFacts] = [:]
+
+    /// Which Zutto's window shows a session, of those another one shows.
+    var windows: [String: String] = [:]
+
+    /// Asked before each change: what it is refused with, or `nil` for one that is
+    /// applied.
+    var takeRefusal: () -> String? = { nil }
+
+    /// Called whenever the agent's program said or heard something: what a store
+    /// that waits to be settled looks at.
+    var onActivity: () -> Void = {}
+
+    /// The programs that reach the agent now, in the order they were run.
+    private var programs: [Connection] = []
+
+    init(catalog: Catalog) {
+        self.catalog = catalog
+    }
+
+    /// What the agent answers `hello` with when it takes the connection.
+    var hello: CatalogReply {
+        var reply = CatalogReply.hello(
+            build: nil,
+            pid: 1,
+            executable: "",
+            order: number.map { AgentOrder(number: $0, installed: 0) },
+            catalog: catalog.id,
+            version: version
+        )
+
+        reply.endsAtLogout = endsAtLogout ? true : nil
+
+        return reply
+    }
+
+    /// What the agent says of itself, as whoever follows it keeps it.
+    var greeting: AgentGreeting {
+        AgentGreeting(agent: number, version: version, endsAtLogout: endsAtLogout)
+    }
+
+    /// The whole catalog with what the agent tells beside it, as a subscriber is
+    /// told first.
+    var snapshot: CatalogEvent {
+        let sessions = Set(catalog.sessions.map(\.id))
+
+        return .snapshot(
+            catalog,
+            statuses: statuses.filter { sessions.contains($0.key) },
+            titles: titles.filter { sessions.contains($0.key) },
+            windows: windows.filter { sessions.contains($0.key) }
+        )
+    }
+
+    /// What runs in the sessions, as a subscriber is told right after the snapshot;
+    /// `nil` when nothing is known of any.
+    var factsEvent: CatalogEvent? {
+        let sessions = Set(catalog.sessions.map(\.id))
+        let known = facts.filter { sessions.contains($0.key) }
+
+        return known.isEmpty ? nil : .facts(known)
+    }
+
+    /// Whether a program carries a connection that subscribed.
+    var isFollowed: Bool {
+        programs.contains(where: \.isSubscribed)
+    }
+
+    /// Whether a program waits at `hello` for somebody to ask.
+    var isWaiting: Bool {
+        programs.contains { !$0.isGreeted }
+    }
+
+    // MARK: What happens there
+
+    /// Another Zutto asks the agent for a change, or the agent makes one itself: it
+    /// is applied, and everyone who subscribed is told.
+    ///
+    /// - Returns: Whether the agent applied it.
+    @discardableResult
+    func change(_ request: CatalogRequest) -> Bool {
+        let applied = catalog.apply(request, socketFolder: Self.socketFolder)
+
+        tell(applied.events)
+
+        return applied.reply.status == SessionExitStatus.done
+    }
+
+    /// Something happens on the machine that its catalog does not keep: a program
+    /// reports, a title changes, a window comes or goes (`status`), or what runs in a
+    /// session does (`facts`). The agent keeps it for its next snapshot and tells
+    /// everyone who subscribed.
+    func happen(_ event: CatalogEvent) {
+        for (session, records) in event.statuses ?? [:] {
+            statuses[session] = records.isEmpty ? nil : records
+        }
+
+        for (session, title) in event.titles ?? [:] {
+            titles[session] = title.isEmpty ? nil : title
+        }
+
+        for (session, window) in event.windows ?? [:] {
+            windows[session] = window.isEmpty ? nil : window
+        }
+
+        for (session, told) in event.facts ?? [:] {
+            facts[session] = told == CatalogFacts() ? nil : told
+        }
+
+        tell([event])
+    }
+
+    /// A session's holder ended: the agent ends the session, and tells it.
+    func end(session: String, because reason: CatalogEndReason) {
+        if let event = catalog.end(session: session, because: reason) {
+            statuses[session] = nil
+            tell([event])
+        }
+    }
+
+    /// The agent ends every connection, as one that hands the catalog over: each
+    /// program ends as its agent retires.
+    func retire() {
+        for connection in programs {
+            connection.program.end(.exited(CatalogReply.handingOverStatus))
+        }
+
+        programs = []
+        onActivity()
+    }
+
+    /// Somebody asks for the machine themselves: a program that waits at `hello` is
+    /// answered as the agent answers now, and the next answer that is no connection
+    /// is given too.
+    func wake() {
+        answers = max(answers, 1)
+
+        for connection in programs where !connection.isGreeted {
+            greet(connection)
+        }
+    }
+
+    // MARK: The program
+
+    /// Plays one run of the agent's program, from its start.
+    ///
+    /// - Parameter heard: What the program is sent, from its start.
+    func serve(_ program: FakeSSHProgram, hearing heard: AsyncStream<[UInt8]>) {
+        let connection = Connection(program)
+
+        // As over a network, the program says how it ended a moment after this side
+        // closed it: whoever asks then waits for that word.
+        program.holdItsEnd()
+        programs.append(connection)
+
+        Task {
+            var reader = DaemonLineReader(heard, maxLength: DaemonLineReader.longLength)
+
+            while case .line(let bytes) = await reader.next() {
+                self.took(bytes, on: connection)
+            }
+
+            self.inputEnded(of: connection)
+        }
+    }
+
+    private func took(_ line: [UInt8], on connection: Connection) {
+        onActivity()
+
+        // The first line is `hello`.
+        guard connection.hasHeardHello else {
+            connection.hasHeardHello = true
+            greet(connection)
+
+            return
+        }
+
+        guard connection.isGreeted, let request = DaemonLine.decoded(CatalogRequest.self, from: line) else {
+            return
+        }
+
+        answer(request, on: connection)
+    }
+
+    /// The program's input ended: this side closed it, or its link went.
+    private func inputEnded(of connection: Connection) {
+        guard programs.contains(where: { $0 === connection }) else {
+            return
+        }
+
+        programs.removeAll { $0 === connection }
+        connection.program.end(.exited(SessionExitStatus.done))
+        onActivity()
+    }
+
+    /// Answers `hello` as the agent answers now, or leaves the program waiting.
+    private func greet(_ connection: Connection) {
+        guard connection.hasHeardHello, !connection.isGreeted else {
+            return
+        }
+
+        switch answer {
+        case .answers:
+            connection.isGreeted = true
+            connection.say(hello)
+
+        case .holds:
+            break
+
+        case .ends(let status, let said):
+            guard takeAnAnswer() else {
+                return
+            }
+
+            programs.removeAll { $0 === connection }
+            connection.program.complain(said)
+            connection.program.end(.exited(status))
+
+        case .greets(let reply):
+            guard takeAnAnswer() else {
+                return
+            }
+
+            // Whoever reads it gives the connection up, and the program ends with
+            // its input.
+            connection.say(reply)
+
+        case .handsOver:
+            guard takeAnAnswer() else {
+                return
+            }
+
+            programs.removeAll { $0 === connection }
+            connection.program.end(.exited(CatalogReply.handingOverStatus))
+        }
+
+        onActivity()
+    }
+
+    private func takeAnAnswer() -> Bool {
+        guard answers > 0 else {
+            return false
+        }
+
+        answers -= 1
+
+        return true
+    }
+
+    private func answer(_ request: CatalogRequest, on connection: Connection) {
+        defer {
+            onActivity()
+        }
+
+        if request.ask == CatalogRequest.pingWord {
+            connection.say(CatalogReply.done(id: request.id, revision: catalog.revision))
+
+            return
+        }
+
+        if request.ask == CatalogRequest.subscribeWord {
+            connection.isSubscribed = true
+            connection.say(snapshot)
+
+            if let factsEvent {
+                connection.say(factsEvent)
+            }
+
+            connection.say(CatalogReply.done(id: request.id, revision: catalog.revision))
+
+            return
+        }
+
+        if let refusal = takeRefusal() {
+            connection.say(CatalogReply.refused(id: request.id, refusal))
+
+            return
+        }
+
+        let applied = catalog.apply(request, socketFolder: Self.socketFolder)
+
+        tell(applied.events)
+        connection.say(applied.reply)
+    }
+
+    private func tell(_ events: [CatalogEvent]) {
+        for connection in programs where connection.isSubscribed {
+            events.forEach(connection.say)
+        }
+
+        onActivity()
+    }
+
+    /// Where a played machine's sessions have their sockets.
+    nonisolated static let socketFolder = "/tmp/zutto"
+
+    /// One run of the program, and how far its connection got.
+    private final class Connection {
+        let program: FakeSSHProgram
+        var hasHeardHello = false
+        var isGreeted = false
+        var isSubscribed = false
+
+        init(_ program: FakeSSHProgram) {
+            self.program = program
+        }
+
+        func say(_ message: some Encodable) {
+            program.output(DaemonLine.encoded(message))
+        }
+    }
+}
+
+#endif
