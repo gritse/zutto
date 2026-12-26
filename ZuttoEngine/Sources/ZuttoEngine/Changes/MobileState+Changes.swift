@@ -232,6 +232,11 @@ nonisolated extension MobileState {
     /// workspace only if the agent finds it empty when it comes to it, so that a tab
     /// another Zutto opened there meanwhile survives, and the workspace with it. A
     /// tab that is gone by now is closed already, and nothing is asked for it.
+    ///
+    /// Closing is the one change that can end somebody's work, so what changed since
+    /// the question is not done: a question that names a workspace closes of its
+    /// tabs only those that are still in it, and one another Zutto moved away
+    /// meanwhile runs on where it is.
     private mutating func close(_ question: ClosingQuestion) -> [MobileEffect] {
         guard let machine = question.workspace?.id.machine ?? question.tabs.first?.id.machine else {
             return []
@@ -248,9 +253,15 @@ nonisolated extension MobileState {
             var requests: [CatalogRequest] = []
 
             for tab in question.tabs {
-                if let workspace = known.view?.session(tab.id.session)?.workspace {
-                    requests += known.askToClose(sessions: [tab.id.session], in: workspace)
+                guard let workspace = known.view?.session(tab.id.session)?.workspace else {
+                    continue
                 }
+
+                if let asked = question.workspace?.id.inCatalog, asked != workspace {
+                    continue
+                }
+
+                requests += known.askToClose(sessions: [tab.id.session], in: workspace)
             }
 
             if let workspace = question.workspace?.id.inCatalog, known.view?.workspace(workspace) != nil {

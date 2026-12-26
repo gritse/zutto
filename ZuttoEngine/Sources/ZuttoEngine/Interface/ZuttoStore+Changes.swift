@@ -99,8 +99,9 @@ extension ZuttoStore {
     }
 
     /// Closes exactly the tabs the question lists, whatever runs in them by now, and then the workspace it names
-    /// if it is empty by then. A tab that came since is not closed, nor the workspace it is in. What is gone
-    /// already is closed, and no failure.
+    /// if it is empty by then. What changed since the question is not done: a tab that came since is not closed,
+    /// nor the workspace it is in, and a tab of a workspace's question that was moved to another workspace since
+    /// runs on there. What is gone already is closed, and no failure.
     public func close(_ question: ClosingQuestion) {
         send(.change(.close(question)))
     }

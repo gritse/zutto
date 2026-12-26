@@ -4,7 +4,7 @@
 //
 
 /// What closing a tab or a workspace would end, as the person is asked: `closingQuestion(for:)` makes it, and
-/// `close(_:)` closes exactly what it lists, whatever changed since.
+/// `close(_:)` closes what it lists and nothing that came since.
 public nonisolated struct ClosingQuestion: Hashable, Sendable, Identifiable {
     /// The tabs that are closed, in the list's order. None for a workspace without tabs.
     public let tabs: [Entry]

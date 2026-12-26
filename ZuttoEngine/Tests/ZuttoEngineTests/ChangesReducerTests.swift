@@ -425,6 +425,54 @@ nonisolated struct ChangesReducerTests {
         #expect(state.list(of: Self.one)?.shownWorkspaces[Listing.workspace(2)]?.tabs == [Listing.tab(9)])
     }
 
+    /// A tab another Zutto moved to another workspace while the question about its
+    /// workspace stood is not closed: it runs on where it is, and the workspace that
+    /// was asked about closes without it.
+    @Test func aTabMovedAwayWhileTheQuestionStoodIsNotClosed() throws {
+        var state = Self.ready()
+        let question = try #require(state.closingQuestion(for: Listing.workspace(2)))
+        let move = CatalogRequest.move(id: 40, workspace: Self.workspace(3), session: Self.session(5), to: 0)
+
+        for event in Self.events(making: [move], in: state) {
+            _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, event)))
+        }
+
+        #expect(state.list(of: Self.one)?.tabs[Listing.tab(5)]?.workspace == Listing.workspace(3))
+
+        let requests: [CatalogRequest] = [
+            .close(id: 1, workspace: Self.workspace(2), session: Self.session(4)),
+            .close(id: 2, workspace: Self.workspace(2), onlyIfEmpty: true),
+        ]
+
+        expect(.change(.close(question)), on: &state, effects: Self.send(requests)) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: requests[0], 2: requests[1]]
+            $0.catalog?.machines[Self.machine]?.asked = 2
+            $0.changes.asked = [Self.one: [AskedChange(what: .close, label: "Attic", open: [1: requests[0], 2: requests[1]])]]
+        }
+
+        let list = try #require(state.list(of: Self.one))
+
+        #expect(list.shownWorkspaces[Listing.workspace(2)] == nil)
+        #expect(list.shownWorkspaces[Listing.workspace(3)]?.tabs == [Listing.tab(5)])
+
+        // A question about the tab alone closes it wherever it is.
+        var other = Self.ready()
+        let single = try #require(other.closingQuestion(for: Listing.tab(2)))
+        let away = CatalogRequest.move(id: 40, workspace: Self.workspace(3), session: Self.session(2), to: 0)
+
+        for event in Self.events(making: [away], in: other) {
+            _ = mobileReduce(state: &other, action: .catalog(.told(Self.machine, event)))
+        }
+
+        let close = CatalogRequest.close(id: 1, workspace: Self.workspace(3), session: Self.session(2))
+
+        expect(.change(.close(single)), on: &other, effects: Self.send([close])) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: close]
+            $0.catalog?.machines[Self.machine]?.asked = 1
+            $0.changes.asked = [Self.one: [AskedChange(what: .close, label: "vim notes.txt", open: [1: close])]]
+        }
+    }
+
     /// A tab of the question that is gone by now is closed already: nothing is
     /// asked for it, and a question of which everything is gone asks nothing.
     @Test func whatIsGoneIsClosedAlready() throws {
