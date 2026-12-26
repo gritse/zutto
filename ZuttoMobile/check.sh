@@ -22,6 +22,7 @@
 #      and its tests import ZuttoEngine and ZuttoTerminal alone, and the app links
 #      nothing else of it; it names neither ZuttoRelay nor ZuttoAgent; it takes the
 #      argument -preview, which starts it on made-up data, and only in a Debug build;
+#      its entry file makes a made-up store nowhere but there;
 #      the scheme's test action passes that argument, so that the tests the app hosts
 #      never run on the real store; and the target's identifiers, version, build
 #      number and schemes are as the project's rules say. What a screen keeps, prints
@@ -131,16 +132,18 @@ refuse() {
 $found"
 }
 
-# The lines of the app's files that name the argument -preview outside of what only a
-# Debug build compiles (#if DEBUG, up to its #else or #endif), each with its file and
-# its number, or nothing.
-preview_outside_debug() {
-    local file
+# The lines of the app's files with a word in them, outside of what only a Debug build
+# compiles (#if DEBUG, up to its #else or #endif) and of comments, each with its file
+# and its number, or nothing.
+#
+#   outside_debug <word> <files, one a line>
+outside_debug() {
+    local word=$1 file
 
     while IFS= read -r file; do
         [ -n "$file" ] || continue
 
-        awk -v name="$file" '
+        awk -v name="$file" -v word="$word" '
             /^[[:space:]]*#if([[:space:]]|$)/ {
                 depth++
                 debug[depth] = ($0 ~ /^[[:space:]]*#if[[:space:]]+DEBUG[[:space:]]*$/)
@@ -148,7 +151,8 @@ preview_outside_debug() {
             }
             /^[[:space:]]*#(else|elseif)([[:space:]]|$)/ { debug[depth] = 0; next }
             /^[[:space:]]*#endif/ { if (depth > 0) depth--; next }
-            /"-preview"/ {
+            /^[[:space:]]*\/\// { next }
+            index($0, word) {
                 inside = 0
 
                 for (i = 1; i <= depth; i++) if (debug[i]) inside = 1
@@ -156,7 +160,7 @@ preview_outside_debug() {
                 if (!inside) print name ":" FNR ":" $0
             }
         ' "$file"
-    done <<< "$(find "$app" -name '*.swift' | LC_ALL=C sort)"
+    done <<< "$2"
 }
 
 # The rules of the app's own folders that no build holds. The folders are their
@@ -164,7 +168,7 @@ preview_outside_debug() {
 # written is held, the app's borders and how it is started for its tests. What a
 # screen keeps, prints or reads is the owner's to decide.
 check_text() {
-    local found
+    local found entry
 
     [ -d "$app" ] && [ -d "$tests" ] ||
         fail "$app and $tests are not both in $repository"
@@ -189,8 +193,19 @@ check_text() {
     [ -n "$found" ] ||
         fail "no file of $app takes the argument -preview: the tests the app hosts start it with it, and would run on the real store without"
 
-    found=$(preview_outside_debug)
+    found=$(outside_debug '"-preview"' "$(find "$app" -name '*.swift' | LC_ALL=C sort)")
     refuse "the app takes the argument -preview only in a Debug build (#if DEBUG)" "$found"
+
+    # The entry file chooses the app's store. A Release build has preview() too, and
+    # gets a store of nothing from it, which passes for the real one: it takes a
+    # machine, never connects to it, and forgets it when the app ends.
+    entry=$(found_in '^[[:space:]]*@main([^A-Za-z0-9_]|$)' "$app" | sed 's/:.*//' | sort -u)
+
+    [ -n "$entry" ] ||
+        fail "no file of $app has the app's entry (@main on a line of its own)"
+
+    found=$(outside_debug '.preview(' "$entry")
+    refuse "the app's entry file makes a made-up store only in a Debug build (#if DEBUG); a #Preview goes into its screen's own file" "$found"
 }
 
 # The rules of the SSH package that no build holds, or that hold the build to them.

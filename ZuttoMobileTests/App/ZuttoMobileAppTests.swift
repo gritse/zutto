@@ -18,7 +18,7 @@ struct ZuttoMobileAppTests {
     }
 
     @Test func itsStoreIsTheMadeUpOne() {
-        #expect(ZuttoStore.ofThisApp.director != nil)
+        #expect(ZuttoStore.ofThisApp.isMadeUp)
     }
 
     /// A Debug build never reaches the Zuttos a person uses, whatever store it has.

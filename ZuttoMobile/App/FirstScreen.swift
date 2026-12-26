@@ -32,7 +32,7 @@ struct FirstScreen: View {
                 LabeledContent("Version", value: "\(store.build.version) (\(store.build.number))")
                 LabeledContent("Commit", value: store.build.commit ?? "not known")
                 LabeledContent("Reaches", value: store.build.reachesDebugAgents ? "Debug Zuttos" : "your Zuttos")
-                LabeledContent("Data", value: store.director == nil ? "real" : "made up")
+                LabeledContent("Data", value: store.isMadeUp ? "made up" : "real")
             }
         }
     }
