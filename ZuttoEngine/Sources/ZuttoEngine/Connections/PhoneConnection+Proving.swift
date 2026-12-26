@@ -10,6 +10,14 @@ internal import ZuttoSSH
 // that does not is ended. That one is given up (`SSHLink.abort`): what was typed into
 // it is in doubt from then on, and nothing of it may reach the machine later, when
 // the network is back or the machine runs on, and answer another question.
+//
+// A link that ended by itself does not prove itself either, and whoever rode it may
+// doubt it before its end is heard here: its programs are cut off in the same
+// moment, and the two are told on different ways. So a proof that failed says
+// nothing by itself. The link is given up and asked how it ended, and its end, which
+// is decided once, by the link, tells the two apart whichever was heard first: one
+// that ended here, as it was given up, did not prove itself, and one that the machine
+// or the network had ended before is told as that end.
 
 extension PhoneConnection {
     /// Something that rode a link got no answer.
@@ -31,16 +39,16 @@ extension PhoneConnection {
                 return
             }
 
-            self.holding?.proving = nil
+            guard isProven else {
+                await self.gaveUpUnproven(link, number: number)
 
-            if isProven {
-                self.holding?.riders.proven()
-                self.report(.proven)
-                self.rest()
-            } else {
-                self.takeOut()?.link.abort()
-                self.report(.unproven)
+                return
             }
+
+            self.holding?.proving = nil
+            self.holding?.riders.proven()
+            self.report(.proven)
+            self.rest()
         }
 
         // A link that is being proven is not let go meanwhile: it would read as one
@@ -53,5 +61,27 @@ extension PhoneConnection {
     /// that changed.
     func prove() {
         doubt(link: holding?.number)
+    }
+
+    /// The link did not prove itself: it is given up, and stays this connection's,
+    /// being proven still, until it said how it ended, which `took` then tells: as a
+    /// link that did not prove itself when it ended here, by this, and as its own end
+    /// when the machine or the network had ended it before. Whoever asks for the
+    /// connection meanwhile waits, as for the proof. A link that is given up says
+    /// its end within a moment (`SSHLink.abort`).
+    private func gaveUpUnproven(_ link: any SSHLink, number: Int) async {
+        holding?.isUnproven = true
+        link.abort()
+
+        await withCheckedContinuation { waiting in
+            // Its end was heard in this very moment, or it was taken out.
+            guard self.holding?.number == number else {
+                waiting.resume()
+
+                return
+            }
+
+            self.holding?.awaitingItsEnd = waiting
+        }
     }
 }

@@ -158,6 +158,30 @@ struct StoreConnectionTests {
         #expect(record(of: machine, in: store)?.phase == .unproven)
     }
 
+    /// A machine that ends its connection is one whose connection was lost, also
+    /// when whoever rode the link doubted it and its failed proof is heard before
+    /// its end: the two are told on different ways, and a machine that ended its
+    /// connection was shown as one that does not answer when the proof won.
+    @Test func aConnectionTheMachineEndedIsLostAlsoWhenItsFailedProofIsHeardFirst() async throws {
+        let (store, machine, link) = try await connected()
+        let asker = try #require(store.connections.asker(for: machine.id))
+
+        #expect(await asker.whenOpen() == nil)
+
+        asker.doubt()
+        #expect(await eventually { link.proving == 1 })
+
+        link.holdItsEvents()
+        link.tell(.ended(.machineClosed))
+
+        #expect(await eventually { link.isGivenUp })
+
+        link.tellHeld()
+
+        #expect(await eventually { machine.standing == .troubled(Trouble(.connectionLost, isTriedAgain: true)) })
+        #expect(record(of: machine, in: store)?.phase == .failed(.ended(.machineClosed)))
+    }
+
     /// A program the machine did not run has its place in the record, as `ZuttoSSH`
     /// said it, beside a link that is as it was; it goes when a program runs, and
     /// when a link opens.

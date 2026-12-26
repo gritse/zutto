@@ -103,6 +103,12 @@ final class PhoneConnection {
 
         /// The proof under way, if the link is in doubt.
         var proving: Task<Void, Never>?
+
+        /// Whether it did not prove itself and was given up for that, and what waits
+        /// for it to say how it ended: its own end is what is told of it
+        /// (`gaveUpUnproven`).
+        var isUnproven = false
+        var awaitingItsEnd: CheckedContinuation<Void, Never>?
     }
 
     /// What a try came to.
@@ -340,7 +346,14 @@ final class PhoneConnection {
             holding.listening?.cancel()
         }
 
-        return holding
+        // A proof that failed waits for nothing more: whoever took the link out
+        // says what became of it.
+        var taken = holding
+
+        taken.awaitingItsEnd = nil
+        holding.awaitingItsEnd?.resume()
+
+        return taken
     }
 }
 

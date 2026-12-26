@@ -84,6 +84,11 @@ final class PhoneAsker: MachineConnection {
         }
     }
 
+    /// The doubt is about the link the last `whenOpen` answered for, which is not
+    /// always the one its cause rode: the channel to a machine's agent keeps one way
+    /// through all its connections, so its late doubt about a connection that ended,
+    /// coming after it connected anew, has the new link proven. That costs a proof
+    /// of a link that answers, and is left so.
     func doubt() {
         connection.doubt(link: link)
     }

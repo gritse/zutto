@@ -313,4 +313,116 @@ struct ConnectionDoubtTests {
 
         #expect(bench.reports == [.trying, .opened, .doubted, .unproven])
     }
+
+    // MARK: A link that ended while it was in doubt
+
+    /// The machine ends a link that is being proven. Its proof fails in the same
+    /// moment, and is heard here before the link's own word of its end, which comes
+    /// another way: the link is given up, and nothing is told of it until it said
+    /// how it ended. It ended as the machine closed it, and that is what is told,
+    /// not that it did not answer. Whoever asks for the connection meanwhile waits,
+    /// and has another made then.
+    @Test(arguments: [SSHLinkEnd.machineClosed, .broke("reset")])
+    func aLinkThatEndedByItselfIsToldAsThatWhenItsFailedProofIsHeardFirst(end: SSHLinkEnd) async throws {
+        let agent = bench.asker()
+        let tab = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        link.holdItsEvents()
+        link.tell(.ended(end))
+
+        // The failed proof was heard: the link is given up.
+        await bench.until { link.isGivenUp }
+
+        bench.ssh.willAnswer(.loggedIn)
+
+        let asking = Task {
+            await tab.whenOpen()
+        }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(bench.reports == [.trying, .opened, .doubted])
+        #expect(bench.ssh.links.count == 1)
+
+        link.tellHeld()
+
+        #expect(await asking.value == nil)
+        #expect(bench.reports == [.trying, .opened, .doubted, .ended(end), .trying, .opened])
+        #expect(bench.ssh.links.count == 2)
+    }
+
+    /// The other order: the link's end is heard first, and its failed proof after
+    /// it says nothing more.
+    @Test func aLinkThatEndedByItselfIsToldAsThatWhenItsEndIsHeardFirst() async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        link.holdItsProofs()
+        link.tell(.ended(.machineClosed))
+        await bench.until { bench.reports.last == .ended(.machineClosed) }
+
+        link.prove(false)
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(bench.reports == [.trying, .opened, .doubted, .ended(.machineClosed)])
+        #expect(!link.isGivenUp)
+    }
+
+    /// A link that is silent and did not end is given up, ends here by that, and
+    /// is told as one that did not prove itself: only once it ended.
+    @Test func aLinkThatDidNotProveItselfIsToldOnceItEnded() async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        link.holdItsEvents()
+        link.prove(false)
+        await bench.until { link.isGivenUp }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        #expect(bench.reports == [.trying, .opened, .doubted])
+
+        link.tellHeld()
+        await bench.until { bench.reports.count == 4 }
+
+        #expect(bench.reports == [.trying, .opened, .doubted, .unproven])
+    }
+
+    /// The connection is over while a link that was given up has not said its end
+    /// yet, as its machine went: nothing waits for it any more.
+    @Test func aGivenUpLinkWhoseConnectionIsOverIsWaitedForNoMore() async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        link.holdItsEvents()
+        link.prove(false)
+        await bench.until { link.isGivenUp }
+
+        let asking = Task {
+            await agent.whenOpen()
+        }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        bench.connections.execute(.end(connection: 1))
+
+        #expect(await asking.value != nil)
+        #expect(bench.reports == [.trying, .opened, .doubted])
+
+        link.tellHeld()
+    }
 }

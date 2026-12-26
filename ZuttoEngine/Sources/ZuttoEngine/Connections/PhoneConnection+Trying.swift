@@ -132,9 +132,13 @@ extension PhoneConnection {
         case .notUsable, .usable:
             doubt(link: number)
 
+        // One that was given up as it did not prove itself ended here by that. An
+        // end of another kind is the link's own, from before it was given up.
         case .ended(let end):
+            let isUnproven = holding?.isUnproven == true && end == .closedHere
+
             _ = takeOut()
-            report(.ended(end))
+            report(isUnproven ? .unproven : .ended(end))
         }
     }
 }

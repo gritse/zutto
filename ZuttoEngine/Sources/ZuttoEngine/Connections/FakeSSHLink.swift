@@ -33,6 +33,15 @@ nonisolated final class FakeSSHLink: SSHLink {
         /// close that has not left the phone yet.
         var holdsItsEnd = false
 
+        /// Whether what the network says of it is kept back until the test says so
+        /// (`tellHeld()`), and what was said meanwhile.
+        var holdsItsEvents = false
+        var heldEvents: [SSHLinkEvent] = []
+
+        /// Whether a proof that waits when the connection ends is answered only when
+        /// the test says so (`prove`).
+        var holdsItsProofs = false
+
         /// The limit of each proof that was asked, in order, and those not answered yet.
         var proofs: [Duration] = []
         var proving: [CheckedContinuation<Bool, Never>] = []
@@ -111,30 +120,31 @@ nonisolated final class FakeSSHLink: SSHLink {
     /// program that waits to start does not, and none is run afterwards.
     func tell(_ event: SSHLinkEvent) {
         guard case .ended(let end) = event else {
-            telling.yield(event)
+            say(event)
 
             return
         }
 
         let (isFirst, proving, running, programs) = play.withLock { play in
-            defer {
-                play.proving = []
-                play.running = []
-            }
-
             let isFirst = play.end == nil
+            let proving = play.holdsItsProofs ? [] : play.proving
+            let running = play.running
 
             play.end = play.end ?? end
+            play.running = []
 
-            return (isFirst, play.proving, play.running, play.programs)
+            if !play.holdsItsProofs {
+                play.proving = []
+            }
+
+            return (isFirst, proving, running, play.programs)
         }
 
         guard isFirst else {
             return
         }
 
-        telling.yield(event)
-        telling.finish()
+        say(event)
 
         for proof in proving {
             proof.resume(returning: false)
@@ -147,6 +157,58 @@ nonisolated final class FakeSSHLink: SSHLink {
         for program in programs {
             program.end(.cutOff(.linkEnded(end)))
         }
+    }
+
+    /// Says an event, the connection's end as its last, or keeps it back while the
+    /// test holds the events.
+    private func say(_ event: SSHLinkEvent) {
+        let isHeld = play.withLock { play in
+            if play.holdsItsEvents {
+                play.heldEvents.append(event)
+            }
+
+            return play.holdsItsEvents
+        }
+
+        guard !isHeld else {
+            return
+        }
+
+        telling.yield(event)
+
+        if case .ended = event {
+            telling.finish()
+        }
+    }
+
+    /// From now on what the network says of the connection is heard only when the
+    /// test says so (`tellHeld()`), while its proofs and its programs are answered
+    /// at once: the connection's end and what it does to whoever rides it are told
+    /// on different ways, and either can be heard first.
+    func holdItsEvents() {
+        play.withLock { $0.holdsItsEvents = true }
+    }
+
+    /// What the network said meanwhile is heard now, in order, and from now on at once.
+    func tellHeld() {
+        let held = play.withLock { play in
+            defer {
+                play.heldEvents = []
+                play.holdsItsEvents = false
+            }
+
+            return play.heldEvents
+        }
+
+        for event in held {
+            say(event)
+        }
+    }
+
+    /// From now on a proof that waits when the connection ends is answered only when
+    /// the test says so (`prove`): the other order of the two.
+    func holdItsProofs() {
+        play.withLock { $0.holdsItsProofs = true }
     }
 
     /// From now on a close does not end the connection until `end()`.
@@ -163,8 +225,7 @@ nonisolated final class FakeSSHLink: SSHLink {
         }
 
         if !isOver {
-            telling.yield(.ended(.closedHere))
-            telling.finish()
+            say(.ended(.closedHere))
         }
     }
 
@@ -344,8 +405,7 @@ nonisolated final class FakeSSHLink: SSHLink {
         }
 
         if endsNow {
-            telling.yield(.ended(.closedHere))
-            telling.finish()
+            say(.ended(.closedHere))
         }
 
         for proof in proving {
