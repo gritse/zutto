@@ -10,6 +10,10 @@ import SwiftUI
 /// Zutto there tells them, which Zutto that is, its connection, its host keys, what is wrong
 /// with it and what can be done about that. A tab is dragged to another place of its
 /// workspace or into another workspace, and a workspace is made here.
+///
+/// Each workspace is a section of the list, in the list's order, folders opened out,
+/// with nothing in it but its tabs: `WorkspaceSection` says why it must be so. The
+/// folders stand before them, each in a row that leads to it as a place.
 struct MachinePage: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -50,8 +54,7 @@ struct MachinePage: View {
                 Section("Workspaces and Tabs") {
                     // "Nothing yet" is not "empty": the list is not known until Zutto there told it.
                     if let items = machine.items {
-                        CountsLine(counts: machine.counts)
-                            .accessibilityIdentifier("machine counts")
+                        MachineCounts(machine: machine)
 
                         LabeledContent("Takes Changes", value: machine.takesChanges ? "yes" : "no")
                             .accessibilityElement(children: .combine)
@@ -67,12 +70,26 @@ struct MachinePage: View {
                             Text("No workspace there")
                                 .foregroundStyle(.secondary)
                         }
-
-                        ItemRows(items: items)
                     } else {
                         Text("Not known yet")
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                let folders = machine.placedFolders
+
+                if !folders.isEmpty {
+                    Section("Folders") {
+                        ForEach(folders, id: \.folder.id) { placed in
+                            FolderRow(folder: placed.folder, folders: placed.above)
+                        }
+                    }
+                }
+
+                let above = machine.foldersAboveWorkspaces
+
+                ForEach(machine.workspaces ?? []) { workspace in
+                    WorkspaceSection(workspace: workspace, folders: above[workspace.id] ?? [])
                 }
 
                 ConnectionSection(number: machine.connectionNumber, phase: machine.connectionPhase, isAppThere: machine.isAppThere)

@@ -16,12 +16,17 @@ struct PlacePage: View {
     var body: some View {
         if let items {
             List {
-                Section {
-                    if items.isEmpty {
+                if items.isEmpty {
+                    Section {
                         Text("Nothing here")
                             .foregroundStyle(.secondary)
                     }
+                }
 
+                // Nothing but the rows that are dragged: see `WorkspaceSection`. The
+                // place is the collection's id, as it names the list that is put in
+                // another order, and its machine.
+                Section {
                     ForEach(items) { item in
                         // `ListItem` has two cases: both are listed.
                         switch item {
@@ -38,7 +43,7 @@ struct PlacePage: View {
                             .accessibilityIdentifier("placed folder " + folder.name)
                         }
                     }
-                    .reorderable()
+                    .reorderable(collectionID: place)
                 }
 
                 Section {
@@ -47,8 +52,9 @@ struct PlacePage: View {
                     }
                 }
             }
-            .reorderContainer(for: ListItem.self) { difference in
-                store.move(difference.sources, before: difference.destination.position.item, in: place)
+            .reorderContainer(for: ListItem.self, in: ListPlace.self) { difference in
+                // What the system reports is what the engine's `move` takes.
+                store.move(difference.sources, before: difference.destination.position.item, in: difference.destination.collectionID)
             }
             .holdingLists(of: store)
             .animation(.default, value: items)

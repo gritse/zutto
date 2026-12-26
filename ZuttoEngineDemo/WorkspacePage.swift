@@ -23,11 +23,12 @@ struct WorkspacePage: View {
                     fact("Takes Changes", workspace.takesChanges ? "yes" : "no")
                 }
 
+                // Nothing but the rows that are dragged: see `WorkspaceSection`.
                 Section("Tabs") {
                     ForEach(workspace.tabs) { tab in
                         TabLink(tab: tab)
                     }
-                    .reorderable()
+                    .reorderable(collectionID: id)
                 }
 
                 Section("Changes") {
@@ -60,8 +61,9 @@ struct WorkspacePage: View {
                     }
                 }
             }
-            .reorderContainer(for: WorkspaceTab.self) { difference in
-                store.move(difference.sources, before: difference.destination.position.item, in: id)
+            .reorderContainer(for: WorkspaceTab.self, in: Workspace.ID.self) { difference in
+                // What the system reports is what the engine's `move` takes.
+                store.move(difference.sources, before: difference.destination.position.item, in: difference.destination.collectionID)
             }
             .holdingLists(of: store)
             .animation(.default, value: workspace.tabs)

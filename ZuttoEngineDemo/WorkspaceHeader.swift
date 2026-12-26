@@ -1,27 +1,29 @@
 //
-//  WorkspaceRows.swift
+//  WorkspaceHeader.swift
 //  ZuttoEngineDemo
 //
 
 import SwiftUI
 import ZuttoEngine
 
-/// A workspace and its tabs: what it is called, its icon, what its tabs say together,
-/// and a row for each tab. Its own row leads to its page; its tabs are dragged into
-/// another order, and into another workspace, by whichever list they are in. It
-/// reads the workspace's object.
-struct WorkspaceRows: View {
+/// The header of a workspace's section: its icon, its name behind the folders it is
+/// in, and what its tabs say together. It leads to the workspace's page. It reads the
+/// workspace's object, so a changed signal draws this header again and not the
+/// section with the rows that are dragged.
+struct WorkspaceHeader: View {
     let workspace: Workspace
+
+    /// The folders the workspace is in, from the top level down.
+    let folders: [WorkspaceFolder]
 
     var body: some View {
         NavigationLink(value: Route.workspace(workspace.id)) {
             Label {
                 VStack(alignment: .leading) {
-                    Text(workspace.label)
+                    Text(title)
 
                     Text(summary)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
                 }
             } icon: {
                 // The icon is one of the Mac's picker's symbols, or none.
@@ -30,11 +32,11 @@ struct WorkspaceRows: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("workspace " + workspace.label)
         }
+    }
 
-        ForEach(workspace.tabs) { tab in
-            TabLink(tab: tab)
-        }
-        .reorderable(collectionID: workspace.id)
+    /// What the workspace is called, behind the folders it is in.
+    private var title: String {
+        (folders.map(\.name) + [workspace.label]).joined(separator: " / ")
     }
 
     private var summary: String {

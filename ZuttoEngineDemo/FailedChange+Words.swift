@@ -31,6 +31,7 @@ extension FailedChange.Why {
         case .refused(let said): "refused: " + said
         case .noAnswer: "no answer"
         case .gone: "gone"
+        case .placeGone: "place gone"
         case .intoItself: "into itself"
         case .otherMachine: "other machine"
         @unknown default: "not known"
