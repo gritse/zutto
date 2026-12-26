@@ -119,6 +119,9 @@ public final class TabTerminal: Identifiable {
         store
     }
 
+    /// The store of a made-up terminal, which nobody else holds; `nil` for every other.
+    @ObservationIgnored var kept: ZuttoStore?
+
     init(id: WorkspaceTab.ID, showing shown: TerminalShown, in store: ZuttoStore) {
         self.id = id
         self.store = store

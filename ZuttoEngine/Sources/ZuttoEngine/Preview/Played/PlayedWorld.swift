@@ -43,6 +43,12 @@ final class PlayedWorld {
 
     private var ids = 0
 
+    /// The made-up terminal the world was made for, if it was made for one
+    /// (`PlayedWorld+Terminal.swift`), and what stands in for a surface until one
+    /// shows it.
+    var staged: StagedTerminal?
+    let standIn = FakeTerminals()
+
     /// The moment the world was made, by the machines' clocks.
     let began = Date()
 
@@ -149,6 +155,11 @@ final class PlayedWorld {
         times.run = .seconds(100_000_000)
         times.agentHello = .seconds(100_000_000)
 
+        // A tab that attaches again does so at once.
+        var tabTimes = TabTimes()
+
+        tabTimes.reattach = .zero
+
         return EngineServices(
             files: files,
             keychain: keychain,
@@ -160,6 +171,7 @@ final class PlayedWorld {
             background: FakeBackgroundTime(),
             network: FakeNetworkWatch(),
             tabClients: tabs,
+            tabTimes: tabTimes,
 
             // Nobody asks a played machine every few seconds whether it is still
             // there: a store that is only looked at does no work.
@@ -213,7 +225,7 @@ final class PlayedWorld {
     ///
     /// - Parameter answers: How many logins that fail it answers before the rest
     ///   wait.
-    private func keep(_ machine: PlayedMachine, answering answers: Int) {
+    func keep(_ machine: PlayedMachine, answering answers: Int) {
         if !machines.contains(where: { $0 === machine }) {
             machines.append(machine)
         }
@@ -306,7 +318,7 @@ final class PlayedWorld {
 
     /// Tells the store what a machine's first answers come to, as the actions its
     /// own handlers will say again once they met the machine.
-    private func begin(_ machine: PlayedMachine, in store: ZuttoStore) {
+    func begin(_ machine: PlayedMachine, in store: ZuttoStore) {
         guard let connection = store.connections.connection(of: machine.id) else {
             return
         }
@@ -415,6 +427,12 @@ final class PlayedWorld {
             }
 
             listed(record)
+
+        case .tab(.surfaceAppeared(let surface, let tab)):
+            stage(tab, on: surface)
+
+        case .tab(.painted(let attach)):
+            painted(attach)
 
         // A machine whose key counts as trusted before is trusted as it asks.
         case .connections(.reported(let id, _, .failed(.unknownHostKey(let shown)), _)):
