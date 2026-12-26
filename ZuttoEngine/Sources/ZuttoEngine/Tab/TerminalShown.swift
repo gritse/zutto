@@ -35,7 +35,7 @@ nonisolated extension TerminalShown {
         self.init(state.tab.open?.id == id ? state.tab.open : nil, state.facts(of: id))
 
         // Kept by the tab, also while it is not open.
-        doubtful = state.tab.doubts[id]
+        doubtful = state.tab.doubts[id]?.input
     }
 }
 

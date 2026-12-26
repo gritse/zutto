@@ -22,9 +22,10 @@ nonisolated struct TabState: Equatable, Sendable {
     var attaches = 0
 
     /// What was typed or sent into a tab just before its connection went, and may
-    /// not have arrived, by tab: kept while the tab's surface is out of sight too,
-    /// until the person dealt with it or the tab is gone.
-    var doubts: [WorkspaceTab.ID: DoubtfulInput] = [:]
+    /// not have arrived, by tab, and in it by the attach that said so (`TabDoubt`):
+    /// kept while the tab's surface is out of sight too, until the person dealt
+    /// with it or the tab is gone.
+    var doubts: [WorkspaceTab.ID: TabDoubt] = [:]
 
     /// The attaches that were let go of with something typed that is not settled,
     /// whose machine is asked how their program ended: each is answered within

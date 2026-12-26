@@ -1318,7 +1318,9 @@ struct StoreTabTests {
         #expect(terminal.doubtfulInput == .message("deploy"))
 
         // A screen that kept nothing gets it with a fresh object too.
-        #expect(store.state.tab.doubts == [tabs[0]: .message("deploy")])
+        let told = store.state.tab.doubts.mapValues { $0.input }
+
+        #expect(told == [tabs[0]: .message("deploy")])
 
         terminal.doubtfulInput = nil
         #expect(terminal.doubtfulInput == nil)
@@ -1343,6 +1345,54 @@ struct StoreTabTests {
         terminal.appeared(in: 1, shownBy: bench.terminals)
 
         #expect(terminal.doubtfulInput == .message("deploy"))
+    }
+
+    /// A message is sent and its screen closed at once, and the machine takes
+    /// seconds to say how that attach ended. The tab is opened again meanwhile, a
+    /// second message is sent through its new attach, and that connection goes.
+    /// Whichever is known first, the second message is never replaced by the first,
+    /// and the first is not lost: both are told as one text, in the order they
+    /// were sent.
+    @Test(arguments: [true, false])
+    func theMessagesOfATabsTwoAttachesAreBothTold(theEarlierIsHeardFirst: Bool) async throws {
+        let (store, _, terminal, _) = try await opened()
+
+        bench.tabClients.holdsItsAnswers = true
+
+        #expect(terminal.send("m1"))
+        terminal.disappeared(from: 1)
+
+        #expect(await eventually { bench.tabClients.awaited == 1 })
+        #expect(store.state.tab.asked == [1])
+
+        // Opened again, with an attach of its own.
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+
+        let (shell, client) = try attach(2)
+
+        shell.onPainted()
+        #expect(terminal.takesInput)
+        #expect(terminal.send("m2"))
+
+        if theEarlierIsHeardFirst {
+            bench.tabClients.answer(false)
+            #expect(await eventually { terminal.doubtfulInput == .message("m1") })
+        }
+
+        client.lose(.connectionLost)
+        shell.onLost()
+
+        if !theEarlierIsHeardFirst {
+            #expect(terminal.doubtfulInput == .message("m2"))
+
+            bench.tabClients.answer(false)
+        }
+
+        #expect(await eventually { terminal.doubtfulInput == .message("m1\nm2") })
+        #expect(store.state.tab.asked.isEmpty)
+
+        terminal.doubtfulInput = nil
+        #expect(store.state.tab.doubts.isEmpty)
     }
 
     /// What is in doubt of a tab that is gone is forgotten.

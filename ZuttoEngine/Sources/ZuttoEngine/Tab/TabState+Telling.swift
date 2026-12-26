@@ -142,15 +142,19 @@ nonisolated extension TabState {
         return effects
     }
 
-    /// Keeps what may not have arrived in a tab. A message is what is told when
-    /// keys are in doubt too.
-    mutating func doubt(_ input: DoubtfulInput?, in id: WorkspaceTab.ID) {
-        switch (doubts[id], input) {
-        case (_, nil), (.message, .keys):
-            break
+    /// Keeps what an attach says may not have arrived in its tab, beside what
+    /// another attach of the tab said: the two come in either order, as the machine
+    /// is asked for several seconds how an attach ended that was let go of, and the
+    /// tab may be open again and typed into meanwhile.
+    mutating func doubt(_ input: DoubtfulInput?, ofAttach attach: Int, in id: WorkspaceTab.ID) {
+        guard let input else {
+            return
+        }
 
-        case (_, let input?):
-            doubts[id] = input
+        if doubts[id] == nil {
+            doubts[id] = TabDoubt(input, ofAttach: attach)
+        } else {
+            doubts[id]?.add(input, ofAttach: attach)
         }
     }
 }

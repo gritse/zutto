@@ -250,7 +250,7 @@ struct TabReducerTests {
 
         expect(.lost(attach: 1, .connectionLost, unconfirmed: .keys), on: &tab, effects: [.attachLater(Self.one)]) {
             $0.open?.attachment = SessionAttachment(phase: .reconnecting(hasView: true))
-            $0.doubts[Self.one] = .keys
+            $0.doubts[Self.one] = TabDoubt(.keys, ofAttach: 1)
         }
 
         // Its wait over, it lets go of the client that is gone and attaches anew,
@@ -336,17 +336,84 @@ struct TabReducerTests {
     @Test func aMessageInDoubtIsWhatIsToldWhenKeysAreInDoubtToo() {
         var tab = Self.open(.reconnecting(hasView: true), attach: nil, picture: true, attaches: 1)
 
-        tab.doubts[Self.one] = .message("ls")
+        tab.doubts[Self.one] = TabDoubt(.message("ls"), ofAttach: 1)
 
-        expect(.endAnswered(attach: 1, Self.one, inDoubt: .keys), on: &tab)
+        expect(.endAnswered(attach: 1, Self.one, inDoubt: .keys), on: &tab) {
+            $0.doubts[Self.one]?.add(.keys, ofAttach: 1)
+        }
+
+        #expect(tab.doubts[Self.one]?.input == .message("ls"))
 
         expect(.endAnswered(attach: 1, Self.one, inDoubt: .message("pwd")), on: &tab) {
-            $0.doubts[Self.one] = .message("pwd")
+            $0.doubts[Self.one]?.add(.message("pwd"), ofAttach: 1)
         }
+
+        #expect(tab.doubts[Self.one]?.input == .message("pwd"))
 
         expect(.doubtDealtWith(Self.one), on: &tab) {
             $0.doubts[Self.one] = nil
         }
+    }
+
+    /// A tab has two attaches in doubt at once: the one that was let go of with its
+    /// screen, whose machine is asked for seconds how it ended, and the one it was
+    /// opened again with, whose connection went. What the two say comes in either
+    /// order. The later attach's message is never replaced by the earlier one's,
+    /// and the earlier one's is not lost: both are told, in the order they were
+    /// sent, whichever was heard first.
+    @Test(arguments: [true, false])
+    func theMessagesOfTwoAttachesOfOneTabAreBothTold(theEarlierIsHeardFirst: Bool) {
+        var tab = Self.open(.attached, attach: 2, picture: true, attaches: 2)
+
+        tab.asked = [1]
+
+        let verdict = TabAction.endAnswered(attach: 1, Self.one, inDoubt: .message("m1"))
+        let loss = TabAction.lost(attach: 2, .connectionLost, unconfirmed: .message("m2"))
+
+        _ = tabReduce(tab: &tab, action: theEarlierIsHeardFirst ? verdict : loss) { _ in Self.ready }
+
+        #expect(tab.doubts[Self.one]?.input == .message(theEarlierIsHeardFirst ? "m1" : "m2"))
+
+        _ = tabReduce(tab: &tab, action: theEarlierIsHeardFirst ? loss : verdict) { _ in Self.ready }
+
+        #expect(tab.doubts[Self.one]?.input == .message("m1\nm2"))
+        #expect(tab.asked.isEmpty)
+
+        // Dealt with, nothing of either stays.
+        _ = tabReduce(tab: &tab, action: .doubtDealtWith(Self.one)) { _ in Self.ready }
+
+        #expect(tab.doubts.isEmpty)
+    }
+
+    /// Keys of one attach and a message of the other: the message is what is told,
+    /// whichever attach it is of and whichever was heard first.
+    @Test(arguments: [true, false], [true, false])
+    func aMessageOfOneAttachIsToldOverTheKeysOfTheOther(theEarlierHasTheMessage: Bool, theEarlierIsHeardFirst: Bool) {
+        var tab = Self.open(.attached, attach: 2, picture: true, attaches: 2)
+
+        tab.asked = [1]
+
+        let verdict = TabAction.endAnswered(attach: 1, Self.one, inDoubt: theEarlierHasTheMessage ? .message("m") : .keys)
+        let loss = TabAction.lost(attach: 2, .connectionLost, unconfirmed: theEarlierHasTheMessage ? .keys : .message("m"))
+
+        _ = tabReduce(tab: &tab, action: theEarlierIsHeardFirst ? verdict : loss) { _ in Self.ready }
+        _ = tabReduce(tab: &tab, action: theEarlierIsHeardFirst ? loss : verdict) { _ in Self.ready }
+
+        #expect(tab.doubts[Self.one]?.input == .message("m"))
+    }
+
+    /// An earlier attach whose machine says that it ended the ordinary way takes
+    /// nothing from what a later one has in doubt.
+    @Test func anEarlierAttachThatEndedInOrderLeavesTheLaterOnesDoubt() {
+        var tab = Self.open(.attached, attach: 2, picture: true, attaches: 2)
+
+        tab.asked = [1]
+
+        _ = tabReduce(tab: &tab, action: .lost(attach: 2, .connectionLost, unconfirmed: .message("m2"))) { _ in Self.ready }
+        _ = tabReduce(tab: &tab, action: .endAnswered(attach: 1, Self.one, inDoubt: nil)) { _ in Self.ready }
+
+        #expect(tab.doubts[Self.one]?.input == .message("m2"))
+        #expect(tab.asked.isEmpty)
     }
 
     /// The machine is asked how the program of an attach ended that was let go of
@@ -370,7 +437,7 @@ struct TabReducerTests {
 
         expect(.endAnswered(attach: 2, Self.one, inDoubt: .keys), on: &tab) {
             $0.asked = []
-            $0.doubts[Self.one] = .keys
+            $0.doubts[Self.one] = TabDoubt(.keys, ofAttach: 2)
         }
     }
 
@@ -381,11 +448,11 @@ struct TabReducerTests {
         var tab = Self.open(.reconnecting(hasView: true), attach: nil, picture: true, attaches: 1)
 
         expect(.endAnswered(attach: 2, Self.other, inDoubt: .keys), on: &tab) {
-            $0.doubts[Self.other] = .keys
+            $0.doubts[Self.other] = TabDoubt(.keys, ofAttach: 2)
         }
 
         expect(.endAnswered(attach: 1, Self.one, inDoubt: .message("ls")), on: &tab) {
-            $0.doubts[Self.one] = .message("ls")
+            $0.doubts[Self.one] = TabDoubt(.message("ls"), ofAttach: 1)
         }
 
         expect(.surfaceDisappeared(1), on: &tab, effects: [.putAwaySoon]) {
@@ -396,7 +463,9 @@ struct TabReducerTests {
             $0.open = nil
         }
 
-        #expect(tab.doubts == [Self.one: .message("ls"), Self.other: .keys])
+        let told = tab.doubts.mapValues { $0.input }
+
+        #expect(told == [Self.one: .message("ls"), Self.other: .keys])
 
         expect(.doubtDealtWith(Self.other), on: &tab) {
             $0.doubts[Self.other] = nil

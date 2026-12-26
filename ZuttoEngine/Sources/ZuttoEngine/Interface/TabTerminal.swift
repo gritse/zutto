@@ -48,6 +48,10 @@ public final class TabTerminal: Identifiable {
     /// moment puts nothing in doubt. While the connection proves itself the tab takes no input, and that is all a
     /// screen shows of it. Once set, it is not taken back by the engine.
     ///
+    /// So it can be set, or change from one message to that message and another before it, while the tab is open
+    /// again and the person types: a screen that puts a message back into its box must not put it over what the
+    /// person has written there since.
+    ///
     /// It stays while the tab's screen is closed, and is here again when the screen is opened anew, until it is set
     /// `nil` or the tab is gone. Set `nil` once it was dealt with; no other value can be set.
     public var doubtfulInput: DoubtfulInput? {
