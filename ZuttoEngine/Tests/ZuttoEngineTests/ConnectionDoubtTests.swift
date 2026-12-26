@@ -458,9 +458,10 @@ struct ConnectionDoubtTests {
         #expect(await agent.whenProven())
     }
 
-    /// Nobody waits for a link that is gone: one that ends while it proves itself,
-    /// and one whose app is left, says so at once, before the machine answered.
-    @Test(arguments: ["the link ends", "the app is left"])
+    /// Nobody waits for a link that is gone: one whose machine is reached otherwise
+    /// now or was removed while it proves itself, and one whose app is left, says
+    /// so at once, before the machine answered.
+    @Test(arguments: ["the machine is changed", "the machine is removed", "the app is left"])
     func aLinkThatIsNoMoreTheConnectionsIsNotProven(how: String) async throws {
         let agent = bench.asker()
         let link = await bench.open(agent)
@@ -472,15 +473,54 @@ struct ConnectionDoubtTests {
             await agent.whenProven()
         }
 
-        try await Task.sleep(for: .milliseconds(20))
+        // It waits, before the link goes.
+        await bench.until { agent.awaitingTheProof == 1 }
 
-        if how == "the link ends" {
+        switch how {
+        case "the machine is changed":
             bench.renew()
-        } else {
+
+        case "the machine is removed":
+            bench.connections.execute(.end(connection: 1))
+
+        default:
             bench.leave()
         }
 
         #expect(await heard.value == false)
+
+        // The machine had answered nothing.
+        #expect(link.proofs == [ConnectionTimes().proof])
+    }
+
+    /// Two wait for one proof, and both hear what it came to.
+    @Test(arguments: [true, false])
+    func twoThatWaitForOneProofBothHearIt(answers: Bool) async throws {
+        let agent = bench.asker()
+        let tab = bench.asker()
+        let link = await bench.open(agent)
+
+        _ = await tab.whenOpen()
+
+        agent.doubt()
+        tab.doubt()
+        await bench.until { link.proving == 1 }
+
+        let first = Task {
+            await agent.whenProven()
+        }
+
+        let second = Task {
+            await tab.whenProven()
+        }
+
+        await bench.until { agent.awaitingTheProof == 2 }
+
+        link.prove(answers)
+
+        #expect(await first.value == answers)
+        #expect(await second.value == answers)
+        #expect(link.proofs == [ConnectionTimes().proof])
     }
 
     /// A doubt about a link that is not the one there now is about nothing: the way

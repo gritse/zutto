@@ -92,15 +92,28 @@ extension PhoneConnection {
         }
 
         return await withCheckedContinuation { waiting in
-            // Nobody is left waiting for a link that went in this very moment.
-            guard self.holding?.number == number else {
+            // Nobody is left waiting for a link that went in this very moment, or
+            // for a proof that is over by now: asked here again, should this ever run
+            // a turn after it was asked above.
+            guard let holding = self.holding, holding.number == number else {
                 waiting.resume(returning: false)
+
+                return
+            }
+
+            guard holding.proving != nil else {
+                waiting.resume(returning: !holding.riders.isInDoubt)
 
                 return
             }
 
             self.holding?.awaitingTheProof.append(waiting)
         }
+    }
+
+    /// How many wait to hear what the proof under way comes to, which the tests ask.
+    var awaitingTheProof: Int {
+        holding?.awaitingTheProof.count ?? 0
     }
 
     /// The link did not prove itself: it is given up, and stays this connection's,

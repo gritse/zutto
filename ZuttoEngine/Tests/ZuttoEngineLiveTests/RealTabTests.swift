@@ -551,7 +551,7 @@ struct RealTabTests {
     /// end right behind that. Either way what was typed arrived: nothing is told as
     /// in doubt, neither meanwhile nor later, and whoever would have sent it again
     /// would have sent it twice. The link is the one it was.
-    @Test(arguments: [500, 2500, 3500, 4000])
+    @Test(arguments: [500, 2500, 3500])
     func typedIntoAMachineThatStandsStillForAMomentThenBackToTheListNothingIsInDoubt(pause: Int) async throws {
         let (terminal, _, other) = try await tab()
 
@@ -577,8 +577,10 @@ struct RealTabTests {
         terminal.disappeared(from: 1)
 
         // Sooner than the machine has to say how the attach ended and its link to
-        // prove itself behind that.
-        #expect(.milliseconds(pause) < TabTimes().ending + ConnectionTimes().proof - .milliseconds(500))
+        // prove itself behind that, by a second and a half: the closed attach's own
+        // channel is cut off then too (`SSHLimits.closing`), and a Mac that is busy
+        // sleeps longer than it was asked to.
+        #expect(.milliseconds(pause) <= TabTimes().ending + ConnectionTimes().proof - .milliseconds(1500))
         try await Task.sleep(for: .milliseconds(pause))
 
         #expect(terminal.doubtfulInput == nil, "a doubt was told while the link still proved itself")

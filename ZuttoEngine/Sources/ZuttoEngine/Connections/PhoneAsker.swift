@@ -99,4 +99,10 @@ final class PhoneAsker: MachineConnection {
     func whenProven() async -> Bool {
         await connection.whenProven(link: link)
     }
+
+    /// How many wait to hear what the proof of the machine's link comes to, whoever
+    /// they are, which the tests ask.
+    var awaitingTheProof: Int {
+        connection.awaitingTheProof
+    }
 }

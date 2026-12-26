@@ -283,6 +283,31 @@ struct TabAskerTests {
         #expect(link.isGivenUp == !answers)
     }
 
+    /// The machine is reached otherwise now, or was removed, while the link proves
+    /// itself: what was typed is in doubt at once, and nothing waits for a
+    /// connection that is over.
+    @Test(arguments: ["changed", "removed"])
+    func theMachineIsChangedOrRemovedWhileTheLinkProvesItself(how: String) async throws {
+        let (asker, link, played) = try await closed()
+        let (verdict, task) = await asked(asker, of: played)
+
+        await silent(played, on: link)
+
+        #expect(verdict.isInOrder == nil)
+
+        if how == "changed" {
+            bench.renew()
+        } else {
+            bench.connections.execute(.end(connection: 1))
+        }
+
+        await task.value
+
+        #expect(verdict.isInOrder == false)
+        #expect(link.isGivenUp)
+        #expect(played.asked == [SSHLimits().closing, Self.ending])
+    }
+
     // MARK: An attach that never ran
 
     @Test func anAttachWhoseProgramNeverRanIsInDoubt() async {
