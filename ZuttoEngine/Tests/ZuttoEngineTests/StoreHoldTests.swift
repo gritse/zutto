@@ -27,7 +27,7 @@ struct StoreHoldTests {
     /// A store with the app in front and one machine, whose first try is under way.
     private func trying() async throws -> (store: ZuttoStore, id: Machine.ID) {
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
 
         #expect(await eventually { bench.ssh.held == 1 })
 

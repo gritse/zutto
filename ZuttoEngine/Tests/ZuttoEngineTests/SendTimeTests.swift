@@ -88,7 +88,7 @@ struct SendTimeTests {
         var ids: [Machine.ID] = []
 
         for machine in 1...Self.machines {
-            let id = try #require(store.add(.sample("Machine \(machine)", host: "machine-\(machine).example")))
+            let id = try #require(store.addAndSave(.sample("Machine \(machine)", host: "machine-\(machine).example")))
 
             ids.append(id)
 

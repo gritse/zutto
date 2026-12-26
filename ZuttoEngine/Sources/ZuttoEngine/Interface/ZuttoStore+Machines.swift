@@ -20,14 +20,22 @@ extension ZuttoStore {
         draft.problems(among: machines.map(MachineRecord.init), editing: id)
     }
 
-    /// Adds the machine and begins to connect; how that goes is its `standing`. `nil`: it has problems, or the list cannot
-    /// be read, and nothing was added. (Also `nil` from inside an observation's change: see above.)
+    /// Tries a new machine: it is `newMachine`, and how connecting to it goes is its `standing`. It is saved, with the host
+    /// key that was trusted, once it is connected, or by `save`; before, it is in no list and in no file, and `remove`
+    /// leaves nothing of it. One is tried at a time: another takes its place. `nil`: it has problems, or the list cannot be
+    /// read, and nothing is tried. (Also `nil` from inside an observation's change: see above.)
     @discardableResult public func add(_ draft: MachineDraft) -> Machine.ID? {
         let id = newMachineID()
 
         send(.machines(.add(id, draft)))
 
         return state.machines.record(id).map(\.id)
+    }
+
+    /// Saves the machine that is being tried though it was not connected, as one that is asleep now. Any other is saved
+    /// already.
+    public func save(_ id: Machine.ID) {
+        send(.machines(.save(id)))
     }
 
     /// Saves a machine that was edited, and connects anew when it is reached elsewhere or as another user now. `false`:

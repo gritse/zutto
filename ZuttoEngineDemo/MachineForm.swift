@@ -88,7 +88,8 @@ struct MachineForm: View {
             if store.change(id, to: draft) {
                 dismiss()
             }
-        } else if store.add(draft) != nil {
+        } else if let added = store.add(draft) {
+            store.save(added)
             dismiss()
         }
     }

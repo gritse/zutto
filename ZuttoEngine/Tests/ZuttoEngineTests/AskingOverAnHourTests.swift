@@ -45,7 +45,7 @@ struct AskingOverAnHourTests {
     private func listed() async throws -> (store: ZuttoStore, id: Machine.ID) {
         let store = await bench.store()
 
-        return (store, try #require(store.add(.sample())))
+        return (store, try #require(store.addAndSave(.sample())))
     }
 
     private func record(of id: Machine.ID, in store: ZuttoStore) -> ConnectionRecord? {

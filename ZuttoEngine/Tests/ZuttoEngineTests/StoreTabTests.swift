@@ -53,7 +53,7 @@ struct StoreTabTests {
         agent.agent.catalog = Self.catalog
 
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
 
         kept.store = store
 
@@ -1588,7 +1588,7 @@ struct StoreTabTests {
         other.agent.catalog = Self.catalog
         other.agent.happen(.status([Self.first: done]))
 
-        let id = try #require(store.add(.sample("Attic", host: "attic.lan")))
+        let id = try #require(store.addAndSave(.sample("Attic", host: "attic.lan")))
 
         #expect(await eventually { bench.ssh.held == 1 })
         bench.ssh.answer(.loggedIn)

@@ -25,7 +25,7 @@ struct StoreTests {
 
     /// Adds a machine and hands back its object.
     private func added(_ draft: MachineDraft, to store: ZuttoStore) throws -> Machine {
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
 
         return try #require(store.machine(id))
     }
@@ -54,7 +54,7 @@ struct StoreTests {
         let key = SSHHostKey.fresh()
         let bench = Bench(ssh: Self.machine(showing: key))
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         // It is in the list when `add` returns, connecting.
@@ -98,8 +98,8 @@ struct StoreTests {
         let store = await bench.store()
 
         // A second tap on Add, before anything of the first came back.
-        let first = store.add(.sample())
-        let second = store.add(.sample())
+        let first = store.addAndSave(.sample())
+        let second = store.addAndSave(.sample())
 
         #expect(first != nil)
         #expect(second == nil)
@@ -119,8 +119,8 @@ struct StoreTests {
     @Test func twoMachinesAddedQuicklyAreBothLoggedInToAtOnce() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let one = try #require(store.add(.sample("One", host: "one.example")))
-        let two = try #require(store.add(.sample("Two", host: "two.example")))
+        let one = try #require(store.addAndSave(.sample("One", host: "one.example")))
+        let two = try #require(store.addAndSave(.sample("Two", host: "two.example")))
 
         #expect(one != two)
         #expect(store.machines.map(\.id) == [one, two])
@@ -131,11 +131,11 @@ struct StoreTests {
     @Test func whatWillNotDoIsNeitherAddedNorChanged() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
 
-        #expect(store.add(MachineDraft()) == nil)
-        #expect(store.add(.sample("Attic", port: "0")) == nil)
-        #expect(store.add(.sample("Attic")) == nil)
+        #expect(store.addAndSave(MachineDraft()) == nil)
+        #expect(store.addAndSave(.sample("Attic", port: "0")) == nil)
+        #expect(store.addAndSave(.sample("Attic")) == nil)
         #expect(store.problems(in: .sample("Attic")) == [.host: .alreadyListed])
         #expect(!store.change(id, to: .sample("Workshop", host: "a b")))
         #expect(!store.change(Bench.machineID(99), to: .sample("Attic")))
@@ -147,7 +147,7 @@ struct StoreTests {
     @Test func aMachineChangedDuringItsLoginIsLoggedInToAnewAndTheOldAnswerIsDropped() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == 1 })
@@ -168,7 +168,7 @@ struct StoreTests {
     @Test func aNewNameAloneAsksTheMachineNothing() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         bench.ssh.answer(.trouble(.loginRefused))
@@ -185,7 +185,7 @@ struct StoreTests {
     @Test func aMachineRemovedDuringItsLoginIsGoneAndItsLoginGivenUp() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == 1 })
@@ -214,7 +214,7 @@ struct StoreTests {
         let second = SSHHostKey.fresh()
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         bench.ssh.answer(.trouble(.unknownHostKey(first)))
@@ -401,7 +401,7 @@ struct StoreTests {
     @Test func tryingAgainAsksTheMachineOnceMore() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         // While a login is under way, that is the try.
@@ -445,7 +445,7 @@ struct StoreTests {
     @Test func aLoginThatWasCancelledIsTriedAgainAsOneThatWasNotReached() async throws {
         let bench = Bench()
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         bench.ssh.answer(.trouble(.cancelled))
@@ -466,7 +466,7 @@ struct StoreTests {
         let key = SSHHostKey.fresh()
         let bench = Bench(ssh: Self.machine(showing: key))
         let first = await bench.store()
-        let id = try #require(first.add(.sample()))
+        let id = try #require(first.addAndSave(.sample()))
         let machine = try #require(first.machine(id))
 
         #expect(await eventually { machine.hostKeyQuestion != nil })
@@ -493,7 +493,7 @@ struct StoreTests {
 
         bench.files.failsToWrite = true
 
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
 
         #expect(store.machines.map(\.name) == ["Workshop"])
         #expect(store.storage == .notSaved)
@@ -512,7 +512,7 @@ struct StoreTests {
 
         bench.files.failsToWrite = true
 
-        #expect(store.add(.sample()) != nil)
+        #expect(store.addAndSave(.sample()) != nil)
         #expect(store.storage == .notSaved)
 
         bench.files.failsToWrite = false
@@ -532,7 +532,7 @@ struct StoreTests {
         // It is not said to be unreadable, which would offer to start over.
         #expect(store.storage == .notReadableNow)
         #expect(store.machines.isEmpty)
-        #expect(store.add(.sample()) == nil)
+        #expect(store.addAndSave(.sample()) == nil)
         #expect(bench.ssh.asked.isEmpty)
 
         // Starting over all the same sets nothing aside: it reads again.
@@ -566,7 +566,7 @@ struct StoreTests {
 
         #expect(store.storage == .unreadable(isFromANewerApp: file.contains("2")))
         #expect(store.machines.isEmpty)
-        #expect(store.add(.sample()) == nil)
+        #expect(store.addAndSave(.sample()) == nil)
         #expect(!store.change(Bench.machineID(1), to: .sample()))
         #expect(bench.files.files == [.machines: unreadable, .knownHosts: Golden.knownHosts])
         #expect(bench.files.writes.isEmpty)
@@ -579,7 +579,7 @@ struct StoreTests {
         #expect(bench.files.setAside.map(\.data) == [unreadable])
         #expect(bench.files.files == [.knownHosts: Golden.knownHosts])
 
-        #expect(store.add(.sample()) != nil)
+        #expect(store.addAndSave(.sample()) != nil)
         #expect(store.machines.map(\.name) == ["Workshop"])
         #expect(store.storage == .ready)
 
@@ -614,7 +614,7 @@ struct StoreTests {
 
         #expect(store.storage == .unreadable(isFromANewerApp: false))
         #expect(bench.files.files == [.machines: Data("{".utf8)])
-        #expect(store.add(.sample()) == nil)
+        #expect(store.addAndSave(.sample()) == nil)
     }
 
     // MARK: The phone's key
@@ -880,8 +880,8 @@ struct StoreTests {
         let bench = Bench()
         var store: ZuttoStore? = await bench.store()
 
-        _ = store?.add(.sample("One", host: "one.example"))
-        _ = store?.add(.sample("Two", host: "two.example"))
+        _ = store?.addAndSave(.sample("One", host: "one.example"))
+        _ = store?.addAndSave(.sample("Two", host: "two.example"))
 
         #expect(await eventually { bench.ssh.held == 2 })
 

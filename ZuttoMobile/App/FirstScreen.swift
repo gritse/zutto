@@ -15,6 +15,8 @@ import ZuttoEngine
 struct FirstScreen: View {
     @Environment(ZuttoStore.self) private var store
 
+    let open: (Machine) -> Void
+
     var body: some View {
         List {
             Section("Machines") {
@@ -24,7 +26,12 @@ struct FirstScreen: View {
                 }
 
                 ForEach(store.machines) { machine in
-                    LabeledContent(machine.name, value: machine.counts.tabs, format: .number)
+                    MachineRow(machine: machine, open: open)
+                        .swipeActions {
+                            Button("Remove", systemImage: "trash", role: .destructive) {
+                                store.remove(machine.id)
+                            }
+                        }
                 }
             }
 
@@ -39,6 +46,6 @@ struct FirstScreen: View {
 }
 
 #Preview {
-    FirstScreen()
+    FirstScreen { _ in }
         .environment(ZuttoStore.preview())
 }

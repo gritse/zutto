@@ -25,7 +25,7 @@ final class Showing {
 
     private var maker = ShownMaker()
 
-    /// The objects of the machines that are listed.
+    /// The objects of the machines that are listed, and of the one being tried.
     private var machines: [Machine.ID: Machine] = [:]
 
     private var folders = WeakTable<WorkspaceFolder.ID, WorkspaceFolder>()
@@ -78,7 +78,7 @@ final class Showing {
         var cameOrWent = false
 
         // Only a machine whose part was made anew can say anything else than before.
-        for id in next.order where made.contains(id) || machines[id] == nil {
+        for id in next.order + [next.tried].compactMap(\.self) where made.contains(id) || machines[id] == nil {
             guard let machine = next.machines[id] else {
                 continue
             }
@@ -101,11 +101,15 @@ final class Showing {
 
         if next.order != shown.order {
             store.machines = next.order.compactMap { machines[$0] }
+        }
 
-            for id in shown.order where next.machines[id] == nil {
-                machines[id] = nil
-                cameOrWent = forget(shown.machines[id]?.list) || cameOrWent
-            }
+        if next.tried != shown.tried {
+            store.newMachine = next.tried.flatMap { machines[$0] }
+        }
+
+        for id in shown.order + [shown.tried].compactMap(\.self) where next.machines[id] == nil {
+            machines[id] = nil
+            cameOrWent = forget(shown.machines[id]?.list) || cameOrWent
         }
 
         if next.counts != shown.counts {

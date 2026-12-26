@@ -21,6 +21,9 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     let taker = state.inputTaker
     var effects = reduce(state: &state, action: action)
 
+    // Whatever the action was, it may have been the last step to a connection.
+    effects += state.saveWhatConnected()
+
     // Whatever the action was, it may have settled what the person asked of a
     // machine's agent: a request that was given up has no answer to say so. What
     // failed is shown, unless a notice of what failed before is still up.
@@ -285,6 +288,17 @@ nonisolated extension MobileState {
     /// Whether the app is in front.
     var isThere: Bool {
         presence == .there
+    }
+
+    /// Saves the machine that is being tried once it is connected: its host key was
+    /// trusted, its login taken, and its agent answered.
+    fileprivate mutating func saveWhatConnected() -> [MobileEffect] {
+        guard let id = machines.tried,
+              Standing(connection: connections.records[id], catalog: catalog?.machines[id.catalog]) == .connected else {
+            return []
+        }
+
+        return machines.save(id).map(MobileEffect.machines)
     }
 
     /// Has the connections and the agents follow what changed among the machines.

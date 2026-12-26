@@ -20,7 +20,7 @@ struct StoreConnectionTests {
     /// A store with the app in front and one machine that is connected.
     private func connected() async throws -> (store: ZuttoStore, machine: Machine, link: FakeSSHLink) {
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == 1 })
@@ -75,7 +75,7 @@ struct StoreConnectionTests {
         bench.agents.none(at: "workshop.example")
 
         let store = await bench.store()
-        let id = try #require(store.add(.sample()))
+        let id = try #require(store.addAndSave(.sample()))
         let machine = try #require(store.machine(id))
         let missing = Standing.troubled(Trouble(.agentMissing))
 
@@ -233,7 +233,7 @@ struct StoreConnectionTests {
     @Test func whoWaitedForAMachineWhoseHostKeyWasTrustedMeanwhileIsConnected() async throws {
         let key = SSHHostKey.fresh()
         let store = await bench.store()
-        let firstID = try #require(store.add(.sample()))
+        let firstID = try #require(store.addAndSave(.sample()))
         let first = try #require(store.machine(firstID))
 
         #expect(await eventually { bench.ssh.held == 1 })
@@ -242,7 +242,7 @@ struct StoreConnectionTests {
 
         #expect(await eventually { first.hostKeyQuestion != nil })
 
-        let secondID = try #require(store.add(.sample("Workshop as root", user: "root")))
+        let secondID = try #require(store.addAndSave(.sample("Workshop as root", user: "root")))
         let second = try #require(store.machine(secondID))
 
         #expect(await eventually { bench.ssh.held == 1 })

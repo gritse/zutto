@@ -59,7 +59,7 @@ struct ListObjectsTests {
 
     private func add(_ name: String = Listing.name, host: String = host, to store: ZuttoStore) async throws -> Machine {
         let held = bench.ssh.held
-        let id = try #require(store.add(.sample(name, host: host)))
+        let id = try #require(store.addAndSave(.sample(name, host: host)))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == held + 1 })
@@ -157,7 +157,7 @@ struct ListObjectsTests {
         fill(agent)
 
         let store = await bench.store()
-        let id = try #require(store.add(.sample(Listing.name, host: Self.host)))
+        let id = try #require(store.addAndSave(.sample(Listing.name, host: Self.host)))
         let machine = try #require(store.machine(id))
 
         #expect(machine.items == nil)
@@ -686,8 +686,8 @@ struct ListObjectsTests {
     /// or not; and two machines whose agents say no id for their catalogs are two.
     @Test func aMachineWithoutAListIsInNoSumAndCatalogsWithoutAnIdAreNotTheSame() async throws {
         let store = await bench.store()
-        let one = try #require(store.add(.sample("One", host: "one.example")))
-        let two = try #require(store.add(.sample("Two", host: "two.example")))
+        let one = try #require(store.addAndSave(.sample("One", host: "one.example")))
+        let two = try #require(store.addAndSave(.sample("Two", host: "two.example")))
 
         #expect(store.counts == TabCounts(tabs: 0))
 

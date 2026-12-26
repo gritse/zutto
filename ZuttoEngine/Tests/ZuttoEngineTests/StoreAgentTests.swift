@@ -29,7 +29,7 @@ struct StoreAgentTests {
     /// A store with the app in front and one machine, whose login the test answers.
     private func listed(_ draft: MachineDraft = .sample()) async throws -> (store: ZuttoStore, machine: Machine) {
         let store = await bench.store()
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
 
         #expect(await eventually { bench.ssh.held == 1 })
 

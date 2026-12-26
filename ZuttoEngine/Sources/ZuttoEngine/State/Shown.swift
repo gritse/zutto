@@ -13,9 +13,13 @@ nonisolated struct Shown: Equatable, Sendable {
     var storage = Storage.ready
     var phoneKey = PhoneKey.making
 
-    /// The machines, in the order they were added.
+    /// The saved machines, in the order they were added.
     var order: [Machine.ID] = []
 
+    /// The machine that is being tried and is not in the list.
+    var tried: Machine.ID?
+
+    /// What each of them shows, the one that is being tried too.
     var machines: [Machine.ID: MachineShown] = [:]
 
     /// The tabs of the machines that count (`MachineShown.isCounted`), and how many
@@ -73,7 +77,8 @@ nonisolated struct ShownMaker: Sendable {
         shown.storage = state.machines.storage
         shown.phoneKey = PhoneKey(state.machines.phoneKey)
         shown.failed = state.changes.failed
-        shown.order = state.machines.records.map(\.id)
+        shown.order = state.machines.saved.map(\.id)
+        shown.tried = state.machines.tried
 
         for record in state.machines.records {
             let from = From(
@@ -116,8 +121,9 @@ nonisolated struct ShownMaker: Sendable {
             shown.machines[record.id] = machine
 
             // The sums are of the machines that count, each catalog once: under the first of its machines
-            // that counts, which is another than the first listed while that one is in trouble.
-            if machine.isCounted, let list = machine.list, list.catalog.isEmpty || counted.insert(list.catalog).inserted {
+            // that counts, which is another than the first listed while that one is in trouble. One that is
+            // only being tried is none of the list's.
+            if record.id != shown.tried, machine.isCounted, let list = machine.list, list.catalog.isEmpty || counted.insert(list.catalog).inserted {
                 parts.append(Part(news: list.news, counts: list.counts))
             }
         }

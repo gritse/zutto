@@ -28,7 +28,7 @@ struct ObservationTests {
     }
 
     private static func added(_ draft: MachineDraft, to store: ZuttoStore) throws -> Machine {
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
 
         return try #require(store.machine(id))
     }
@@ -197,11 +197,11 @@ struct ObservationTests {
     }
 
     @Test func aMachineThatComesOrGoesTellsTheListsReadersAndNoMachines() async throws {
-        #expect(await isTold(of: { _ = store.add(.sample("Three", host: "three.example")) }, reading: { _ = store.machines }))
+        #expect(await isTold(of: { _ = store.addAndSave(.sample("Three", host: "three.example")) }, reading: { _ = store.machines }))
 
         let three = try #require(store.machines.last)
 
-        #expect(await !isTold(of: { _ = store.add(.sample("Four", host: "four.example")) }, reading: { _ = (one.standing, one.name, two.standing) }))
+        #expect(await !isTold(of: { _ = store.addAndSave(.sample("Four", host: "four.example")) }, reading: { _ = (one.standing, one.name, two.standing) }))
         #expect(await isTold(of: { store.remove(three.id) }, reading: { _ = store.machine(two.id) }))
         #expect(await !isTold(of: { store.remove(two.id) }, reading: { _ = (one.standing, one.name, one.hostKey) }))
     }
@@ -214,8 +214,8 @@ struct ObservationTests {
 
         // A login is under way already, so trying again asks nothing.
         #expect(await !isTold(of: { store.tryAgain(one.id) }, reading: everything))
-        #expect(await !isTold(of: { _ = store.add(.sample("one", host: "three.example")) }, reading: everything))
-        #expect(await !isTold(of: { _ = store.add(.sample("Three", host: "ONE.example")) }, reading: everything))
+        #expect(await !isTold(of: { _ = store.addAndSave(.sample("one", host: "three.example")) }, reading: everything))
+        #expect(await !isTold(of: { _ = store.addAndSave(.sample("Three", host: "ONE.example")) }, reading: everything))
         #expect(await !isTold(of: { _ = store.change(one.id, to: .sample("One", host: "one.example")) }, reading: everything))
         #expect(await !isTold(of: { store.remove(Bench.machineID(99)) }, reading: everything))
         #expect(await !isTold(of: { store.startOver() }, reading: everything))
@@ -290,7 +290,7 @@ struct ObservationTests {
 
         #expect(answer.wasAsked)
         #expect(answer.id == nil)
-        #expect(store.machines.map(\.name) == ["One", "Two", "Three"])
+        #expect(store.newMachine?.name == "Three")
     }
 
     private final class Answer {

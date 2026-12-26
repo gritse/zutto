@@ -51,8 +51,8 @@ struct AnHourWithAMachineOffTests {
 
     @Test func theMachineThatIsOffIsTriedOnceAQuarterOfAMinuteAndTheOtherIsLeftAlone() async throws {
         let store = await bench.store()
-        let thereID = try #require(store.add(.sample("There", host: Self.there)))
-        let offID = try #require(store.add(.sample("Off", host: Self.off)))
+        let thereID = try #require(store.addAndSave(.sample("There", host: Self.there)))
+        let offID = try #require(store.addAndSave(.sample("Off", host: Self.off)))
         let there = try #require(store.machine(thereID))
         let off = try #require(store.machine(offID))
 

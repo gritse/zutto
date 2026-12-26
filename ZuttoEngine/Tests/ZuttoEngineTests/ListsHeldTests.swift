@@ -49,7 +49,7 @@ struct ListsHeldTests {
         }
 
         let store = await bench.store()
-        let id = try #require(store.add(.sample(Listing.name, host: Self.host)))
+        let id = try #require(store.addAndSave(.sample(Listing.name, host: Self.host)))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == 1 })

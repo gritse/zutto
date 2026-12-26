@@ -91,7 +91,7 @@ struct RealLoginTests {
     }
 
     @Test func aMachineIsAddedTrustedRefusedGivenTheKeyAndConnected() async throws {
-        let id = try #require(store.add(draft()))
+        let id = try #require(store.addAndSave(draft()))
         let machine = try #require(store.machine(id))
 
         // The machine shows its host key, and is asked for no login.
@@ -167,7 +167,7 @@ struct RealLoginTests {
     }
 
     @Test func aPortNothingListensOnIsSaidSo() async throws {
-        let id = try #require(store.add(draft(port: try TestSSHD.freePort())))
+        let id = try #require(store.addAndSave(draft(port: try TestSSHD.freePort())))
         let machine = try #require(store.machine(id))
 
         // It is tried again by itself, after a wait.
@@ -179,14 +179,14 @@ struct RealLoginTests {
 
         draft.host = "no-such-machine.invalid"
 
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { machine.standing == .troubled(Trouble(.unknownName, isTriedAgain: true)) })
     }
 
     @Test func aNewKeyOfThePhonesIsRefusedUntilItsLineIsThere() async throws {
-        let id = try #require(store.add(draft()))
+        let id = try #require(store.addAndSave(draft()))
         let machine = try #require(store.machine(id))
         let first = try #require(keyLine)
 
@@ -218,12 +218,12 @@ struct RealLoginTests {
         other.user = "zutto-nobody"
 
         // The same machine for the same user is in the list once.
-        let one = try #require(store.add(draft("One")))
+        let one = try #require(store.addAndSave(draft("One")))
 
-        #expect(store.add(draft("Two")) == nil)
+        #expect(store.addAndSave(draft("Two")) == nil)
         #expect(store.problems(in: draft("Two")) == [.host: .alreadyListed])
 
-        let two = try #require(store.add(other))
+        let two = try #require(store.addAndSave(other))
         let first = try #require(store.machine(one))
         let second = try #require(store.machine(two))
 

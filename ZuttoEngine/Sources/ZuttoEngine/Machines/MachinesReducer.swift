@@ -22,6 +22,7 @@ nonisolated func machinesReduce(
         let before = machines.records.map(\.id)
 
         machines.unreadable = [:]
+        machines.tried = nil
         machines.note(records, of: .machines)
         machines.note(hosts, of: .knownHosts)
 
@@ -48,20 +49,24 @@ nonisolated func machinesReduce(
     case .add(let id, let draft):
         guard machines.unreadable.isEmpty,
               machines.record(id) == nil,
-              draft.problems(among: machines.records).isEmpty,
+              draft.problems(among: machines.saved).isEmpty,
               let record = draft.record(id: id) else {
             break
         }
 
-        machines.records.append(record)
+        changes.gone = machines.tried.map { [$0] } ?? []
+        machines.records = machines.saved + [record]
+        machines.tried = id
+        _ = machines.forgetUnusedHosts()
         changes.toConnect = [id]
 
-        return (machines.writes(of: [.machines]), changes)
+    case .save(let id):
+        return (machines.save(id), changes)
 
     case .change(let id, let draft):
         guard machines.unreadable.isEmpty,
               let index = machines.records.firstIndex(where: { $0.id == id }),
-              draft.problems(among: machines.records, editing: id).isEmpty,
+              draft.problems(among: machines.saved, editing: id).isEmpty,
               let record = draft.record(id: id),
               record != machines.records[index] else {
             break
@@ -79,6 +84,10 @@ nonisolated func machinesReduce(
 
         let forgot = machines.forgetUnusedHosts()
 
+        guard machines.tried != id else {
+            break
+        }
+
         return (machines.writes(of: forgot ? [.machines, .knownHosts] : [.machines]), changes)
 
     case .remove(let id):
@@ -90,6 +99,13 @@ nonisolated func machinesReduce(
         changes.gone = [id]
 
         let forgot = machines.forgetUnusedHosts()
+
+        // Nothing was written of a machine that was only tried.
+        guard machines.tried != id else {
+            machines.tried = nil
+
+            break
+        }
 
         return (machines.writes(of: forgot ? [.machines, .knownHosts] : [.machines]), changes)
 
@@ -220,10 +236,24 @@ nonisolated func machinesReduce(
 }
 
 nonisolated extension MachinesState {
+    /// Saves the machine that is being tried, with its host key if one is trusted.
+    ///
+    /// - Returns: The effects that write them down; none for any other machine.
+    mutating func save(_ id: Machine.ID) -> [MachinesEffect] {
+        guard tried == id, let record = record(id) else {
+            return []
+        }
+
+        tried = nil
+
+        return writes(of: hostKey(at: record.place) == nil ? [.machines] : [.machines, .knownHosts])
+    }
+
     /// Keeps a host key the person trusted, for a place that has none. A key that is
     /// kept is never replaced: it goes only with the last machine at its place.
     ///
-    /// - Returns: The effects that write it down.
+    /// - Returns: The effects that write it down. None for the place of a machine that
+    ///   is only being tried: its key is saved with it.
     mutating func keep(_ host: KnownHost) -> [MachinesEffect] {
         guard unreadable.isEmpty, hostKey(at: host.place) == nil else {
             return []
@@ -231,7 +261,7 @@ nonisolated extension MachinesState {
 
         hosts.append(host)
 
-        return writes(of: [.knownHosts])
+        return savedHosts.contains(host) ? writes(of: [.knownHosts]) : []
     }
 
     /// Reads everything that is kept, as the store is made: the files at once, the
@@ -299,8 +329,8 @@ nonisolated extension MachinesState {
     fileprivate func writes(of files: Set<KeptFile>) -> [MachinesEffect] {
         files.union(unsaved).sorted().map { file in
             switch file {
-            case .machines: .write(.machines(records))
-            case .knownHosts: .write(.knownHosts(hosts))
+            case .machines: .write(.machines(saved))
+            case .knownHosts: .write(.knownHosts(savedHosts))
             }
         }
     }

@@ -207,7 +207,7 @@ struct ListFuzzTests {
         bench.agents["attic.example"].agent.catalog = Catalog(id: "C0000000-0000-4000-8000-00000000F022")
 
         let store = await bench.store()
-        let id = try #require(store.add(.sample("Attic", host: "attic.example")))
+        let id = try #require(store.addAndSave(.sample("Attic", host: "attic.example")))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { bench.ssh.held == 1 })

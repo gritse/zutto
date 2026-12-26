@@ -22,6 +22,10 @@ public final class ZuttoStore {
     /// The machines, in the order they were added. It changes when one comes or goes, and for nothing else.
     public internal(set) var machines: [Machine] = []
 
+    /// The machine that `add` is trying and that is not saved: it is not in `machines`, and is gone with the run. `nil`
+    /// once it was connected, which saves it, or was saved or removed.
+    public internal(set) var newMachine: Machine?
+
     /// The tabs that need the person, failed or finished. The most urgent first, equal ones in the list's order: for
     /// an inbox, a badge or a "next" button.
     ///
@@ -221,7 +225,7 @@ public final class ZuttoStore {
 
     /// The object of an id, as a navigation path holds it; `nil` when it is gone.
     public func machine(_ id: Machine.ID) -> Machine? {
-        machines.first { $0.id == id }
+        machines.first { $0.id == id } ?? (newMachine?.id == id ? newMachine : nil)
     }
 
     /// The workspace of an id, as a navigation path holds it; `nil` when it is gone, or not known yet after a launch.

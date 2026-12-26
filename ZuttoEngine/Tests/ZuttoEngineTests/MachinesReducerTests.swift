@@ -33,15 +33,72 @@ struct MachinesReducerTests {
 
     // MARK: Adding
 
-    @Test func aNewMachineIsListedWrittenAndLoggedInTo() {
+    @Test func aNewMachineIsLoggedInToAndNotSaved() {
         var machines = MachinesState()
         let reduced = reduce(&machines, .add(one, .sample("  Workshop ")))
         var expected = MachinesState()
 
         expected.records = [.sample(1)]
+        expected.tried = one
 
         #expect(machines == expected)
-        #expect(reduced.effects == [.write(.machines([.sample(1)]))])
+        #expect(machines.saved.isEmpty)
+        #expect(reduced.effects.isEmpty)
+        #expect(reduced.changes == MachineChanges(toConnect: [one]))
+    }
+
+    @Test func aTriedMachineIsSavedWithItsHostKey() {
+        var machines = MachinesState()
+
+        _ = reduce(&machines, .add(one, .sample("Workshop")))
+
+        // Its key is trusted before it is saved, and written with it.
+        #expect(machines.keep(Self.workshopKey).isEmpty)
+
+        let reduced = reduce(&machines, .save(one))
+
+        #expect(machines.tried == nil)
+        #expect(machines.saved == [.sample(1)])
+        #expect(Set(reduced.effects.map { "\($0)" }) == Set([
+            MachinesEffect.write(.machines([.sample(1)])), .write(.knownHosts([Self.workshopKey])),
+        ].map { "\($0)" }))
+        #expect(reduced.changes == MachineChanges())
+    }
+
+    @Test func removingATriedMachineLeavesNothingAndWritesNothing() {
+        var machines = MachinesState()
+
+        _ = reduce(&machines, .add(one, .sample("Workshop")))
+        _ = machines.keep(Self.workshopKey)
+
+        let reduced = reduce(&machines, .remove(one))
+
+        #expect(machines == MachinesState())
+        #expect(reduced.effects.isEmpty)
+        #expect(reduced.changes == MachineChanges(gone: [one]))
+    }
+
+    @Test func anotherTriedMachineTakesThePlaceOfTheOneBefore() {
+        var machines = MachinesState()
+
+        _ = reduce(&machines, .add(one, .sample("Workshop")))
+
+        let reduced = reduce(&machines, .add(two, .sample("Attic", host: "attic.example")))
+
+        #expect(machines.records.map(\.id) == [two])
+        #expect(machines.tried == two)
+        #expect(reduced.changes == MachineChanges(toConnect: [two], gone: [one]))
+    }
+
+    @Test func changingATriedMachineWritesNothing() {
+        var machines = MachinesState()
+
+        _ = reduce(&machines, .add(one, .sample("Workshop")))
+
+        let reduced = reduce(&machines, .change(one, to: .sample("Workshop", host: "attic.example")))
+
+        #expect(machines.tried == one)
+        #expect(reduced.effects.isEmpty)
         #expect(reduced.changes == MachineChanges(toConnect: [one]))
     }
 

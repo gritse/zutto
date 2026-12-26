@@ -323,7 +323,7 @@ struct PreviewStoreTests {
     @Test
     func anAddedMachineConnectsAsOneWhoseKeyWasTrustedBefore() async throws {
         let store = ZuttoStore.preview([], adding: .connects)
-        let id = try #require(store.add(Self.draft("Attic")))
+        let id = try #require(store.addAndSave(Self.draft("Attic")))
         let machine = try #require(store.machine(id))
 
         #expect(store.machines.count == 1)
@@ -344,7 +344,7 @@ struct PreviewStoreTests {
     @Test
     func anAddedMachineAsksForItsHostKeyThenConnectsOrRefuses() async throws {
         // As every real machine that is added first, where nothing else is said.
-        let askedID = try #require(store.add(Self.draft("Attic")))
+        let askedID = try #require(store.addAndSave(Self.draft("Attic")))
         let asked = try #require(store.machine(askedID))
 
         #expect(await eventually { asked.hostKeyQuestion != nil })
@@ -354,7 +354,7 @@ struct PreviewStoreTests {
         #expect(await eventually { asked.standing == .connected })
 
         let refusing = ZuttoStore.preview([], adding: .refusesKey)
-        let refusedID = try #require(refusing.add(Self.draft("Attic")))
+        let refusedID = try #require(refusing.addAndSave(Self.draft("Attic")))
         let refused = try #require(refusing.machine(refusedID))
 
         #expect(await eventually { refused.hostKeyQuestion != nil })
@@ -364,7 +364,7 @@ struct PreviewStoreTests {
         #expect(await eventually { Self.kind(of: refused) == .loginRefused })
 
         let waiting = ZuttoStore.preview([], adding: .staysConnecting)
-        let heldID = try #require(waiting.add(Self.draft("Attic")))
+        let heldID = try #require(waiting.addAndSave(Self.draft("Attic")))
         let held = try #require(waiting.machine(heldID))
 
         await waiting.director?.settle()
@@ -406,7 +406,7 @@ struct PreviewStoreTests {
 
         store.remove(machine.id)
 
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
         let again = try #require(store.machine(id))
 
         #expect(await eventually { again.hostKeyQuestion != nil })
@@ -438,7 +438,7 @@ struct PreviewStoreTests {
         draft.name = "Bench"
         draft.user = "robin"
 
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
         let second = try #require(store.machine(id))
 
         #expect(await eventually { second.standing == .connected && second.workspaces?.count == 5 })

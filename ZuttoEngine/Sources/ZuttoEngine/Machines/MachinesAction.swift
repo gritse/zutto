@@ -12,8 +12,12 @@ nonisolated enum MachinesAction: Equatable, Sendable {
     /// A file was written, or was not.
     case wrote(KeptFile, succeeded: Bool)
 
-    /// The person saved a new machine, under an id made for it.
+    /// The person entered a new machine, under an id made for it: it is tried, in
+    /// place of any other that is only being tried, and not saved.
     case add(Machine.ID, MachineDraft)
+
+    /// The person saves the machine that is being tried, though it was not connected.
+    case save(Machine.ID)
 
     /// The person saved a machine they edited.
     case change(Machine.ID, to: MachineDraft)

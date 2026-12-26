@@ -16,7 +16,7 @@ import ZuttoTerminal
 struct ZuttoMobileApp: App {
     var body: some Scene {
         WindowGroup {
-            FirstScreen()
+            RootScreen()
                 .environment(ZuttoStore.ofThisApp)
         }
     }

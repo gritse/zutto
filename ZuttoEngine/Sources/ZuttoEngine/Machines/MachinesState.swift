@@ -5,8 +5,14 @@
 
 /// The machines, whether they are kept, and this phone's key.
 nonisolated struct MachinesState: Equatable, Sendable {
-    /// The machines, in the order they were added.
+    /// The machines, in the order they were added, the one that is only being tried
+    /// among them.
     var records: [MachineRecord] = []
+
+    /// The machine the person entered and that is not saved: it is connected to as any
+    /// other, and is in no list and in no file until it was connected once or the
+    /// person saves it all the same. There is one at most.
+    var tried: Machine.ID?
 
     /// The host keys the person trusted, one for each place a machine is listed at.
     var hosts: [KnownHost] = []
@@ -52,6 +58,18 @@ nonisolated struct MachinesState: Equatable, Sendable {
 
     func record(_ id: Machine.ID) -> MachineRecord? {
         records.first { $0.id == id }
+    }
+
+    /// The machines that are saved: those of the list, and of its file.
+    var saved: [MachineRecord] {
+        records.filter { $0.id != tried }
+    }
+
+    /// The host keys of the places a saved machine is at: those of their file.
+    var savedHosts: [KnownHost] {
+        let places = Set(saved.map(\.place))
+
+        return hosts.filter { places.contains($0.place) }
     }
 
     /// The host key that is trusted at a place, as its line.

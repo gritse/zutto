@@ -79,7 +79,7 @@ struct RealConnectionTests {
         draft.user = sshd.user
         draft.system = .mac
 
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
         let machine = try #require(store.machine(id))
 
         #expect(await eventually { machine.hostKeyQuestion != nil })

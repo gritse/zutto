@@ -324,7 +324,7 @@ final class RealAgent {
         draft.user = sshd.user
         draft.system = .linux
 
-        let id = try #require(store.add(draft))
+        let id = try #require(store.addAndSave(draft))
         let machine = try #require(store.machine(id))
 
         added = machine
@@ -368,7 +368,7 @@ final class RealAgent {
         draft.user = sshd.user
         draft.system = .linux
 
-        let id = try #require(other.add(draft))
+        let id = try #require(other.addAndSave(draft))
         let machine = try #require(other.machine(id))
 
         #expect(await eventually { machine.hostKeyQuestion != nil })
