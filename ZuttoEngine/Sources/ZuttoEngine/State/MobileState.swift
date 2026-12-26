@@ -31,6 +31,10 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// The one open tab, and the surfaces in sight.
     var tab = TabState()
 
+    /// What the person asked of the machines' agents and is not settled, and what
+    /// of it failed.
+    var changes = ChangesState()
+
     /// What this run of the app is called to the sessions, once the keychain said
     /// it: what the shared library's part was made with, and what each attach says.
     var zutto: String?

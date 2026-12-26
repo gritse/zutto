@@ -23,6 +23,9 @@ nonisolated struct MachineShown: Equatable, Sendable {
     /// Its list, or `nil` until its agent ever told one.
     var list: ListShown?
 
+    /// Whether a change can be asked of it now, which its workspaces and tabs say too.
+    var takesChanges = false
+
     /// The machine listed before it that shows the same catalog, which is decided
     /// among all machines, after each was made.
     var sameAs: Machine.ID?
@@ -60,8 +63,19 @@ nonisolated extension MachineShown {
         standing = Standing(connection: connection, catalog: catalog)
         agentVersion = catalog?.greeting?.version
         endsAtLogout = catalog?.greeting?.endsAtLogout == true
+
+        let takes = state.takesChanges(record.id)
+
+        takesChanges = takes
         list = catalog.flatMap {
-            ListShown($0, of: record.id, called: record.name, directories: state.directories[record.id] ?? [:], seen: state.seen[state.seenKey(of: record.id)] ?? [:])
+            ListShown(
+                $0,
+                of: record.id,
+                called: record.name,
+                directories: state.directories[record.id] ?? [:],
+                seen: state.seen[state.seenKey(of: record.id)] ?? [:],
+                takesChanges: takes
+            )
         }
         hostKey = state.machines.hostKey(at: record.place).map(HostKey.init(line:))
         self.connection = ConnectionShown(connection, isThere: state.isThere)

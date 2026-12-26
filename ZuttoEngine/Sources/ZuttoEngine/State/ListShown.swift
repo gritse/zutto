@@ -60,6 +60,9 @@ nonisolated struct WorkspaceShown: Equatable, Sendable {
     var signal: TabSignal?
     var counts: TabCounts
     var runsClaudeCode: Bool
+
+    /// Its machine's.
+    var takesChanges = false
 }
 
 /// What a tab shows.
@@ -73,4 +76,7 @@ nonisolated struct TabShown: Equatable, Sendable {
     var runsClaudeCode: Bool
     var phase: WorkspaceTab.Phase
     var running: WorkspaceTab.Running
+
+    /// Its machine's.
+    var takesChanges = false
 }

@@ -47,6 +47,9 @@ public final class ZuttoStore {
     /// Counted up whenever a workspace or a tab comes or goes: whoever looks an id up reads it, and is told then.
     var listChanges = 0
 
+    /// What `failedChanges` says.
+    var failed: FailedChanges?
+
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
     public let build: AppBuild
@@ -273,6 +276,12 @@ public final class ZuttoStore {
     /// An id for a new machine.
     func newMachineID() -> Machine.ID {
         Machine.ID(rawValue: makeID().uuidString)
+    }
+
+    /// An id for a new workspace or tab, as a machine's catalog takes one: a UUID as
+    /// uppercase text.
+    func newListID() -> String {
+        makeID().uuidString
     }
 
     /// Takes one action at a time: it runs the reducer, then carries out the effects.

@@ -51,6 +51,10 @@ final class Showing {
             store.phoneKey = next.phoneKey
         }
 
+        if next.failed != shown.failed {
+            store.failed = next.failed
+        }
+
         var cameOrWent = false
 
         // Only a machine whose part was made anew can say anything else than before.
@@ -188,6 +192,10 @@ final class Showing {
 
         if next.connection != old?.connection {
             object.connectionShown = next.connection
+        }
+
+        if next.takesChanges != old?.takesChanges {
+            object.takesChanges = next.takesChanges
         }
     }
 
@@ -346,6 +354,10 @@ final class Showing {
         if next.running != old.running {
             object.running = next.running
         }
+
+        if next.takesChanges != old.takesChanges {
+            object.takesChanges = next.takesChanges
+        }
     }
 
     private func write(_ next: WorkspaceShown, into object: Workspace, whichSays old: WorkspaceShown) {
@@ -380,6 +392,10 @@ final class Showing {
         if next.runsClaudeCode != old.runsClaudeCode {
             object.runsClaudeCode = next.runsClaudeCode
         }
+
+        if next.takesChanges != old.takesChanges {
+            object.takesChanges = next.takesChanges
+        }
     }
 
     private func write(_ next: FolderShown, into object: WorkspaceFolder, whichSays old: FolderShown) {
@@ -407,7 +423,8 @@ extension TabShown {
     init(_ tab: WorkspaceTab) {
         self.init(
             workspace: tab.workspace, label: tab.label, name: tab.name, directory: tab.directory, signal: tab.signal,
-            signalSince: tab.signalSince, runsClaudeCode: tab.runsClaudeCode, phase: tab.phase, running: tab.running
+            signalSince: tab.signalSince, runsClaudeCode: tab.runsClaudeCode, phase: tab.phase, running: tab.running,
+            takesChanges: tab.takesChanges
         )
     }
 }
@@ -416,7 +433,8 @@ extension WorkspaceShown {
     init(_ workspace: Workspace) {
         self.init(
             label: workspace.label, name: workspace.name, icon: workspace.icon, color: workspace.color, tabs: workspace.tabs.map(\.id),
-            signal: workspace.signal, counts: workspace.counts, runsClaudeCode: workspace.runsClaudeCode
+            signal: workspace.signal, counts: workspace.counts, runsClaudeCode: workspace.runsClaudeCode,
+            takesChanges: workspace.takesChanges
         )
     }
 }

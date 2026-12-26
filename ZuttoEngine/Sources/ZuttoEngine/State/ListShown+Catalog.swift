@@ -33,12 +33,15 @@ nonisolated extension ListShown {
     ///     what the agent tells of what runs there (`MobileState.directories`).
     ///   - seen: The outcome the person saw of each session's program
     ///     (`MobileState.seen`).
+    ///   - takesChanges: Whether a change can be asked of the machine now, which
+    ///     each of its workspaces and tabs says.
     init?(
         _ catalog: MachineCatalog,
         of machine: Machine.ID,
         called name: String,
         directories: [String: String] = [:],
-        seen: [String: SeenOutcome] = [:]
+        seen: [String: SeenOutcome] = [:],
+        takesChanges: Bool = false
     ) {
         guard let view = catalog.view else {
             return nil
@@ -91,7 +94,10 @@ nonisolated extension ListShown {
         for session in sessions {
             let id = WorkspaceTab.ID(machine: machine, session: session.id)
 
-            tabs[id] = TabShown(session, in: catalog, of: machine, called: name, lastIn: directories[session.id], seen: seen[session.id])
+            var tab = TabShown(session, in: catalog, of: machine, called: name, lastIn: directories[session.id], seen: seen[session.id])
+
+            tab.takesChanges = takesChanges
+            tabs[id] = tab
             order.append(id)
         }
 
@@ -111,7 +117,8 @@ nonisolated extension ListShown {
                 tabs: inIt,
                 signal: shown.compactMap(\.signal).max(),
                 counts: TabCounts(of: shown.map(\.signal)),
-                runsClaudeCode: shown.contains(where: \.runsClaudeCode)
+                runsClaudeCode: shown.contains(where: \.runsClaudeCode),
+                takesChanges: takesChanges
             )
         }
 

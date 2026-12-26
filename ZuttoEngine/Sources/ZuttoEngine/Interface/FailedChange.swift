@@ -1,0 +1,90 @@
+//
+//  FailedChange.swift
+//  ZuttoEngine
+//
+
+public import Foundation
+
+/// One thing the person did that was not done: what it was, what it was about, and why not. The list shows what
+/// its machine has by then, without it.
+public nonisolated struct FailedChange: Hashable, Sendable {
+    public let machine: Machine.ID
+    public let what: What
+
+    /// What it was about, as the list called it: the tab or the workspace that was to be renamed, closed or started
+    /// again, the workspace a tab was to be made in, the folder a workspace was to be made in, the one thing that
+    /// was to be moved. `nil` for several things, for a workspace at the top level, and for what is not in the
+    /// list any more.
+    public let label: String?
+
+    public let why: Why
+
+    /// A sentence for it, in the app's language, without a host or a user: what was not done, and why.
+    public var explanation: LocalizedStringResource {
+        let first = String(localized: whatWasNotDone)
+        let second = String(localized: reason)
+
+        return .engine("\(first) \(second)")
+    }
+
+    public init(machine: Machine.ID, what: What, label: String?, why: Why) {
+        self.machine = machine
+        self.what = what
+        self.label = label
+        self.why = why
+    }
+
+    /// What the person did. It grows: keep a `default`.
+    public enum What: Hashable, Sendable {
+        case newTab, newWorkspace, rename, move, close, startAgain
+    }
+
+    /// Why it was not done. It grows: keep a `default`.
+    public enum Why: Hashable, Sendable {
+        /// Its machine takes no changes now (`takesChanges`): nothing was sent.
+        case notConnected
+
+        /// Zutto on the machine refused it, in its words: one line of another machine's text, without control
+        /// characters and cut where it gets long. Also what its rules refuse before anything is sent, as a folder
+        /// moved into itself.
+        case refused(said: String)
+
+        /// The connection went, or the app was left, before the machine answered, and its list, known again, is
+        /// without the change. Said only then: a change that was made after all is no failure.
+        case noAnswer
+
+        /// What it names is not in its machine's list any more: nothing was sent.
+        case gone
+
+        /// It names something of another machine than the place it was to go to: nothing moves from one machine to
+        /// another, and nothing was sent.
+        case otherMachine
+    }
+
+    private var whatWasNotDone: LocalizedStringResource {
+        switch (what, label) {
+        case (.newTab, let label?): .engine("No tab was made in “\(label)”.")
+        case (.newTab, nil): .engine("No tab was made.")
+        case (.newWorkspace, let label?): .engine("No workspace was made in “\(label)”.")
+        case (.newWorkspace, nil): .engine("No workspace was made.")
+        case (.rename, let label?): .engine("“\(label)” was not renamed.")
+        case (.rename, nil): .engine("The name was not changed.")
+        case (.move, let label?): .engine("“\(label)” was not moved.")
+        case (.move, nil): .engine("The move was not made.")
+        case (.close, let label?): .engine("“\(label)” was not closed.")
+        case (.close, nil): .engine("Not everything was closed.")
+        case (.startAgain, let label?): .engine("“\(label)” was not started again.")
+        case (.startAgain, nil): .engine("The tab was not started again.")
+        }
+    }
+
+    private var reason: LocalizedStringResource {
+        switch why {
+        case .notConnected: .engine("The machine is not connected.")
+        case .refused(let said): .engine("Zutto on the machine refused it: “\(said)”.")
+        case .noAnswer: .engine("The connection was lost before the machine answered.")
+        case .gone: .engine("What it was about is not there any more.")
+        case .otherMachine: .engine("Nothing moves from one machine to another.")
+        }
+    }
+}

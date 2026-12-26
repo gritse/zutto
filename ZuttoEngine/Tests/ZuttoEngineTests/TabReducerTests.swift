@@ -645,7 +645,7 @@ struct TabReducerTests {
         #expect(tab.show(Self.ready) == [.attach(Self.attach(2)), .slowLater(attach: 2)])
     }
 
-    @Test func nothingIsStartedAgainThatDidNotEndOrWhoseMachineDoesNotAnswer() {
+    @Test func nothingIsStartedAgainThatDidNotEnd() {
         var tab = Self.open(.attached, attach: 1, picture: true, attaches: 1)
 
         expect(.startAgain(Self.one), on: &tab)
@@ -655,15 +655,27 @@ struct TabReducerTests {
             tab = Self.open(phase, attach: nil, picture: true, attaches: 1)
             expect(.startAgain(Self.one), on: &tab)
         }
+    }
 
-        tab = Self.open(.attached, attach: 1, picture: true, attaches: 1)
-
+    /// A start that cannot be asked changes nothing of the tab and is handed on all
+    /// the same: where a change is asked it is said that this one was not. So is the
+    /// start of a tab that is not in its machine's list.
+    @Test func aStartThatCannotBeAskedIsHandedOnToBeSaid() {
+        var tab = Self.open(.attached, attach: 1, picture: true, attaches: 1)
         var facts = Self.ready
 
         facts.ending = .lost
         facts.canBeAsked = false
 
-        expect(.startAgain(Self.one), on: &tab, facts: facts)
+        expect(.startAgain(Self.one), on: &tab, facts: facts, sessionToStart: Self.one)
+
+        var gone = Self.ready
+
+        gone.isListed = false
+        gone.sessionRuns = false
+
+        expect(.startAgain(Self.one), on: &tab, facts: gone, sessionToStart: Self.one)
+        expect(.startAgain(Self.other), on: &tab, facts: gone, sessionToStart: Self.other)
     }
 
     // MARK: Leaving, and what went

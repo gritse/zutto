@@ -48,6 +48,10 @@ public final class WorkspaceTab: Identifiable {
     /// What closing it would end, as its machine saw it up to a second ago.
     public internal(set) var running: Running
 
+    /// Whether a change can be asked of its machine now (`Machine.takesChanges`): here too, as a row does not have
+    /// its machine at hand.
+    public internal(set) var takesChanges: Bool
+
     init(id: ID, showing shown: TabShown) {
         self.id = id
         workspace = shown.workspace
@@ -59,6 +63,7 @@ public final class WorkspaceTab: Identifiable {
         runsClaudeCode = shown.runsClaudeCode
         phase = shown.phase
         running = shown.running
+        takesChanges = shown.takesChanges
     }
 
     /// It names its machine too. A text, so that it fits a navigation path and `@SceneStorage`.

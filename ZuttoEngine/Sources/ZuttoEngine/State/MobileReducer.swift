@@ -21,6 +21,12 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     let taker = state.inputTaker
     var effects = reduce(state: &state, action: action)
 
+    // Whatever the action was, it may have settled what the person asked of a
+    // machine's agent: a request that was given up has no answer to say so. What
+    // failed is shown, unless a notice of what failed before is still up.
+    effects += state.settleChanges()
+    state.changes.showWhatFailed()
+
     // After everything that can leave the open tab waiting, it is shown: one that
     // can attach does.
     effects += state.followOpenTab()
@@ -132,9 +138,17 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         // What the open tab's machine showed before, which says what was started
         // again since.
         let before = state.tab.open?.id.machine.catalog == action.machine ? catalog.machines[action.machine]?.view : nil
+
+        // Which request of the person's the agent answers is read before its reply
+        // is taken, as it is pending no more afterwards.
+        let answered = state.requestAnswered(by: action)
         let changes = catalogReduce(catalog: &catalog, action: action)
 
         state.catalog = catalog
+
+        if let answered {
+            state.settle(answered, on: action.machine)
+        }
 
         if let told, let now = catalog.machines[told.machine], now.facts != told.facts || now.mirror?.sessions != told.sessions {
             state.keepDirectories(of: told.machine)
@@ -170,6 +184,9 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         }
 
         return result
+
+    case .change(let action):
+        return state.take(action)
 
     case .askNow(let id, let now):
         guard let record = state.machines.record(id), state.connections.records[id]?.owesATry == true else {
@@ -433,6 +450,9 @@ nonisolated extension MobileState {
 
         catalog?.machines[id.catalog] = nil
         directories[id] = nil
+
+        // Nothing says any more what became of what was asked of it.
+        changes.asked[id] = nil
 
         // What was seen is the catalog's, and goes with the last machine that shows it.
         if catalog?.machines.values.contains(where: { $0.view?.id == seenUnder }) != true {

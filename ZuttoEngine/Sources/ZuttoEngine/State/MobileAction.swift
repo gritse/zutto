@@ -34,6 +34,9 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// What the surfaces, the person and the open tab's session say.
     case tab(TabAction)
 
+    /// What the person asks to change on a machine.
+    case change(ChangeAction)
+
     /// A machine whose try is owed may be asked for it, at this moment: sent a turn
     /// after the pass that found it owed (`MobileEffect.askSoon`).
     case askNow(Machine.ID, at: ContinuousClock.Instant)

@@ -42,7 +42,7 @@ nonisolated extension MobileState {
 
         facts.isListKnown = true
         facts.isMachineReached = known.isMachineReached
-        facts.canBeAsked = known.phase == .ready && facts.isConnected
+        facts.canBeAsked = takesChanges(id.machine)
 
         guard let session = view.session(id.session), session.workspace != nil else {
             return facts
@@ -164,24 +164,18 @@ nonisolated extension MobileState {
         return effects.map(MobileEffect.tab)
     }
 
-    /// Asks a tab's machine to start its ended session again, with the protocol's
-    /// plain request, as the Mac's Start Again does.
+    /// Asks a tab's machine to start its ended session again, the way every change
+    /// is asked (`MobileState+Asking.swift`): a start the agent refuses, or that
+    /// was never sent, is a failed change. Nothing is asked for a session that runs
+    /// or is being started, which is no failure.
     mutating func askToStart(_ id: WorkspaceTab.ID) -> [MobileEffect] {
-        let machine = id.machine.catalog
-
-        guard var known = catalog?.machines[machine], known.phase == .ready, let view = known.view else {
-            return []
+        guard let shown = list(of: id.machine)?.tabs[id] else {
+            return fail(.startAgain, about: nil, on: id.machine, whyMissing(on: id.machine))
         }
 
-        guard !known.isStarting(id.session), view.session(id.session)?.state == .ended else {
-            return []
+        return change(.startAgain, about: shown.label, on: id.machine) { known in
+            [known.askToRestart(id.session)].compactMap { $0 }
         }
-
-        let request = known.ask { .restart(id: $0, session: id.session) }
-
-        catalog?.machines[machine] = known
-
-        return [.catalog(.send(machine, request))]
     }
 
     /// The outcome of the open tab's program is seen while its terminal is shown:

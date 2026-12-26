@@ -200,8 +200,9 @@ public final class TabTerminal: Identifiable {
 
     /// Asks the tab's machine to start its ended session again. The tab attaches once it runs. Under `.ended` over
     /// a session that its machine says runs, as when its shell ended and the machine has not said so yet, it
-    /// attaches anew instead, as `tryAgain()` does; under any other cover it does nothing. A start that the machine
-    /// refuses is said nowhere yet: the cover is `.ended` again.
+    /// attaches anew instead, as `tryAgain()` does; under any other cover of a tab that is there it does nothing. A
+    /// start that the machine refuses, or that could not be asked, is a failed change (`ZuttoStore.failedChanges`),
+    /// and the cover is `.ended` again.
     public func startAgain() {
         store?.send(.tab(.startAgain(id)))
     }

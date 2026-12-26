@@ -37,6 +37,10 @@ public final class Workspace: Identifiable {
     /// Whether Claude Code runs in one of its tabs: for the Claude mark, while `icon` is `nil`.
     public internal(set) var runsClaudeCode: Bool
 
+    /// Whether a change can be asked of its machine now (`Machine.takesChanges`): here too, as a row does not have
+    /// its machine at hand.
+    public internal(set) var takesChanges: Bool
+
     init(id: ID, showing shown: WorkspaceShown) {
         self.id = id
         label = shown.label
@@ -47,6 +51,7 @@ public final class Workspace: Identifiable {
         signal = shown.signal
         counts = shown.counts
         runsClaudeCode = shown.runsClaudeCode
+        takesChanges = shown.takesChanges
     }
 
     /// It names its machine too. A text, so that it fits a navigation path and `@SceneStorage`.

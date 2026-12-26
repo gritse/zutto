@@ -42,6 +42,10 @@ public final class Machine: Identifiable {
     /// The tabs there, and how many show which signal.
     public internal(set) var counts: TabCounts
 
+    /// Whether a change can be asked of it now: it is connected, with the app in front. It is false for a moment
+    /// after each return to the app. A change asked meanwhile is not sent, and is a failed change (`.notConnected`).
+    public internal(set) var takesChanges: Bool
+
     /// The first machine listed before this one that is the same machine under another name, as by another
     /// address: found by the list its Zutto keeps, which is one and the same. It says so whichever of the names is
     /// reached now. Each shows that list, with objects of its own, and the store's `counts` and `tabsWithNews`
@@ -77,6 +81,7 @@ public final class Machine: Identifiable {
         items = nil
         workspaces = nil
         counts = shown.list?.counts ?? TabCounts(tabs: 0)
+        takesChanges = shown.takesChanges
         sameAs = shown.sameAs
         agentVersion = shown.agentVersion
         endsAtLogout = shown.endsAtLogout

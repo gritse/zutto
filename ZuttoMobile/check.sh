@@ -331,6 +331,8 @@ $found"
     refuse "ZuttoTerminal has no #if but os(iOS)" "$found"
 
     # A sentence of the engine's is in its string catalog, under itself as its key.
+    # What a sentence has put into it stands in the key as the system writes it: a
+    # count, which is a number, as %lld, and anything else, which is a text, as %@.
     [ -f "$catalog" ] ||
         fail "$engine has no string catalog at $catalog"
 
@@ -339,7 +341,7 @@ $found"
 
         grep -qF "    \"$sentence\" : " "$catalog" ||
             fail "$catalog lacks the engine's sentence: $sentence"
-    done <<< "$({ grep -rhoE --include='*.swift' '\.engine\("([^"\\]|\\.)*"\)' "$engine/Sources/$engine" || true; } | sed 's/^\.engine("//; s/")$//' | sort -u)"
+    done <<< "$({ grep -rhoE --include='*.swift' '\.engine\("([^"\\]|\\.)*"\)' "$engine/Sources/$engine" || true; } | sed 's/^\.engine("//; s/")$//; s/\\([A-Za-z_.]*[cC]ount)/%lld/g; s/\\([^)]*)/%@/g' | sort -u)"
 
     # The test app uses the engine as an app does: of Zutto's code it imports the
     # engine's two libraries, and nothing below them.

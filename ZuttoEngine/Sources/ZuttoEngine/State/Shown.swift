@@ -27,6 +27,9 @@ nonisolated struct Shown: Equatable, Sendable {
     /// list's order.
     var news: [WorkspaceTab.ID] = []
 
+    /// The changes that failed and are not put away, as the one value a notice shows.
+    var failed: FailedChanges?
+
     init() {}
 }
 
@@ -69,6 +72,7 @@ nonisolated struct ShownMaker: Sendable {
 
         shown.storage = state.machines.storage
         shown.phoneKey = PhoneKey(state.machines.phoneKey)
+        shown.failed = state.changes.failed
         shown.order = state.machines.records.map(\.id)
 
         for record in state.machines.records {

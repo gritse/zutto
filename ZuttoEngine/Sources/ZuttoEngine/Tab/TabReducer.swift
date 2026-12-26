@@ -19,7 +19,7 @@ internal import ZuttoClient
 /// - Parameter facts: What the rest of the state says of a tab.
 /// - Returns: The effects; the machine to try again, when the person asked to try a
 ///   tab whose machine is not connected; and the tab whose session the agent is to be
-///   asked to start again.
+///   asked to start again, which whoever asks says when it cannot be.
 nonisolated func tabReduce(
     tab: inout TabState,
     action: TabAction,
@@ -174,9 +174,10 @@ nonisolated func tabReduce(
 /// | What the agent says of the session | The tab | What Start Again does |
 /// |---|---|---|
 /// | Ended, and it can be asked | Any; one that still has an attach lets go of it first | The agent is asked to start it; the tab attaches once it runs |
-/// | Ended, and it cannot be asked | Any | Nothing |
+/// | Ended, and it cannot be asked | Any | Nothing of the tab changes, and the start is handed on all the same: where a change is asked, it is said that this one was not |
 /// | Runs | Its shell or its session ended under it | Attaches anew, as Try Again does: the session is there |
 /// | Runs | Anything else | Nothing: nothing is ended |
+/// | Nothing: the tab is not in its machine's list | Any | Handed on, to be said too |
 private nonisolated func startAgain(
     _ id: WorkspaceTab.ID,
     in tab: inout TabState,
@@ -185,6 +186,10 @@ private nonisolated func startAgain(
     let isOpen = tab.open?.id == id
 
     guard facts.ending != nil else {
+        guard facts.isListed else {
+            return ([], nil, id)
+        }
+
         guard isOpen, facts.sessionRuns, tab.open?.attachment.phase == .lost(.sessionEnded) else {
             return ([], nil, nil)
         }
@@ -193,7 +198,7 @@ private nonisolated func startAgain(
     }
 
     guard facts.canBeAsked else {
-        return ([], nil, nil)
+        return ([], nil, id)
     }
 
     // A tab that is not open is started all the same, and nothing of it changes here.
