@@ -289,7 +289,7 @@ Zutto/
 │                   they chose it, the question for a new folder's name (the sheet's
 │                   item) and its sheet, what a workspace's menu offers of folders and
 │                   its items, which popover is up in the sidebar, and the views: any
-│                   row of the sidebar, a header's hover buttons, any row's menu, what
+│                   row of the sidebar, any row's hover buttons, any row's menu, what
 │                   a popover shows, a folder's row, its icon, its menu and its menu's
 │                   items as VoiceOver actions
 ├── Splits/         split tabs: the strip's entry of a tab or of a split's panes, a

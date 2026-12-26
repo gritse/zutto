@@ -8,7 +8,7 @@ import SwiftUI
 /// The header of one group of the sidebar: the machine's name, and a warning beside it
 /// when the list of machines does not have the machine or its agent was not reached, or
 /// its sessions end at logout, or a small spinner while its agent is connected to. Its
-/// menu is `MachineHeaderMenu`, and the buttons on it `SidebarHeaderActions`.
+/// menu is `MachineHeaderMenu`, and the buttons on it `SidebarRowActions`.
 struct MachineHeader: View {
     let section: SidebarSection
 

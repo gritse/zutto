@@ -15,14 +15,6 @@ nonisolated enum SidebarRow: Identifiable, Equatable, Sendable {
         }
     }
 
-    var isHeader: Bool {
-        if case .header = self {
-            return true
-        }
-
-        return false
-    }
-
     /// Whether a right-click on it has a menu: not on a header that offers nothing now.
     var offersMenu: Bool {
         guard case .header(let section) = self else {
@@ -30,5 +22,15 @@ nonisolated enum SidebarRow: Identifiable, Equatable, Sendable {
         }
 
         return section.takesNewWorkspaces || section.takesNewFolders || section.offersConnecting
+    }
+
+    /// Whether it has buttons while the pointer is on it (`SidebarRowActions`): not where
+    /// nothing can be made now, and never a workspace's row.
+    var offersActions: Bool {
+        switch self {
+        case .header(let section): section.takesNewWorkspaces || section.takesNewFolders
+        case .item(.folder(let folder)): folder.takesNewWorkspaces
+        case .item(.workspace): false
+        }
     }
 }

@@ -85,6 +85,23 @@ struct FoldersSidebarTests {
         #expect(!AppCommand.newFolder.isEnabled(in: state))
     }
 
+    /// A folder has its button for a workspace while one can be made in it, collapsed or
+    /// expanded, and a workspace has none.
+    @Test func aFolderOffersAWorkspaceWhileItsAgentAnswers() throws {
+        var state = S.mirrored(S.withFolders())
+
+        state.collapsedFolders = [S.infra]
+
+        let answering = try #require(state.sidebarSections.first)
+
+        state.catalog.machines[.thisMac]?.phase = .connecting
+
+        let silent = try #require(state.sidebarSections.first)
+
+        #expect(answering.items.map { SidebarRow.item($0).offersActions } == [false, false, true, true])
+        #expect(silent.items.map { SidebarRow.item($0).offersActions } == [false, false, false, false])
+    }
+
     /// A workspace's menu offers the other folders of its group, and Remove from
     /// Folder only while it is in one.
     @Test func aWorkspacesMenuOffersTheOtherFolders() {
