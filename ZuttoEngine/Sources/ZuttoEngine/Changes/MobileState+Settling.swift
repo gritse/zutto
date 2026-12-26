@@ -14,7 +14,9 @@ internal import ZuttoProtocol
 //
 // - Answered: the agent replied to a request that is awaited, and the library took
 //   it off its pending ones. One the agent refused failed, with the agent's words,
-//   or as gone when the agent had told by then that what it names went.
+//   or as gone when the agent had told by then that what it names went. A new tab
+//   that the agent made and whose session it could not start is a failed start: the
+//   tab is in the list, ended.
 // - Given up: a request that is awaited is not pending any more and no reply took
 //   it, as after about two minutes of tries, or when the app was left. No answer
 //   comes for these, so nothing is said until the machine told its catalog again.
@@ -43,13 +45,34 @@ nonisolated extension MobileState {
             return
         }
 
-        var why: FailedChange.Why?
+        guard reply.status != SessionExitStatus.done else {
+            changes.answered(number, by: id, failing: nil)
 
-        if reply.status != SessionExitStatus.done {
-            why = known.lacksWhatIsNamed(by: request) ? .gone : .refused(said: RemoteStatus.reason(in: known.refusal ?? ""))
+            return
         }
 
-        changes.answered(number, by: id, failing: why)
+        if known.lacksWhatIsNamed(by: request) {
+            changes.answered(number, by: id, failing: .gone)
+
+            return
+        }
+
+        // The agent's words, one line of them, and its status where none is left.
+        let line = RemoteStatus.reason(in: known.refusal ?? "")
+        let said = line.isEmpty ? MachineCatalog.words(refusingWith: reply.status) : line
+
+        // An agent makes a new session in its catalog first and starts its holder
+        // then: when that does not start, it keeps the session, ended, and answers
+        // with why. The tab was made, and is in the list.
+        var started: String?
+
+        if request.ask == CatalogRequest.createWord, let session = request.session, known.mirror?.session(session) != nil {
+            let tab = WorkspaceTab.ID(machine: id, session: session)
+
+            started = list(of: id)?.tabs[tab]?.label
+        }
+
+        changes.answered(number, by: id, failing: .refused(said: said), startOf: started)
     }
 
     /// What holds after every action: a request that is awaited and not pending any

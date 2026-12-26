@@ -8,10 +8,12 @@ internal import ZuttoProtocol
 /// One thing the person did that was asked of a machine's agent and is not settled:
 /// the requests it was made of belong together, and fail as one change.
 nonisolated struct AskedChange: Equatable, Sendable {
-    let what: FailedChange.What
+    /// What the person did; a new tab that was made and whose session did not
+    /// start becomes a failed start.
+    var what: FailedChange.What
 
     /// What it was about, as the list called it when it was asked.
-    let label: String?
+    var label: String?
 
     /// Its requests that the agent has not answered, by their numbers.
     var open: [Int: CatalogRequest]

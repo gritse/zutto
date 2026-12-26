@@ -77,8 +77,9 @@ nonisolated extension MobileState {
 
     /// Asks a machine's agent for one thing the person did, and keeps which requests
     /// it was made of, so that they fail as one. Of a machine that takes no changes
-    /// nothing is asked, and the change failed (`.notConnected`). What makes no
-    /// request is so already, and no failure.
+    /// nothing is asked, and the change failed (`.notConnected`, and `.gone` for a
+    /// machine that is not listed any more). What makes no request is so already,
+    /// and no failure.
     ///
     /// - Parameters:
     ///   - label: What it is about, as the list calls it.
@@ -93,7 +94,7 @@ nonisolated extension MobileState {
         _ make: (inout MachineCatalog) -> [CatalogRequest]
     ) -> [MobileEffect] {
         guard let requests = askAgent(of: machine, make) else {
-            return fail(what, about: label, on: machine, .notConnected)
+            return fail(what, about: label, on: machine, machines.record(machine) == nil ? .gone : .notConnected)
         }
 
         guard !requests.isEmpty else {

@@ -42,6 +42,10 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
     /// What the person did. It grows: keep a `default`.
     public enum What: Hashable, Sendable {
         case newTab, newWorkspace, rename, move, close, startAgain
+
+        /// A new tab was made, alone or with its workspace, and its session did not start: the tab is in the list,
+        /// ended, and its label is the change's.
+        case start
     }
 
     /// Why it was not done. It grows: keep a `default`.
@@ -58,15 +62,15 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         /// without the change. Said only then: a change that was made after all is no failure.
         case noAnswer
 
-        /// What it names is not in its machine's list any more: nothing was sent, or Zutto on the machine refused it
-        /// for that.
+        /// Something it names is not in its machine's list any more, or its machine is not listed any more: nothing
+        /// was sent, or Zutto on the machine refused it for that.
         case gone
 
         /// A folder was to go into itself, or into a folder inside it: nothing was sent.
         case intoItself
 
-        /// It names something of another machine than the place it was to go to: nothing moves from one machine to
-        /// another, and nothing was sent.
+        /// It names things of more than one machine, as a tab and a place of another machine's list: nothing moves
+        /// from one machine to another, and nothing was sent.
         case otherMachine
     }
 
@@ -84,6 +88,8 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case (.close, nil): .engine("Not everything was closed.")
         case (.startAgain, let label?): .engine("“\(label)” was not started again.")
         case (.startAgain, nil): .engine("The tab was not started again.")
+        case (.start, let label?): .engine("“\(label)” was made, and its session did not start.")
+        case (.start, nil): .engine("A tab was made, and its session did not start.")
         }
     }
 
@@ -92,9 +98,9 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case .notConnected: .engine("The machine is not connected.")
         case .refused(let said): .engine("Zutto on the machine refused it: “\(said)”.")
         case .noAnswer: .engine("The connection was lost before the machine answered.")
-        case .gone: .engine("What it was about is not there any more.")
+        case .gone: .engine("Something it names is not there any more.")
         case .intoItself: .engine("A folder cannot go into itself.")
-        case .otherMachine: .engine("Nothing moves from one machine to another.")
+        case .otherMachine: .engine("It names things of more than one machine.")
         }
     }
 }

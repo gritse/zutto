@@ -9,8 +9,11 @@
     },
     "A folder cannot go into itself." : {},
     "A port is a number from 1 to 65535." : {},
+    "A tab was made, and its session did not start." : {},
     "Another Zutto shows this tab now." : {},
     "Another machine has this name." : {},
+    "It names things of more than one machine." : {},
+    "No change failed." : {},
     "No machine is known by this name." : {},
     "No tab was made in “%@”." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
@@ -21,7 +24,7 @@
     },
     "No workspace was made." : {},
     "Not everything was closed." : {},
-    "Nothing moves from one machine to another." : {},
+    "Something it names is not there any more." : {},
     "Terminal" : {},
     "The connection to the machine was lost." : {},
     "The connection to this tab's session failed." : {},
@@ -52,7 +55,6 @@
     "This tab's session was lost: its machine restarted, or its process was ended." : {},
     "This tab's shell ended as soon as it started." : {},
     "What answers on this port is no SSH server this app can speak with." : {},
-    "What it was about is not there any more." : {},
     "Workspace %lld" : {},
     "Zutto is not running on the machine. On a Mac it runs while somebody is logged in there." : {},
     "Zutto on the machine could not be reached." : {},
@@ -63,6 +65,9 @@
       "comment" : "%@ is what Zutto on the machine said, in its own words, which are not translated."
     },
     "Zutto was not found on the machine. On a Mac, install Zutto and open it once. On Linux, install zutto-session." : {},
+    "“%@” was made, and its session did not start." : {
+      "comment" : "%@ is what the list calls the new tab."
+    },
     "“%@” was not closed." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },

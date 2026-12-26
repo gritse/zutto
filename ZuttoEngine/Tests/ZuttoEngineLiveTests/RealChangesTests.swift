@@ -395,6 +395,63 @@ struct RealChangesTests {
         await made.end()
     }
 
+    /// A session whose holder cannot start: the agent has made the tab by then, and
+    /// keeps it, ended. The phone says a start that failed, about that tab, and the
+    /// tab is in the list, to be started again.
+    @Test func aTabWhoseHolderDoesNotStartIsThereAndSaidAsAFailedStart() async throws {
+        try await made.connect()
+
+        let (work, tabs) = try await workspace(tabs: 1)
+
+        // No holder can make its socket: the folder the sessions' sockets are in takes none.
+        let socket = try #require(told?.session(tabs[0].id.session)?.socket)
+        let folder = URL(filePath: socket).deletingLastPathComponent().path
+        let before = try #require(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? NSNumber)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+
+        let id = try #require(store.newTab(in: work.id))
+        let tab = try #require(store.tab(id))
+
+        #expect(await made.eventually(within: .seconds(60)) { store.failedChanges != nil && isSettled })
+
+        try FileManager.default.setAttributes([.posixPermissions: before], ofItemAtPath: folder)
+
+        let failed = try #require(store.failedChanges?.changes.first)
+
+        #expect(store.failedChanges?.changes.count == 1)
+        #expect(failed.what == .start)
+        #expect(failed.label == tab.label)
+
+        guard case .refused(let said) = failed.why else {
+            Issue.record("the start did not fail with the agent's words: \(failed.why)")
+
+            return
+        }
+
+        #expect(!said.isEmpty)
+        #expect(store.tab(id) === tab)
+        #expect(work.tabs == [tabs[0], tab])
+        #expect(told?.session(id.session)?.state == .ended)
+        #expect(made.holders(of: id.session).isEmpty)
+
+        guard case .ended = tab.phase else {
+            Issue.record("the tab is not ended: \(tab.phase)")
+
+            return
+        }
+
+        // Started again now that a holder can start, it runs.
+        store.failedChanges = nil
+        store.startAgain(id)
+
+        #expect(await made.eventually { tab.phase == .running && isSettled })
+        #expect(made.holders(of: id.session).count == 1)
+        #expect(store.failedChanges == nil)
+
+        await made.end()
+    }
+
     // MARK: No answer
 
     /// The connection is cut before the answer: the change is shown on, asked again

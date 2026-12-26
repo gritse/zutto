@@ -1089,6 +1089,239 @@ nonisolated struct ChangesReducerTests {
         #expect(state.changes == ChangesState())
     }
 
+    // MARK: What the code review asked to be held
+
+    /// The last tab of a workspace, moved away by another Zutto while the question
+    /// stood: the tab stays where it is, and the workspace it left goes, empty.
+    @Test func aLastTabThatWasMovedAwayStaysAndItsWorkspaceGoes() throws {
+        var state = Self.ready()
+        let gone = try #require(Self.known(state).mirror?.session(Self.session(4)))
+
+        _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, .session(CatalogEvent.sessionClosedWord, gone, revision: 8))))
+
+        let question = try #require(state.closingQuestion(for: Listing.tab(5)))
+
+        #expect(question.workspace?.id == Listing.workspace(2))
+
+        let move = CatalogRequest.move(id: 40, workspace: Self.workspace(3), session: Self.session(5), to: 0)
+
+        for event in Self.events(making: [move], in: state) {
+            _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, event)))
+        }
+
+        let close = CatalogRequest.close(id: 1, workspace: Self.workspace(2), onlyIfEmpty: true)
+
+        expect(.change(.close(question)), on: &state, effects: Self.send([close])) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: close]
+            $0.catalog?.machines[Self.machine]?.asked = 1
+            $0.changes.asked = [Self.one: [AskedChange(what: .close, label: "/var/log", open: [1: close])]]
+        }
+
+        let list = try #require(state.list(of: Self.one))
+
+        #expect(list.shownWorkspaces[Listing.workspace(2)] == nil)
+        #expect(list.tabs[Listing.tab(5)]?.workspace == Listing.workspace(3))
+    }
+
+    /// A tab that is still being started is closed as any: it is in the list, and
+    /// the question and the close go by the list, not by what the agent told so far.
+    @Test func aTabThatIsStillStartingIsClosed() throws {
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.newTab(Self.newTab, in: Listing.workspace(3), directory: nil)))
+
+        let question = try #require(state.closingQuestion(for: Self.newTab))
+
+        #expect(question == ClosingQuestion(
+            tabs: [ClosingQuestion.Entry(id: Self.newTab, label: Listing.name, running: .unknown)],
+            workspace: ClosingQuestion.WorkspaceEntry(id: Listing.workspace(3), label: Listing.name)
+        ))
+
+        let effects = mobileReduce(state: &state, action: .change(.close(question)))
+
+        #expect(effects == Self.send([
+            .close(id: 2, workspace: Self.workspace(3), session: Self.newTab.session),
+            .close(id: 3, workspace: Self.workspace(3), onlyIfEmpty: true),
+        ]))
+        #expect(state.list(of: Self.one)?.tabs[Self.newTab] == nil)
+        #expect(state.list(of: Self.one)?.shownWorkspaces[Listing.workspace(3)] == nil)
+        #expect(state.changes.failed == nil)
+    }
+
+    /// A question that names tabs of two machines closes nothing, and one about a
+    /// machine that is not listed any more names what is gone.
+    @Test func aQuestionOverTwoMachinesOrOfAMachineThatWentClosesNothing() {
+        let other = Bench.machineID(2)
+        let theirs = ClosingQuestion.Entry(id: WorkspaceTab.ID(machine: other, session: Self.session(1)), label: "theirs", running: .prompt)
+        let mine = ClosingQuestion.Entry(id: Listing.tab(1), label: "build", running: .prompt)
+
+        var state = Self.ready()
+
+        expect(.change(.close(ClosingQuestion(tabs: [mine, theirs], workspace: nil))), on: &state) {
+            $0.changes.show(Self.failed(.close, nil, .otherMachine))
+        }
+
+        state = Self.ready()
+
+        expect(.change(.close(ClosingQuestion(tabs: [theirs], workspace: nil))), on: &state) {
+            $0.changes.show(FailedChange(id: 1, machine: other, what: .close, label: "theirs", why: .gone))
+        }
+
+        // A question that names nothing asks nothing, and nothing failed.
+        expect(.change(.close(ClosingQuestion(tabs: [], workspace: nil))), on: &state)
+    }
+
+    /// The tabs of a workspace all moved out of it: the workspace goes too, as when
+    /// its last tab is closed, by a request the agent makes only if it finds it
+    /// empty. One that keeps a tab stays.
+    @Test func aWorkspaceEmptiedByAMoveIsClosedIfItIsEmpty() throws {
+        var state = Self.ready()
+        let moved = [1, 2, 3, 5].map(Listing.tab)
+
+        let requests: [CatalogRequest] = [
+            .move(id: 1, workspace: Self.workspace(4), session: Self.session(1), to: 3),
+            .move(id: 2, workspace: Self.workspace(4), session: Self.session(2), to: 4),
+            .move(id: 3, workspace: Self.workspace(4), session: Self.session(3), to: 5),
+            .move(id: 4, workspace: Self.workspace(4), session: Self.session(5), to: 6),
+            .close(id: 5, workspace: Self.workspace(1), onlyIfEmpty: true),
+        ]
+
+        expect(.change(.moveTabs(moved, before: nil, in: Listing.workspace(4))), on: &state, effects: Self.send(requests)) {
+            $0.catalog?.machines[Self.machine]?.pending = Dictionary(uniqueKeysWithValues: requests.map { ($0.id ?? 0, $0) })
+            $0.catalog?.machines[Self.machine]?.asked = 5
+            $0.changes.asked = [
+                Self.one: [AskedChange(what: .move, label: nil, open: Dictionary(uniqueKeysWithValues: requests.map { ($0.id ?? 0, $0) }))],
+            ]
+        }
+
+        let list = try #require(state.list(of: Self.one))
+
+        #expect(list.shownWorkspaces[Listing.workspace(4)]?.tabs == [6, 7, 8, 1, 2, 3, 5].map(Listing.tab))
+        #expect(list.shownWorkspaces[Listing.workspace(1)] == nil)
+        #expect(list.shownWorkspaces[Listing.workspace(2)]?.tabs == [Listing.tab(4)])
+        #expect(list.folders[Listing.folder(1)]?.items == [.folder(Listing.folder(2))])
+    }
+
+    /// A change of several moves that was given up and made after all is no
+    /// failure: its requests are held against the machine's catalog in the order
+    /// they were asked, which alone leaves it as it is.
+    @Test func severalMovesThatWereGivenUpAndMadeAreNoFailure() {
+        for _ in 0..<5 {
+            var state = Self.ready()
+
+            _ = mobileReduce(state: &state, action: .change(.moveTabs([1, 2, 3, 5].map(Listing.tab), before: nil, in: Listing.workspace(4))))
+
+            let pending = Self.known(state).pending
+            let made = Self.events(making: pending.keys.sorted().compactMap { pending[$0] }, in: state)
+
+            #expect(pending.count == 5)
+            #expect(made.count == 5)
+
+            loseAndFindTheAgent(of: &state, telling: made)
+
+            #expect(state.changes == ChangesState())
+            #expect(state.list(of: Self.one)?.shownWorkspaces[Listing.workspace(4)]?.tabs == [6, 7, 8, 1, 2, 3, 5].map(Listing.tab))
+        }
+
+        // And when the agent made only the first two of them, it failed, once.
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.moveTabs([1, 2, 3, 5].map(Listing.tab), before: nil, in: Listing.workspace(4))))
+
+        let pending = Self.known(state).pending
+        let made = Self.events(making: [1, 2].compactMap { pending[$0] }, in: state)
+
+        loseAndFindTheAgent(of: &state, telling: made)
+
+        #expect(state.changes.failed == FailedChanges([Self.failed(.move, nil, .noAnswer)]))
+    }
+
+    /// A workspace moved into a folder that another Zutto closed a moment before:
+    /// the agent told that first, so the refusal is about what is gone.
+    @Test func aFolderThatWentMeanwhileIsGone() throws {
+        var state = Self.ready()
+        let folder = try #require(Self.known(state).mirror?.folder(Self.folder(3)))
+
+        _ = mobileReduce(state: &state, action: .change(.moveItems([.workspace(Listing.workspace(4))], before: nil, in: .folder(Listing.folder(3)))))
+
+        #expect(Self.known(state).pending[1] == .move(id: 1, workspace: Self.workspace(4), into: Self.folder(3), to: 0))
+
+        _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, .folder(CatalogEvent.folderClosedWord, folder, revision: 8))))
+        _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, .notApplicable(id: 1, "no folder \(Self.folder(3))"))))
+
+        #expect(state.changes.failed == FailedChanges([Self.failed(.move, "deploy", .gone)]))
+    }
+
+    /// The agent makes a new tab in its catalog and starts its holder then. When
+    /// the holder does not start, the tab is there, ended, and the agent answers
+    /// with why: a failed start, about that tab, and no tab that was not made.
+    @Test func aNewTabWhoseSessionDoesNotStartIsAFailedStart() throws {
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.newTab(Self.newTab, in: Listing.workspace(1), directory: nil)))
+
+        for event in try Self.eventsOfAFailedStart(of: Self.newTab, asked: 1, in: state) {
+            _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, event)))
+        }
+
+        _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, CatalogReply(id: 1, status: 69, message: "the session did not start"))))
+
+        #expect(state.changes.asked.isEmpty)
+        #expect(state.changes.failed == FailedChanges([Self.failed(.start, Listing.name, .refused(said: "the session did not start"))]))
+        #expect(state.list(of: Self.one)?.tabs[Self.newTab]?.phase == .ended(.lost))
+        #expect(state.list(of: Self.one)?.shownWorkspaces[Listing.workspace(1)]?.tabs.last == Self.newTab)
+    }
+
+    /// The same for a new workspace: the workspace and its tab are there, and the
+    /// workspace is not asked to be closed.
+    @Test func aNewWorkspaceWhoseSessionDoesNotStartStays() throws {
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.newWorkspace(Self.newWorkspace, tab: Self.newTab, in: nil, directory: nil)))
+
+        for event in Self.events(making: [Self.known(state).pending[1]].compactMap { $0 }, in: state) {
+            _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, event)))
+        }
+
+        _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, .done(id: 1, revision: 8))))
+
+        for event in try Self.eventsOfAFailedStart(of: Self.newTab, asked: 2, in: state) {
+            _ = mobileReduce(state: &state, action: .catalog(.told(Self.machine, event)))
+        }
+
+        let effects = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, CatalogReply(id: 2, status: 69))))
+
+        // Nothing but the library's own subscribing again: no close of the workspace.
+        #expect(effects == Self.send([.subscribe(id: 3, since: 0)]))
+        #expect(Self.known(state).pending.isEmpty)
+        #expect(state.changes.asked.isEmpty)
+        #expect(state.changes.failed == FailedChanges([Self.failed(.start, Listing.name, .refused(said: "status 69"))]))
+        #expect(state.list(of: Self.one)?.shownWorkspaces[Self.newWorkspace]?.tabs == [Self.newTab])
+    }
+
+    /// What the agent tells when it made a session and its holder did not start:
+    /// the session added, and ended.
+    private static func eventsOfAFailedStart(of tab: WorkspaceTab.ID, asked request: Int, in state: MobileState) throws -> [CatalogEvent] {
+        var catalog = try #require(known(state).mirror)
+        let create = try #require(known(state).pending[request])
+        let added = catalog.apply(create, socketFolder: "/tmp/zutto").events
+        let ended = catalog.end(session: tab.session)
+
+        return added + [try #require(ended)]
+    }
+
+    /// A name that begins with more blanks than a name is long is trimmed before
+    /// it is cut, and so is asked; and the sentence of no change at all.
+    @Test func aNameIsTrimmedBeforeItIsCut() {
+        var state = Self.ready()
+        let typed = String(repeating: " ", count: CatalogLimits.textBytes + 20) + "deploy"
+        let effects = mobileReduce(state: &state, action: .change(.renameTab(Listing.tab(2), to: typed)))
+
+        #expect(effects == Self.send([.rename(id: 1, workspace: Self.workspace(1), session: Self.session(2), to: "deploy")]))
+        #expect(String(localized: FailedChanges([]).explanation) == "No change failed.")
+        #expect(FailedChanges([]).id == 0)
+    }
+
     // MARK: Settings
 
     /// The phone tells no machine any of its settings, and above all no empty list

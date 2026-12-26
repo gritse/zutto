@@ -66,10 +66,13 @@ nonisolated extension MobileState {
         }
     }
 
-    /// A name as it is asked: `nil`, for the automatic one, for one that is empty or
-    /// of blanks alone. The shared library cuts a long one.
+    /// A name as it is asked: without the blanks around it, and `nil`, for the
+    /// automatic one, when nothing is left of it. The shared library cuts a long
+    /// one, and would cut one that begins with many blanks down to those.
     private static func name(_ typed: String) -> String? {
-        typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : typed
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return name.isEmpty ? nil : name
     }
 
     // MARK: New
@@ -142,7 +145,22 @@ nonisolated extension MobileState {
         }
 
         return change(.move, about: label, on: machine) { known in
-            known.askForChanges(known.moving(panes: tabs.map(\.session), before: other?.session, into: workspace.inCatalog))
+            // The workspaces the tabs come from, in the list's order.
+            let from = Set(tabs.compactMap { known.view?.session($0.session)?.workspace })
+            let sources = (known.view?.listedWorkspaces ?? []).map(\.id).filter { from.contains($0) && $0 != workspace.inCatalog }
+            var requests = known.askForChanges(known.moving(panes: tabs.map(\.session), before: other?.session, into: workspace.inCatalog))
+
+            guard !requests.isEmpty else {
+                return []
+            }
+
+            // A workspace the move left without a tab goes, as when its last tab is
+            // closed: only if the agent finds it empty when it comes to it.
+            for source in sources where known.view?.sessions(in: source).isEmpty == true {
+                requests.append(known.askToClose(workspace: source, onlyIfEmpty: true))
+            }
+
+            return requests
         }
     }
 
@@ -236,7 +254,15 @@ nonisolated extension MobileState {
     /// Closing is the one change that can end somebody's work, so what changed since
     /// the question is not done: a question that names a workspace closes of its
     /// tabs only those that are still in it, and one another Zutto moved away
-    /// meanwhile runs on where it is.
+    /// meanwhile runs on where it is, which is no failure. So a last tab that was
+    /// moved away stays, and the workspace it left goes, empty. A question about a
+    /// tab alone closes that tab wherever it is.
+    ///
+    /// Not mended, as it would need the protocol: a `close` that waits for a
+    /// reconnection is asked again with what else was asked, and a `close` names a
+    /// session and nothing of its state. So a tab that had ended, was closed here,
+    /// and was started again by somebody before the request reached the agent is
+    /// closed running, as on the Mac. The list shows it closed all the while.
     private mutating func close(_ question: ClosingQuestion) -> [MobileEffect] {
         guard let machine = question.workspace?.id.machine ?? question.tabs.first?.id.machine else {
             return []

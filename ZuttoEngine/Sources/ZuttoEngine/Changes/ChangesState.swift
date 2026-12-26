@@ -47,16 +47,28 @@ nonisolated struct ChangesState: Equatable, Sendable {
     /// The agent of a machine answered a request: it is awaited no more, and why it
     /// was not made is why its change failed, unless that has a reason already.
     ///
-    /// - Parameter why: Why the agent did not make it, or `nil` for one it made.
-    mutating func answered(_ request: Int, by machine: Machine.ID, failing why: FailedChange.Why?) {
+    /// - Parameters:
+    ///   - why: Why the agent did not make it, or `nil` for one it made.
+    ///   - tab: What the list calls the tab the request made, when it was made and
+    ///     only its session did not start: the change is a failed start then, about
+    ///     that tab, and leaves no workspace to close.
+    mutating func answered(_ request: Int, by machine: Machine.ID, failing why: FailedChange.Why?, startOf tab: String? = nil) {
         guard let index = asked[machine]?.firstIndex(where: { $0.open[request] != nil }) else {
             return
         }
 
         asked[machine]?[index].open[request] = nil
 
-        if let why, asked[machine]?[index].why == nil {
-            asked[machine]?[index].why = why
+        guard let why, asked[machine]?[index].why == nil else {
+            return
+        }
+
+        asked[machine]?[index].why = why
+
+        if let tab {
+            asked[machine]?[index].what = .start
+            asked[machine]?[index].label = tab
+            asked[machine]?[index].madeWorkspace = nil
         }
     }
 }

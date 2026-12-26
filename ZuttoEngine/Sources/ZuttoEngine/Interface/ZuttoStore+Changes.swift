@@ -72,7 +72,8 @@ extension ZuttoStore {
     /// order the list has them in. A pane takes its whole split along; a place before a later pane of a split is
     /// the place before that split, and a place before a tab that moves itself is before the next one that stays.
     /// One call is one change: when it names a tab of another machine, or one that is gone, nothing moves, and it
-    /// is one failed change.
+    /// is one failed change. A workspace that the move leaves without a tab is closed, if it is empty then, and
+    /// goes from the list at once: its page may be on the path of a screen that shows the move.
     public func move(_ tabs: [WorkspaceTab.ID], before other: WorkspaceTab.ID?, in workspace: Workspace.ID) {
         send(.change(.moveTabs(tabs, before: other, in: workspace)))
     }
@@ -98,10 +99,12 @@ extension ZuttoStore {
         state.closingQuestion(for: workspace)
     }
 
-    /// Closes exactly the tabs the question lists, whatever runs in them by now, and then the workspace it names
-    /// if it is empty by then. What changed since the question is not done: a tab that came since is not closed,
-    /// nor the workspace it is in, and a tab of a workspace's question that was moved to another workspace since
-    /// runs on there. What is gone already is closed, and no failure.
+    /// Closes the tabs the question lists, whatever runs in them by now, and then the workspace it names if it
+    /// is empty by then. What changed since the question is not done: a tab that came since is not closed, nor
+    /// the workspace it is in. A question that names a workspace, which a workspace's does and a last tab's,
+    /// closes only the tabs that are still in that workspace: one that was moved to another workspace since runs
+    /// on there, and the workspace it left goes, if it is empty. A question that names none closes its tab
+    /// wherever it is. What is gone already is closed, and no failure.
     public func close(_ question: ClosingQuestion) {
         send(.change(.close(question)))
     }

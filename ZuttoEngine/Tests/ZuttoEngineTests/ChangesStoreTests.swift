@@ -530,6 +530,84 @@ struct ChangesStoreTests {
         #expect(attic.tabs.map(\.id) == [Listing.tab(5)])
     }
 
+    /// The same with an agent that tells a subscriber that comes back what it
+    /// missed, and no snapshot: what the phone asked reached the machine while the
+    /// phone was away, and is no failure; what did not reach it is.
+    @Test func whatWasGivenUpIsHeldAgainstAReplayToo() async throws {
+        let (store, machine) = try await connected()
+        let work = try #require(store.workspace(Listing.workspace(1)))
+
+        agent.replays = true
+        agent.answersChanges = false
+
+        let made = try #require(store.newTab(in: work.id))
+
+        store.rename(Listing.tab(1), to: "never")
+
+        #expect(await eventually { changes.count == 2 })
+
+        await leave(store)
+
+        #expect(store.tab(made) == nil)
+        #expect(store.tab(Listing.tab(1))?.label == "build")
+
+        // The new tab reaches the machine after all, the name does not.
+        agent.answersChanges = true
+        try await another(changes[0])
+
+        await comeBack(to: store, machine)
+
+        #expect(await eventually { store.tab(made) != nil && store.state.changes.asked.isEmpty })
+        #expect(store.failedChanges == Self.failed(.rename, "build", .noAnswer))
+        #expect(store.tab(made)?.phase == .running)
+
+        // The agent told what was missed, from the revision the phone had.
+        let subscribed = try #require(played.asked.last { $0.ask == CatalogRequest.subscribeWord })
+
+        #expect(subscribed.since == 7)
+        #expect(subscribed.catalogID == agent.catalog?.id)
+        #expect(agent.catalog?.revision == 8)
+    }
+
+    /// The machine makes a new tab and cannot start its session: the tab is in the
+    /// list, ended, and the notice is about a start that failed, with the tab's
+    /// label, not about a tab that was not made.
+    @Test func aNewTabWhoseSessionDoesNotStartIsThereAndSaidAsAFailedStart() async throws {
+        let (store, _) = try await connected()
+        let work = try #require(store.workspace(Listing.workspace(1)))
+
+        agent.holderFailure = (69, "the session did not start")
+
+        let id = try #require(store.newTab(in: work.id))
+        let tab = try #require(store.tab(id))
+
+        #expect(await eventually { store.failedChanges != nil })
+        #expect(store.failedChanges == Self.failed(.start, Listing.name, .refused(said: "the session did not start")))
+        #expect(await eventually { store.state.catalog?.machines[Self.one.catalog]?.isCatalogKnown == true })
+        #expect(store.tab(id) === tab)
+        #expect(tab.phase == .ended(.lost))
+        #expect(work.tabs.last === tab)
+        #expect(store.terminal(for: id).cover == .ended(.lost))
+
+        // Started again once the machine can: the same tab, running.
+        agent.holderFailure = nil
+        store.failedChanges = nil
+        store.startAgain(id)
+
+        #expect(await eventually { tab.phase == .running })
+        #expect(store.failedChanges == nil)
+
+        // A workspace whose first tab does not start stays, with that tab.
+        agent.holderFailure = (69, "")
+
+        let second = try #require(store.newWorkspace(on: Self.one))
+
+        #expect(await eventually { store.failedChanges != nil && store.state.changes.asked.isEmpty })
+        #expect(store.failedChanges == Self.failed(.start, Listing.name, .refused(said: "status 69"), id: 2))
+        #expect(store.tab(second)?.phase == .ended(.lost))
+        #expect(changes.last?.ask == CatalogRequest.createWord)
+    }
+
     // MARK: Closing
 
     /// A tab another Zutto opens in a workspace while the question about it stands
@@ -716,7 +794,7 @@ struct ChangesStoreTests {
         #expect(String(localized: FailedChanges([refused, lost]).explanation) == "2 changes were not made.")
 
         // Every kind and every reason has words of its own, with a label and without.
-        let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .rename, .move, .close, .startAgain]
+        let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .rename, .move, .close, .startAgain, .start]
         let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .otherMachine, .intoItself]
         var sentences: Set<String> = []
 

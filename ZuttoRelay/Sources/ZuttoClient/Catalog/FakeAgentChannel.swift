@@ -26,6 +26,10 @@ public final class FakeAgentChannel: AgentConnecting {
         var facts: [String: CatalogFacts] = [:]
         var subscribers: [FakeAgentChannel] = []
 
+        /// The events of the changes it made, in order: what a subscriber that
+        /// comes back missed.
+        var told: [CatalogEvent] = []
+
         init(catalog: Catalog?) {
             self.catalog = catalog
         }
@@ -42,6 +46,17 @@ public final class FakeAgentChannel: AgentConnecting {
     /// Whether a `ping` is answered, or left without a reply, as on a connection
     /// whose network went.
     var answersPings = true
+
+    /// Whether a subscriber that comes back with a revision of this catalog is told
+    /// the events it missed, as an agent does that still has them, in place of a
+    /// snapshot. Without every one of them it is a snapshot all the same, as after a
+    /// test changed the catalog by hand.
+    var replays = false
+
+    /// What the holder of a new or restarted session fails to start with, or `nil`
+    /// for one that starts: the agent has the session in its catalog by then, ends
+    /// it, tells both, and answers with why, as Zutto Agent does.
+    var holderFailure: (status: Int32, message: String)?
 
     /// Whether a connection waits to be made until the test says (`letConnect`).
     var waitsToConnect = false
@@ -225,11 +240,15 @@ public final class FakeAgentChannel: AgentConnecting {
 
             let sessions = Set(catalog.sessions.map(\.id))
 
-            tell(.snapshot(
-                catalog,
-                statuses: agent.statuses.filter { sessions.contains($0.key) },
-                titles: agent.titles.filter { sessions.contains($0.key) }
-            ))
+            if let missed = missed(since: request, of: catalog) {
+                missed.forEach(tell)
+            } else {
+                tell(.snapshot(
+                    catalog,
+                    statuses: agent.statuses.filter { sessions.contains($0.key) },
+                    titles: agent.titles.filter { sessions.contains($0.key) }
+                ))
+            }
 
             let facts = agent.facts.filter { sessions.contains($0.key) }
 
@@ -247,13 +266,43 @@ public final class FakeAgentChannel: AgentConnecting {
         }
 
         let applied = catalog.apply(request, socketFolder: "/tmp")
+        var events = applied.events
+        var answer = applied.reply
 
-        agent.catalog = catalog
+        // The session is in the catalog before its holder is started: one that does
+        // not start leaves it there, ended.
+        let starts = [CatalogEvent.sessionAddedWord, CatalogEvent.sessionRestartedWord]
 
-        for subscriber in agent.subscribers {
-            applied.events.forEach(subscriber.tell)
+        if let holderFailure, let session = events.first(where: { starts.contains($0.event) })?.session {
+            if let ended = catalog.end(session: session.id) {
+                events.append(ended)
+            }
+
+            answer = CatalogReply(id: request.id, status: holderFailure.status, message: holderFailure.message)
         }
 
-        reply(applied.reply)
+        agent.catalog = catalog
+        agent.told += events
+
+        for subscriber in agent.subscribers {
+            events.forEach(subscriber.tell)
+        }
+
+        reply(answer)
+    }
+
+    /// The events a subscriber that comes back with a revision of this catalog
+    /// missed, or `nil` when it gets a snapshot: it is not asked to replay, the
+    /// subscriber names no revision or another catalog, or not every event since is
+    /// kept.
+    private func missed(since request: CatalogRequest, of catalog: Catalog) -> [CatalogEvent]? {
+        guard replays, let since = request.since, since > 0, request.catalogID == catalog.id, since <= catalog.revision else {
+            return nil
+        }
+
+        let missed = agent.told.filter { ($0.revision ?? 0) > since }
+        let revisions = since < catalog.revision ? Array((since + 1)...catalog.revision) : []
+
+        return missed.compactMap(\.revision) == revisions ? missed : nil
     }
 }

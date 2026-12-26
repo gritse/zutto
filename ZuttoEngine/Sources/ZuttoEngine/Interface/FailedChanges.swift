@@ -10,7 +10,7 @@ public nonisolated struct FailedChanges: Hashable, Sendable, Identifiable {
     /// Oldest first; one for each thing the person did, not for each request that was made of it.
     public let changes: [FailedChange]
 
-    /// Its first change's: no two values of a run have the same.
+    /// Its first change's: no two values of a run have the same. The engine makes none without a change.
     public var id: Int {
         changes.first?.id ?? 0
     }
@@ -19,6 +19,10 @@ public nonisolated struct FailedChanges: Hashable, Sendable, Identifiable {
     public var explanation: LocalizedStringResource {
         if changes.count == 1, let change = changes.first {
             return change.explanation
+        }
+
+        guard !changes.isEmpty else {
+            return .engine("No change failed.")
         }
 
         let count = changes.count
