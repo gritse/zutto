@@ -25,7 +25,9 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
     /// One machine that does not take this phone's key.
     case loginRefused
 
-    /// One machine that does not answer, and is tried again; it shows the list it had.
+    /// One machine that does not answer; it shows the list it had. It says that it is tried again by itself, and
+    /// stands still all the same: a played machine answers again only when the person tries, so that a preview
+    /// that is only looked at does no work.
     case notReached
 
     /// One machine whose Zutto is older than this app needs.

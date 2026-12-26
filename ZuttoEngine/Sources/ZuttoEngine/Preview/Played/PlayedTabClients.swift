@@ -147,11 +147,7 @@ final class PlayedTabClient: ShellRelaying {
 
         isPainted = true
 
-        continuation.yield(.painted(RelayPaint(
-            steps: [RelayPaintStep(cols: size.cols, rows: size.rows, bytes: screen.drawn(cols: size.cols, rows: size.rows))],
-            programStatus: [],
-            isShowingAlternateScreen: false
-        )))
+        continuation.yield(.painted(.played(cols: size.cols, rows: size.rows, bytes: screen.drawn(cols: size.cols, rows: size.rows))))
     }
 
     func detach() {}

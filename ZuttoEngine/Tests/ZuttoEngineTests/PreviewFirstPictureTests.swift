@@ -71,10 +71,34 @@ struct PreviewFirstPictureTests {
         .workspace("Storefront", tabs: [PreviewTab("claude", signal: .needsYou, since: .seconds(60), runsClaudeCode: true), PreviewTab("zsh")]),
     ]
 
+    /// Whether a machine shows the standing it was given: the same kind of trouble
+    /// at the same stage where one was said, or the same standing. What the engine
+    /// never says shows as `PreviewMachine` says it does.
+    private static func isReached(_ wanted: Standing, by shown: Standing?, on system: MachineSystem) -> Bool {
+        switch (wanted, shown) {
+        case (.connecting(.hostKey), _), (.connecting(.login), _):
+            return shown == .connecting(.reaching)
+
+        case (.troubled(let wanted), .troubled(let shown)):
+            if wanted.kind == .agentNotRunning, system == .linux {
+                return shown.kind == .agentFailed
+            }
+
+            return shown.kind == wanted.kind && (wanted.kind != .noAnswer || shown.stage == wanted.stage) && (wanted.said == nil || shown.said == wanted.said)
+
+        default:
+            return shown == wanted
+        }
+    }
+
     @Test(arguments: standings, [MachineSystem.linux, .mac])
     func aMachinesFirstPictureStays(_ standing: Standing, on system: MachineSystem) async {
         for items in [Self.items, nil] {
             let store = ZuttoStore.preview([PreviewMachine("Workshop", system: system, standing: standing, items: items)])
+
+            #expect(Self.isReached(standing, by: store.machines.first?.standing, on: system), "\(standing) on \(system) shows \(String(describing: store.machines.first?.standing))")
+            #expect((store.machines.first?.items == nil) == (items == nil && standing != .connected && standing != .updating))
+
             let changes = await Self.changes(of: store)
 
             #expect(changes == [], "\(standing) on \(system), \(items == nil ? "without" : "with") a list, changed after its first picture")
