@@ -230,6 +230,25 @@ final class SystemSSHD {
     /// The program that lists the system's connections, with its arguments.
     static let netstat = ["/usr/sbin/netstat", "-anp", "tcp"]
 
+    /// Whether the system lists its TCP connections to a program like this one. macOS
+    /// 27.3 does not: `netstat` started from here ends well and says nothing, though it
+    /// lists them all from a shell. Nothing else lists a connection that no process has
+    /// any more, so a test that asks for those is left out there. Asked once, with a
+    /// socket of its own that listens.
+    static let listsConnections: Bool = {
+        guard let (descriptor, port) = try? boundSocket() else {
+            return false
+        }
+
+        defer { close(descriptor) }
+
+        guard listen(descriptor, 1) == 0, let listed = try? output(of: netstat[0], netstat[1], netstat[2]) else {
+            return false
+        }
+
+        return listed.contains("127.0.0.1.\(port) ")
+    }()
+
     /// The same, read from what `netstat` listed at some moment.
     func leftOfConnections(in listed: String) throws -> [String] {
         // The listening server itself is in every list that can be trusted.
@@ -275,13 +294,20 @@ final class SystemSSHD {
     /// A port of 127.0.0.1 nobody listens on now: the system chooses it for a socket
     /// that is closed again at once.
     private static func freePort() throws -> Int {
+        let (descriptor, port) = try boundSocket()
+
+        close(descriptor)
+
+        return port
+    }
+
+    /// A socket on a port of 127.0.0.1 that the system chose, for the caller to close.
+    private static func boundSocket() throws -> (descriptor: Int32, port: Int) {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
 
         guard descriptor >= 0 else {
             throw Failure(what: "no socket: \(String(cString: strerror(errno)))")
         }
-
-        defer { close(descriptor) }
 
         var address = sockaddr_in()
 
@@ -298,10 +324,14 @@ final class SystemSSHD {
         }
 
         guard isBound else {
-            throw Failure(what: "no free port: \(String(cString: strerror(errno)))")
+            let reason = String(cString: strerror(errno))
+
+            close(descriptor)
+
+            throw Failure(what: "no free port: \(reason)")
         }
 
-        return Int(UInt16(bigEndian: address.sin_port))
+        return (descriptor, Int(UInt16(bigEndian: address.sin_port)))
     }
 
     private static func run(_ program: String, _ arguments: String...) throws {

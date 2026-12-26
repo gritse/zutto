@@ -903,10 +903,16 @@ check_ssh_on_the_mac() {
         fail "$ssh's test of an app that is halted behind giving a connection up fails: all of it is in $halted_log"
     fi
 
-    grep -qE "$halted.* passed" "$halted_log" ||
+    if grep -qE "$halted.* passed" "$halted_log"; then
+        echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues, and the one that halts its process"
+    elif grep -qE "$halted.* skipped.*lists no TCP connections" "$halted_log"; then
+        # macOS 27.3 (SystemSSHD.listsConnections): said, as such a run did not show
+        # that a connection that was given up leaves the system nothing to send.
+        echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues"
+        echo "check.sh:   NOT run: the tests that look for what the system has left of a connection, as this macOS lists none to them"
+    else
         fail "$ssh's test of an app that is halted behind giving a connection up did not run: $halted_log"
-
-    echo "check.sh: $passed tests of $ssh passed on this Mac, with ${known:-0} known issues, and the one that halts its process"
+    fi
 
     # A Mac without a Secure Enclave, a virtual one, leaves those tests out: said, as
     # such a run did not show that a key of the Secure Enclave logs in.

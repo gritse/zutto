@@ -277,7 +277,11 @@ struct GivenUpLinkTests {
     /// with none, `abortNow()` returns only then. Here the test halts its own
     /// process behind each, and something outside lists the system's connections
     /// while it stands still, and has it run on.
-    @Test(.enabled(if: mayHaltItself), arguments: ["waited for the end", "no time left"])
+    @Test(
+        .enabled(if: mayHaltItself),
+        .enabled(if: SystemSSHD.listsConnections, "this macOS lists no TCP connections to a test"),
+        arguments: ["waited for the end", "no time left"]
+    )
     func givenUpAndHaltedRightBehindItTheResetWasMade(how: String) async throws {
         let sshd = try SystemSSHD(authorized: [key])
         let (link, program, _) = try await typing(on: sshd)
@@ -351,7 +355,8 @@ struct GivenUpLinkTests {
     /// A login the machine does not answer in time is given up, and the system has
     /// no connection left that could still deliver it. Here the server takes no
     /// connection while the phone waits.
-    @Test func aLoginThatWasGivenUpLeavesTheSystemNoConnection() async throws {
+    @Test(.enabled(if: SystemSSHD.listsConnections, "this macOS lists no TCP connections to a test"))
+    func aLoginThatWasGivenUpLeavesTheSystemNoConnection() async throws {
         let sshd = try SystemSSHD(authorized: [key])
 
         sshd.signalListener(SIGSTOP)
