@@ -110,6 +110,7 @@ final class DemoUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["fingerprint"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["fingerprint"].label, fingerprint)
+        bringOnScreen(app.staticTexts["command"], in: app)
         XCTAssertEqual(app.staticTexts["command"].label, "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub")
         keep("07 machine, host key to compare", of: app)
 
@@ -123,7 +124,7 @@ final class DemoUITests: XCTestCase {
         // With the key's line on the machine, trying again connects: Zutto there answers, and says which it is.
         try (key + "\n").write(toFile: keys, atomically: false, encoding: .utf8)
         tapOnPage("Ask the Machine Again", in: app)
-        app.swipeDown()
+        goToTop(in: app)
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["agent version"].firstMatch.exists)
         keep("09 machine, connected", of: app)
@@ -136,7 +137,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(app.textFields["port"].waitForExistence(timeout: 10))
         type(freePort, into: app.textFields["port"], replacing: port)
         app.buttons["Save"].tap()
-        app.swipeDown()
+        goToTop(in: app)
         XCTAssertTrue(app.staticTexts["Not connected: nothingListens"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["trouble"].label, "The machine answers, and nothing listens on this port.")
         XCTAssertTrue(app.buttons["Try Again"].exists)
@@ -147,7 +148,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(app.textFields["port"].waitForExistence(timeout: 10))
         type(port, into: app.textFields["port"], replacing: freePort)
         app.buttons["Save"].tap()
-        app.swipeDown()
+        goToTop(in: app)
         XCTAssertTrue(app.staticTexts["Not connected: hostKeyUnknown"].waitForExistence(timeout: 30))
         trustTheKey(in: app)
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 30))
@@ -295,12 +296,17 @@ final class DemoUITests: XCTestCase {
         // A tab's page: what the engine says of it.
         tests.tap()
         XCTAssertTrue(app.navigationBars["tests"].waitForExistence(timeout: 10))
+        wait(for: "Work", in: app.descendants(matching: .any)["fact Workspace"].firstMatch)
+        wait(for: "This Mac", in: app.descendants(matching: .any)["fact Machine"].firstMatch)
+
+        // What its program says is at the end of the page.
+        let running = app.descendants(matching: .any)["fact Running"].firstMatch
+
+        bringOnScreen(running, in: app)
+        wait(for: "sleep", in: running)
         wait(for: "needs you", in: app.descendants(matching: .any)["fact Signal"].firstMatch)
         wait(for: "yes", in: app.descendants(matching: .any)["fact Claude Code"].firstMatch)
         wait(for: "running", in: app.descendants(matching: .any)["fact Session"].firstMatch)
-        wait(for: "sleep", in: app.descendants(matching: .any)["fact Running"].firstMatch)
-        wait(for: "Work", in: app.descendants(matching: .any)["fact Workspace"].firstMatch)
-        wait(for: "This Mac", in: app.descendants(matching: .any)["fact Machine"].firstMatch)
         keep("09k a tab's facts", of: app)
         goBack(in: app)
 
@@ -391,12 +397,22 @@ final class DemoUITests: XCTestCase {
         app.buttons[name].tap()
     }
 
+    /// Moves a machine's page back to its top, where it says how the app stands with
+    /// the machine, from wherever a tap on the page left it.
+    @MainActor
+    private func goToTop(in app: XCUIApplication) {
+        let standing = app.staticTexts["Standing"]
+
+        for _ in 0..<4 where !(standing.exists && standing.isHittable) {
+            app.swipeDown()
+        }
+    }
+
     /// Taps the button that trusts the host key, which is at the end of a long page.
     @MainActor
     private func trustTheKey(in app: XCUIApplication) {
-        app.swipeUp()
-        app.buttons["Trust This Key"].tap()
-        app.swipeDown()
+        tapOnPage("Trust This Key", in: app)
+        goToTop(in: app)
     }
 
     /// Types into a field, after taking out what it holds.
