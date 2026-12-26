@@ -29,9 +29,12 @@ extension ZuttoStore {
     /// A Debug build that is started with the argument `-preview` takes the made-up
     /// one in its place, which reads no keychain and connects to nothing. The tests the
     /// app hosts start it so, as the scheme's test action passes the argument: a test
-    /// run never meets a person's machines. So does Xcode's canvas, which starts the
-    /// app to draw a preview in it, passes no argument, and says so in the
-    /// environment. A Release build has no made-up data, and is always the real thing.
+    /// run never meets a person's machines. So is the store in Xcode's canvas, which
+    /// starts the app itself to draw a preview in it, with a word in the environment and
+    /// no argument. Xcode 27.2 draws none of the app's windows then, so nobody asks for
+    /// this store; the word is heeded because nothing promises that, and the real one
+    /// would read the person's key. A Release build has no made-up data, and is always
+    /// the real thing.
     static let ofThisApp: ZuttoStore = {
         #if DEBUG
         let process = ProcessInfo.processInfo
