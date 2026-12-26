@@ -16,7 +16,8 @@ extension FailedChange.What {
         case .move: "move"
         case .close: "close"
         case .startAgain: "start again"
-        default: "change"
+        case .start: "start"
+        @unknown default: "change"
         }
     }
 }
@@ -32,7 +33,7 @@ extension FailedChange.Why {
         case .gone: "gone"
         case .intoItself: "into itself"
         case .otherMachine: "other machine"
-        default: "not known"
+        @unknown default: "not known"
         }
     }
 }

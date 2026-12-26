@@ -22,7 +22,6 @@ struct RenameButton: View {
         }
         .alert("Rename", isPresented: $isAsking) {
             TextField("Name", text: $typed)
-                .accessibilityIdentifier("new name")
 
             Button("Rename") {
                 rename(typed)

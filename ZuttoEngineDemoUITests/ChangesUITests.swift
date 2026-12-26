@@ -376,7 +376,8 @@ final class ChangesUITests: XCTestCase {
     private func rename(to name: String, in app: XCUIApplication) throws {
         tapOnPage("Rename…", in: app)
 
-        let field = app.textFields["new name"]
+        // The field of the system's alert, which has no name of its own there.
+        let field = app.alerts.textFields.firstMatch
 
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
