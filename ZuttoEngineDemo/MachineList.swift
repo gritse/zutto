@@ -38,6 +38,7 @@ struct MachineList: View {
 
                 Section {
                     NavigationLink("This Phone's Key", value: Route.phoneKey)
+                    NavigationLink("Made-Up Scenes", value: Route.scenes)
                 }
 
                 BuildSection(build: store.build)
@@ -47,17 +48,7 @@ struct MachineList: View {
             }
             .animation(.default, value: store.machines)
             .navigationTitle("Machines")
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case .machine(let id): MachinePage(id: id)
-                case .workspace(let id): WorkspacePage(id: id)
-                case .place(let place): PlacePage(place: place)
-                case .tab(let id): TabPage(id: id)
-                case .terminal(let id): TerminalPage(id: id)
-                case .terminalAgain(let id): TerminalPage(id: id, isSecond: true)
-                case .phoneKey: PhoneKeyPage()
-                }
-            }
+            .routes()
             .toolbar {
                 Button("Add") {
                     isAdding = true

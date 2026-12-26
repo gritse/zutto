@@ -11,7 +11,13 @@ import ZuttoEngine
 struct MessageField: View {
     let terminal: TabTerminal
 
-    @State private var message = ""
+    @State private var message: String
+
+    /// - Parameter message: What stands in the field at first.
+    init(terminal: TabTerminal, message: String = "") {
+        self.terminal = terminal
+        _message = State(initialValue: message)
+    }
 
     var body: some View {
         HStack {

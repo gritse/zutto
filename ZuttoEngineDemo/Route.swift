@@ -22,4 +22,7 @@ enum Route: Hashable {
     /// one tab.
     case terminalAgain(WorkspaceTab.ID)
     case phoneKey
+
+    /// The engine's made-up scenes and terminals, each to look at.
+    case scenes
 }
