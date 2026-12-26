@@ -49,10 +49,10 @@ final class TerminalSession {
     /// Which tab the window has focused now, asked when the tab's view lands in it.
     var focusedTab: () -> WorkspaceTab.ID? = { nil }
 
-    /// Receives the images a paste in the tab would send to its machine. Set for a tab
-    /// on another machine alone: with none, or with `remote-image-paste = false`, a
-    /// paste in the tab pastes as on this Mac.
-    var onImagesPasted: ((WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void)? {
+    /// Receives the images a paste in the tab, or a drop, would send to its machine. Set
+    /// for a tab on another machine alone: with none, or with `remote-image-paste = false`,
+    /// a paste in the tab pastes as on this Mac.
+    var onImagesPasted: ((WorkspaceTab.ID, ImagePasteTrigger, ImagePasteOrigin) -> Void)? {
         didSet {
             if let terminal {
                 takeImages(of: terminal)

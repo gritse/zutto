@@ -14,13 +14,16 @@ nonisolated enum ImagePasteTrigger: Equatable, Sendable {
     /// The pasteboard's picture is sent, as PNG.
     case picture
 
-    /// - ⌘V or ⌃V with files that are all images sends them. A file of another kind
-    ///   among them pastes, on ⌘V, the paths on this Mac as before, and ⌃V goes to the
-    ///   program.
+    /// - ⌘V, ⌃V or a drop with files that are all images sends them. A file of another
+    ///   kind among them pastes, on ⌘V and by a drop, the paths on this Mac as before,
+    ///   and ⌃V goes to the program.
     /// - ⌘V with a picture and no text, and ⌃V with a picture, text or not, sends the
     ///   picture. ⌘V with text pastes the text.
+    /// - A drop never sends a picture. The picture is read from the clipboard later
+    ///   (`ImagePasteEffect.stage`), which is not where a drag has it: one dragged from
+    ///   a browser would send whatever picture was copied last.
     /// - Anything else is `nil`: a paste as before, or ⌃V for the program.
-    static func decide(_ key: ImagePasteKey, contents: PasteboardContents, onAnotherMachine: Bool) -> ImagePasteTrigger? {
+    static func decide(_ origin: ImagePasteOrigin, contents: PasteboardContents, onAnotherMachine: Bool) -> ImagePasteTrigger? {
         guard onAnotherMachine else {
             return nil
         }
@@ -35,11 +38,15 @@ nonisolated enum ImagePasteTrigger: Equatable, Sendable {
             return .files(paths)
         }
 
-        guard contents.hasPicture, key == .controlV || !contents.hasText else {
+        guard contents.hasPicture else {
             return nil
         }
 
-        return .picture
+        switch origin {
+        case .commandV: return contents.hasText ? nil : .picture
+        case .controlV: return .picture
+        case .drop: return nil
+        }
     }
 
     /// How many images it sends.

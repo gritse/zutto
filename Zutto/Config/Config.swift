@@ -84,9 +84,9 @@ nonisolated struct Config: Equatable, Sendable {
     /// session's program again with its session.
     var restoredPrograms: [String] { string("tab-restore-programs").flatMap(ConfigValueKind.programNames) ?? [] }
 
-    /// Whether an image pasted into a tab on another machine is sent there and pasted
-    /// as its path there (`ImagePasteTrigger`). On unless `remote-image-paste = false`:
-    /// then a paste there is what it is on this Mac.
+    /// Whether an image pasted into a tab on another machine, or dropped onto it, is
+    /// sent there and pasted as its path there (`ImagePasteTrigger`). On unless
+    /// `remote-image-paste = false`: then a paste there is what it is on this Mac.
     var sendsPastedImages: Bool { bool("remote-image-paste") }
 
     /// What `shell-integration` says, in lower case: `detect`, which it is when the

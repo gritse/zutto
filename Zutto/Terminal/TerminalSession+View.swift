@@ -67,12 +67,12 @@ extension TerminalSession {
             return
         }
 
-        terminal.imagesPasted = { [weak self] trigger, key in
+        terminal.imagesPasted = { [weak self] trigger, origin in
             guard let self else {
                 return
             }
 
-            onImagesPasted?(tab, trigger, key)
+            onImagesPasted?(tab, trigger, origin)
         }
     }
 

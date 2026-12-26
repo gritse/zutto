@@ -31,7 +31,7 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
             }
         }
     }
-    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
 
     /// A tab whose view runs its shell has nothing to wait for.
@@ -53,6 +53,18 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
             styledColors = style(with: config)
             announceColors(styledColors, changedFrom: before)
         }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+
+        registerForDrops()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+
+        registerForDrops()
     }
 
     /// What a program asks of the clipboard goes to the window, which decides.
@@ -109,10 +121,22 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
     override func paste(_ sender: Any) {
-        guard !pasteFiles(from: .general) else {
+        guard !pasteImagesOrFiles(from: .general, for: .commandV) else {
             return
         }
 
         super.paste(sender)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dropOperation(for: sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dropOperation(for: sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        takeDrop(sender)
     }
 }

@@ -32,7 +32,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void = { _, _ in }
 
-    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void = { _, _, _ in }
+    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteOrigin) -> Void = { _, _, _ in }
 
     var onClipboardAsked: (WorkspaceTab.ID, ClipboardAsk) -> Void = { _, _ in }
 

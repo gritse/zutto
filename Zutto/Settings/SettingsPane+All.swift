@@ -157,7 +157,7 @@ nonisolated extension SettingsPane {
             ]))
         ),
         SettingsGroup(
-            SettingsRow(["remote-image-paste"], label: "Pasting:", .toggle("Send pasted images to tabs on other machines"),
+            SettingsRow(["remote-image-paste"], label: "Pasting:", .toggle("Send pasted and dropped images to tabs on other machines"),
                         explanation: "The image is copied there and its path pasted.")
         ),
         SettingsGroup(

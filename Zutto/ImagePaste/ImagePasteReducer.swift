@@ -11,6 +11,7 @@
 /// - ⌃V is taken only in a tab whose program says it is Claude Code, which reads an
 ///   image on ⌃V from the clipboard of its own machine; in any other it goes to the
 ///   program as it was.
+/// - Images dropped onto the terminal are sent as ⌘V sends them.
 /// - While a tab sends, Zutto pastes nothing of its own into it, and another paste of
 ///   images there is not taken, with a beep.
 /// - A machine that is not reached, a paste of too many images, images that were not
@@ -18,8 +19,8 @@
 ///   few seconds once the tab is shown; nothing is pasted.
 nonisolated func imagePasteReduce(state: inout ImagePasteState, action: ImagePasteAction, context: ImagePasteContext) -> [ImagePasteEffect] {
     switch action {
-    case .pasted(let tab, let trigger, let key):
-        if key == .controlV, !context.runsClaudeCode {
+    case .pasted(let tab, let trigger, let origin):
+        if origin == .controlV, !context.runsClaudeCode {
             return [.passControlV(tab)]
         }
 
@@ -29,7 +30,7 @@ nonisolated func imagePasteReduce(state: inout ImagePasteState, action: ImagePas
 
         switch context.target {
         case .none:
-            return key == .controlV ? [.passControlV(tab)] : []
+            return origin == .controlV ? [.passControlV(tab)] : []
 
         case .notReached(let name):
             return state.show(.notReached(machine: name), in: tab, isShown: context.isShown)

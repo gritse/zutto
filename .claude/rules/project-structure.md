@@ -163,6 +163,7 @@ Zutto/
 │                   runs its shell and the one that is fed with bytes, how a view is styled,
 │                   what a paste of copied files sends (their escaped paths, as Ghostty),
 │                   and the images a paste hands the window for a tab's machine in its place,
+│                   what is dropped onto a terminal, which is pasted the same way,
 │                   the key monitor, the SwiftUI host, the note a detached tab shows in
 │                   place of its terminal, the note with Take Back a tab another Zutto
 │                   took shows, the note with Start Again a catalog's tab whose session
@@ -263,9 +264,10 @@ Zutto/
 │                   protocol, file importer with what it writes, fake, the filter that
 │                   keeps the settings Zutto has, the summary of what was copied and
 │                   left out, the alerts
-├── ImagePaste/     an image pasted into a tab on another machine, sent there and pasted as
-│                   its path there: the image with its limits and why it was not kept, the
-│                   key, what a paste finds on the pasteboard and which pastes send images,
+├── ImagePaste/     an image pasted into a tab on another machine, or dropped onto it, sent
+│                   there and pasted as its path there: the image with its limits and why it
+│                   was not kept, what a paste came from (a key or a drop), what it finds on
+│                   the pasteboard and which pastes send images,
 │                   where a tab's images go and what else the window knows of the tab, the
 │                   state, action, effect and reducer, the handler that sends them, hands
 │                   ⌃V on, pastes their paths and ends a note, and the note over the terminal

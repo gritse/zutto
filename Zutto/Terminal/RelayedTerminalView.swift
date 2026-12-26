@@ -37,7 +37,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
             }
         }
     }
-    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)?
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
 
     /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
@@ -96,6 +96,8 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
 
         // A path a program prints is opened from where the shell is, as in the other view.
         resolvesLinksAgainstShellDirectory = true
+
+        registerForDrops()
     }
 
     override func contextMenuKeyDown(_ event: NSEvent) {
@@ -168,10 +170,22 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
     /// In a tab on another machine an image is sent there in place of a paste.
     override func paste(_ sender: Any) {
-        guard !sendPastedImages(from: .general, for: .commandV), !pasteFiles(from: .general) else {
+        guard !pasteImagesOrFiles(from: .general, for: .commandV) else {
             return
         }
 
         super.paste(sender)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dropOperation(for: sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        dropOperation(for: sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        takeDrop(sender)
     }
 }

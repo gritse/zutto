@@ -9,10 +9,11 @@ protocol TerminalSessionManaging: AnyObject {
     /// Receives what the terminal of a tab reports: a new title, a shell that exited.
     var onEvent: (WorkspaceTab.ID, TerminalEvent) -> Void { get set }
 
-    /// Receives the images a paste in a tab on another machine would send there
-    /// (`ImagePasteTrigger`), with the key, in place of pasting them or handing the key
-    /// on. A tab on this Mac sends none, nor any with `remote-image-paste = false`.
-    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteKey) -> Void { get set }
+    /// Receives the images a paste in a tab on another machine, or a drop onto it, would
+    /// send there (`ImagePasteTrigger`), with what it came from, in place of pasting
+    /// them or handing the key on. A tab on this Mac sends none, nor any with
+    /// `remote-image-paste = false`.
+    var onImagesPasted: (WorkspaceTab.ID, ImagePasteTrigger, ImagePasteOrigin) -> Void { get set }
 
     /// Receives what a program in a tab asks of the clipboard (OSC 52), in place of
     /// reading or writing it: the window decides, and types a read's reply

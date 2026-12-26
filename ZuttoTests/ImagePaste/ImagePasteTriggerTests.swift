@@ -25,24 +25,24 @@ struct ImagePasteTriggerTests {
 
     // On this Mac nothing is ever sent.
 
-    @Test(arguments: [ImagePasteKey.commandV, .controlV])
-    func aTabOnThisMacSendsNothing(key: ImagePasteKey) {
+    @Test(arguments: [ImagePasteOrigin.commandV, .controlV, .drop])
+    func aTabOnThisMacSendsNothing(origin: ImagePasteOrigin) {
         for contents in [Self.files(Self.shot), Self.pictureOnly, Self.pictureAndText, Self.textOnly] {
-            #expect(ImagePasteTrigger.decide(key, contents: contents, onAnotherMachine: false) == nil)
+            #expect(ImagePasteTrigger.decide(origin, contents: contents, onAnotherMachine: false) == nil)
         }
     }
 
     // Files.
 
-    @Test(arguments: [ImagePasteKey.commandV, .controlV])
-    func imageFilesAreSentWhicheverKey(key: ImagePasteKey) {
-        #expect(ImagePasteTrigger.decide(key, contents: Self.files(Self.shot, Self.photo), onAnotherMachine: true) == .files([Self.shot, Self.photo]))
+    @Test(arguments: [ImagePasteOrigin.commandV, .controlV, .drop])
+    func imageFilesAreSentWhateverThePasteCameFrom(origin: ImagePasteOrigin) {
+        #expect(ImagePasteTrigger.decide(origin, contents: Self.files(Self.shot, Self.photo), onAnotherMachine: true) == .files([Self.shot, Self.photo]))
     }
 
-    @Test(arguments: [ImagePasteKey.commandV, .controlV])
-    func aFileOfAnotherKindAmongThemSendsNothing(key: ImagePasteKey) {
-        #expect(ImagePasteTrigger.decide(key, contents: Self.files(Self.shot, Self.notes), onAnotherMachine: true) == nil)
-        #expect(ImagePasteTrigger.decide(key, contents: Self.files(Self.notes), onAnotherMachine: true) == nil)
+    @Test(arguments: [ImagePasteOrigin.commandV, .controlV, .drop])
+    func aFileOfAnotherKindAmongThemSendsNothing(origin: ImagePasteOrigin) {
+        #expect(ImagePasteTrigger.decide(origin, contents: Self.files(Self.shot, Self.notes), onAnotherMachine: true) == nil)
+        #expect(ImagePasteTrigger.decide(origin, contents: Self.files(Self.notes), onAnotherMachine: true) == nil)
     }
 
     @Test func anItemWithoutAFileBesideImageFilesSendsNothing() {
@@ -74,10 +74,16 @@ struct ImagePasteTriggerTests {
         #expect(ImagePasteTrigger.decide(.controlV, contents: Self.pictureAndText, onAnotherMachine: true) == .picture)
     }
 
-    @Test(arguments: [ImagePasteKey.commandV, .controlV])
-    func textAloneSendsNothingAndControlVGoesToTheProgram(key: ImagePasteKey) {
-        #expect(ImagePasteTrigger.decide(key, contents: Self.textOnly, onAnotherMachine: true) == nil)
-        #expect(ImagePasteTrigger.decide(key, contents: PasteboardContents(), onAnotherMachine: true) == nil)
+    /// The picture would be read from the clipboard, which is not where a drag has it.
+    @Test func aDropNeverSendsAPicture() {
+        #expect(ImagePasteTrigger.decide(.drop, contents: Self.pictureOnly, onAnotherMachine: true) == nil)
+        #expect(ImagePasteTrigger.decide(.drop, contents: Self.pictureAndText, onAnotherMachine: true) == nil)
+    }
+
+    @Test(arguments: [ImagePasteOrigin.commandV, .controlV, .drop])
+    func textAloneSendsNothingAndControlVGoesToTheProgram(origin: ImagePasteOrigin) {
+        #expect(ImagePasteTrigger.decide(origin, contents: Self.textOnly, onAnotherMachine: true) == nil)
+        #expect(ImagePasteTrigger.decide(origin, contents: PasteboardContents(), onAnotherMachine: true) == nil)
     }
 
     // What the pasteboard is read as.
@@ -152,9 +158,9 @@ struct ImagePasteTriggerTests {
         #expect(!withPasteboard([Self.file(Self.shot)]) { view.sendPastedImages(from: $0, for: .commandV) })
     }
 
-    @Test func aViewThatSendsImagesHandsTheTriggerAndTheKeyOn() {
+    @Test func aViewThatSendsImagesHandsOnTheTriggerAndWhatItCameFrom() {
         let view = RelayedTerminalView(frame: .zero)
-        var handed: [(ImagePasteTrigger, ImagePasteKey)] = []
+        var handed: [(ImagePasteTrigger, ImagePasteOrigin)] = []
 
         view.imagesPasted = { handed.append(($0, $1)) }
 

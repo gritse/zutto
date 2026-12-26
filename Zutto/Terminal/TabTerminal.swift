@@ -33,11 +33,12 @@ protocol TabTerminal: TerminalView {
     /// it, leave the keyboard where it is.
     var takesKeyboardOnArrival: () -> Bool { get set }
 
-    /// Called with the images a paste would send to the tab's machine, and its key,
-    /// in place of pasting them or handing the key on (`sendPastedImages(from:for:)`).
+    /// Called with the images a paste or a drop would send to the tab's machine, and
+    /// what it came from, in place of pasting them or handing the key on
+    /// (`sendPastedImages(from:for:)`).
     /// `nil` in a tab on this Mac, and with `remote-image-paste = false`: no paste
     /// sends any then.
-    var imagesPasted: ((ImagePasteTrigger, ImagePasteKey) -> Void)? { get set }
+    var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)? { get set }
 
     /// Called when a program asks to read or write the clipboard through OSC 52. The
     /// view reads, writes and answers nothing itself: the window decides, and types

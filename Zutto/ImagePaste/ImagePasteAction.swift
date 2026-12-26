@@ -5,8 +5,8 @@
 
 nonisolated enum ImagePasteAction: Equatable, Sendable {
     /// A paste in a tab on another machine found images to send there
-    /// (`ImagePasteTrigger`), on this key. Nothing was pasted or typed yet.
-    case pasted(WorkspaceTab.ID, ImagePasteTrigger, key: ImagePasteKey)
+    /// (`ImagePasteTrigger`), on a key or by a drop. Nothing was pasted or typed yet.
+    case pasted(WorkspaceTab.ID, ImagePasteTrigger, from: ImagePasteOrigin)
 
     /// The machine kept the tab's images, at these paths.
     case staged(WorkspaceTab.ID, paths: [String])

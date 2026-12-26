@@ -227,8 +227,8 @@ final class WorkspacesStore {
             self?.send(.reattachDue(tab))
         }
 
-        sessions.onImagesPasted = { [weak self] tab, trigger, key in
-            self?.send(.imagePaste(.pasted(tab, trigger, key: key)))
+        sessions.onImagesPasted = { [weak self] tab, trigger, origin in
+            self?.send(.imagePaste(.pasted(tab, trigger, from: origin)))
         }
 
         imagePaste.onAction = { [weak self] action in
