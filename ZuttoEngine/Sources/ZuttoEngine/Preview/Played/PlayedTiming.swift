@@ -24,6 +24,9 @@ final class PlayedTiming: RetryTiming {
     /// How many waits were begun, which says what a store costs while nothing happens.
     private(set) var waits = 0
 
+    /// How long each of them was to take, in the order they were begun.
+    private(set) var begun: [Duration] = []
+
     var now: ContinuousClock.Instant {
         .now + skipped
     }
@@ -32,6 +35,7 @@ final class PlayedTiming: RetryTiming {
         let end = now + wait
 
         waits += 1
+        begun.append(wait)
 
         while now < end {
             try Task.checkCancellation()

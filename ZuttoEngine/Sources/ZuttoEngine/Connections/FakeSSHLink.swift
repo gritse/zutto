@@ -49,6 +49,10 @@ nonisolated final class FakeSSHLink: SSHLink {
         /// What the proofs asked next answer, before any is held.
         var proofAnswers: [Bool] = []
 
+        /// What every proof answers that no other answer waits for, or `nil` for
+        /// proofs that are held until one is given.
+        var standingProof: Bool?
+
         /// Each line that was asked to run with its limit, in order, and those not
         /// answered yet.
         var ran: [(line: String, limit: Duration)] = []
@@ -235,6 +239,13 @@ nonisolated final class FakeSSHLink: SSHLink {
         play.withLock { $0.proofAnswers += answers }
     }
 
+    /// From now on every proof that no other answer waits for is answered so at
+    /// once, as by a machine that is there, or with `nil` held again: for a played
+    /// machine that nobody answers for by hand.
+    func proveAlways(_ answer: Bool?) {
+        play.withLock { $0.standingProof = answer }
+    }
+
     /// Answers the proof that waits longest, or the next one that is asked when none
     /// waits: whether the machine answered in time. A proof is asked a moment after
     /// the doubt that begins it.
@@ -353,6 +364,10 @@ nonisolated final class FakeSSHLink: SSHLink {
 
                 if !play.proofAnswers.isEmpty {
                     return play.proofAnswers.removeFirst()
+                }
+
+                if let standing = play.standingProof {
+                    return standing
                 }
 
                 play.proving.append(continuation)

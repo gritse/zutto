@@ -175,14 +175,15 @@ final class PlayedZutto {
         }
     }
 
-    /// The agent ends every connection, as one that hands the catalog over: each
-    /// program ends as its agent retires.
+    /// The agent ends every connection it took, as one that hands the catalog
+    /// over: each program ends as its agent retires. A program that still waits at
+    /// `hello` waits on, for whoever answers next.
     func retire() {
-        for connection in programs {
+        for connection in programs where connection.isGreeted {
             connection.program.end(.exited(CatalogReply.handingOverStatus))
         }
 
-        programs = []
+        programs.removeAll(where: \.isGreeted)
         onActivity()
     }
 

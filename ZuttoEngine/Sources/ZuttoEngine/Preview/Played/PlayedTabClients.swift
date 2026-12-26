@@ -123,7 +123,7 @@ final class PlayedTabClient: ShellRelaying {
         }
 
         screen.type(bytes)
-        print(screen.drawn(cols: size.cols, rows: size.rows))
+        draw(screen.drawn(cols: size.cols, rows: size.rows))
     }
 
     func resize(to size: TerminalSize) {
@@ -134,7 +134,7 @@ final class PlayedTabClient: ShellRelaying {
         self.size = size
 
         if isPainted {
-            print(screen.drawn(cols: size.cols, rows: size.rows))
+            draw(screen.drawn(cols: size.cols, rows: size.rows))
         }
     }
 
@@ -165,7 +165,8 @@ final class PlayedTabClient: ShellRelaying {
         continuation.finish()
     }
 
-    private func print(_ bytes: [UInt8]) {
+    /// The session's program draws its screen.
+    private func draw(_ bytes: [UInt8]) {
         continuation.yield(.shellPrinted(bytes, read: bytes.count))
     }
 }

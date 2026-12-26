@@ -175,7 +175,9 @@ final class PlayedWorld {
 
             // Nobody asks a played machine every few seconds whether it is still
             // there: a store that is only looked at does no work.
-            agentTimes: CatalogHandler.Times(tries: 1, reconnects: .never, heartbeat: nil),
+            // The limits for an answer are as long: their watch steps a quarter of the
+            // shortest.
+            agentTimes: CatalogHandler.Times(tries: 1, answer: .seconds(100_000_000), reconnects: .never, heartbeat: nil, pingAnswer: .seconds(100_000_000)),
             signer: signer,
             makeID: { [weak self] in self?.makeID() ?? UUID() },
             today: { [began] in began },
@@ -252,6 +254,9 @@ final class PlayedWorld {
             login: machine.cause.login,
             answers: answers
         ) { [weak self] link in
+            // A played machine that is there answers whoever asks whether it is.
+            link.proveAlways(true)
+
             // A machine that takes no more programs says so once for each time it
             // is asked, as it answers a login.
             if refusesToRun {

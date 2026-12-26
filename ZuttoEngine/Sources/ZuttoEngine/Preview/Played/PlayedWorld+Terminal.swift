@@ -212,7 +212,7 @@ extension PlayedWorld {
         }
 
         if staged.isConnectionInDoubt, let connection = store.connections.connection(of: machine.id) {
-            ssh.link(to: machine.host)?.holdItsProofs()
+            ssh.link(to: machine.host)?.proveAlways(nil)
             connection.doubt(link: connection.holding?.number)
         }
 
@@ -329,8 +329,12 @@ extension PlayedWorld {
             return
         }
 
-        if staged.isConnectionInDoubt {
-            ssh.link(to: machine.host)?.prove(true)
+        if staged.isConnectionInDoubt, let link = ssh.link(to: machine.host) {
+            link.proveAlways(true)
+
+            if link.proving > 0 {
+                link.prove(true)
+            }
         }
 
         switch staged.cover {
