@@ -228,6 +228,80 @@ struct PreviewTerminalTests {
         #expect(await ZuttoEngineTests.eventually { terminal.cover == .opening(isSlow: true) })
     }
 
+    /// A made-up terminal holds the store it is of: once it was shown and nobody
+    /// holds it any more, both go, with everything that was played for them.
+    @Test(arguments: [TerminalCover?.none, .shownElsewhere, .reconnecting(Trouble(.noAnswer))])
+    func aTerminalThatWasShownGoesAway(under cover: TerminalCover?) async throws {
+        weak var terminal: TabTerminal?
+        weak var store: ZuttoStore?
+        weak var world: PlayedWorld?
+
+        func look() async throws {
+            let shown = TabTerminal.preview(.shell, cover: cover)
+            let owner = try Self.store(of: shown)
+            let surface = Surface()
+
+            terminal = shown
+            store = owner
+            world = owner.director?.world
+
+            shown.appeared(in: surface.number, shownBy: surface.terminals)
+
+            #expect(await eventually(painting: surface) {
+                owner.showing.heldTerminal == nil && Self.word(shown.cover) == Self.word(cover) && shown.hasPicture
+            })
+
+            await owner.director?.settle()
+            shown.disappeared(from: surface.number)
+        }
+
+        try await look()
+
+        #expect(await ZuttoEngineTests.eventually { terminal == nil }, "\(Self.word(cover)): the terminal is still there")
+        #expect(await ZuttoEngineTests.eventually { store == nil }, "\(Self.word(cover)): its store is still there")
+        #expect(await ZuttoEngineTests.eventually { world == nil }, "\(Self.word(cover)): what played it is still there")
+    }
+
+    /// A terminal that is only looked at does no work, as a store: an hour passes
+    /// with nothing asked, said or painted.
+    @Test(arguments: [TerminalCover?.none, .shownElsewhere])
+    func anAttachedTerminalThatIsOnlyLookedAtDoesNoWork(under cover: TerminalCover?) async throws {
+        let terminal = TabTerminal.preview(.claudeCode, cover: cover)
+        let store = try Self.store(of: terminal)
+        let director = try #require(store.director)
+        let world = director.world
+        let surface = Surface()
+
+        terminal.appeared(in: surface.number, shownBy: surface.terminals)
+
+        #expect(await eventually(painting: surface) {
+            store.showing.heldTerminal == nil && terminal.cover == cover && terminal.hasPicture
+        })
+
+        await director.settle()
+
+        // What the first minutes hold, as a link that nobody rides any more.
+        director.pass(.seconds(300))
+        await director.settle()
+
+        let asked = world.ssh.asked
+        let waits = world.timing.waits
+        let activity = world.activity
+        let calls = surface.terminals.shells.map(\.calls.count)
+
+        for _ in 0..<12 {
+            director.pass(.seconds(300))
+            await director.settle()
+        }
+
+        #expect(world.ssh.asked == asked)
+        #expect(world.timing.waits == waits, "waits were begun in an hour of nothing, of \(Set(world.timing.begun.dropFirst(waits)))")
+        #expect(world.activity == activity)
+        #expect(surface.terminals.shells.map(\.calls.count) == calls)
+        #expect(terminal.cover == cover)
+        #expect(terminal.takesInput == (cover == nil))
+    }
+
     /// The recorded screens are drawn for the grid they are asked for: no row is
     /// wider than it, there are no more rows than it has, and what is typed shows.
     @Test(arguments: [PreviewScreen.shell, .claudeCode], [(80, 24), (47, 30), (20, 6), (2, 1), (120, 50)])
