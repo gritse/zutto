@@ -130,8 +130,8 @@ nonisolated struct PlayedScreen {
 
     private static let orange = "38;5;208"
     // White on a dark green and a dark red, which read on a light and on a dark screen.
-    // The white is one of the 240 fixed colours: the 16 are the look's own, whose
-    // bright white is a grey on a light screen.
+    // The white is the colour cube's: the bright white of the 16 is a grey on a light
+    // screen.
     private static let added = "38;5;231;48;5;22"
     private static let removed = "38;5;231;48;5;52"
 
