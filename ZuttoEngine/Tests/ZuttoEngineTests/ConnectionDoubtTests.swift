@@ -425,4 +425,80 @@ struct ConnectionDoubtTests {
 
         link.tellHeld()
     }
+
+    // MARK: Waiting for what a proof comes to
+
+    /// Whoever doubted a link hears what its proof came to, once it is over.
+    @Test(arguments: [true, false])
+    func whoeverDoubtedALinkHearsWhatItsProofCameTo(answers: Bool) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+
+        let heard = Task {
+            await agent.whenProven()
+        }
+
+        await bench.until { link.proving == 1 }
+        link.prove(answers)
+
+        #expect(await heard.value == answers)
+    }
+
+    /// With no proof under way, a link that is there and not in doubt stands
+    /// proven, and a way that never had a link knows nothing of one.
+    @Test func withoutAProofUnderWayTheAnswerComesAtOnce() async throws {
+        let agent = bench.asker()
+
+        #expect(await agent.whenProven() == false)
+
+        await bench.open(agent)
+
+        #expect(await agent.whenProven())
+    }
+
+    /// Nobody waits for a link that is gone: one that ends while it proves itself,
+    /// and one whose app is left, says so at once, before the machine answered.
+    @Test(arguments: ["the link ends", "the app is left"])
+    func aLinkThatIsNoMoreTheConnectionsIsNotProven(how: String) async throws {
+        let agent = bench.asker()
+        let link = await bench.open(agent)
+
+        agent.doubt()
+        await bench.until { link.proving == 1 }
+
+        let heard = Task {
+            await agent.whenProven()
+        }
+
+        try await Task.sleep(for: .milliseconds(20))
+
+        if how == "the link ends" {
+            bench.renew()
+        } else {
+            bench.leave()
+        }
+
+        #expect(await heard.value == false)
+    }
+
+    /// A doubt about a link that is not the one there now is about nothing: the way
+    /// that rode the old link is told so, whatever the new one does.
+    @Test func ofALinkThatWasReplacedNothingIsKnown() async throws {
+        let old = bench.asker()
+        let first = await bench.open(old)
+
+        old.doubt()
+        await bench.until { first.proving == 1 }
+        first.prove(false)
+        await bench.until { bench.reports.last == .unproven }
+
+        let new = bench.asker()
+
+        await bench.open(new)
+
+        #expect(await old.whenProven() == false)
+        #expect(await new.whenProven())
+    }
 }

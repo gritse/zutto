@@ -470,10 +470,11 @@ struct RealTabTests {
     /// The most natural thing to do with a terminal that froze: typed, nothing
     /// echoes, back to the list. The machine's SSH server stands still, so its
     /// system takes what was typed, and the machine does not say how the closed
-    /// attach ended: that is told as in doubt, and has the link prove itself at
-    /// once. It does not, and is given up. When the server runs on, a second after
-    /// the proof's time, nothing of what was typed reaches the session: without the
-    /// proof the link would still be there then, and the command would run.
+    /// attach ended: the link has to prove itself at once. It does not, and is
+    /// given up, and only then is what was typed told as in doubt. When the server
+    /// runs on, a second after that, nothing of what was typed reaches the session:
+    /// without the proof the link would still be there then, and the command would
+    /// run.
     @Test func typedIntoAMachineThatStandsStillThenBackToTheListNothingArrivesLater() async throws {
         let (terminal, _, other) = try await tab()
 
@@ -497,15 +498,20 @@ struct RealTabTests {
         #expect(terminal.type("echo late > \(file)\n"))
         terminal.disappeared(from: 1)
 
-        // The machine has two seconds to say how the attach ended, and says nothing.
-        #expect(await made.eventually(within: .seconds(10)) { terminal.doubtfulInput == .keys })
+        // The machine has two seconds to say how the attach ended, and says nothing;
+        // its link then has three to prove itself, and does not. Nothing is told
+        // before that.
+        #expect(await made.eventually(within: .seconds(15)) { terminal.doubtfulInput == .keys })
 
         let toldAfter = ContinuousClock.now - typedAt
+        let least = TabTimes().ending + ConnectionTimes().proof
 
-        #expect(toldAfter < .seconds(4), "the doubt was told after \(toldAfter)")
+        #expect(toldAfter >= least - .milliseconds(200), "the doubt was told after \(toldAfter), while the link still proved itself")
+        #expect(toldAfter < least + .seconds(2), "the doubt was told after \(toldAfter)")
+        print("timing: typed into a machine that stood still for good, the doubt was told after \(toldAfter)")
 
-        // The proof has three seconds, and the machine stands still a second longer.
-        try await Task.sleep(for: ConnectionTimes().proof + .seconds(1))
+        // The machine stands still a second longer.
+        try await Task.sleep(for: .seconds(1))
 
         for process in stood {
             kill(process, SIGCONT)
@@ -532,6 +538,73 @@ struct RealTabTests {
 
         #expect(terminal.send("echo now-$((7*6))"))
         #expect(await prints("now-42"))
+
+        other.disconnect()
+        await made.end()
+    }
+
+    /// A machine that only stood still for a moment: typed, nothing echoes, back to
+    /// the list, and the SSH server runs on so many milliseconds after the screen
+    /// was closed. Within the two seconds the machine has to say how the closed
+    /// attach ended, it says so in time. After them the link proves itself when the
+    /// server runs on, within its three seconds, and the machine says the attach's
+    /// end right behind that. Either way what was typed arrived: nothing is told as
+    /// in doubt, neither meanwhile nor later, and whoever would have sent it again
+    /// would have sent it twice. The link is the one it was.
+    @Test(arguments: [500, 2500, 3500, 4000])
+    func typedIntoAMachineThatStandsStillForAMomentThenBackToTheListNothingIsInDoubt(pause: Int) async throws {
+        let (terminal, _, other) = try await tab()
+
+        terminal.appeared(in: 1, shownBy: terminals)
+        #expect(await made.eventually { terminal.cover == nil })
+        #expect(await prints("ready> "))
+
+        let file = "/tmp/zutto-engine-moment-\(UUID().uuidString.prefix(8))"
+
+        defer {
+            try? FileManager.default.removeItem(atPath: file)
+        }
+
+        let logins = made.sshd.logins
+        let stood = made.sshd.connections
+
+        #expect(!stood.isEmpty)
+        made.sshd.signalConnections(SIGSTOP)
+
+        let typedAt = ContinuousClock.now
+
+        #expect(terminal.type("echo soon > \(file)\n"))
+        terminal.disappeared(from: 1)
+
+        // Sooner than the machine has to say how the attach ended and its link to
+        // prove itself behind that.
+        #expect(.milliseconds(pause) < TabTimes().ending + ConnectionTimes().proof - .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(pause))
+
+        #expect(terminal.doubtfulInput == nil, "a doubt was told while the link still proved itself")
+
+        for process in stood {
+            kill(process, SIGCONT)
+        }
+
+        #expect(await made.eventually { FileManager.default.fileExists(atPath: file) })
+        print("timing: typed into a machine that stood still for \(pause) ms behind the closed screen: it arrived \(ContinuousClock.now - typedAt) after it was typed")
+
+        // Longer than every wait there is for the machine's word.
+        try await Task.sleep(for: TabTimes().ending + ConnectionTimes().proof)
+
+        #expect(terminal.doubtfulInput == nil)
+        #expect(machine.standing == .connected)
+        #expect(made.sshd.logins == logins, "the link was made anew")
+
+        // Opened again, the session has it, once, and takes what is typed now.
+        terminal.appeared(in: 1, shownBy: terminals)
+
+        #expect(await made.eventually(within: .seconds(30)) { terminal.cover == nil })
+        #expect(terminal.doubtfulInput == nil)
+        #expect(terminal.send("echo now-$((7*6))"))
+        #expect(await prints("now-42"))
+        #expect(made.sshd.logins == logins, "the link was made anew")
 
         other.disconnect()
         await made.end()
