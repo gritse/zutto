@@ -11,8 +11,10 @@ import XCTest
 /// order and moved to another workspace, the closing question with a tab another
 /// Zutto opens while it stands, the last tab, and a change the machine refuses, said
 /// as text; and a tab dragged while another Zutto moves tabs of its workspace,
-/// dropped and let go where nothing takes it. What the machine has after each change
-/// is asked of its agent itself (`list`), beside what the app shows.
+/// dropped and let go where nothing takes it, and a tab dragged down into the
+/// workspace below.
+/// What the machine has after each change is asked of its agent itself (`list`),
+/// beside what the app shows.
 ///
 /// It begins with no machine in the app's list, as `DemoUITests` leaves it, and ends
 /// so, with nothing open on the machine.
@@ -22,8 +24,9 @@ final class ChangesUITests: XCTestCase {
     }
 
     /// The numbers of what this test asks of the agent as another Zutto, apart from
-    /// those of `DemoUITests`.
-    private var asks = 1000
+    /// those of `DemoUITests` and of every other test of a run: the agent's answers
+    /// of one run are in one file, and an answer is found there by its number.
+    private var asks = Int.random(in: 10...9_999) * 100_000
 
     override func setUp() {
         continueAfterFailure = false
@@ -378,23 +381,97 @@ final class ChangesUITests: XCTestCase {
         try leave(drag)
     }
 
+    /// A tab is dragged down into the workspace below, and lands in the gap the
+    /// list shows: let go over the other workspace's header, at the end of its own,
+    /// and then between two tabs of the other workspace, twice. Each time the
+    /// machine has what the list shows. Each workspace is a section with its tabs
+    /// alone, as the system reports a wrong place otherwise (`WorkspaceSection`).
+    @MainActor
+    func testATabDraggedDownIntoAnotherWorkspaceLandsWhereItIsLetGo() throws {
+        let drag = try workspaceToDragIn(tabs: 3, with: ["o1", "o2", "o3"])
+        let app = drag.app
+        let agent = drag.agent
+
+        // Drags a tab to a place until the machine has another order: a row that
+        // is written anew while it is lifted, as when its machine tells a status in
+        // that moment, stays where it is and is lifted again.
+        func move(_ name: String, to place: () -> CGPoint) throws {
+            let before = try list(of: agent).sessions.map(\.id)
+
+            for _ in 0..<4 {
+                self.drag(from: middle(name), to: place(), in: app)
+
+                let end = Date().addingTimeInterval(6)
+
+                while Date() < end {
+                    if try list(of: agent).sessions.map(\.id) != before {
+                        return
+                    }
+
+                    usleep(300000)
+                }
+            }
+        }
+
+        // What the machine has is what the list shows, in both workspaces.
+        func settled(_ what: String, _ own: [String], _ other: [String]) throws {
+            try waitUntil(what + ", on the machine", agent: agent) { tabs(of: drag.workspace, in: $0) == own && tabs(of: drag.other, in: $0) == other }
+
+            waitUntil(what + ", in the list", timeout: 20, in: app) {
+                order(of: drag.names + drag.others, in: app) == own + other
+            }
+
+            XCTAssertFalse(element("failed changes", in: app).exists)
+        }
+
+        func middle(_ name: String) -> CGPoint {
+            let frame = element("tab " + name, in: app).frame
+
+            return CGPoint(x: frame.midX, y: frame.midY)
+        }
+
+        // Over the other workspace's header the gap is at the end of its own.
+        try move("one") {
+            let header = element("workspace Other", in: app).frame
+
+            return CGPoint(x: header.midX, y: header.midY)
+        }
+        try settled("a tab at the end of its own workspace", ["two", "three", "one"], ["o1", "o2", "o3"])
+        keep("g01 let go over the other workspace's header", of: app)
+
+        // Onto the second tab of the other workspace, whose rows have moved up by
+        // the row that was lifted: the gap is behind that tab.
+        try move("two") { middle("o2") }
+        try settled("a tab between the second and the third tab below", ["three", "one"], ["o1", "o2", "two", "o3"])
+        keep("g02 a tab dragged down between two tabs of another workspace", of: app)
+
+        // Onto its first tab: the gap is behind the first.
+        try move("three") { middle("o1") }
+        try settled("a tab between the first and the second tab below", ["one"], ["o1", "three", "o2", "two", "o3"])
+
+        try leave(drag)
+    }
+
     // MARK: A workspace to drag in
 
-    /// The app on the test's machine and the workspace of four tabs that another
-    /// Zutto opened there.
+    /// The app on the test's machine and what another Zutto opened there: a
+    /// workspace of up to four tabs, and a second one below it when the test asked
+    /// for its tabs.
     private struct Drag {
         let app: XCUIApplication
         let agent: URL
         let workspace: String
         let sessions: [String]
         let names: [String]
+        let other: String
+        let others: [String]
     }
 
     /// Starts the app, connects it to the test's machine, has another Zutto open a
-    /// workspace with four tabs there, and moves the page up to them. Skipped
-    /// without the test's sshd and agent.
+    /// workspace with so many tabs there, and a second one with the tabs named,
+    /// and moves the page up to them. Skipped without the test's sshd and agent.
     @MainActor
-    private func workspaceToDragIn() throws -> Drag {
+    private func workspaceToDragIn(tabs: Int = 4, with others: [String] = []) throws -> Drag {
         guard let port = environment["ZUTTO_SSHD_PORT"],
               let user = environment["ZUTTO_SSHD_USER"],
               let keys = environment["ZUTTO_SSHD_KEYS"],
@@ -422,8 +499,8 @@ final class ChangesUITests: XCTestCase {
         try connect(app, port: port, user: user, keys: keys)
 
         let workspace = "A0000000-0000-4000-8000-0000000000D1"
-        let names = ["one", "two", "three", "four"]
-        let sessions = (1...4).map { "50000000-0000-4000-8000-0000000000D\($0)" }
+        let names = Array(["one", "two", "three", "four"].prefix(tabs))
+        let sessions = (1...tabs).map { "50000000-0000-4000-8000-0000000000D\($0)" }
 
         try ask(#"{"ask":"create","id":\#(next()),"workspace":"\#(workspace)","number":1,"name":"Drag"}"#, in: agent)
 
@@ -431,13 +508,56 @@ final class ChangesUITests: XCTestCase {
             try ask(#"{"ask":"create","id":\#(next()),"session":"\#(session)","workspace":"\#(workspace)","name":"\#(name)"}"#, in: agent)
         }
 
-        // A list makes only the rows near the screen: the page is moved up to the tabs.
-        XCTAssertTrue(element("workspace Drag", in: app).waitForExistence(timeout: 30))
-        scroll(by: 380, in: app)
-        XCTAssertTrue(element("tab one", in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(element("tab four", in: app).waitForExistence(timeout: 30))
+        let other = "A0000000-0000-4000-8000-0000000000E1"
 
-        return Drag(app: app, agent: agent, workspace: workspace, sessions: sessions, names: names)
+        if !others.isEmpty {
+            try ask(#"{"ask":"create","id":\#(next()),"workspace":"\#(other)","number":2,"name":"Other"}"#, in: agent)
+        }
+
+        for (number, name) in others.enumerated() {
+            let session = "50000000-0000-4000-8000-0000000000E\(number + 1)"
+
+            try ask(#"{"ask":"create","id":\#(next()),"session":"\#(session)","workspace":"\#(other)","name":"\#(name)"}"#, in: agent)
+        }
+
+        // A list makes only the rows near the screen: the page is moved up until
+        // the workspace's header is right below the navigation bar.
+        let header = element("workspace Drag", in: app)
+
+        if !header.waitForExistence(timeout: 10) {
+            scroll(by: 300, in: app)
+        }
+
+        XCTAssertTrue(header.waitForExistence(timeout: 30))
+
+        if header.frame.minY > 160 {
+            scroll(by: min(header.frame.minY - 110, 540), in: app)
+        }
+
+        for name in names + others {
+            XCTAssertTrue(element("tab " + name, in: app).waitForExistence(timeout: 30), name)
+        }
+
+        return Drag(app: app, agent: agent, workspace: workspace, sessions: sessions, names: names, other: other, others: others)
+    }
+
+    /// The names of a workspace's tabs as the machine's agent has them, in its order.
+    private func tabs(of workspace: String, in listed: Listed) -> [String] {
+        listed.sessions.filter { $0.workspace == workspace }.compactMap(\.name)
+    }
+
+    /// Presses a place until the row there lifts, and for as long as said, moves
+    /// it slowly to another place, and lets go after a moment.
+    @MainActor
+    private func drag(from: CGPoint, to: CGPoint, pressing: TimeInterval = 1.5, in app: XCUIApplication) {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+
+        origin.withOffset(CGVector(dx: from.x, dy: from.y)).press(
+            forDuration: pressing,
+            thenDragTo: origin.withOffset(CGVector(dx: to.x, dy: to.y)),
+            withVelocity: XCUIGestureVelocity(35),
+            thenHoldForDuration: 2.0
+        )
     }
 
     /// The tabs of these names as the page shows them, from the top down; a tab
@@ -457,7 +577,10 @@ final class ChangesUITests: XCTestCase {
     private func leave(_ drag: Drag) throws {
         let app = drag.app
 
-        try ask(#"{"ask":"close","id":\#(next()),"workspace":"\#(drag.workspace)"}"#, in: drag.agent)
+        for workspace in try list(of: drag.agent).workspaces {
+            try ask(#"{"ask":"close","id":\#(next()),"workspace":"\#(workspace.id)"}"#, in: drag.agent)
+        }
+
         try waitUntil("nothing is open on the machine", agent: drag.agent) { $0.workspaces.isEmpty }
         app.swipeDown()
         XCTAssertTrue(app.staticTexts["No workspace there"].waitForExistence(timeout: 20))
