@@ -40,6 +40,8 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
 
+    private var pointerAfterDrag = PointerAfterDrag()
+
     /// Whether a key typed here is refused, with a beep (`TerminalKeyMonitor`).
     var refusesTyping = false
 
@@ -187,5 +189,15 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         takeDrop(sender)
+    }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        pointerAfterDrag.dragEnded()
+    }
+
+    override func pointerCursor(modifiers: NSEvent.ModifierFlags) -> NSCursor {
+        pointerAfterDrag.pointerAsked()
+
+        return super.pointerCursor(modifiers: modifiers)
     }
 }

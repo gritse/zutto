@@ -34,6 +34,8 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
 
+    private var pointerAfterDrag = PointerAfterDrag()
+
     /// A tab whose view runs its shell has nothing to wait for.
     var refusesTyping: Bool {
         false
@@ -138,5 +140,15 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         takeDrop(sender)
+    }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        pointerAfterDrag.dragEnded()
+    }
+
+    override func pointerCursor(modifiers: NSEvent.ModifierFlags) -> NSCursor {
+        pointerAfterDrag.pointerAsked()
+
+        return super.pointerCursor(modifiers: modifiers)
     }
 }

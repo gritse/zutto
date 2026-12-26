@@ -163,7 +163,8 @@ Zutto/
 │                   runs its shell and the one that is fed with bytes, how a view is styled,
 │                   what a paste of copied files sends (their escaped paths, as Ghostty),
 │                   and the images a paste hands the window for a tab's machine in its place,
-│                   what is dropped onto a terminal, which is pasted the same way,
+│                   what is dropped onto a terminal, which is pasted the same way, and the
+│                   terminal's own pointer after a drag,
 │                   the key monitor, the SwiftUI host, the note a detached tab shows in
 │                   place of its terminal, the note with Take Back a tab another Zutto
 │                   took shows, the note with Start Again a catalog's tab whose session
