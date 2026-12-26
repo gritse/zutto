@@ -11,7 +11,7 @@ import Testing
 import ZuttoSSH
 
 /// The host of the machine that is off, which the played network answers nothing for.
-private let offHost = "off.example"
+private nonisolated let offHost = "off.example"
 
 /// What an hour with the app in front costs when one of two machines has been off
 /// for days, on the played clock: the machine that is off is tried once a quarter of
