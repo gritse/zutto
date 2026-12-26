@@ -50,6 +50,7 @@ struct PlacePage: View {
             .reorderContainer(for: ListItem.self) { difference in
                 store.move(difference.sources, before: difference.destination.position.item, in: place)
             }
+            .holdingLists(of: store)
             .animation(.default, value: items)
             .navigationTitle(title)
         } else {

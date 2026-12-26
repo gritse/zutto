@@ -10,8 +10,9 @@ import XCTest
 /// with the same environment: a workspace and a tab made, named, dragged into another
 /// order and moved to another workspace, the closing question with a tab another
 /// Zutto opens while it stands, the last tab, and a change the machine refuses, said
-/// as text. What the machine has after each change is asked of its agent itself
-/// (`list`), beside what the app shows.
+/// as text; and a tab dragged while another Zutto moves tabs of its workspace,
+/// dropped and let go where nothing takes it. What the machine has after each change
+/// is asked of its agent itself (`list`), beside what the app shows.
 ///
 /// It begins with no machine in the app's list, as `DemoUITests` leaves it, and ends
 /// so, with nothing open on the machine.
@@ -238,6 +239,233 @@ final class ChangesUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No machine yet"].waitForExistence(timeout: 10))
     }
 
+    /// A tab is dragged slowly through its workspace while another Zutto moves two
+    /// other tabs of that workspace back and forth: the lists are held under the
+    /// drag, the app runs on, and afterwards the list is the machine's, the tab
+    /// where it was dropped. Without the hold (`ZUTTO_UI_WITHOUT_HOLD` starts the
+    /// app so, to see it) the drag is lost on iOS 27.2 and the tab is not moved,
+    /// which fails this test; on iOS 27.3 the app ended there when that was tried.
+    @MainActor
+    func testAListThatChangesUnderADragHolds() throws {
+        let drag = try workspaceToDragIn()
+        let app = drag.app
+        let from = element("tab one", in: app).frame
+        let to = element("tab four", in: app).frame
+
+        keep("d01 before the drag", of: app)
+
+        // The other Zutto moves the third tab before the second and back, twice a
+        // second, for as long as the drag takes.
+        let stops = DispatchSemaphore(value: 0)
+        let done = DispatchSemaphore(value: 0)
+        let first = next()
+        let agent = drag.agent
+        let session = drag.sessions[2]
+        let workspace = drag.workspace
+
+        asks += 100
+
+        DispatchQueue.global().async {
+            var number = first
+
+            while stops.wait(timeout: .now() + 0.5) == .timedOut {
+                number += 1
+
+                let index = number.isMultiple(of: 2) ? 1 : 2
+                let line = #"{"ask":"move","id":\#(number),"session":"\#(session)","workspace":"\#(workspace)","index":\#(index)}"# + "\n"
+
+                if let file = try? FileHandle(forWritingTo: agent) {
+                    _ = try? file.seekToEnd()
+                    try? file.write(contentsOf: Data(line.utf8))
+                    try? file.close()
+                }
+            }
+
+            done.signal()
+        }
+
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+
+        origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
+            forDuration: 1.2,
+            thenDragTo: origin.withOffset(CGVector(dx: to.midX, dy: to.maxY + 20)),
+            withVelocity: XCUIGestureVelocity(35),
+            thenHoldForDuration: 2.0
+        )
+
+        stops.signal()
+        done.wait()
+        sleep(2)
+
+        // The app runs, and the list is the machine's, the dragged tab where it was dropped.
+        XCTAssertEqual(app.state, .runningForeground, "the app ended under the drag")
+        keep("d02 after the drag", of: app)
+
+        let machines = try list(of: agent).sessions.compactMap(\.name)
+
+        XCTAssertEqual(machines.last, "one")
+
+        waitUntil("the list is in the machine's order", timeout: 20, in: app) {
+            order(of: drag.names, in: app) == machines
+        }
+
+        XCTAssertFalse(element("failed changes", in: app).exists)
+
+        try leave(drag)
+    }
+
+    /// A drag that ends without a drop lets the lists go too. A tab is dragged out
+    /// of its list onto the navigation bar, where nothing takes it, and let go
+    /// there, while another Zutto moves a tab of that workspace, once: nothing the
+    /// person changed lets the lists go, so only the drag's own end does, and the
+    /// list is the machine's afterwards, with the other Zutto's move.
+    @MainActor
+    func testADragThatIsCancelledLetsTheListsGo() throws {
+        let drag = try workspaceToDragIn()
+        let app = drag.app
+        let agent = drag.agent
+        let from = element("tab one", in: app).frame
+        let bar = app.navigationBars.firstMatch.frame
+
+        keep("e01 before the cancelled drag", of: app)
+
+        // The other Zutto moves the third tab before the second while the tab is
+        // in the air: three seconds from now, and the drag takes longer.
+        let asked = DispatchSemaphore(value: 0)
+        let line = #"{"ask":"move","id":\#(next()),"session":"\#(drag.sessions[2])","workspace":"\#(drag.workspace)","index":1}"# + "\n"
+
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
+            if let file = try? FileHandle(forWritingTo: agent) {
+                _ = try? file.seekToEnd()
+                try? file.write(contentsOf: Data(line.utf8))
+                try? file.close()
+            }
+
+            asked.signal()
+        }
+
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+
+        origin.withOffset(CGVector(dx: from.midX, dy: from.midY)).press(
+            forDuration: 1.2,
+            thenDragTo: origin.withOffset(CGVector(dx: bar.midX, dy: bar.midY)),
+            withVelocity: XCUIGestureVelocity(35),
+            thenHoldForDuration: 3.0
+        )
+
+        asked.wait()
+
+        // A drag near the list's upper edge may have moved the page: back up to the tabs.
+        for _ in 0..<3 where !element("tab four", in: app).exists {
+            scroll(by: 200, in: app)
+        }
+
+        // The machine has the other Zutto's move and none of the person's.
+        let moved = ["one", "three", "two", "four"]
+
+        try waitUntil("the other Zutto's move is made", agent: agent) { $0.sessions.compactMap(\.name) == moved }
+        XCTAssertEqual(app.state, .runningForeground, "the app ended under the drag")
+
+        // And the list shows it: the drag's end let the lists go.
+        waitUntil("the list shows the other Zutto's move", timeout: 20, in: app) {
+            order(of: drag.names, in: app) == moved
+        }
+
+        keep("e02 after the cancelled drag", of: app)
+        XCTAssertEqual(try list(of: agent).sessions.compactMap(\.name), moved)
+        XCTAssertFalse(element("failed changes", in: app).exists)
+
+        try leave(drag)
+    }
+
+    // MARK: A workspace to drag in
+
+    /// The app on the test's machine and the workspace of four tabs that another
+    /// Zutto opened there.
+    private struct Drag {
+        let app: XCUIApplication
+        let agent: URL
+        let workspace: String
+        let sessions: [String]
+        let names: [String]
+    }
+
+    /// Starts the app, connects it to the test's machine, has another Zutto open a
+    /// workspace with four tabs there, and moves the page up to them. Skipped
+    /// without the test's sshd and agent.
+    @MainActor
+    private func workspaceToDragIn() throws -> Drag {
+        guard let port = environment["ZUTTO_SSHD_PORT"],
+              let user = environment["ZUTTO_SSHD_USER"],
+              let keys = environment["ZUTTO_SSHD_KEYS"],
+              let asked = environment["ZUTTO_SSHD_ASKED"] else {
+            throw XCTSkip("no sshd and no agent were started for this test: see ZuttoEngine/Tools/test-sshd.sh and test-agent.sh")
+        }
+
+        guard asked.hasSuffix("/asked"), FileManager.default.fileExists(atPath: asked),
+              !keys.contains("/.ssh/"), keys.hasSuffix("/authorized_keys") else {
+            XCTFail("\(asked) and \(keys) are not the files of a test's own agent and sshd")
+
+            throw NotTheTestsOwn()
+        }
+
+        let agent = URL(filePath: asked)
+        let app = XCUIApplication()
+
+        if environment["ZUTTO_UI_WITHOUT_HOLD"] != nil {
+            app.launchArguments += ["-withoutHold"]
+        }
+
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Machines"].waitForExistence(timeout: 30))
+
+        try connect(app, port: port, user: user, keys: keys)
+
+        let workspace = "A0000000-0000-4000-8000-0000000000D1"
+        let names = ["one", "two", "three", "four"]
+        let sessions = (1...4).map { "50000000-0000-4000-8000-0000000000D\($0)" }
+
+        try ask(#"{"ask":"create","id":\#(next()),"workspace":"\#(workspace)","number":1,"name":"Drag"}"#, in: agent)
+
+        for (session, name) in zip(sessions, names) {
+            try ask(#"{"ask":"create","id":\#(next()),"session":"\#(session)","workspace":"\#(workspace)","name":"\#(name)"}"#, in: agent)
+        }
+
+        // A list makes only the rows near the screen: the page is moved up to the tabs.
+        XCTAssertTrue(element("workspace Drag", in: app).waitForExistence(timeout: 30))
+        scroll(by: 380, in: app)
+        XCTAssertTrue(element("tab one", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(element("tab four", in: app).waitForExistence(timeout: 30))
+
+        return Drag(app: app, agent: agent, workspace: workspace, sessions: sessions, names: names)
+    }
+
+    /// The tabs of these names as the page shows them, from the top down; a tab
+    /// whose row the list has not made is left out.
+    @MainActor
+    private func order(of names: [String], in app: XCUIApplication) -> [String] {
+        names
+            .map { (name: $0, row: element("tab " + $0, in: app)) }
+            .filter { $0.row.exists }
+            .map { (name: $0.name, top: $0.row.frame.minY) }
+            .sorted { $0.top < $1.top }
+            .map(\.name)
+    }
+
+    /// Leaves nothing open on the machine, and takes the machine from the app's list.
+    @MainActor
+    private func leave(_ drag: Drag) throws {
+        let app = drag.app
+
+        try ask(#"{"ask":"close","id":\#(next()),"workspace":"\#(drag.workspace)"}"#, in: drag.agent)
+        try waitUntil("nothing is open on the machine", agent: drag.agent) { $0.workspaces.isEmpty }
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["No workspace there"].waitForExistence(timeout: 20))
+        tapOnPage("Remove…", in: app)
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(app.staticTexts["No machine yet"].waitForExistence(timeout: 10))
+    }
+
     // MARK: The machine
 
     /// Adds the test's machine, puts the phone's key there, trusts its host key, and
@@ -276,7 +504,11 @@ final class ChangesUITests: XCTestCase {
         app.swipeUp()
         app.buttons["Trust This Key"].tap()
         app.swipeDown()
-        XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 30))
+
+        if !app.staticTexts["Connected"].waitForExistence(timeout: 40) {
+            keep("failed, the machine is not connected", of: app)
+            XCTFail("the machine is not connected")
+        }
     }
 
     /// The id of a workspace that only fills the machine's catalog.
@@ -307,6 +539,9 @@ final class ChangesUITests: XCTestCase {
 
     /// The agent did not answer `list` in its time.
     private struct NoAnswer: Error {}
+
+    /// The files a test was told are not those of an agent and an sshd of its own.
+    private struct NotTheTestsOwn: Error {}
 
     private func next() -> Int {
         asks += 1

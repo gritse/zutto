@@ -63,6 +63,7 @@ struct WorkspacePage: View {
             .reorderContainer(for: WorkspaceTab.self) { difference in
                 store.move(difference.sources, before: difference.destination.position.item, in: id)
             }
+            .holdingLists(of: store)
             .animation(.default, value: workspace.tabs)
             .navigationTitle(workspace.label)
         } else {

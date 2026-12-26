@@ -118,6 +118,7 @@ struct MachinePage: View {
                 // What the system reports is what the engine's `move` takes.
                 store.move(difference.sources, before: difference.destination.position.item, in: difference.destination.collectionID)
             }
+            .holdingLists(of: store)
             .navigationTitle(machine.name)
             .sheet(isPresented: $isEditing) {
                 MachineForm(editing: machine)
