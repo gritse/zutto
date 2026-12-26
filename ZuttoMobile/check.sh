@@ -337,6 +337,21 @@ $files"
         grep -vE "^$engine/Sources/$engine/Preview/[^:]*:[0-9]+:[[:space:]]*#if !?DEBUG[[:space:]]*\$" || true)
     refuse "$engine has no #if but targetEnvironment(simulator) in its Kept, os(iOS) around the phone's own services in State/ZuttoStore+Live.swift, and DEBUG in its Preview, whose made-up data only a Debug build has" "$found"
 
+    # The README's code is compiled: each sample is word for word in a file of the
+    # test app, between the line that names it and the next such line.
+    local readme=$engine/README.md samples=$demo/ReadmeSamples.swift name
+
+    for name in $(sed -n 's/^<!-- sample: \(.*\) -->$/\1/p' "$readme"); do
+        diff \
+            <(awk -v name="$name" '$0 == "<!-- sample: " name " -->" { found = 1; next } found && /^```swift$/ { on = 1; next } on && /^```$/ { exit } on' "$readme") \
+            <(awk -v name="$name" '/^\/\/ sample: / { on = ($0 == "// sample: " name); next } on' "$samples" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}') \
+            > /dev/null ||
+            fail "the sample \"$name\" of $readme is not what $samples compiles"
+    done
+
+    [ "$(grep -c '^```swift$' "$readme")" = "$(grep -c '^<!-- sample: ' "$readme")" ] ||
+        fail "every piece of code in $readme is a sample that $samples compiles"
+
     # The made-up data is a Debug build's alone: what plays the machines and the
     # scenes' texts are compiled out of a Release build as whole files.
     found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played"/*.swift || true)
