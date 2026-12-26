@@ -12,7 +12,7 @@ struct OutlineRowRoot<Row: View>: View {
     let isHeader: Bool
     let look: OutlineRowLook
 
-    /// A header's buttons.
+    /// The row's buttons, or `nil` for a row that has none.
     let actions: AnyView?
 
     /// Whether the item is expanded, which a header's arrow shows.
@@ -37,9 +37,12 @@ struct OutlineRowRoot<Row: View>: View {
                     toggle: toggle
                 )
             } else {
-                accessibleRow
-                    .labelStyle(OutlineLabelStyle(metrics: metrics) { look.iconFrame = $0 })
-                    .modifier(OutlineRowText(metrics: metrics, isStrong: look.isSelected || look.isDropTarget))
+                OutlineRowLayout(
+                    row: accessibleRow
+                        .labelStyle(OutlineLabelStyle(metrics: metrics) { look.iconFrame = $0 })
+                        .modifier(OutlineRowText(metrics: metrics, isStrong: look.isSelected || look.isDropTarget)),
+                    actions: look.showsActions ? actions : nil
+                )
             }
         }
         .coordinateSpace(.outlineRow)

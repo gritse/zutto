@@ -15,6 +15,14 @@ nonisolated enum SidebarRow: Identifiable, Equatable, Sendable {
         }
     }
 
+    var isHeader: Bool {
+        if case .header = self {
+            return true
+        }
+
+        return false
+    }
+
     /// Whether a right-click on it has a menu: not on a header that offers nothing now.
     var offersMenu: Bool {
         guard case .header(let section) = self else {

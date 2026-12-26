@@ -33,6 +33,7 @@ extension OutlineCoordinator {
 
         outline.refusesFirstResponder = true
         outline.menuOfRow = { [weak self] in self?.menu(ofRow: $0) }
+        outline.offersActions = { [weak self] in self?.offersActions(atRow: $0) == true }
         outline.dragLeft = { [weak self] in self?.visitEnded() }
         outline.scaleChanged = { [weak self] in self?.displayScale = $0 }
         outline.watchPointer()
@@ -106,7 +107,7 @@ extension OutlineCoordinator {
             row: row(box.node.item),
             isHeader: box.node.kind == .header,
             look: look,
-            actions: box.node.kind == .header ? headerActions?(box.node.item) : nil,
+            actions: rowActions(of: box),
             isExpanded: box.node.isExpanded,
             toggle: { [weak self, weak box] in
                 if let box {
@@ -115,6 +116,24 @@ extension OutlineCoordinator {
             },
             access: box.node.isExpandable ? access(to: box) : nil
         )
+    }
+
+    /// The buttons of an item's row, or `nil` for one that has none now.
+    private func rowActions(of box: Box) -> AnyView? {
+        guard let rowActions, rowActions.isOffered(box.node.item) else {
+            return nil
+        }
+
+        return rowActions.content(box.node.item)
+    }
+
+    /// Whether a row has buttons to show under the pointer.
+    private func offersActions(atRow row: Int) -> Bool {
+        guard let rowActions, let box = box(outline.item(atRow: row)) else {
+            return false
+        }
+
+        return rowActions.isOffered(box.node.item)
     }
 
     private func access(to box: Box) -> OutlineRowAccess {

@@ -23,7 +23,7 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
     let label: String
     let row: (Item) -> Row
     var actions = OutlineActions<ID>()
-    var headerActions: ((Item) -> AnyView)?
+    var rowActions: OutlineRowActions<Item>?
 
     @State private var popoverPlace = OutlinePopoverPlace<ID>()
 
@@ -52,7 +52,7 @@ public struct SidebarOutline<Item: Identifiable, Row: View>: View where Item.ID:
             selection: $selection,
             label: label,
             actions: actions,
-            headerActions: headerActions,
+            rowActions: rowActions,
             popoverPlace: popoverPlace,
             row: row
         )
@@ -131,11 +131,20 @@ extension SidebarOutline {
         with { $0.hasBarBelow = isThere }
     }
 
-    /// Gives a header's row buttons, which show with its arrow while the pointer is on it.
-    public func headerActions(@ViewBuilder _ actions: @escaping (Item) -> some View) -> Self {
+    /// Gives rows buttons, which show at a row's trailing edge while the pointer is on it: in a
+    /// header beside its arrow, in any other row in place of its badge (`outlineBadge`).
+    ///
+    /// - Parameters:
+    ///   - isOffered: Whether an item has any now. The row of one that has none stays as it is
+    ///     under the pointer, with its badge.
+    ///   - actions: The buttons of an item.
+    public func rowActions(
+        isOffered: @escaping (Item) -> Bool = { _ in true },
+        @ViewBuilder _ actions: @escaping (Item) -> some View
+    ) -> Self {
         var changed = self
 
-        changed.headerActions = { AnyView(actions($0)) }
+        changed.rowActions = OutlineRowActions(isOffered: isOffered, content: { AnyView(actions($0)) })
 
         return changed
     }

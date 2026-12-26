@@ -25,14 +25,12 @@ struct OutlineHeader<Row: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: OutlineButtons.spacing) {
                 row
                     .modifier(OutlineHeaderText())
 
                 if showsActions, let actions {
-                    actions
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(OutlineHeaderButtonStyle())
+                    OutlineButtons(actions: actions)
                 }
             }
 

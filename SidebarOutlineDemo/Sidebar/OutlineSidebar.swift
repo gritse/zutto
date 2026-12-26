@@ -27,8 +27,8 @@ struct OutlineSidebar: View {
         .rowMenu(isOffered: store.offersMenu) { id in
             DemoRowMenu(id: id, store: store)
         }
-        .headerActions { group in
-            DemoHeaderActions(id: group.id, store: store)
+        .rowActions(isOffered: { $0.kind != .workspace }) { item in
+            DemoRowActions(item: item, store: store)
         }
         .rowPopover($store.popover, beside: \.spot) { popover in
             switch popover {

@@ -20,7 +20,7 @@ where Item.ID: Sendable {
 
     var row: (Item) -> Row
     var actions = OutlineActions<ID>()
-    var headerActions: ((Item) -> AnyView)?
+    var rowActions: OutlineRowActions<Item>?
 
     /// The sidebar's icon size from System Settings, which the rows follow.
     var rowSize = SidebarRowSize.medium {

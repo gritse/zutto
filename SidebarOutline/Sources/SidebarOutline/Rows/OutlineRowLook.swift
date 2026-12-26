@@ -17,7 +17,7 @@ import SwiftUI
     /// Whether what is dragged lands on this row, which is then drawn in the accent colour.
     var isDropTarget = false
 
-    /// Whether a header's buttons show, beside its arrow.
+    /// Whether the row's buttons show, in a header beside its arrow.
     var showsActions = false
 
     /// Where the icon of the row's label is in the row, once it has been laid out.

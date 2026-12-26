@@ -51,6 +51,9 @@ final class OutlineView: NSOutlineView {
     /// Makes the menu of a row, or of the empty space for -1.
     var menuOfRow: (Int) -> NSMenu? = { _ in nil }
 
+    /// Whether a row has buttons, which show while the pointer is on it.
+    var offersActions: (Int) -> Bool = { _ in false }
+
     /// How far a folder's arrow is below where AppKit puts it.
     var arrowOffset: CGFloat = 0
 
@@ -62,7 +65,8 @@ final class OutlineView: NSOutlineView {
     var scaleChanged: (CGFloat) -> Void = { _ in }
 
     /// Where the pointer is in the window, while that is the active one: a sidebar's `List`
-    /// shows a header's arrow and buttons in no other. A test has a pointer of its own.
+    /// shows a header's arrow and buttons in no other, and the outline no row's. A test has a
+    /// pointer of its own.
     lazy var pointer: () -> NSPoint? = { [weak self] in
         guard let window = self?.window, window.isKeyWindow || window.isMainWindow else {
             return nil
@@ -80,8 +84,15 @@ final class OutlineView: NSOutlineView {
     /// The line AppKit shows between rows for a drop, a view it adds beside the rows.
     private weak var dropLine: NSView?
 
-    /// The drag that is over the outline.
-    private var visitor: (any NSDraggingInfo)?
+    /// The drag that is over the outline. Nothing shows under it: a folder that is dragged,
+    /// say, had its buttons under the pointer when the drag began.
+    private var visitor: (any NSDraggingInfo)? {
+        didSet {
+            if oldValue == nil, visitor != nil {
+                followPointer()
+            }
+        }
+    }
 
     /// Whether the drag's place is being found anew, which may scroll the rows once more.
     private var isFindingDrop = false
@@ -157,7 +168,7 @@ final class OutlineView: NSOutlineView {
 
     // MARK: Rows
 
-    /// Begins to follow the pointer, for the headers' arrows and buttons.
+    /// Begins to follow the pointer, for the rows' buttons and the headers' arrows.
     func watchPointer() {
         let options: NSTrackingArea.Options = [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect]
 
@@ -170,10 +181,10 @@ final class OutlineView: NSOutlineView {
         followPointer()
     }
 
-    /// Has the header the pointer is on show its arrow and its buttons, and no other.
+    /// Has the row the pointer is on show its buttons, a header its arrow too, and no other.
     ///
     /// It is the one place that decides this, by where the pointer is now, and it is asked
-    /// whenever that may be on another header: the pointer moved, the rows scrolled, came,
+    /// whenever that may be on another row: the pointer moved, the rows scrolled, came,
     /// went or got another height, a drag ended, or the window is the active one or no more.
     func followPointer() {
         let point = pointerOnRows
@@ -188,7 +199,7 @@ final class OutlineView: NSOutlineView {
         follow(pointerOnRows, with: rowView, at: row)
     }
 
-    /// Where the pointer is among the rows, or `nil` while no header shows anything: the
+    /// Where the pointer is among the rows, or `nil` while no row shows anything: the
     /// pointer is elsewhere, the window is not the active one, or something is dragged
     /// over the rows.
     private var pointerOnRows: NSPoint? {
@@ -204,13 +215,19 @@ final class OutlineView: NSOutlineView {
             return
         }
 
-        guard let point, isHeader(row) else {
-            rowView.isUnderPointer = false
+        rowView.isUnderPointer = point.map { isOnRow($0, row) } ?? false
+    }
 
-            return
+    /// Whether a point is on a row that has something to show there: on a header, or anywhere
+    /// on a row that has buttons, which is where a click is the row's.
+    private func isOnRow(_ point: NSPoint, _ row: Int) -> Bool {
+        let place = rect(ofRow: row)
+
+        guard place.contains(point) else {
+            return false
         }
 
-        rowView.isUnderPointer = rect(ofRow: row).insetBy(dx: Self.headerPointerInset, dy: 0).contains(point)
+        return isHeader(row) ? place.insetBy(dx: Self.headerPointerInset, dy: 0).contains(point) : offersActions(row)
     }
 
     private func isHeader(_ row: Int) -> Bool {

@@ -8,8 +8,8 @@ import AppKit
 /// A row of the outline. It draws what AppKit draws, the selection and the drop
 /// highlight, and tells the SwiftUI view in it how it is drawn, as a `List` tells its own.
 final class OutlineRowView: NSTableRowView {
-    /// Whether the pointer is on this header, so that its arrow and its buttons show. The
-    /// outline says so (`OutlineView.followPointer`), for a header alone.
+    /// Whether the pointer is on this row, so that its buttons show, and a header's arrow. The
+    /// outline says so (`OutlineView.followPointer`), of a row that has something to show.
     var isUnderPointer = false {
         didSet {
             if isUnderPointer != oldValue {

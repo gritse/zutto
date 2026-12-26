@@ -64,8 +64,18 @@ final class OutlineCell: NSTableCellView {
     }
 
     /// What is dragged is the row's content alone, as in SwiftUI's list: AppKit's own image
-    /// has a platter of glass under it.
+    /// has a platter of glass under it. It is the row as it is without the pointer, which is on
+    /// it when the drag begins: with its badge, and without its buttons.
     override var draggingImageComponents: [NSDraggingImageComponent] {
+        let showsActions = look.showsActions
+
+        look.showsActions = false
+        hosted.layoutSubtreeIfNeeded()
+
+        defer {
+            look.showsActions = showsActions
+        }
+
         guard let picture = hosted.bitmapImageRepForCachingDisplay(in: hosted.bounds) else {
             return super.draggingImageComponents
         }

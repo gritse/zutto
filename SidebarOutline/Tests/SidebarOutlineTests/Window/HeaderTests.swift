@@ -8,6 +8,7 @@ import Testing
 @testable import SidebarOutline
 
 /// A header's arrow and buttons, which the outline shows while the pointer is on the header.
+/// Other rows' buttons are in `RowActionsTests`.
 struct HeaderTests {
     @Test func theyShowWhileThePointerIsOnTheHeader() {
         let shown = ShownOutline([.group("mac", ["w"]), .group("attic", [])])
@@ -184,13 +185,6 @@ struct HeaderTests {
         shown.window.layoutIfNeeded()
         #expect(shown.showingActions == ["mac"])
         #expect(cell.frame == frame)
-    }
-
-    @Test func aFolderShowsNoButtons() {
-        let shown = ShownOutline([.group("mac", ["A" + ["a"]])])
-
-        shown.point(at: "A")
-        #expect(shown.showingActions.isEmpty)
     }
 
     /// As a click on the header's own arrow does.

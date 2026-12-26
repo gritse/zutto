@@ -5,6 +5,7 @@
 
 import AppKit
 import SwiftUI
+import Testing
 @testable import SidebarOutline
 
 /// The outline in a window that no one sees, with what its owner would keep: the nodes and
@@ -123,7 +124,7 @@ final class ShownOutline {
         coordinator.id(of: outline.item(atRow: outline.selectedRow))
     }
 
-    /// The items whose rows show a header's arrow and buttons.
+    /// The items whose rows show their buttons, a header its arrow too.
     var showingActions: [String] {
         (0..<outline.numberOfRows)
             .compactMap { coordinator.id(of: outline.item(atRow: $0)) }
@@ -133,6 +134,33 @@ final class ShownOutline {
     /// How high each row is.
     var heights: [CGFloat] {
         (0..<outline.numberOfRows).map { outline.rect(ofRow: $0).height }
+    }
+
+    /// The picture of an item's row that a drag of it has.
+    func dragPicture(of id: String) throws -> Data {
+        let cell = try #require(coordinator.cells[id])
+        let image = try #require(cell.draggingImageComponents.first?.contents as? NSImage)
+
+        return try #require(image.tiffRepresentation)
+    }
+
+    /// An item's row as it is drawn now.
+    func picture(of id: String) throws -> Data {
+        let hosted = try #require(coordinator.cells[id]).hosted
+        let picture = try #require(hosted.bitmapImageRepForCachingDisplay(in: hosted.bounds))
+
+        hosted.cacheDisplay(in: hosted.bounds, to: picture)
+
+        return try #require(picture.tiffRepresentation)
+    }
+
+    /// Gives these items' rows a button each.
+    func offerActions(to ids: Set<String>) {
+        coordinator.rowActions = OutlineRowActions(
+            isOffered: { ids.contains($0.id) },
+            content: { _ in AnyView(Button("New", systemImage: "plus.circle") {}.imageScale(.large)) }
+        )
+        show()
     }
 
     // MARK: What a person does

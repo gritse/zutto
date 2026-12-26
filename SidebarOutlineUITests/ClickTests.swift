@@ -92,4 +92,66 @@ import XCTest
         demo.title("w3").hover()
         XCTAssertTrue(button.waitForNonExistence(timeout: 5))
     }
+
+    /// A click on it is the button's alone: the folder stays as it is, expanded or not.
+    func testAFoldersButtonShowsWithThePointer() {
+        let demo = Demo()
+        let button = demo.app.outlines.buttons["New Workspace in Folder"]
+        let before = demo.order
+        let log = demo.log
+
+        XCTAssertFalse(button.exists)
+
+        for folder in ["A", "C"] {
+            demo.title(folder).hover()
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            XCTAssertEqual(demo.app.outlines.buttons.matching(identifier: "New Workspace in Folder").count, 1)
+            button.click()
+            demo.waitFor("new workspace in \(folder)", in: "log")
+        }
+
+        XCTAssertEqual(demo.log, "\(log)\nnew workspace in A\nnew workspace in C")
+        XCTAssertEqual(demo.order, before)
+
+        demo.title("w3").hover()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5))
+    }
+
+    /// Two clicks on the button, and nothing of what a double click on a row does.
+    func testADoubleClickOnAFoldersButtonIsTheButtonsAlone() {
+        let demo = Demo()
+        let before = demo.order
+        let log = demo.log
+
+        demo.title("A").hover()
+        demo.app.outlines.buttons["New Workspace in Folder"].doubleClick()
+        demo.waitFor("new workspace in A\nnew workspace in A", in: "log")
+
+        XCTAssertFalse(demo.app.popovers.firstMatch.waitForExistence(timeout: 1))
+        XCTAssertEqual(demo.log, "\(log)\nnew workspace in A\nnew workspace in A")
+        XCTAssertEqual(demo.order, before)
+    }
+
+    /// A press on the button that goes elsewhere does nothing: it neither drags the folder
+    /// nor collapses it.
+    func testAPressOnAFoldersButtonThatMovesAwayDoesNothing() {
+        let demo = Demo()
+        let before = demo.order
+        let log = demo.log
+
+        demo.title("A").hover()
+        demo.app.outlines.buttons["New Workspace in Folder"]
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .click(forDuration: 0.1, thenDragTo: demo.point("w2", below: Demo.halfRow), withVelocity: .default, thenHoldForDuration: 0.2)
+
+        // The mouse is free again, and nothing was logged before this.
+        demo.title("w1").click()
+        demo.waitFor("selected w1", in: "log")
+        XCTAssertEqual(demo.log, "\(log)\nselected w1")
+        XCTAssertEqual(demo.order, before)
+
+        // The same way from its name drags the folder.
+        demo.drag("A", to: demo.point("w2", below: Demo.halfRow))
+        demo.waitFor("mac(w1 w2 A(a1 a2)")
+    }
 }

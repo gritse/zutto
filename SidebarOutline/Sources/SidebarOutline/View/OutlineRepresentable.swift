@@ -11,7 +11,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
     @Binding var selection: Item.ID?
     let label: String
     let actions: OutlineActions<Item.ID>
-    let headerActions: ((Item) -> AnyView)?
+    let rowActions: OutlineRowActions<Item>?
     let popoverPlace: OutlinePopoverPlace<Item.ID>
     let row: (Item) -> Row
 
@@ -28,7 +28,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
 
         coordinator.row = row
         coordinator.actions = actions
-        coordinator.headerActions = headerActions
+        coordinator.rowActions = rowActions
         coordinator.outline.setAccessibilityLabel(label)
         coordinator.rowSize = context.environment.sidebarRowSize
         coordinator.scrollView.hasBarBelow = actions.hasBarBelow
@@ -51,7 +51,7 @@ struct OutlineRepresentable<Item: Identifiable, Row: View>: NSViewRepresentable 
         selection: .constant("One"),
         label: "Preview",
         actions: OutlineActions(),
-        headerActions: nil,
+        rowActions: nil,
         popoverPlace: OutlinePopoverPlace()
     ) { entry in
         Label(entry.id, systemImage: "terminal")

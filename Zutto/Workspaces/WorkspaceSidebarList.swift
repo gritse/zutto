@@ -31,7 +31,7 @@ struct WorkspaceSidebarList: View {
         }
         .onExpansionChange(store.setExpanded)
         .onDoubleClick { popover = .rename($0) }
-        .headerActions { row in
+        .rowActions(isOffered: \.isHeader) { row in
             SidebarHeaderActions(row: row, send: store.send)
         }
         .rowMenu(isOffered: { id in id.map { nodes.row($0)?.offersMenu == true } ?? offersMenuOnEmptySpace }) { id in
