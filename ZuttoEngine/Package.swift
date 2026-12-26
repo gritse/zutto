@@ -63,7 +63,7 @@ let package = Package(
 
         // The terminal library, at the tag `ZuttoRelay` takes it at, which
         // `ZuttoMobile/check.sh` compares: the two are one package in every build.
-        .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.14"),
+        .package(url: "https://github.com/gritse/SwiftTerm", exact: "1.99.6-hangar.15"),
     ],
     targets: [
         .target(
