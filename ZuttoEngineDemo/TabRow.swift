@@ -8,6 +8,10 @@ import ZuttoEngine
 
 /// A tab as a row: what it is called, what its dot says and since when, and whether
 /// Claude Code runs in it.
+///
+/// Since when is the system's own relative text, which ticks by itself. A row with it
+/// is dragged as well as one with a fixed text: 40 drags of 40 followed the finger with
+/// either (iOS 27.3).
 struct TabRow: View {
     let label: String
     let signal: TabSignal?
