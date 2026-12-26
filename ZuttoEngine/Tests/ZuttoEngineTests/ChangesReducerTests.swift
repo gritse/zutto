@@ -1223,6 +1223,21 @@ nonisolated struct ChangesReducerTests {
             #expect(state.list(of: Self.one)?.shownWorkspaces[Listing.workspace(4)]?.tabs == [6, 7, 8, 1, 2, 3, 5].map(Listing.tab))
         }
 
+        // Two moves of which the first, made alone on what the two came to, would
+        // move a tab again: a split of two panes moved to its workspace's end.
+        var split = Self.ready()
+
+        _ = mobileReduce(state: &split, action: .change(.moveTabs([Listing.tab(7)], before: nil, in: Listing.workspace(4))))
+
+        let both = Self.known(split).pending
+
+        #expect(both.count == 2)
+
+        loseAndFindTheAgent(of: &split, telling: Self.events(making: both.keys.sorted().compactMap { both[$0] }, in: split))
+
+        #expect(split.changes == ChangesState())
+        #expect(split.list(of: Self.one)?.shownWorkspaces[Listing.workspace(4)]?.tabs == [8, 6, 7].map(Listing.tab))
+
         // And when the agent made only the first two of them, it failed, once.
         var state = Self.ready()
 
