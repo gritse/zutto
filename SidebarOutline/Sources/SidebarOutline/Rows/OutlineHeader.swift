@@ -40,7 +40,6 @@ struct OutlineHeader<Row: View>: View {
                     .padding(.trailing, Self.afterArrow)
             }
         }
-        .font(OutlineHeaderText.font)
     }
 }
 

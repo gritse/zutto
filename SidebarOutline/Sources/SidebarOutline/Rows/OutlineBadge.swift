@@ -45,7 +45,8 @@ extension EnvironmentValues {
 extension View {
     /// Shows a small text at the row's trailing edge, or none with `nil`: `.badge` shows
     /// nothing outside a `List`. The row's buttons take its place while they show
-    /// (`SidebarOutline.rowActions`).
+    /// (`SidebarOutline.rowActions`): a text with a colour of its own would be drawn under
+    /// them all the same.
     public func outlineBadge(_ text: Text?) -> some View {
         modifier(OutlineBadge(text: text))
     }

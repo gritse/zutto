@@ -5,9 +5,10 @@
 
 @testable import SidebarOutline
 
-/// An item of the tests: only an id.
+/// An item of the tests: an id, and for some a badge.
 nonisolated struct Entry: Identifiable, Hashable, Sendable {
     let id: String
+    var badge: String?
 }
 
 /// A tree written short: `"a"` is a row, `"F" + ["a", "b"]` a folder that is expanded.
@@ -41,6 +42,15 @@ nonisolated struct Outline: ExpressibleByStringLiteral {
         node.children = children.map(\.node)
 
         return Outline(node: node)
+    }
+
+    /// The same with a badge on its row.
+    func badge(_ badge: String) -> Outline {
+        var outline = self
+
+        outline.node.item.badge = badge
+
+        return outline
     }
 
     /// The header of a group.

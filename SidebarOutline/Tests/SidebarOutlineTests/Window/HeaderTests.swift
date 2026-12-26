@@ -93,7 +93,6 @@ struct HeaderTests {
 
         shown.point(at: "mac")
         _ = shown.outline.draggingEntered(drag)
-        shown.outline.followPointer()
         #expect(shown.showingActions.isEmpty)
 
         shown.outline.draggingEnded(drag)

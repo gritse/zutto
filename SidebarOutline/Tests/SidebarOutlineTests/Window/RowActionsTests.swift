@@ -161,6 +161,36 @@ struct RowActionsTests {
         #expect(shown.showingActions == ["A"])
     }
 
+    /// The badge gives way to the buttons alone: it is in the drag's picture.
+    @Test func whatIsDraggedHasItsBadge() throws {
+        let shown = Self.shown([.group("mac", [("C" - ["c"]).badge("3")])])
+        let plain = Self.shown([.group("mac", ["C" - ["c"]])])
+
+        shown.point(at: "C")
+        shown.window.layoutIfNeeded()
+        #expect(shown.showingActions == ["C"])
+        #expect(try shown.dragPicture(of: "C") != plain.dragPicture(of: "C"))
+
+        let picture = try shown.dragPicture(of: "C")
+
+        shown.point(at: nil)
+        shown.window.layoutIfNeeded()
+        #expect(try shown.picture(of: "C") == picture)
+    }
+
+    @Test func aRowThatOffersNoneKeepsItsBadge() throws {
+        let shown = Self.shown([.group("mac", [("B" - ["b"]).badge("3"), "w"])])
+        let before = try shown.picture(of: "B")
+
+        shown.point(at: "B")
+        shown.window.layoutIfNeeded()
+        #expect(try shown.picture(of: "B") == before)
+
+        // The picture does show the badge.
+        shown.show([.group("mac", ["B" - ["b"], "w"])])
+        #expect(try shown.picture(of: "B") != before)
+    }
+
     // MARK: A pointer that rests
 
     @Test func theyFollowTheRowsUnderAPointerThatRests() {

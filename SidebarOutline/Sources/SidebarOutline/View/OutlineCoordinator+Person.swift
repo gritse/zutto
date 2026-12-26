@@ -109,7 +109,7 @@ extension OutlineCoordinator {
                 sliding.expandItem(box, expandChildren: withChildren)
             }
         } completionHandler: { [weak outline] in
-            // Other headers may have slid under the pointer, or away from it.
+            // Other rows may have slid under the pointer, or away from it.
             outline?.followPointer()
         }
     }

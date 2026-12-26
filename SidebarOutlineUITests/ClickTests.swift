@@ -103,8 +103,10 @@ import XCTest
         XCTAssertFalse(button.exists)
 
         for folder in ["A", "C"] {
+            let row = demo.app.outlines.outlineRows.containing(.any, identifier: folder).firstMatch
+
             demo.title(folder).hover()
-            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            XCTAssertTrue(row.buttons["New Workspace in Folder"].waitForExistence(timeout: 5))
             XCTAssertEqual(demo.app.outlines.buttons.matching(identifier: "New Workspace in Folder").count, 1)
             button.click()
             demo.waitFor("new workspace in \(folder)", in: "log")

@@ -139,7 +139,7 @@ extension SidebarOutline {
     ///     under the pointer, with its badge.
     ///   - actions: The buttons of an item.
     public func rowActions(
-        isOffered: @escaping (Item) -> Bool = { _ in true },
+        isOffered: @escaping (Item) -> Bool,
         @ViewBuilder _ actions: @escaping (Item) -> some View
     ) -> Self {
         var changed = self

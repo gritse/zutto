@@ -185,7 +185,8 @@ final class OutlineView: NSOutlineView {
     ///
     /// It is the one place that decides this, by where the pointer is now, and it is asked
     /// whenever that may be on another row: the pointer moved, the rows scrolled, came,
-    /// went or got another height, a drag ended, or the window is the active one or no more.
+    /// went or got another height, a drag came over them or ended, or the window is the active
+    /// one or no more.
     func followPointer() {
         let point = pointerOnRows
 
