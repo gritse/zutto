@@ -109,6 +109,9 @@ final class PhoneConnection {
         /// (`gaveUpUnproven`).
         var isUnproven = false
         var awaitingItsEnd: CheckedContinuation<Void, Never>?
+
+        /// Who waits to hear what the proof comes to (`whenProven`).
+        var awaitingTheProof: [CheckedContinuation<Bool, Never>] = []
     }
 
     /// What a try came to.
@@ -347,11 +350,17 @@ final class PhoneConnection {
         }
 
         // A proof that failed waits for nothing more: whoever took the link out
-        // says what became of it.
+        // says what became of it. And whoever waited for the proof is told at once:
+        // nothing proves the link here now.
         var taken = holding
 
         taken.awaitingItsEnd = nil
+        taken.awaitingTheProof = []
         holding.awaitingItsEnd?.resume()
+
+        for waiting in holding.awaitingTheProof {
+            waiting.resume(returning: false)
+        }
 
         return taken
     }

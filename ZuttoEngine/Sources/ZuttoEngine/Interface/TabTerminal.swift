@@ -40,9 +40,16 @@ public final class TabTerminal: Identifiable {
     /// What was typed or sent just before the connection went, and may not have arrived. Set, it means that the
     /// session printed nothing between that write and the loss, or that the app was left or the screen closed right
     /// after it and the machine did not say that its side ended the ordinary way. `nil` proves nothing: what was
-    /// typed may be lost all the same, as when the session printed something else in between. It stays while the
-    /// tab's screen is closed, and is here again when the screen is opened anew, until it is set `nil` or the tab is
-    /// gone. Set `nil` once it was dealt with; no other value can be set.
+    /// typed may be lost all the same, as when the session printed something else in between.
+    ///
+    /// After a screen that was closed it is set a few seconds later, not at once, and only when it stays so: the
+    /// machine is asked how its side ended, a machine that says nothing has its connection prove itself, and one
+    /// that proves itself is asked once more, seven seconds at the most. A machine that only stood still for a
+    /// moment puts nothing in doubt. While the connection proves itself the tab takes no input, and that is all a
+    /// screen shows of it. Once set, it is not taken back by the engine.
+    ///
+    /// It stays while the tab's screen is closed, and is here again when the screen is opened anew, until it is set
+    /// `nil` or the tab is gone. Set `nil` once it was dealt with; no other value can be set.
     public var doubtfulInput: DoubtfulInput? {
         get {
             doubt

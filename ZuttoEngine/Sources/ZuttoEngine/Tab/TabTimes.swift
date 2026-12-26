@@ -16,7 +16,9 @@ nonisolated struct TabTimes: Equatable, Sendable {
     /// How long a session has to say `hello` once the program that reaches it runs.
     var hello = Duration.seconds(15)
 
-    /// How long the machine has to say how the program of a closed attach ended.
+    /// How long the machine has to say how the program of a closed attach ended,
+    /// and as long once more behind a proof its link passed
+    /// (`TabClientMaking.endedInOrder`).
     var ending = Duration.seconds(2)
 
     /// How long after something was typed the session has to print for the print to

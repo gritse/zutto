@@ -45,8 +45,16 @@ extension PhoneConnection {
                 return
             }
 
+            let awaiting = self.holding?.awaitingTheProof ?? []
+
             self.holding?.proving = nil
+            self.holding?.awaitingTheProof = []
             self.holding?.riders.proven()
+
+            for waiting in awaiting {
+                waiting.resume(returning: true)
+            }
+
             self.report(.proven)
             self.rest()
         }
@@ -61,6 +69,38 @@ extension PhoneConnection {
     /// that changed.
     func prove() {
         doubt(link: holding?.number)
+    }
+
+    /// Whether a link stands proven, for one who doubted it and waits to hear what
+    /// came of that: `true` once the proof under way passed, or at once when none is
+    /// and the link is not in doubt.
+    ///
+    /// `false` once the link is this connection's no more, whatever took it out: a
+    /// proof that failed, after which the link said how it ended, its own end, or
+    /// the app's leaving, at once, when nothing proves it any more. Nobody waits
+    /// for a link that is gone.
+    ///
+    /// - Parameter number: The link that was doubted. Of a link that is not the one
+    ///   there now, nothing is known: `false`.
+    func whenProven(link number: Int?) async -> Bool {
+        guard let number, let holding, holding.number == number else {
+            return false
+        }
+
+        guard holding.proving != nil else {
+            return !holding.riders.isInDoubt
+        }
+
+        return await withCheckedContinuation { waiting in
+            // Nobody is left waiting for a link that went in this very moment.
+            guard self.holding?.number == number else {
+                waiting.resume(returning: false)
+
+                return
+            }
+
+            self.holding?.awaitingTheProof.append(waiting)
+        }
     }
 
     /// The link did not prove itself: it is given up, and stays this connection's,

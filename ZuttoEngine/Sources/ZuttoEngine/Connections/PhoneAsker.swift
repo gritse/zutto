@@ -92,4 +92,11 @@ final class PhoneAsker: MachineConnection {
     func doubt() {
         connection.doubt(link: link)
     }
+
+    /// Whether the link this one rode stands proven, once the proof under way is
+    /// over (`PhoneConnection.whenProven`): for one who doubted it and has
+    /// something to ask of a link that answered.
+    func whenProven() async -> Bool {
+        await connection.whenProven(link: link)
+    }
 }

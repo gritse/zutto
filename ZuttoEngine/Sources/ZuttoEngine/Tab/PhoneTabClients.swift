@@ -55,23 +55,7 @@ final class PhoneTabClients: TabClientMaking {
     }
 
     func endedInOrder(attach: Int, within time: Duration) async -> Bool {
-        guard let program = askers[attach]?.program else {
-            return false
-        }
-
-        // After a close here the machine says the program's status, or nothing in
-        // time. `done` is the ordinary end: of a program that read to the end of
-        // what it was sent, and of one whose session ended first.
-        let how = await program.ending(within: time).how
-
-        // A machine that said nothing may not have been reached by what was typed,
-        // which is still on its way then: its link has to prove itself at once,
-        // and is given up if it does not, so that nothing of it arrives later.
-        if case .exited = how {} else {
-            askers[attach]?.doubt()
-        }
-
-        return how == .exited(SessionExitStatus.done)
+        await askers[attach]?.endedInOrder(within: time) ?? false
     }
 
     func forget(attach: Int) {
@@ -105,5 +89,45 @@ final class TabAsker: MachineConnection {
 
     func doubt() {
         asker.doubt()
+    }
+
+    /// Whether the attach's program ended the ordinary way after it was closed, as
+    /// `TabClientMaking.endedInOrder` asks it.
+    ///
+    /// After a close here the machine says the program's status, or nothing in
+    /// time. `done` is the ordinary end: of a program that read to the end of what
+    /// it was sent, and of one whose session ended first.
+    ///
+    /// A machine that said nothing may not have been reached by what was typed,
+    /// which is still on its way then: its link has to prove itself at once, and is
+    /// given up if it does not, so that nothing of it arrives later. That is `false`,
+    /// and so is a link the app left meanwhile, at once, as nothing proves it then.
+    ///
+    /// A link that proved itself answers, so its machine has read what was sent
+    /// before the proof and handed it to the program: a machine that stood still
+    /// for a moment says the program's end right behind its proof. That word is
+    /// waited for once more, as long again, and it alone settles what was typed,
+    /// as on a network that works. The proof by itself does not: it says nothing of
+    /// a program that has not read what the machine handed it. A program whose
+    /// channel ran out of the time a closed one has meanwhile (`SSHLimits.closing`)
+    /// says nothing any more.
+    func endedInOrder(within time: Duration) async -> Bool {
+        guard let program else {
+            return false
+        }
+
+        var how = await program.ending(within: time).how
+
+        if case .exited = how {} else {
+            asker.doubt()
+
+            guard await asker.whenProven() else {
+                return false
+            }
+
+            how = await program.ending(within: time).how
+        }
+
+        return how == .exited(SessionExitStatus.done)
     }
 }

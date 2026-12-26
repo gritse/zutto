@@ -12,7 +12,8 @@ internal import ZuttoSSH
 /// no clock: asked how it ended, it answers at once what is known then, unless the
 /// test holds its end back. Closed here, it ended with 0, as a program does whose
 /// input ended, unless the test said another end or that the machine said none in
-/// time (`holdItsEnd`, then `runOutOfTime`).
+/// time (`holdItsEnd`, then `runOutOfTime`), for everyone who asks or for those
+/// alone who gave it one limit (`runOutOfTime(of:)`).
 nonisolated final class FakeSSHProgram: SSHProgram {
     private struct Play {
         var sent: [UInt8] = []
@@ -31,7 +32,7 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         /// Whether one that was closed here does not say how it ended until the test
         /// does (`end`, or `runOutOfTime`), and who waits for that.
         var holdsItsEnd = false
-        var waitingForItsEnd: [CheckedContinuation<Void, Never>] = []
+        var waitingForItsEnd: [(limit: Duration, asker: CheckedContinuation<Bool, Never>)] = []
 
         /// Whether the machine said nothing of its end in the time a closed program
         /// has: its end was held, and that time ran out.
@@ -153,9 +154,31 @@ nonisolated final class FakeSSHProgram: SSHProgram {
             return play.waitingForItsEnd
         }
 
-        for asker in waiting {
-            asker.resume()
+        for waiting in waiting {
+            waiting.asker.resume(returning: false)
         }
+    }
+
+    /// The time of those who asked how it ended with this limit ran out, while its
+    /// channel is still open: they are answered that the machine said nothing, and
+    /// whoever gave it longer waits on, as its end is still held.
+    func runOutOfTime(of limit: Duration) {
+        let late = play.withLock { play in
+            let late = play.waitingForItsEnd.filter { $0.limit == limit }
+
+            play.waitingForItsEnd.removeAll { $0.limit == limit }
+
+            return late
+        }
+
+        for waiting in late {
+            waiting.asker.resume(returning: true)
+        }
+    }
+
+    /// How many wait to be told how it ended who gave it this limit.
+    func waitingForItsEnd(within limit: Duration) -> Int {
+        play.withLock { play in play.waitingForItsEnd.count { $0.limit == limit } }
     }
 
     /// Plays a network that carries slowly: what is sent from now on does not leave
@@ -235,7 +258,8 @@ nonisolated final class FakeSSHProgram: SSHProgram {
     /// machine says 0 of a program that was closed here, unless the test had it say
     /// nothing in time, or its connection was closed here.
     func ended(within limit: Duration) async -> SSHProgramEnd {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        // Whether this asker's own time ran out while the end was held.
+        let isLate = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let waits = play.withLock { play in
                 play.asked.append(limit)
 
@@ -243,13 +267,13 @@ nonisolated final class FakeSSHProgram: SSHProgram {
                     return false
                 }
 
-                play.waitingForItsEnd.append(continuation)
+                play.waitingForItsEnd.append((limit, continuation))
 
                 return true
             }
 
             if !waits {
-                continuation.resume()
+                continuation.resume(returning: false)
             }
         }
 
@@ -260,7 +284,7 @@ nonisolated final class FakeSSHProgram: SSHProgram {
             case .exited, .signalled:
                 return play.end ?? .notYet
 
-            case nil where play.isLinkClosedHere || (play.isClosed && play.saidNothingInTime):
+            case nil where play.isLinkClosedHere || (play.isClosed && (play.saidNothingInTime || isLate)):
                 return .closedHere
 
             case nil:

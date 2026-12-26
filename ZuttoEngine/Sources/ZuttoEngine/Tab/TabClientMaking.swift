@@ -23,7 +23,11 @@ protocol TabClientMaking: AnyObject {
     /// and when what was passed on did not leave within the program's own limit.
     ///
     /// When the machine said nothing in time, the attach's link is put in doubt,
-    /// so that it proves itself or is given up.
+    /// so that it proves itself or is given up, and the answer waits for that: a
+    /// link that does not prove itself, or that the app left meanwhile, is `false`
+    /// at once; of one that does, the machine's word is waited for once more, as
+    /// long again. So the answer comes within twice this time and the proof's, and
+    /// a machine that only stood still for a moment puts nothing in doubt.
     func endedInOrder(attach: Int, within time: Duration) async -> Bool
 
     /// The attach is over: nothing is kept of it.

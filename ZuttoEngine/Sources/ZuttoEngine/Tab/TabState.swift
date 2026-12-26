@@ -28,8 +28,10 @@ nonisolated struct TabState: Equatable, Sendable {
 
     /// The attaches that were let go of with something typed that is not settled,
     /// whose machine is asked how their program ended: each is answered within
-    /// `TabTimes.ending`. An app that is left gives its time back only behind these
-    /// answers, so that what they say is in the state before it is halted.
+    /// twice `TabTimes.ending` and a proof's time, and when the app is left before
+    /// that, with its link's end at the latest. An app that is left gives its time
+    /// back only behind these answers, so that what they say is in the state before
+    /// it is halted.
     var asked: Set<Int> = []
 
     /// The surface that has the terminal.
