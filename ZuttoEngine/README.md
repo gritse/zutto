@@ -107,23 +107,7 @@ struct FailureAlert: ViewModifier {
 }
 ```
 
-4. **How a drag holds the lists.** A system `List` loses the drag when one of its rows moves under it, as when another Zutto moves a tab meanwhile. So tell the engine at every update of a drag; it holds what comes, goes and moves until you let go, and lets go by itself when the person changes something or leaves the app. The `reorderContainer` that goes with it is in `MachinePage.swift`.
-
-<!-- sample: drag -->
-```swift
-extension View {
-    func holdingLists(while dragging: ZuttoStore) -> some View {
-        onDragSessionUpdated { session in
-            switch session.phase {
-            case .initial, .active, .ending: dragging.holdLists(true)
-            case .ended, .dataTransferCompleted: dragging.holdLists(false)
-            @unknown default: break
-            }
-        }
-    }
-}
-```
-
+4. **What a drag needs.** A `List` that changes under a drag, as when another Zutto moves a tab meanwhile, loses the drag, and on iOS 27.3 it can end the app. So put `.holdingLists(of: store)` beside every `reorderContainer`: copy `View+HoldingLists.swift` from the test app, which tells the engine at every update of a drag to hold what comes, goes and moves. Names, signals and a clock in a row (`Text(…, style: .relative)`) go on changing, which harms no drag. **Give each workspace a section with nothing in it but its tabs**, as `WorkspaceSection` does: with another row among them a drop lands in a wrong place. One gap is left: a tab that another Zutto opens above a lifted one, before the finger moves, can send a drop at the end to the top, and the person moves it again.
 5. **What is in doubt.** What covers a terminal is one value, `cover`; under any cover, and for up to 3 s while a connection proves itself, `takesInput` is false and what is typed is refused, counted in `refusedInputs` and never sent later. Disable a button by it, never a text field, which would lose the keyboard in the middle of a sentence. What was typed just before a connection went may not have arrived: `doubtfulInput` then has the message, up to seven seconds after the screen was closed, for you to put back.
 
 <!-- sample: terminal -->
@@ -181,7 +165,7 @@ struct TerminalScreen: View {
 
 ## Where the model code is
 
-`ZuttoEngineDemo/` is our very plain test app. Take from it how a thing is written, not how it looks: `MachineList` (the list, pull to refresh), `ItemRows`, `FolderRows`, `WorkspaceRows`, `TabLink` (rows that read objects), `MachineForm` (a draft and its problems), `HostKeyQuestionSection`, `TroubleSection` (a trouble's sentence and its button), `TerminalPage` with `CoverNotice`, `KeyButtons`, `MessageField`, `MachinePage` with `ReorderPosition+Item` and `View+HoldingLists` (reordering), `CloseButton` (the closing question), `FailedChangesBar`. `ScenesPage` shows every scene and made-up terminal; its "Happen" menu is the director.
+`ZuttoEngineDemo/` is our very plain test app. Take from it how a thing is written, not how it looks: `MachineList` (the list, pull to refresh), `WorkspaceSection`, `WorkspaceHeader`, `FolderRow`, `TabLink` (rows that read objects), `MachineForm` (a draft and its problems), `HostKeyQuestionSection`, `TroubleSection` (a trouble's sentence and its button), `TerminalPage` with `CoverNotice`, `KeyButtons`, `MessageField`, `MachinePage` with `ReorderPosition+Item` (reordering), `CloseButton` (the closing question), `FailedChangesBar`. `ScenesPage` shows every scene and made-up terminal; its "Happen" menu is the director.
 
 ## From the preview to the app
 

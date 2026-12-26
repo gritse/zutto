@@ -94,19 +94,6 @@ struct FailureAlert: ViewModifier {
     }
 }
 
-// sample: drag
-extension View {
-    func holdingLists(while dragging: ZuttoStore) -> some View {
-        onDragSessionUpdated { session in
-            switch session.phase {
-            case .initial, .active, .ending: dragging.holdLists(true)
-            case .ended, .dataTransferCompleted: dragging.holdLists(false)
-            @unknown default: break
-            }
-        }
-    }
-}
-
 // sample: terminal
 import ZuttoTerminal
 
