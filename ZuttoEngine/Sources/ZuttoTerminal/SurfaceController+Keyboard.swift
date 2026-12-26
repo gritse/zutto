@@ -116,6 +116,12 @@ extension SurfaceController {
     /// Gives the terminal the keyboard, if nothing else in the window has it. A
     /// text field of the screen that took it meanwhile keeps it, and the wish went
     /// with it: the engine never takes the keyboard from where the person put it.
+    ///
+    /// The keyboard is on its way from here, and the surface holds its sizes until
+    /// it is shown: back from another screen that had the keyboard, UIKit takes
+    /// that one away first and brings this one a third of a second later, and the
+    /// surface stood as high as without a keyboard long enough to tell its session
+    /// that size, and the lower one right after.
     private func payKeyboard(to terminal: PhoneTerminalView) {
         owesKeyboard = false
 
@@ -129,7 +135,9 @@ extension SurfaceController {
             return
         }
 
-        _ = terminal.becomeFirstResponder()
+        if terminal.becomeFirstResponder() {
+            awaitKeyboard()
+        }
     }
 }
 

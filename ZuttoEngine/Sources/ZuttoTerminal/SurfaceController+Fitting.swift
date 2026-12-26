@@ -30,13 +30,21 @@ extension SurfaceController {
     /// end never comes must not keep a terminal from its size for good.
     static let turnLimit = Duration.seconds(2)
 
+    /// How long a keyboard the engine gave the terminal is waited for at most.
+    /// UIKit says when one is shown; one that never is, as there may be none with
+    /// a keyboard of keys, must not keep a terminal from its size for good.
+    static let keyboardLimit = Duration.seconds(1)
+
     /// Whether the surface gives its views no size for now: the screen goes away,
     /// and the bars that move with it must not resize a program; or the phone is
-    /// turned, which is one change and not each size on the way. A turn ends when
-    /// UIKit says so, when the surface did appear, or after `turnLimit`; the way out
-    /// ends when the surface is gone or did appear again.
+    /// turned, which is one change and not each size on the way; or the keyboard
+    /// is on its way to the terminal by the engine's own hand, and the surface is
+    /// as high as without it for a moment. A turn ends when UIKit says so, when the
+    /// surface did appear, or after `turnLimit`; the way out ends when the surface
+    /// is gone or did appear again; the keyboard's way when UIKit says that one is
+    /// shown, or after `keyboardLimit`.
     var holdsSizes: Bool {
-        isLeaving || isTurning
+        isLeaving || isTurning || awaitsKeyboard
     }
 
     /// The size a fresh view is made in, and its session told before the paint: the

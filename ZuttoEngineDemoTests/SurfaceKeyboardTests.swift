@@ -206,4 +206,34 @@ struct SurfaceKeyboardTests {
         own.removeFromSuperview()
         await remove(surface, view)
     }
+
+    /// A keyboard the engine gives by itself is on its way, and the surface holds
+    /// its sizes until it is shown, or was waited for long enough; one the person
+    /// asked for moves the surface at once, and is held for by nothing.
+    @Test func theSurfaceHoldsItsSizesForAKeyboardTheEngineGave() async throws {
+        let parent = try top()
+        let (surface, view) = await embedded(in: parent)
+
+        surface.focus(view, true)
+
+        #expect(view.isFirstResponder)
+        #expect(!surface.awaitsKeyboard)
+
+        surface.focus(view, false)
+        await pause()
+        surface.restoreFocus(to: view)
+
+        #expect(view.isFirstResponder)
+        #expect(surface.awaitsKeyboard)
+        #expect(surface.holdsSizes)
+
+        // Shown, or never, as where the Simulator has a keyboard of keys.
+        await pause(1500)
+
+        #expect(view.isFirstResponder)
+        #expect(!surface.awaitsKeyboard)
+        #expect(!surface.holdsSizes)
+
+        await remove(surface, view)
+    }
 }

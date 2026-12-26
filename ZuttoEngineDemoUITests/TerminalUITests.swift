@@ -224,15 +224,15 @@ final class TerminalUITests: XCTestCase {
         draws = lines("draws")
         asDrawn("a sheet with a field, and back")
 
-        // The same tab in a second surface, and back in the first.
+        // The same tab in a second surface, and back in the first: the keyboard
+        // goes with each screen and comes to the next a moment later, and the size
+        // without it in between is told nobody.
         app.buttons["Again"].tap()
         XCTAssertTrue(app.navigationBars["one again"].waitForExistence(timeout: 10))
         sleep(2)
         goBack(in: app)
         XCTAssertTrue(app.navigationBars["one"].waitForExistence(timeout: 10))
-        keyboard(true, in: app)
-        sleep(2)
-        draws = lines("draws")
+        waitUntil("the terminal has the keyboard again", timeout: 20) { input(in: app).contains("keyboard: yes") }
         asDrawn("a second surface, and back")
 
         // Turned and back without the keyboard: two sizes, and the rows of each.

@@ -47,6 +47,17 @@ final class SurfaceController: UIViewController {
     /// What ends a turn whose end UIKit never says.
     private var turning: Task<Void, Never>?
 
+    /// Whether the keyboard is on its way to the terminal by the engine's own hand,
+    /// as when the surface comes back from another screen with it: UIKit brings it
+    /// a moment later, once the one that went with the other screen is gone, and the
+    /// size in between is none to tell a session. From when the engine gave it until
+    /// UIKit says that a keyboard is shown, or `keyboardLimit` passed.
+    private(set) var awaitsKeyboard = false
+
+    /// What ends the wait for a keyboard of which UIKit never says that it is
+    /// shown.
+    private var awaitingKeyboard: Task<Void, Never>?
+
     /// Whether the terminal is owed the keyboard: a view that had it, or was to
     /// have it, was replaced while something presented over the surface had the
     /// keyboard, so UIKit has nothing to give it back to afterwards.
@@ -68,6 +79,13 @@ final class SurfaceController: UIViewController {
         super.init(nibName: nil, bundle: nil)
 
         number = Surfaces.add(self)
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(keyboardWasShown),
+            name: UIResponder.keyboardDidShowNotification,
+            object: nil
+        )
     }
 
     @available(*, unavailable)
@@ -139,6 +157,38 @@ final class SurfaceController: UIViewController {
         layoutMoved()
     }
 
+    /// The engine gave the terminal the keyboard by itself: the sizes on the
+    /// keyboard's way are held, like those of a turn.
+    func awaitKeyboard() {
+        awaitsKeyboard = true
+        layoutMoved()
+
+        awaitingKeyboard?.cancel()
+        awaitingKeyboard = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.keyboardLimit)) != nil else {
+                return
+            }
+
+            self?.keyboardCame()
+        }
+    }
+
+    @objc private func keyboardWasShown() {
+        keyboardCame()
+    }
+
+    private func keyboardCame() {
+        awaitingKeyboard?.cancel()
+        awaitingKeyboard = nil
+
+        guard awaitsKeyboard else {
+            return
+        }
+
+        awaitsKeyboard = false
+        layoutMoved()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -186,6 +236,9 @@ final class SurfaceController: UIViewController {
 
         isInSight = false
         owesKeyboard = false
+        awaitsKeyboard = false
+        awaitingKeyboard?.cancel()
+        awaitingKeyboard = nil
         terminal.disappeared(from: number)
     }
 

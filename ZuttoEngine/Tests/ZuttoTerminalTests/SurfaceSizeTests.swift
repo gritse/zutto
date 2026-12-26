@@ -552,6 +552,65 @@ struct SurfaceSizeTests {
         #expect(last.rows < first.rows && last.rows > 25)
     }
 
+    /// Back from another screen with the keyboard up: the engine gives the terminal
+    /// the keyboard, and UIKit brings it a moment later. The surface is as high as
+    /// without one meanwhile, for longer than a size has to stand still, and its
+    /// session is told none of that.
+    @Test func aKeyboardOnItsWayHoldsTheSizesUntilItIsShown() async throws {
+        try await played.painted()
+        await played.settle()
+
+        // With the keyboard up, and then another screen over the surface, with
+        // which the keyboard went.
+        played.setHeight(300)
+        await played.settle()
+
+        let before = played.sizes.count
+
+        controller.viewWillDisappear(false)
+        played.setHeight(600)
+        await played.settle()
+        controller.viewDidAppear(false)
+        controller.awaitKeyboard()
+
+        #expect(controller.holdsSizes)
+        await played.settle()
+        #expect(played.sizes.count == before, "told \(played.told)")
+
+        // The keyboard is there, and UIKit says so.
+        played.setHeight(300)
+        NotificationCenter.default.post(name: UIResponder.keyboardDidShowNotification, object: nil)
+
+        #expect(!controller.holdsSizes)
+        await played.settle()
+        #expect(played.sizes.count == before, "told \(played.told)")
+
+        // What changes afterwards is told as ever.
+        played.setHeight(400)
+        #expect(await played.eventually { played.sizes.count == before + 1 })
+    }
+
+    /// A keyboard of which UIKit never says that it is shown does not keep the
+    /// terminal from its size for good.
+    @Test func aKeyboardThatIsNeverShownIsWaitedForOnlyAWhile() async throws {
+        try await played.painted()
+        await played.settle()
+
+        let before = played.sizes.count
+        let began = ContinuousClock.now
+
+        controller.awaitKeyboard()
+        played.setHeight(300)
+        await played.settle()
+
+        #expect(controller.holdsSizes)
+        #expect(played.sizes.count == before, "told \(played.told)")
+
+        #expect(await played.eventually { played.sizes.count == before + 1 })
+        #expect(ContinuousClock.now - began >= SurfaceController.keyboardLimit)
+        #expect(!controller.holdsSizes)
+    }
+
     /// A turn whose end UIKit never says does not keep the terminal from its size
     /// for good: it is taken as over after a while, and at once when the surface
     /// did appear.
