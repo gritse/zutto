@@ -74,15 +74,23 @@ struct NewTabButton: View {
     let open: (WorkspaceTab.ID) -> Void
 
     var body: some View {
-        @Bindable var store = store
-
         Button("New Tab", systemImage: "plus") {
             if let tab = store.newTab(in: workspace.id) {
                 open(tab)
             }
         }
         .disabled(!workspace.takesChanges)
-        .alert("Not Done", item: $store.failedChanges) { _ in } message: { Text($0.explanation) }
+    }
+}
+
+/// Once, on the app's first screen: it says what failed, whichever button asked for it.
+struct FailureAlert: ViewModifier {
+    @Environment(ZuttoStore.self) private var store
+
+    func body(content: Content) -> some View {
+        @Bindable var store = store
+
+        content.alert("Not Done", item: $store.failedChanges) { _ in } message: { Text($0.explanation) }
     }
 }
 
@@ -102,20 +110,28 @@ extension View {
 // sample: terminal
 import ZuttoTerminal
 
+/// The screen on a path, which holds the id.
 struct TabScreen: View {
     @Environment(ZuttoStore.self) private var store
-    @State private var message = ""
     let id: WorkspaceTab.ID
 
     var body: some View {
-        let terminal = store.terminal(for: id)
+        TerminalScreen(terminal: store.terminal(for: id))
+    }
+}
 
+struct TerminalScreen: View {
+    let terminal: TabTerminal
+    @State private var message = ""
+
+    var body: some View {
         TerminalSurface(terminal)
             .opacity(terminal.cover == nil ? 1 : 0.4)
             .safeAreaInset(edge: .bottom) {
-                TextField("Message", text: $message)
-                    .onSubmit { if terminal.send(message) { message = "" } }
-                    .disabled(!terminal.takesInput)
+                HStack {
+                    TextField("Message", text: $message).onSubmit(send)
+                    Button("Send", action: send).disabled(!terminal.takesInput)
+                }
             }
             .onChange(of: terminal.doubtfulInput, initial: true) { _, doubt in
                 // Never over what the person has written since.
@@ -125,10 +141,21 @@ struct TabScreen: View {
                 }
             }
     }
+
+    /// What is refused stays in the field.
+    private func send() {
+        if terminal.send(message) { message = "" }
+    }
 }
 
 #Preview("Shown in another Zutto") {
-    TerminalSurface(.preview(cover: .shownElsewhere))
+    TerminalScreen(terminal: .preview(cover: .shownElsewhere))
+}
+
+#Preview("A tab of a store, by its id") {
+    let store = ZuttoStore.preview()
+
+    TabScreen(id: store.tabsWithNews[0].id).environment(store)
 }
 
 // sample: end
