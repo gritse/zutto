@@ -12,8 +12,8 @@ extension TabTerminal {
     /// tab for `.shownElsewhere`, its session says nothing for `.opening`, its machine is not reached for
     /// `.reconnecting`. So its buttons work: `showHere()` takes the tab back, `startAgain()` starts it.
     ///
-    /// Like `ZuttoStore.preview(_:)`, only a Debug build has it: in a Release build it is a terminal of nothing,
-    /// covered with `.gone`.
+    /// Like `ZuttoStore.preview(_:)`, only a Debug build has its data: in a Release build it is a terminal of a store
+    /// of nothing, covered with `.gone`.
     ///
     /// - Parameters:
     ///   - screen: What it shows.

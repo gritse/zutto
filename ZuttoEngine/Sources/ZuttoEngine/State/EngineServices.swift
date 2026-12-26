@@ -72,6 +72,9 @@ struct EngineServices {
     /// The build kind whose agents are reached on the machines: what the app is
     /// says it, and a test that connects for real has a kind of its own.
     var agents: SessionBuild
+
+    /// Whether all of this is made up, for a preview (`ZuttoStore.isMadeUp`).
+    var isMadeUp = false
 }
 
 extension EngineServices {

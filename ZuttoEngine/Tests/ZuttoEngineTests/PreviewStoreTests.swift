@@ -322,10 +322,11 @@ struct PreviewStoreTests {
 
     @Test
     func anAddedMachineConnectsAsOneWhoseKeyWasTrustedBefore() async throws {
+        let store = ZuttoStore.preview([], adding: .connects)
         let id = try #require(store.add(Self.draft("Attic")))
         let machine = try #require(store.machine(id))
 
-        #expect(store.machines.count == 4)
+        #expect(store.machines.count == 1)
         #expect(machine.standing == .connecting(.reaching))
         #expect(await eventually { machine.standing == .connected })
         #expect(machine.hostKey != nil)
@@ -342,13 +343,13 @@ struct PreviewStoreTests {
 
     @Test
     func anAddedMachineAsksForItsHostKeyThenConnectsOrRefuses() async throws {
-        let asking = ZuttoStore.preview([], adding: .asksForHostKey)
-        let askedID = try #require(asking.add(Self.draft("Attic")))
-        let asked = try #require(asking.machine(askedID))
+        // As every real machine that is added first, where nothing else is said.
+        let askedID = try #require(store.add(Self.draft("Attic")))
+        let asked = try #require(store.machine(askedID))
 
         #expect(await eventually { asked.hostKeyQuestion != nil })
 
-        asking.trust(try #require(asked.hostKeyQuestion))
+        store.trust(try #require(asked.hostKeyQuestion))
 
         #expect(await eventually { asked.standing == .connected })
 
@@ -392,10 +393,102 @@ struct PreviewStoreTests {
         #expect(store.disagreements == [])
     }
 
-    /// A made-up store is one, and says so; the two kinds are told apart by it.
+    /// There is one machine at a host, whatever number of times it was listed: added
+    /// again, it has the list it had when it was removed, and takes changes.
     @Test
-    func aMadeUpStoreHasADirector() {
+    func aMachineAddedAgainAtItsHostHasTheListItHad() async throws {
+        let machine = try workshop
+        let draft = MachineDraft(machine)
+
+        store.rename(try storefront.id, to: "Shop")
+
+        let agent = try await settledAgent()
+
+        store.remove(machine.id)
+
+        let id = try #require(store.add(draft))
+        let again = try #require(store.machine(id))
+
+        #expect(await eventually { again.hostKeyQuestion != nil })
+
+        store.trust(try #require(again.hostKeyQuestion))
+
+        #expect(await eventually { again.standing == .connected })
+        #expect(again.workspaces?.count == 5)
+        #expect(again.workspaces?.first?.label == "Shop")
+
+        let workspace = try #require(again.workspaces?.first)
+        let tab = try #require(store.newTab(in: workspace.id))
+
+        await store.director?.settle()
+
+        #expect(store.tab(tab)?.phase == .running)
+        #expect(agent.catalog.sessions.contains { $0.id == tab.session })
+        #expect(try world.machines.count == 3)
+        #expect(store.disagreements == [])
+    }
+
+    /// Listed for another user too, it is one machine under two names, and both
+    /// show what either changes.
+    @Test
+    func aMachineAddedUnderASecondNameIsTheSameMachine() async throws {
+        let machine = try workshop
+        var draft = MachineDraft(machine)
+
+        draft.name = "Bench"
+        draft.user = "robin"
+
+        let id = try #require(store.add(draft))
+        let second = try #require(store.machine(id))
+
+        #expect(await eventually { second.standing == .connected && second.workspaces?.count == 5 })
+        #expect(second.sameAs == machine.id)
+
+        store.rename(try storefront.id, to: "Shop")
+
+        #expect(await eventually { second.workspaces?.first?.label == "Shop" })
+        #expect(machine.standing == .connected)
+        #expect(store.disagreements == [])
+    }
+
+    /// A made-up store is one, and says so; no other has a director or says it.
+    @Test
+    func aMadeUpStoreSaysThatItIsOne() {
+        #expect(store.isMadeUp)
         #expect(store.director != nil)
         #expect(ZuttoStore.preview().director !== store.director)
+
+        let other = ZuttoStore(services: Bench().services)
+
+        #expect(!other.isMadeUp)
+        #expect(other.director == nil)
+    }
+
+    /// Each redraw of a preview makes a store anew: one that nobody holds any more
+    /// goes, with everything that was played for it, also where a machine still
+    /// waits for an answer.
+    @Test(arguments: [PreviewScene.everyday, .troubles])
+    func aStoreNobodyHoldsGoesAway(_ scene: PreviewScene) async throws {
+        weak var store: ZuttoStore?
+        weak var world: PlayedWorld?
+        weak var agent: PlayedZutto?
+
+        func look() async {
+            let shown = ZuttoStore.preview(scene)
+
+            store = shown
+            world = shown.director?.world
+            agent = world?.machines.first?.agent
+
+            await shown.director?.settle()
+
+            #expect(world != nil && agent != nil)
+        }
+
+        await look()
+
+        #expect(await eventually { store == nil }, "\(scene): the store is still there")
+        #expect(await eventually { world == nil }, "\(scene): what played its machines is still there")
+        #expect(await eventually { agent == nil }, "\(scene): a played agent is still there")
     }
 }

@@ -11,7 +11,8 @@ public nonisolated enum PreviewOutcome: Sendable {
     /// It is being connected to, and stays so.
     case staysConnecting
 
-    /// It shows its host key, and connects once `trust(_:)` was called with the question.
+    /// It shows its host key, and connects once `trust(_:)` was called with the question: as every real machine does
+    /// that is added for the first time.
     case asksForHostKey
 
     /// It shows its host key, and once that is trusted refuses this phone's key.

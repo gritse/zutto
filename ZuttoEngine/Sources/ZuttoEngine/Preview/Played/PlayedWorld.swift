@@ -184,7 +184,8 @@ final class PlayedWorld {
             timeZone: .gmt,
             deviceName: "iPhone",
             build: AppBuild(version: "0.1.9", number: "1", commit: "made up", reachesDebugAgents: true),
-            agents: .debug
+            agents: .debug,
+            isMadeUp: true
         )
     }
 
@@ -487,19 +488,45 @@ final class PlayedWorld {
             cause.login = .fails(.loginRefused)
         }
 
+        // At a host that is played already there is one machine, whatever number of
+        // times it is listed: its Zutto has the workspaces it had, also for a machine
+        // that was removed and is added again. While it is listed under another name,
+        // it goes on doing what it does.
+        let there = machines.first { $0.host == record.host }
+        let isListed = there.map { store?.state.machines.record($0.id) != nil } ?? false
+
+        if let there, isListed {
+            cause = there.cause
+        }
+
+        let agent = there?.agent ?? newAgent(for: record)
+
+        if let there {
+            let screens = tabs.screens.filter { $0.key.machine == there.id }
+
+            tabs.screens.merge(screens.map { (WorkspaceTab.ID(machine: record.id, session: $0.key.session), $0.value) }) { $1 }
+        }
+
+        let machine = PlayedMachine(id: record.id, host: record.host, system: record.system, cause: cause, agent: agent, hadAList: false)
+
+        machine.trustsItself = adding == .connects
+        agent.answers = max(agent.answers, 1)
+        machines.removeAll { $0.id == record.id || ($0 === there && !isListed) }
+        keep(machine, answering: 1)
+    }
+
+    /// Zutto on a machine the person added at a host nobody played yet: with one
+    /// workspace of one tab.
+    private func newAgent(for record: MachineRecord) -> PlayedZutto {
         let home = record.system == .mac ? "/Users/" + record.user : "/home/" + record.user
         let made = PlayedCatalog([.workspace("", tabs: [PreviewTab("zsh")])], home: home, now: began) { makeID().uuidString }
         let agent = PlayedZutto(catalog: made.catalog)
 
         agent.titles = made.titles
         agent.facts = made.facts
-
-        let machine = PlayedMachine(id: record.id, host: record.host, system: record.system, cause: cause, agent: agent, hadAList: false)
-
-        machine.trustsItself = adding == .connects
-        machines.removeAll { $0.id == record.id }
-        keep(machine, answering: 1)
         tabs.screens.merge(made.screens.map { (WorkspaceTab.ID(machine: record.id, session: $0.key), $0.value) }) { $1 }
+
+        return agent
     }
 
     // MARK: What happens there

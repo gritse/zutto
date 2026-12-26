@@ -6,6 +6,7 @@
 internal import Foundation
 internal import ZuttoProtocol
 internal import ZuttoSSH
+internal import os
 
 extension ZuttoStore {
     /// A made-up store for a preview, `#Preview { HomeScreen().environment(ZuttoStore.preview()) }`: the real store
@@ -13,9 +14,11 @@ extension ZuttoStore {
     /// move, closing with its question, a machine added and its host key trusted. The first picture is there when
     /// it returns. Each call makes a new one.
     ///
-    /// **It is never the real thing, and only a Debug build has it.** In a Release build the scenes are not
-    /// compiled in: every scene is then a store with no machine, on nothing. An app's own store is
-    /// `ZuttoStore.live`.
+    /// **It is never the real thing, and only a Debug build has its data.** A Release build has the function and none
+    /// of the scenes: every one is a store with no machine there, which passes for the real one on a new phone. It
+    /// takes a machine and never connects to it, and forgets it when the app ends. So where an app chooses its store,
+    /// `.preview(` stands inside `#if DEBUG`; one that is made in a Release build says so in the log as a fault, and
+    /// `isMadeUp` is true of it as of any other. An app's own store is `ZuttoStore.live`.
     public static func preview(_ scene: PreviewScene = .everyday) -> ZuttoStore {
         #if DEBUG
         scene.store()
@@ -31,21 +34,25 @@ extension ZuttoStore {
     ///     machine, whatever is given, until `startOver()`.
     ///   - hasUsableKey: Whether this phone's key can be used; without, `phoneKey` is `.unusable` and no machine
     ///     is asked.
-    ///   - adding: What a machine does that is added in it, to walk from the form to the list.
+    ///   - adding: What a machine does that is added in it, to walk from the form to the list: as a real one does
+    ///     that is added first, it shows its host key and waits for the person's word, where nothing else is said.
     public static func preview(
         _ machines: [PreviewMachine],
         storage: Storage = .ready,
         hasUsableKey: Bool = true,
-        adding: PreviewOutcome = .connects
+        adding: PreviewOutcome = .asksForHostKey
     ) -> ZuttoStore {
         #if DEBUG
         PlayedWorld.store(machines, storage: storage, hasUsableKey: hasUsableKey, adding: adding)
         #else
-        ZuttoStore(services: .nothing)
+        EngineLog.kept.fault("A made-up store was made in a Release build, which has no made-up data: nothing in it is kept, and it connects to nothing. An app's own store is ZuttoStore.live.")
+
+        return ZuttoStore(services: .nothing)
         #endif
     }
 
-    /// Makes things happen in a made-up store; `nil` in the real one, so it also says which of the two a store is.
+    /// Makes things happen in a made-up store; `nil` in the real one, and in a Release build, which has nothing that
+    /// could happen. Which of the two a store is, `isMadeUp` says.
     public var director: PreviewDirector? {
         madeUp
     }
@@ -72,7 +79,8 @@ extension EngineServices {
             timeZone: .gmt,
             deviceName: "iPhone",
             build: AppBuild(version: "", number: "", reachesDebugAgents: true),
-            agents: .tests
+            agents: .tests,
+            isMadeUp: true
         )
     }
 }

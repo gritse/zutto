@@ -54,6 +54,10 @@ public final class ZuttoStore {
     /// of Debug builds.
     public let build: AppBuild
 
+    /// Whether this is a made-up store, one that `preview()` made, in a Debug build and in a Release build alike:
+    /// nothing in it is kept, and it connects to no machine. An app's own store is `ZuttoStore.live`.
+    public let isMadeUp: Bool
+
     /// What the engine knows, for whoever is not a screen: a test.
     @ObservationIgnored private(set) var state = MobileState()
 
@@ -72,7 +76,7 @@ public final class ZuttoStore {
     /// machines answer what the person asks for themselves.
     @ObservationIgnored var beforeTaking: (MobileAction) -> Void = { _ in }
 
-    /// What makes things happen in a made-up store; `nil` in the real one.
+    /// What makes things happen in a made-up store of a Debug build; `nil` in every other.
     @ObservationIgnored var madeUp: PreviewDirector?
 
     @ObservationIgnored private let kept: KeptHandler
@@ -148,6 +152,7 @@ public final class ZuttoStore {
         )
 
         build = services.build
+        isMadeUp = services.isMadeUp
         makeID = services.makeID
 
         kept.onAction = { [weak self] action in
