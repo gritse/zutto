@@ -196,7 +196,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     }
 
     override func pointerCursor(modifiers: NSEvent.ModifierFlags) -> NSCursor {
-        pointerAfterDrag.pointerAsked()
+        pointerAfterDrag.pointerAsked(by: self)
 
         return super.pointerCursor(modifiers: modifiers)
     }
