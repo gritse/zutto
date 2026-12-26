@@ -74,7 +74,7 @@ nonisolated struct PlayedCatalog {
 
         var session = CatalogSession(
             id: id,
-            socket: PlayedAgent.socketFolder + "/" + id,
+            socket: PlayedZutto.socketFolder + "/" + id,
             workspace: workspace,
             name: tab.isNamed ? tab.label : nil,
             directory: directory

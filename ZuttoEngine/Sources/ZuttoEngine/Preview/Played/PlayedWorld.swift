@@ -202,7 +202,7 @@ final class PlayedWorld {
         let isFollowed = machine.standing == .connected || cause.wasFollowed
         let items = machine.items ?? (isFollowed ? [] : nil)
         let made = PlayedCatalog(items ?? [], home: home, now: began) { makeID().uuidString }
-        let agent = PlayedAgent(catalog: made.catalog)
+        let agent = PlayedZutto(catalog: made.catalog)
 
         agent.statuses = made.statuses
         agent.titles = made.titles
@@ -484,7 +484,7 @@ final class PlayedWorld {
 
         let home = record.system == .mac ? "/Users/" + record.user : "/home/" + record.user
         let made = PlayedCatalog([.workspace("", tabs: [PreviewTab("zsh")])], home: home, now: began) { makeID().uuidString }
-        let agent = PlayedAgent(catalog: made.catalog)
+        let agent = PlayedZutto(catalog: made.catalog)
 
         agent.titles = made.titles
         agent.facts = made.facts

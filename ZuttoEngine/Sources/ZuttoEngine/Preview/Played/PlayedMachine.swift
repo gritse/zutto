@@ -19,7 +19,7 @@ final class PlayedMachine {
     /// What it does now, which the engine comes to stand by.
     var cause: PlayedCause
 
-    let agent: PlayedAgent
+    let agent: PlayedZutto
 
     /// Whether its list was known before whatever is wrong now.
     let hadAList: Bool
@@ -28,7 +28,7 @@ final class PlayedMachine {
     /// as it is asked about.
     var trustsItself = false
 
-    init(id: Machine.ID, host: String, system: MachineSystem, cause: PlayedCause, agent: PlayedAgent, hadAList: Bool) {
+    init(id: Machine.ID, host: String, system: MachineSystem, cause: PlayedCause, agent: PlayedZutto, hadAList: Bool) {
         self.id = id
         self.host = host
         self.system = system

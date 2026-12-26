@@ -31,7 +31,7 @@ nonisolated struct PlayedCause {
     /// Whether the machine takes no more programs on a link that works.
     var refusesToRun = false
 
-    var agent = PlayedAgent.Answer.answers
+    var agent = PlayedZutto.Answer.answers
 
     /// What whoever follows the machine's agent says of its first answer, when that
     /// is no connection: what the engine's own way from the cause comes to, which a

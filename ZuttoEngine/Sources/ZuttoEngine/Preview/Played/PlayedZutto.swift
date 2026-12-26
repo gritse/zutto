@@ -1,5 +1,5 @@
 //
-//  PlayedAgent.swift
+//  PlayedZutto.swift
 //  ZuttoEngine
 //
 
@@ -19,7 +19,7 @@ internal import ZuttoSSH
 /// Like the machine's logins, an agent that fails answers so only as often as
 /// somebody asks for it (`answers`): the tries the engine makes again by itself
 /// wait at `hello`, until a person tries (`wake`).
-final class PlayedAgent {
+final class PlayedZutto {
     /// What the program that reaches the agent does once it runs.
     enum Answer {
         /// The agent answers `hello`, and everything after it.
