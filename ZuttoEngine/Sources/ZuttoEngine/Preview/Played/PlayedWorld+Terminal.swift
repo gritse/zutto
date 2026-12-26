@@ -338,9 +338,14 @@ extension PlayedWorld {
         }
 
         switch staged.cover {
-        // The tab's attach was made for the stand-in: it attaches anew.
+        // The tab's attach was made for the stand-in, which reads no session: its
+        // connection ends, the stand-in's shell says so, and the tab attaches anew.
         case nil, .gone, .opening:
             tabs.client(of: tab)?.lose(.connectionLost)
+
+            if let attach = store.state.tab.open?.attach {
+                self.standIn.shell(ofAttach: attach)?.onLost()
+            }
 
         case .shownElsewhere:
             store.send(.tab(.showHere(tab)))

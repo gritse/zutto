@@ -17,7 +17,9 @@ extension TabTerminal {
     ///
     /// - Parameters:
     ///   - screen: What it shows.
-    ///   - cover: What lies over it. A `TerminalFailure`'s kind is reached, with the engine's own words.
+    ///   - cover: What lies over it. A `TerminalFailure`'s kind is reached, with the engine's own words; but
+    ///     `.tooManySessions`, which the engine says only after tries of its own, and which shows as a tab that
+    ///     waits for its machine.
     ///   - hasPicture: Whether there is a last picture under a cover: the tab was attached before what covers it
     ///     happened. A tab that is `.gone` has none, nor one whose machine is in a trouble of its Zutto there
     ///     alone, which ends no attached tab.

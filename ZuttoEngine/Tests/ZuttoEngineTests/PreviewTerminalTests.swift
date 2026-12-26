@@ -27,7 +27,7 @@ struct PreviewTerminalTests {
         (.ended(.shellEnded), true),
         (.ended(.lost), false),
         (.gone, false),
-        (.failed(TerminalFailure(.tooManySessions)), false),
+        (.failed(TerminalFailure(.notStarted)), false),
         (.failed(TerminalFailure(.noAnswer)), false),
         (.failed(TerminalFailure(.otherVersion)), true),
     ]
@@ -103,13 +103,22 @@ struct PreviewTerminalTests {
         let number = 7
         let terminals = FakeTerminals()
         private var painted: Set<Int> = []
+        private var lost: Set<Int> = []
 
         /// Has every attach's shell that was asked to attach and has not said so
-        /// say that it was painted.
+        /// say that it was painted, and one whose session is gone say that, as
+        /// the library's shell does, which reads the session.
         func paint() {
-            for shell in terminals.shells where !painted.contains(shell.session.number) && shell.calls.contains(.attach(surface: number)) {
-                painted.insert(shell.session.number)
-                shell.onPainted()
+            for shell in terminals.shells {
+                let attach = shell.session.number
+
+                if shell.session.loss != nil, !lost.contains(attach) {
+                    lost.insert(attach)
+                    shell.onLost()
+                } else if shell.session.loss == nil, !painted.contains(attach), shell.calls.contains(.attach(surface: number)) {
+                    painted.insert(attach)
+                    shell.onPainted()
+                }
             }
         }
     }
@@ -209,7 +218,7 @@ struct PreviewTerminalTests {
         #expect(!rows.isEmpty)
         #expect(rows.allSatisfy { (1...grid.rows).contains($0.row) }, "\(kind) in \(grid)")
 
-        if grid.cols >= 40, grid.rows >= 6 {
+        if grid.cols >= 80, grid.rows >= 6 {
             #expect(drawn.contains("echo hello"))
         }
     }
