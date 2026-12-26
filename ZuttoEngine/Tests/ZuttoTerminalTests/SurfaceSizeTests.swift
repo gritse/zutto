@@ -523,6 +523,35 @@ struct SurfaceSizeTests {
         #expect(played.grid == "\(last.cols)x\(last.rows)")
     }
 
+    /// After a hold the first size waits for stillness as any other: a layout that
+    /// moved before the hold began, longer ago than a moving layout is waited for,
+    /// does not have the first size after it taken at once.
+    @Test func afterAHoldTheLayoutHasToStandStillAnew() async throws {
+        try await played.painted()
+        await played.settle()
+
+        let before = played.sizes.count
+
+        played.setHeight(300)
+        try? await Task.sleep(for: .milliseconds(50))
+        controller.viewWillDisappear(false)
+        try? await Task.sleep(for: .milliseconds(700))
+        controller.viewDidAppear(false)
+        played.setHeight(400)
+        try? await Task.sleep(for: .milliseconds(50))
+        played.setHeight(500)
+
+        #expect(played.sizes.count == before)
+        #expect(await played.eventually { played.sizes.count == before + 1 })
+        await played.settle()
+
+        let first = try #require(played.sizes.first)
+        let last = try #require(played.sizes.last)
+
+        #expect(played.sizes.count == before + 1, "told \(played.told)")
+        #expect(last.rows < first.rows && last.rows > 25)
+    }
+
     /// A turn whose end UIKit never says does not keep the terminal from its size
     /// for good: it is taken as over after a while, and at once when the surface
     /// did appear.

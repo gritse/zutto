@@ -65,9 +65,10 @@ extension SurfaceController {
             return
         }
 
+        // A hold ends what moved before it: afterwards the layout has to stand still
+        // anew, and is not taken at once for having moved long enough before.
         guard !holdsSizes else {
-            settling?.cancel()
-            settling = nil
+            stopSettling()
 
             return
         }
@@ -127,6 +128,11 @@ extension SurfaceController {
             return
         }
 
+        // In a lower frame the library cuts the rows below the cursor first, so a
+        // program that has the whole screen shows its input box two rows off until it
+        // has drawn again, which is as long as its answer takes. That is left as it
+        // is: a picture of the old rows kept over the terminal meanwhile would be a
+        // second state, and one that could hide a terminal that works.
         terminal.frame = frame
 
         // The library takes the grid of its bounds when it is laid out: now, so that
