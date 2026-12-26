@@ -134,8 +134,8 @@ final class TerminalSessions: TerminalSessionManaging {
         }
 
         if sendingImages {
-            session.onImagesPasted = { [weak self] tab, trigger, key in
-                self?.onImagesPasted(tab, trigger, key)
+            session.onImagesPasted = { [weak self] tab, trigger, origin in
+                self?.onImagesPasted(tab, trigger, origin)
             }
         }
 

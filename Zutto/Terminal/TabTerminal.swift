@@ -18,7 +18,7 @@ protocol TabTerminal: TerminalView {
 
     /// Whether a key typed in the terminal is refused, with a beep: its tab waits for
     /// its Mac (`TabRelayPhase.reconnecting`). A key with Command is a menu command,
-    /// and goes through.
+    /// and goes through. A drop is refused then, too (`dropOperation(for:)`).
     var refusesTyping: Bool { get }
 
     /// Called when Return is pressed in the terminal: a command may have been entered.

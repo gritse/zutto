@@ -121,7 +121,7 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
 
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
     override func paste(_ sender: Any) {
-        guard !pasteImagesOrFiles(from: .general, for: .commandV) else {
+        guard !takePaste(from: .general) else {
             return
         }
 

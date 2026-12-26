@@ -170,7 +170,7 @@ final class RelayedTerminalView: TerminalView, TerminalViewDelegate, TabTerminal
     /// A file copied in Finder is pasted as its path, not as the name it brings as text.
     /// In a tab on another machine an image is sent there in place of a paste.
     override func paste(_ sender: Any) {
-        guard !pasteImagesOrFiles(from: .general, for: .commandV) else {
+        guard !takePaste(from: .general) else {
             return
         }
 

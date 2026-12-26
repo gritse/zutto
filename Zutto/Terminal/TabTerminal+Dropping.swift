@@ -18,10 +18,12 @@ extension TabTerminal {
     }
 
     /// What a drop here would do: copy, which gives the pointer its plus sign. Nothing
-    /// for a drag without a file or text, and for one whose source allows no copy, which
-    /// the keys held during the drag can change.
+    /// while the view takes no drop (`takesDrops`), for a drag without a file or text,
+    /// and for one whose source allows no copy, which the keys held during the drag can
+    /// change.
     func dropOperation(for drag: any NSDraggingInfo) -> NSDragOperation {
-        guard drag.draggingSourceOperationMask.contains(.copy),
+        guard takesDrops,
+              drag.draggingSourceOperationMask.contains(.copy),
               drag.draggingPasteboard.availableType(from: [.fileURL, .string]) != nil else {
             return []
         }
@@ -37,8 +39,13 @@ extension TabTerminal {
     ///
     /// - Parameter beep: What says that nothing was pasted; a test hands in its own.
     /// - Returns: Whether the drop was taken. One that is answered with a beep or a note
-    ///   was.
+    ///   was. One the view does not take, as its tab began to wait or a sheet came while
+    ///   the drag was over it, does nothing at all.
     func takeDrop(_ drag: any NSDraggingInfo, beep: () -> Void = { NSSound.beep() }) -> Bool {
+        guard takesDrops else {
+            return false
+        }
+
         let pasteboard = drag.draggingPasteboard
 
         if !pasteImagesOrFiles(from: pasteboard, for: .drop, beep: beep) {
@@ -54,13 +61,27 @@ extension TabTerminal {
         return true
     }
 
+    /// Zutto's part of ⌘V, for a view's `paste(_:)`, which hands it the clipboard.
+    /// Returns `false`, and does nothing, when the clipboard's text is what is pasted.
+    func takePaste(from pasteboard: NSPasteboard) -> Bool {
+        pasteImagesOrFiles(from: pasteboard, for: .commandV)
+    }
+
+    /// Whether anything can be dropped here now. In a tab that waits for its machine
+    /// what is pasted would be lost without a word. Behind a sheet ⌘V does not reach the
+    /// terminal, and a drop would paste unseen and could move the focus to another pane
+    /// while the sheet asks about this one.
+    private var takesDrops: Bool {
+        !refusesTyping && window?.attachedSheet == nil
+    }
+
     /// The part of a paste that is Zutto's own, the same for ⌘V and a drop: images for
     /// the tab's machine are sent there, and other files pasted as their paths. Returns
     /// `false`, and does nothing, when the pasteboard has neither: then its text is
     /// what is pasted.
     ///
     /// - Parameter beep: What says that nothing was pasted; a test hands in its own.
-    func pasteImagesOrFiles(from pasteboard: NSPasteboard, for origin: ImagePasteOrigin, beep: () -> Void = { NSSound.beep() }) -> Bool {
+    private func pasteImagesOrFiles(from pasteboard: NSPasteboard, for origin: ImagePasteOrigin, beep: () -> Void = { NSSound.beep() }) -> Bool {
         sendPastedImages(from: pasteboard, for: origin) || pasteFiles(from: pasteboard, beep: beep)
     }
 }

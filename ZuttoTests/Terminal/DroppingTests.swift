@@ -165,6 +165,82 @@ struct DroppingTests {
         #expect(view.draggingUpdated(drag) == [])
     }
 
+    // MARK: While the terminal takes nothing
+
+    /// What is pasted into a tab that waits for its machine is lost, so there is no plus
+    /// sign, and a drop is not taken either when the tab began to wait after it was shown.
+    @Test(arguments: [true, false])
+    func aTabThatWaitsForItsMachineTakesNoDrop(sendsImages: Bool) async throws {
+        let shown = Shown(.relayed, sendsImages: sendsImages)
+        let relayed = try #require(shown.view as? RelayedTerminalView)
+        let window = Self.window(with: relayed)
+        let drag = FakeDrag([Self.file("/tmp/one.png")])
+
+        defer {
+            drag.end()
+        }
+
+        #expect(relayed.draggingEntered(drag) == .copy)
+
+        relayed.refusesTyping = true
+
+        #expect(relayed.draggingUpdated(drag) == [])
+        #expect(!relayed.performDragOperation(drag))
+        #expect(!shown.drop([Self.text("hello")]))
+
+        try await shown.settle()
+
+        #expect(shown.handed.isEmpty)
+        #expect(shown.sent.isEmpty)
+        #expect(shown.beeps == 0)
+        #expect(window.firstResponder !== relayed)
+
+        relayed.refusesTyping = false
+
+        #expect(relayed.draggingUpdated(drag) == .copy)
+        #expect(relayed.performDragOperation(drag))
+    }
+
+    /// A window that says it has a sheet, without one on the screen.
+    private final class SheetedWindow: NSWindow {
+        var shownSheet: NSWindow?
+
+        override var attachedSheet: NSWindow? {
+            shownSheet
+        }
+    }
+
+    @Test(arguments: Kind.allCases)
+    func aTerminalBehindASheetTakesNoDrop(kind: Kind) async throws {
+        let shown = Shown(kind, sendsImages: true)
+        let window = SheetedWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: .titled, backing: .buffered, defer: true)
+        let drag = FakeDrag([Self.file("/tmp/one.png")])
+
+        defer {
+            drag.end()
+        }
+
+        shown.view.takesKeyboardOnArrival = { false }
+        window.contentView?.addSubview(shown.view)
+        window.shownSheet = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+
+        #expect(shown.view.draggingEntered(drag) == [])
+        #expect(!shown.view.performDragOperation(drag))
+        #expect(!shown.drop([Self.text("hello")]))
+
+        try await shown.settle()
+
+        #expect(shown.handed.isEmpty)
+        #expect(shown.sent.isEmpty)
+        #expect(window.firstResponder !== shown.view)
+
+        window.shownSheet = nil
+
+        #expect(shown.view.draggingUpdated(drag) == .copy)
+        #expect(shown.view.performDragOperation(drag))
+        #expect(shown.handed == [.files(["/tmp/one.png"])])
+    }
+
     // MARK: Images for another machine
 
     /// By AppKit's own method, as in the app.
@@ -302,17 +378,46 @@ struct DroppingTests {
         #expect(bracketed.sent.hasSuffix("two\u{1B}[201~"))
     }
 
+    // MARK: ⌘V
+
+    /// A view's `paste(_:)` hands the clipboard here. A picture without a file, a
+    /// screenshot, is sent on ⌘V and never by a drop, so the one must not pass for the other.
+    @Test(arguments: Kind.allCases)
+    func aPasteSendsAPictureAsCommandVDoes(kind: Kind) throws {
+        let shown = Shown(kind, sendsImages: true)
+        let clipboard = NSPasteboard.withUniqueName()
+
+        defer {
+            clipboard.releaseGlobally()
+        }
+
+        clipboard.clearContents()
+        clipboard.writeObjects([try Self.picture()])
+
+        #expect(shown.view.takePaste(from: clipboard))
+        #expect(shown.handed == [.picture])
+        #expect(shown.origins == [.commandV])
+    }
+
     // MARK: The keyboard
+
+    /// A window no one sees, with the view in it, which did not take the keyboard.
+    private static func window(with view: any TabTerminal) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: .titled, backing: .buffered, defer: true)
+
+        view.takesKeyboardOnArrival = { false }
+        window.contentView?.addSubview(view)
+
+        return window
+    }
 
     @Test(arguments: Kind.allCases)
     func theViewTakesTheKeyboardWithADropItTakes(kind: Kind) throws {
         let shown = Shown(kind)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: .titled, backing: .buffered, defer: true)
+        let window = Self.window(with: shown.view)
         var taken = 0
 
-        shown.view.takesKeyboardOnArrival = { false }
         shown.view.keyboardTaken = { taken += 1 }
-        window.contentView?.addSubview(shown.view)
 
         #expect(window.firstResponder !== shown.view)
 
@@ -329,10 +434,7 @@ struct DroppingTests {
     /// Also for images, whose paths come only later.
     @Test func theViewTakesTheKeyboardWithImagesItSends() {
         let shown = Shown(.relayed, sendsImages: true)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: .titled, backing: .buffered, defer: true)
-
-        shown.view.takesKeyboardOnArrival = { false }
-        window.contentView?.addSubview(shown.view)
+        let window = Self.window(with: shown.view)
 
         #expect(shown.drop([Self.file("/tmp/one.png")]))
         #expect(window.firstResponder === shown.view)
