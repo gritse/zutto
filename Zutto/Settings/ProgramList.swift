@@ -44,7 +44,7 @@ struct ProgramList: View {
 
     /// What the group keeps above itself, so that it is as far from the box above it
     /// as two boxes are from each other.
-    private static let gapAbove: CGFloat = 3
+    private static let gapAbove: CGFloat = 2
 
     /// Where the first row's text has its baseline, from the top of the rows: measured
     /// in a picture, as a list says no baseline of its rows (macOS 27.2).

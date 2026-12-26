@@ -70,6 +70,11 @@ struct LabeledSetting<Control: View>: View {
         } label: {
             if let label {
                 Text(label)
+            } else {
+                // An empty text, not nothing: the form leaves more room under a row whose label
+                // is a text, so the rows would not be evenly apart. Not a localized one, which
+                // the form gives no room at all while it is empty.
+                Text(verbatim: "")
             }
         }
     }
