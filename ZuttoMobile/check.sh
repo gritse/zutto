@@ -81,6 +81,7 @@ schemes=Zutto.xcodeproj/xcshareddata/xcschemes
 # The app's code and its tests'.
 app=ZuttoMobile
 tests=ZuttoMobileTests
+ui_tests=ZuttoMobileUITests
 
 # The app's SSH package, the only place that knows an SSH library.
 ssh=ZuttoSSH
@@ -170,8 +171,8 @@ outside_debug() {
 check_text() {
     local found entry
 
-    [ -d "$app" ] && [ -d "$tests" ] ||
-        fail "$app and $tests are not both in $repository"
+    [ -d "$app" ] && [ -d "$tests" ] && [ -d "$ui_tests" ] ||
+        fail "$app, $tests and $ui_tests are not all in $repository"
 
     # A screen reads the engine's objects and calls its functions: of Zutto's code the
     # app and its tests import the engine's two libraries and nothing below them, so
@@ -183,6 +184,14 @@ check_text() {
     # The session side and the agent's program do not build for iOS.
     found=$(found_in 'ZuttoRelay|ZuttoAgent' "$app" "$tests")
     refuse "the app names neither ZuttoRelay nor ZuttoAgent" "$found"
+
+    # A UI test taps what it finds. It starts the app in one place, which passes
+    # -preview, so that it never meets the machines of the person whose phone it is on.
+    found=$(found_in 'XCUIApplication\(|launchArguments|import +Zutto' "$ui_tests" | grep -v "^$ui_tests/Support/XCUIApplication+MadeUp.swift:" || true)
+    refuse "a UI test starts the app through XCUIApplication.launched(on:) alone, and imports nothing of Zutto's" "$found"
+
+    [ -n "$(found_in 'launchArguments = \["-preview"' "$ui_tests")" ] ||
+        fail "$ui_tests/Support/XCUIApplication+MadeUp.swift does not start the app with -preview: a UI test would tap in the person's own workspaces"
 
     # Started with -preview, the app takes the made-up store in place of the real
     # one: the tests it hosts start it so, and never read a keychain or connect to a
@@ -463,7 +472,7 @@ dependencies_of() {
 # Whether a target is one of the app for iOS.
 is_ios() {
     case $1 in
-    ZuttoMobile | ZuttoMobileTests | "$demo" | "$demo_tests" | "$demo_ui_tests") return 0 ;;
+    ZuttoMobile | ZuttoMobileTests | "$ui_tests" | "$demo" | "$demo_tests" | "$demo_ui_tests") return 0 ;;
     *) return 1 ;;
     esac
 }
@@ -473,7 +482,7 @@ is_ios() {
 # folder that is a member of a target of the app for iOS. Each entry of the tree is read
 # whole, whether it is written on one line or on many.
 foreign_members() {
-    awk -v names="$(target_names | tr '\n' '|')" -v ios="ZuttoMobile|ZuttoMobileTests|$demo|$demo_tests|$demo_ui_tests" '
+    awk -v names="$(target_names | tr '\n' '|')" -v ios="ZuttoMobile|ZuttoMobileTests|$ui_tests|$demo|$demo_tests|$demo_ui_tests" '
         function judge(entry,    path, count, list, i, other) {
             if (!match(entry, /"path": "[^"]*"/)) return
 
@@ -614,9 +623,9 @@ $found"
         fail "the ZuttoMobileTests target links a library of Zutto's, which the tests get through the app that hosts them, and would have in their process twice:
 $found"
 
-    for name in "$demo_tests" "$demo_ui_tests"; do
+    for name in "$ui_tests" "$demo_tests" "$demo_ui_tests"; do
         [ -z "$(target_block "$name" | grep '"product-name"' || true)" ] ||
-            fail "the $name target links a library: the tests the test app hosts get the engine through it, and those that drive it need none"
+            fail "the $name target links a library: the tests the test app hosts get the engine through it, and those that drive an app need none"
     done
 
     while IFS= read -r target; do
@@ -683,6 +692,7 @@ $found"
     # and its tests alone, and none gathers code coverage.
     ids=$(target_block ZuttoMobile | sed -n 's/^      "id": "\(.*\)",$/\1/p')
     ids="$ids $(target_block ZuttoMobileTests | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
+    ids="$ids $(target_block "$ui_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
     demo_ids=$(target_block "$demo" | sed -n 's/^      "id": "\(.*\)",$/\1/p')
     demo_ids="$demo_ids $(target_block "$demo_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"
     demo_ids="$demo_ids $(target_block "$demo_ui_tests" | sed -n 's/^      "id": "\(.*\)",$/\1/p')"

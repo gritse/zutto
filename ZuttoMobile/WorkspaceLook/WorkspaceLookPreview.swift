@@ -33,6 +33,8 @@ struct WorkspaceLookPreview: View {
             TextField(text: $draft.name, prompt: Text(verbatim: prompt)) {
                 Text("Name")
             }
+            // A field in a form is called after its prompt otherwise, the name it has now.
+            .accessibilityLabel(Text("Name"))
             .font(.title3.bold())
             .multilineTextAlignment(.center)
             .submitLabel(.done)

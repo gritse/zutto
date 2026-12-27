@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
    LastUpgradeVersion = "2720"
-   version = "1.7">
+   version = "1.3">
    <BuildAction
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
@@ -26,8 +26,7 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "NO"
-      codeCoverageEnabled = "NO">
+      shouldUseLaunchSchemeArgsEnv = "NO">
       <CommandLineArguments>
          <CommandLineArgument
             argument = "-preview"
@@ -42,6 +41,16 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "69733EA230B6C000000E9CE1"
                BuildableName = "ZuttoMobileTests.xctest"
+               ReferencedContainer = "container:Zutto.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "69733EA430B6C000000E9CE1"
+               BuildableName = "ZuttoMobileUITests.xctest"
                ReferencedContainer = "container:Zutto.xcodeproj">
             </BuildableReference>
          </TestableReference>

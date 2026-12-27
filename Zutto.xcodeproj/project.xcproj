@@ -39,6 +39,26 @@
             "Info.plist",
           ],
         }, {
+          "target": "SidebarOutlineDemo",
+          "inclusions": [
+            "ClaudeCode/ClaudeLogo.swift",
+            "Folders/FolderIcon.swift",
+            "Helpers/RowPointer/RowPointerCatcher.swift",
+            "Helpers/RowPointer/RowPointerView.swift",
+            "Renaming/RenamePopover.swift",
+            "Signals/SignalDot.swift",
+            "Signals/SignalDotCorner.swift",
+            "Signals/SignalDotCutout.swift",
+            "Signals/TabSignal+Dot.swift",
+            "Workspaces/SidebarRowStyle.swift",
+            "Workspaces/WorkspaceColor+Color.swift",
+            "Workspaces/WorkspaceColorSwatch.swift",
+            "Workspaces/WorkspaceIcon.swift",
+            "Workspaces/WorkspaceIconButton.swift",
+            "Workspaces/WorkspaceIconKind.swift",
+            "Workspaces/WorkspaceIconPopover.swift",
+          ],
+        }, {
           "target": "zutto-tool",
           "inclusions": [
             "App/StorageLocations.swift",
@@ -80,26 +100,6 @@
             "Tool/ToolUsageError.swift",
             "Tool/ZuttoTool.swift",
           ],
-        }, {
-          "target": "SidebarOutlineDemo",
-          "inclusions": [
-            "ClaudeCode/ClaudeLogo.swift",
-            "Folders/FolderIcon.swift",
-            "Helpers/RowPointer/RowPointerCatcher.swift",
-            "Helpers/RowPointer/RowPointerView.swift",
-            "Renaming/RenamePopover.swift",
-            "Signals/SignalDot.swift",
-            "Signals/SignalDotCorner.swift",
-            "Signals/SignalDotCutout.swift",
-            "Signals/TabSignal+Dot.swift",
-            "Workspaces/SidebarRowStyle.swift",
-            "Workspaces/WorkspaceColor+Color.swift",
-            "Workspaces/WorkspaceColorSwatch.swift",
-            "Workspaces/WorkspaceIcon.swift",
-            "Workspaces/WorkspaceIconButton.swift",
-            "Workspaces/WorkspaceIconKind.swift",
-            "Workspaces/WorkspaceIconPopover.swift",
-          ],
         },
       ],
     },
@@ -107,9 +107,16 @@
     {
       "kind": "folder",
       "path": "SidebarOutlineDemo",
-      "target-membership": [ "SidebarOutlineDemo" ],
+      "target-membership": [
+        "SidebarOutlineDemo",
+      ],
       "membership-exceptions": [
-        { "target": "SidebarOutlineDemo", "exclusions": [ "Info.plist" ] },
+        {
+          "target": "SidebarOutlineDemo",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
       ],
     },
     { "kind": "folder", "path": "SidebarOutlineUITests", "target-membership": [ "SidebarOutlineUITests" ] },
@@ -137,6 +144,7 @@
       ],
     },
     { "kind": "folder", "path": "ZuttoMobileTests", "target-membership": [ "ZuttoMobileTests" ] },
+    { "kind": "folder", "path": "ZuttoMobileUITests", "target-membership": [ "ZuttoMobileUITests" ] },
     { "kind": "folder", "path": "ZuttoEngineDemo", "target-membership": [ "ZuttoEngineDemo" ] },
     { "kind": "folder", "path": "ZuttoEngineDemoTests", "target-membership": [ "ZuttoEngineDemoTests" ] },
     { "kind": "folder", "path": "ZuttoEngineDemoUITests", "target-membership": [ "ZuttoEngineDemoUITests" ] },
@@ -153,6 +161,7 @@
         { "path": "<PRODUCTS>/SidebarOutlineUITests.xctest", "id": "69733E8330B6A000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoMobile.app", "id": "69733EA130B6C000000E9CE1", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/ZuttoMobileTests.xctest", "id": "69733EA330B6C000000E9CE1", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/ZuttoMobileUITests.xctest", "id": "69733EA530B6C000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoEngineDemo.app", "id": "69733EC130B6E000000E9CE1", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/ZuttoEngineDemoTests.xctest", "id": "69733EC530B6E000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoEngineDemoUITests.xctest", "id": "69733EC330B6E000000E9CE1", "type": "wrapper.cfbundle", "index": false },
@@ -187,21 +196,21 @@
       ],
       "package-product-members": [
         {
-          "product-name": "ZuttoRelay",
+          "product-name": "SidebarOutline",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "ZuttoClient",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "SidebarOutline",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "SwiftTerm",
-          "product-name": "SwiftTerm",
+          "product-name": "ZuttoRelay",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "Sparkle",
           "product-name": "Sparkle",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SwiftTerm",
+          "product-name": "SwiftTerm",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
@@ -270,10 +279,10 @@
       ],
       "package-product-members": [
         {
-          "product-name": "ZuttoRelay",
+          "product-name": "ZuttoAgent",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "ZuttoAgent",
+          "product-name": "ZuttoRelay",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
@@ -334,10 +343,10 @@
       ],
       "package-product-members": [
         {
-          "product-name": "ZuttoRelayTestSupport",
+          "product-name": "ZuttoAgentTestSupport",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "ZuttoAgentTestSupport",
+          "product-name": "ZuttoRelayTestSupport",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
@@ -486,6 +495,33 @@
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/ZuttoMobile.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ZuttoMobile",
       },
     }, {
+      "name": "ZuttoMobileUITests",
+      "id": "69733EA430B6C000000E9CE1",
+      "product": "Products/ZuttoMobileUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "dependencies": [
+        "ZuttoMobile",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.secfolder.ZuttoMobileUITests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "iphoneos",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SUPPORTS_MACCATALYST": "NO",
+        "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SWIFT_EMIT_LOC_STRINGS": "NO",
+        "TARGETED_DEVICE_FAMILY": "1",
+        "TEST_TARGET_NAME": "ZuttoMobile",
+      },
+    }, {
       "name": "ZuttoEngineDemo",
       "id": "69733EC030B6E000000E9CE1",
       "product": "Products/ZuttoEngineDemo.app",
@@ -619,10 +655,10 @@
       ],
       "package-product-members": [
         {
-          "product-name": "ZuttoRelay",
+          "product-name": "ZuttoAgent",
           "build-phase": { "build-phase": "frameworks" },
         }, {
-          "product-name": "ZuttoAgent",
+          "product-name": "ZuttoRelay",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
