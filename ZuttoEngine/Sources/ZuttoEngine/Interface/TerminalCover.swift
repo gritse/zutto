@@ -25,4 +25,14 @@ public nonisolated enum TerminalCover: Hashable, Sendable {
 
     /// The tab could not attach. Word it, and offer `tryAgain()` where that can help.
     case failed(TerminalFailure)
+
+    /// Whether it goes without the person's doing, within a moment as a rule: whoever taps the terminal under it
+    /// wants to type there once it is gone. Under any other nothing can be typed until the person did something
+    /// else.
+    package var passesByItself: Bool {
+        switch self {
+        case .opening, .reconnecting(nil): true
+        case .reconnecting, .shownElsewhere, .ended, .gone, .failed: false
+        }
+    }
 }

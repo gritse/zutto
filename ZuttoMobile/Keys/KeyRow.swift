@@ -9,7 +9,8 @@ import ZuttoEngine
 /// The row above the keyboard: the keys a terminal wants and the iPhone's keyboard has not
 /// at hand, in a capsule that scrolls, before it what opens the field for a message, and
 /// behind it the arrows and what puts the keyboard away. The keys are greyed out while what
-/// is typed is refused, also for the moment in which nothing covers the terminal yet.
+/// is typed is refused, also for the moment in which nothing covers the terminal yet. The
+/// keyboard can be put away at any time.
 struct KeyRow: View {
     /// How high it is, and the field for a message in its place while that has one line: so
     /// the terminal keeps its size when one takes the other's place.
@@ -25,6 +26,7 @@ struct KeyRow: View {
             }
             .buttonStyle(RowKeyStyle())
             .glassEffect(in: .circle)
+            .disabled(terminal.cover != nil)
             .accessibilityLabel(Text("Write a Message"))
 
             ScrollView(.horizontal) {
@@ -54,7 +56,6 @@ struct KeyRow: View {
         }
         .padding(.horizontal, 8)
         .frame(height: Self.height)
-        .disabled(terminal.cover != nil)
     }
 
     private func startWriting() {

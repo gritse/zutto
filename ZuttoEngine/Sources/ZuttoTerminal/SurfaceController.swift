@@ -311,6 +311,10 @@ final class SurfaceController: UIViewController {
             view.addSubview(fresh)
         }
 
+        fresh.tapBringsKeyboard = { [weak self] in
+            self?.terminal.cover?.passesByItself ?? true
+        }
+
         // Another font gives the view another grid in the frame it has, and the frame
         // for it another again: the session hears of the last, at once, as a style
         // is no movement.

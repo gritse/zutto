@@ -48,6 +48,15 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// Called when the view took the keyboard, or lost it.
     var onFocus: (Bool) -> Void = { _ in }
 
+    /// Whether a tap may bring the keyboard now: not to a terminal under a notice that
+    /// waits for the person, where nothing can be typed. What else a tap and a hold do
+    /// there, open a link and mark text, they go on doing.
+    var tapBringsKeyboard: () -> Bool = { true }
+
+    /// Whether the person tapped just now, and what the library does about it is being
+    /// done.
+    private var isBeingTapped = false
+
     /// Called with an `http` or `https` link the person tapped.
     var onLink: (URL) -> Void = { _ in }
 
@@ -302,7 +311,25 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
         onKey()
     }
 
+    /// The library takes the keyboard from inside its answer to a tap, which comes in the
+    /// same turn as this question.
+    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        if (recognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 1 {
+            isBeingTapped = true
+
+            Task {
+                isBeingTapped = false
+            }
+        }
+
+        return super.gestureRecognizerShouldBegin(recognizer)
+    }
+
     override func becomeFirstResponder() -> Bool {
+        guard isFirstResponder || !isBeingTapped || tapBringsKeyboard() else {
+            return false
+        }
+
         let took = super.becomeFirstResponder()
 
         if took {
