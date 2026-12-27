@@ -18,6 +18,10 @@ struct RootScreen: View {
     @Environment(TerminalPictures.self) private var pictures
     @State private var sheet: MachineSheet?
 
+    init(sheet: MachineSheet? = nil) {
+        _sheet = State(initialValue: sheet)
+    }
+
     var body: some View {
         ZStack {
             if let notice = StorageNotice(store.storage) {
@@ -30,7 +34,6 @@ struct RootScreen: View {
                 MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { sheet = .add })
             }
         }
-        .modifier(FailureAlert())
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
             await pictures.tidy(in: store)
         }
@@ -41,6 +44,7 @@ struct RootScreen: View {
             case .edit(let machine): AddMachineSheet(machine: machine, beginsWithForm: true)
             }
         }
+        .modifier(FailureAlert())
     }
 
     /// A machine that is still only being tried when its sheet goes was not wanted.

@@ -37,6 +37,7 @@ struct WorkspaceIconSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .holdsFailures()
     }
 
     private func finish(with icon: String?) {

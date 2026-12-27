@@ -55,6 +55,7 @@ struct WorkspaceSheet: View {
             }
         }
         .interactiveDismissDisabled(draft != old)
+        .holdsFailures()
     }
 
     private func save() {

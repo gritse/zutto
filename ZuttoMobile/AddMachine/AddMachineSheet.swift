@@ -52,6 +52,7 @@ struct AddMachineSheet: View {
                 }
         }
         .interactiveDismissDisabled(!isSaved && draft.hasTypedText)
+        .holdsFailures()
     }
 
     /// Whether the machine is in the list, so that closing the sheet loses nothing.

@@ -85,6 +85,7 @@ struct AddToMessageSheet: View {
             }
             .ignoresSafeArea()
         }
+        .holdsFailures()
     }
 
     private var newest: some View {
