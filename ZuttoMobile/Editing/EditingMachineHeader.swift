@@ -34,15 +34,11 @@ struct EditingMachineHeader: View {
             }
             .foregroundStyle(.red)
             .accessibilityLabel(Text("Remove \(machine.name)"))
-            .confirmationDialog(Text("Remove “\(machine.name)”?"), isPresented: $isRemoving, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
-                    withAnimation {
-                        store.remove(machine.id)
-                    }
+            .modifier(RemoveMachineQuestion(name: machine.name, isPresented: $isRemoving) {
+                withAnimation {
+                    store.remove(machine.id)
                 }
-            } message: {
-                Text("It goes from this iPhone only. What runs on the machine is not touched.")
-            }
+            })
         }
         .buttonStyle(.plain)
         .font(.body)

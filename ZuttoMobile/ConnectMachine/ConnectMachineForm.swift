@@ -17,6 +17,8 @@ struct ConnectMachineForm: View {
     let edit: () -> Void
     let remove: () -> Void
 
+    @State private var isRemoving = false
+
     var body: some View {
         Form {
             ConnectionNoticeSection(notice: ConnectionNotice(machine.standing), said: machine.trouble?.said)
@@ -35,7 +37,8 @@ struct ConnectMachineForm: View {
 
             if isSaved {
                 Section {
-                    Button("Remove Machine", role: .destructive) { remove() }
+                    Button("Remove Machine…", role: .destructive) { isRemoving = true }
+                        .modifier(RemoveMachineQuestion(name: machine.name, isPresented: $isRemoving, remove: remove))
                 }
             }
         }

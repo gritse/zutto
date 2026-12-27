@@ -149,4 +149,19 @@ final class MachineListUITests: XCTestCase {
         app.row("Sites").tap()
         app.row("Infra").awaitGone()
     }
+
+    /// As in the edited list: one tap more than the trouble's button away.
+    func testAMachineInTroubleIsRemovedAfterAQuestion() {
+        let app = XCUIApplication.launched(on: "loginRefused")
+
+        app.buttons["Not Connected"].awaited().tap()
+        app.buttons["Remove Machine…"].awaited().tap()
+        app.staticTexts["Remove “Workshop”?"].awaited()
+
+        // Nothing went yet.
+        XCTAssertTrue(app.navigationBars["Workshop"].exists)
+
+        app.buttons["Remove"].firstMatch.tap()
+        app.buttons["Add a Machine"].awaited()
+    }
 }
