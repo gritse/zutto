@@ -20,7 +20,7 @@ struct MessageBar: View {
 
     @State private var isAdding = false
 
-    /// Whether the field had the keyboard when the sheet came, and has it again after it.
+    /// Whether the keyboard was up when the sheet came. After it the field has it.
     @State private var hadKeyboard = false
 
     init(terminal: TabTerminal, drafts: MessageDrafts, field: MessageFieldHandle = MessageFieldHandle()) {
@@ -105,7 +105,7 @@ struct MessageBar: View {
             .disabled(isSending || draft.room <= 0)
             .accessibilityLabel(Text("Add to Message"))
 
-            MessageLine(text: text, isProse: isProse, isLocked: draft.isLocked, handle: field) { drafts[terminal.id].gotKeyboard() }
+            MessageLine(text: text, isProse: isProse, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
                 .padding(.vertical, 11)
 
             SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
@@ -125,9 +125,21 @@ struct MessageBar: View {
         }
     }
 
+    /// The terminal has no more claim to the keyboard: it would come back to it after a sheet,
+    /// as if the person had tapped there.
+    private func gotKeyboard() {
+        drafts[terminal.id].gotKeyboard()
+        terminal.isFocused = false
+    }
+
     private func addFiles() {
         KeyFeedback.play()
-        hadKeyboard = field.hasKeyboard
+        hadKeyboard = field.hasKeyboard || terminal.isFocused
+
+        if terminal.isFocused {
+            terminal.isFocused = false
+        }
+
         isAdding = true
     }
 

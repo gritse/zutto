@@ -29,6 +29,10 @@ struct MessageDraft: Equatable {
     /// not when its tab is only shown again.
     private(set) var wantsKeyboard = false
 
+    /// Whether the field came by itself while the terminal had the keyboard, which stays
+    /// there, and comes back there after a sheet and after the app was left.
+    private(set) var isBesideTerminal = false
+
     /// The message whose files are on their way. It stays in the field until it was sent, and
     /// as it is.
     private(set) var onItsWay: Sent?
@@ -77,14 +81,43 @@ struct MessageDraft: Equatable {
         wantsKeyboard = true
     }
 
+    /// The field is there without the person's doing, with a message they have to look at.
+    private mutating func openByItself(terminalHasKeyboard: Bool) {
+        guard !isOpen else {
+            return
+        }
+
+        isOpen = true
+        isBesideTerminal = terminalHasKeyboard
+    }
+
     /// The field goes, and what was written stays for the next time.
     mutating func close() {
         isOpen = false
         wantsKeyboard = false
+        isBesideTerminal = false
     }
 
     mutating func gotKeyboard() {
         wantsKeyboard = false
+        isBesideTerminal = false
+    }
+
+    /// The terminal has the keyboard: the person tapped it, to type there, and the field goes.
+    /// It stays when the keyboard was the terminal's all along and only came back, or is on its
+    /// way to the field.
+    mutating func terminalTookKeyboard() {
+        if !isBesideTerminal, !wantsKeyboard {
+            close()
+        }
+    }
+
+    /// The keyboard was up as the tab came into sight in the place of another one. It is for
+    /// the field, where that is open.
+    mutating func broughtKeyboard() {
+        if isOpen {
+            wantsKeyboard = true
+        }
     }
 
     // MARK: The files
@@ -132,19 +165,19 @@ struct MessageDraft: Equatable {
     }
 
     /// It was stopped, or not sent, and is still in the field.
-    mutating func wasNotSent(_ reason: LocalizedStringResource? = nil) {
+    mutating func wasNotSent(_ reason: LocalizedStringResource? = nil, terminalHasKeyboard: Bool = false) {
         onItsWay = nil
 
         if let reason {
             note = .notSent(reason)
-            isOpen = true
+            openByItself(terminalHasKeyboard: terminalHasKeyboard)
         }
     }
 
     /// Puts a message back that may not have arrived, never over what was written since.
     ///
     /// - Returns: Whether it did.
-    mutating func takeBack(_ input: DoubtfulInput?) -> Bool {
+    mutating func takeBack(_ input: DoubtfulInput?, terminalHasKeyboard: Bool = false) -> Bool {
         guard case .message(let message) = input, isEmpty, onItsWay == nil else {
             return false
         }
@@ -157,7 +190,7 @@ struct MessageDraft: Equatable {
 
         last = nil
         note = .mayNotHaveArrived
-        isOpen = true
+        openByItself(terminalHasKeyboard: terminalHasKeyboard)
 
         return true
     }

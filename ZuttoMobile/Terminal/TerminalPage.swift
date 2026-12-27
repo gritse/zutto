@@ -42,11 +42,8 @@ struct TerminalPage: View {
                 KeyRow(terminal: terminal) { drafts[terminal.id].open() }
             }
         }
-        .onChange(of: terminal.isFocused) {
-            // The person tapped the terminal, to type there.
-            if terminal.isFocused {
-                drafts[terminal.id].close()
-            }
+        .onChange(of: KeyboardPlace(of: terminal)) { old, new in
+            drafts.keyboardMoved(from: old, to: new)
         }
         .sensoryFeedback(trigger: RefusedInputs(of: terminal)) { old, new in
             new.areMore(than: old) ? .error : nil
@@ -68,7 +65,7 @@ struct TerminalPage: View {
 
     /// A message that may not have arrived comes back into the field, once that is empty.
     private func takeBackMessage() {
-        if drafts[terminal.id].takeBack(terminal.doubtfulInput) {
+        if drafts[terminal.id].takeBack(terminal.doubtfulInput, terminalHasKeyboard: terminal.isFocused) {
             terminal.doubtfulInput = nil
         }
     }

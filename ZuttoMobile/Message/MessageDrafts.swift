@@ -72,6 +72,17 @@ final class MessageDrafts {
         discard(removed)
     }
 
+    /// Who has the keyboard changed, or which tab is shown.
+    func keyboardMoved(from old: KeyboardPlace, to new: KeyboardPlace) {
+        if old.tab != new.tab {
+            if old.isInTerminal {
+                self[new.tab].broughtKeyboard()
+            }
+        } else if new.isInTerminal, !old.isInTerminal {
+            self[new.tab].terminalTookKeyboard()
+        }
+    }
+
     /// Sends what stands in a tab's field at this moment, once what is being written there was
     /// ended. What is dictated behind it is the next message's.
     ///
@@ -122,7 +133,7 @@ final class MessageDrafts {
             terminal.sending = nil
 
         case .failed(let failure):
-            self[terminal.id].wasNotSent(failure.explanation)
+            self[terminal.id].wasNotSent(failure.explanation, terminalHasKeyboard: terminal.isFocused)
             terminal.sending = nil
 
         case .uploading, .pasting, nil:

@@ -200,6 +200,32 @@ final class TerminalUITests: XCTestCase {
         XCTAssertEqual(message.frame.height, line.height, accuracy: 2)
     }
 
+    /// The keyboard goes along with a swipe, which closed the field that was open there.
+    func testAMessageStaysInSightWhenItsTabIsSwipedBackTo() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+        app.textViews["Message"].awaited().typeText("run the tests")
+
+        app.dragTitle("claude", to: 0.05)
+        app.navigationBars["npm run dev"].awaited()
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Escape"].awaited()
+
+        app.dragTitle("npm run dev", to: 0.95)
+        app.navigationBars["claude"].awaited()
+
+        // Whose keyboard it is, is settled once the terminal is painted.
+        app.buttons["Show Keys"].awaited()
+        XCTAssertFalse(app.buttons["Escape"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Send"].isEnabled)
+
+        app.textViews["Message"].typeText(" now")
+        XCTAssertTrue((app.textViews["Message"].value as? String)?.lowercased().contains("run the tests now") == true)
+    }
+
     /// Nothing is chosen here: the photos and files are the phone's own.
     func testTheWaysToAPictureAreOffered() {
         let app = XCUIApplication.launched()

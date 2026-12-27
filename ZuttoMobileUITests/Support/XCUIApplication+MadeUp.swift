@@ -43,6 +43,19 @@ extension XCUIApplication {
             .firstMatch
     }
 
+    /// Draws the title of an open tab to a place of the screen's width, from 0 to 1, far enough
+    /// for the tab beside it to come. A swipe of the system's is short, and leads there only
+    /// while it is quick, which it is not on a busy Mac.
+    @MainActor
+    func dragTitle(_ name: String, to place: CGFloat) {
+        title(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.05,
+            thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: place, dy: 0.1)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.2
+        )
+    }
+
     /// The card of a tab, by its name, which is said behind its icon.
     @MainActor
     func card(_ name: String) -> XCUIElement {
