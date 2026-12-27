@@ -57,7 +57,7 @@ struct WorkspaceSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") { save() }
                         .buttonStyle(.glassProminent)
-                        .disabled(!workspace.takesChanges)
+                        .disabled(store.workspace(workspace.id)?.takesChanges != true)
                 }
             }
         }
