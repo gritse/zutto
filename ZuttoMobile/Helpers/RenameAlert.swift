@@ -31,7 +31,6 @@ struct RenameAlert: ViewModifier {
                     typed = name
                 }
             }
-            .holdsFailures(while: isPresented)
     }
 }
 
