@@ -8,7 +8,8 @@ import ZuttoEngine
 
 /// The field for a message, in the place of the row of keys: a text field as any, with
 /// corrections, swipes and dictation, and the message goes to the program as one paste and a
-/// Return. In a shell it corrects nothing, as a command is no prose.
+/// Return, its pictures and files before it. In a shell it corrects nothing, as a command is
+/// no prose.
 struct MessageBar: View {
     @Environment(ZuttoStore.self) private var store
 
@@ -17,11 +18,29 @@ struct MessageBar: View {
 
     @FocusState private var isFocused: Bool
 
-    var body: some View {
-        @Bindable var drafts = drafts
-        let draft = drafts[terminal.id]
-        let isProse = store.tab(terminal.id)?.runsClaudeCode == true
+    @State private var isAdding = false
 
+    /// Whether the field had the keyboard when the sheet came, and has it again after it.
+    @State private var hadKeyboard = false
+
+    private var draft: MessageDraft {
+        drafts[terminal.id]
+    }
+
+    private var isSending: Bool {
+        terminal.sending?.isUnderWay == true
+    }
+
+    /// The place of the file that is on its way.
+    private var onItsWay: Int? {
+        if case .uploading(let file, _, _) = terminal.sending {
+            file
+        } else {
+            nil
+        }
+    }
+
+    var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             Button { showKeys() } label: {
                 Image(systemName: "keyboard")
@@ -31,40 +50,24 @@ struct MessageBar: View {
             .accessibilityLabel(Text("Show Keys"))
 
             VStack(alignment: .leading, spacing: 0) {
-                if draft.cameBack {
-                    Label("This may not have arrived.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                        .padding(.top, 10)
+                if !draft.attachments.isEmpty {
+                    AttachmentStrip(attachments: draft.attachments, onItsWay: onItsWay, isSending: isSending) { id in
+                        drafts.remove(id, from: terminal.id)
+                    }
                 }
 
-                HStack(alignment: .bottom, spacing: 4) {
-                    TextField(text: $drafts[terminal.id].text, prompt: Text(isProse ? "Message Claude" : "Command"), axis: .vertical) {
-                        Text("Message")
+                if let note = draft.note {
+                    Label { Text(note.text) } icon: {
+                        Image(systemName: note.isWarning ? "exclamationmark.triangle.fill" : "return")
                     }
-                    .lineLimit(1...5)
-                    .focused($isFocused)
-                    .autocorrectionDisabled(!isProse)
-                    .textInputAutocapitalization(isProse ? .sentences : .never)
-                    .padding(.vertical, 11)
-                    .accessibilityLabel(Text("Message"))
-
-                    Button { send() } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 32, height: 32)
-                            .background(.tint, in: .circle)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(draft.isBlank || !terminal.takesInput)
-                    .opacity(draft.isBlank || !terminal.takesInput ? 0.4 : 1)
-                    .accessibilityLabel(Text("Send"))
+                    .font(.footnote)
+                    .foregroundStyle(note.isWarning ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                    .padding(.top, 10)
+                    .padding(.horizontal, 14)
                 }
+
+                line
             }
-            .padding(.leading, 16)
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
         }
         .padding(.horizontal, 8)
@@ -75,6 +78,50 @@ struct MessageBar: View {
                 drafts[terminal.id].gotKeyboard()
             }
         }
+        .sheet(isPresented: $isAdding) {
+            isFocused = hadKeyboard
+        } content: {
+            AddToMessageSheet(room: draft.room) { sources in
+                drafts.attach(sources, to: terminal.id)
+            }
+        }
+    }
+
+    private var line: some View {
+        @Bindable var drafts = drafts
+        let isProse = store.tab(terminal.id)?.runsClaudeCode == true
+
+        return HStack(alignment: .bottom, spacing: 0) {
+            Button { addFiles() } label: {
+                Image(systemName: "plus")
+            }
+            .buttonStyle(RowKeyStyle())
+            .disabled(isSending || draft.room <= 0)
+            .accessibilityLabel(Text("Add to Message"))
+
+            TextField(text: $drafts[terminal.id].text, prompt: Text(isProse ? "Message Claude" : "Command"), axis: .vertical) {
+                Text("Message")
+            }
+            .lineLimit(1...5)
+            .focused($isFocused)
+            .autocorrectionDisabled(!isProse)
+            .textInputAutocapitalization(isProse ? .sentences : .never)
+            .padding(.vertical, 11)
+            .accessibilityLabel(Text("Message"))
+
+            SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
+                send()
+            } stop: {
+                KeyFeedback.play()
+                drafts.stop(terminal)
+            }
+        }
+    }
+
+    private func addFiles() {
+        KeyFeedback.play()
+        hadKeyboard = isFocused
+        isAdding = true
     }
 
     /// The keyboard goes from the field to the terminal, and what was written stays.
@@ -84,14 +131,10 @@ struct MessageBar: View {
         terminal.isFocused = true
     }
 
-    /// What is refused stays in the field.
     private func send() {
-        guard terminal.send(drafts[terminal.id].text) else {
-            return
+        if drafts.send(to: terminal) {
+            KeyFeedback.play()
         }
-
-        KeyFeedback.play()
-        drafts[terminal.id].sent()
     }
 }
 

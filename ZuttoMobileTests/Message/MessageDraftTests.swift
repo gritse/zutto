@@ -3,6 +3,7 @@
 //  ZuttoMobileTests
 //
 
+import Foundation
 import Testing
 @testable import ZuttoEngine
 @testable import ZuttoMobile
@@ -44,14 +45,14 @@ struct MessageDraftTests {
         let took1 = draft.takeBack(.message("run the tests"))
         #expect(took1)
         #expect(draft.text == "run the tests")
-        #expect(draft.cameBack)
+        #expect(draft.note == .mayNotHaveArrived)
         #expect(draft.isOpen)
 
         // The keyboard comes only on the person's word.
         #expect(!draft.wantsKeyboard)
 
         draft.text += " again"
-        #expect(!draft.cameBack)
+        #expect(draft.note == nil)
     }
 
     @Test func nothingComesBackOverWhatWasWrittenSince() {
@@ -76,6 +77,102 @@ struct MessageDraftTests {
         let took5 = draft.takeBack(nil)
         #expect(!took5)
         #expect(draft == MessageDraft())
+    }
+
+    /// A file that is ready, by its name.
+    private func file(_ name: String) -> DraftAttachment {
+        let id = UUID()
+
+        return DraftAttachment(id: id, name: name, state: .ready(MessageAttachment(id: id, file: URL(filePath: "/" + name), name: name)))
+    }
+
+    @Test func aMessageWithFilesStaysUntilItWasSent() {
+        var draft = MessageDraft()
+        let picture = file("a.png")
+
+        draft.text = "look"
+        draft.attach(DraftAttachment(id: picture.id))
+
+        // Not before the picture is ready.
+        #expect(!draft.canBeSent)
+
+        let isWanted = draft.prepared(picture)
+        #expect(isWanted)
+        #expect(draft.canBeSent)
+
+        draft.begin()
+        #expect(draft.text == "look")
+        #expect(draft.attachments == [picture])
+
+        // Written on meanwhile: that is the next message.
+        draft.text = "look and more"
+        draft.sent()
+
+        #expect(draft.text == " and more")
+        #expect(draft.attachments.isEmpty)
+    }
+
+    @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() {
+        var draft = MessageDraft()
+
+        draft.text = "look"
+        draft.attach(file("a.png"))
+        draft.begin()
+        draft.close()
+        draft.wasNotSent("Not sent: the connection was lost.")
+
+        #expect(draft.text == "look")
+        #expect(draft.attachments.count == 1)
+        #expect(draft.note == .notSent("Not sent: the connection was lost."))
+        #expect(draft.isOpen)
+        #expect(draft.canBeSent)
+    }
+
+    @Test func aMessageThatMayNotHaveArrivedComesBackWithItsFiles() {
+        var draft = MessageDraft()
+        let picture = file("a.png")
+
+        draft.text = "look"
+        draft.attach(picture)
+        draft.begin()
+        draft.sent()
+
+        let took = draft.takeBack(.message("look"))
+        #expect(took)
+        #expect(draft.attachments == [picture])
+
+        // A later one, without files, comes back alone.
+        draft.begin()
+        draft.sent()
+        draft.text = "and?"
+        draft.sent()
+
+        let tookTheNext = draft.takeBack(.message("and?"))
+        #expect(tookTheNext)
+        #expect(draft.attachments.isEmpty)
+    }
+
+    @Test func whatWasTakenOutWhileItWasMadeReadyStaysOut() {
+        var draft = MessageDraft()
+        let picture = file("a.png")
+
+        draft.attach(DraftAttachment(id: picture.id))
+        draft.remove(picture.id)
+
+        let isWanted = draft.prepared(picture)
+        #expect(!isWanted)
+        #expect(draft.isEmpty)
+    }
+
+    @Test func aMessageTakesTenFilesAndSaysSo() {
+        let drafts = MessageDrafts()
+        let tab = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "one")
+
+        drafts.attach((0..<12).map { AttachmentSource.file(URL(filePath: "/nowhere/\($0).txt")) }, to: tab)
+
+        #expect(drafts[tab].attachments.count == 10)
+        #expect(drafts[tab].room == 0)
+        #expect(drafts[tab].note == .tooMany)
     }
 
     @Test func eachTabHasItsOwn() {

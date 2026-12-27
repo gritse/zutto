@@ -9,32 +9,42 @@
     },
     "A folder cannot go into itself or into a folder inside it." : {},
     "A port is a number from 1 to 65535." : {},
-    "Another machine has this name." : {},
     "Another Zutto shows this tab now." : {},
+    "Another machine has this name." : {},
     "It is not there any more." : {
       "comment" : "It is what the sentence before it names: a tab, a workspace or a folder, which is not known here."
     },
     "It names things of more than one machine." : {},
     "No change failed." : {},
+    "No folder was made." : {},
     "No machine is known by this name." : {},
     "No tab was made in “%@”." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
-    "No folder was made." : {},
     "No tab was made." : {},
     "No workspace was made in “%@”." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
     "No workspace was made." : {},
     "Not everything was closed." : {},
+    "Not sent: a file could not be read." : {},
+    "Not sent: a file is larger than 16 MB." : {},
+    "Not sent: the connection was lost." : {},
+    "Not sent: the machine did not keep a file (“%@”)." : {
+      "comment" : "The machine's own words are put in, in whatever language it has."
+    },
+    "Not sent: the machine did not keep a file." : {},
+    "Not sent: the machine is not connected." : {},
+    "Not sent: the tab was closed or not connected." : {},
+    "Only a part of it was pasted. Look at the terminal before you send it again." : {},
     "Terminal" : {},
     "The connection to the machine was lost." : {},
     "The connection to this tab's session failed." : {},
     "The connection was lost before the machine answered." : {},
+    "The folder was not ungrouped." : {},
     "The folder “%@” was not made." : {
       "comment" : "%@ is the name the person gave the new folder."
     },
-    "The folder was not ungrouped." : {},
     "The look of “%@” was not changed." : {
       "comment" : "%@ is what the list calls a workspace. Its look is its icon and its colour."
     },
@@ -85,9 +95,6 @@
     "“%@” was not closed." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
-    "“%@” was not ungrouped." : {
-      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
-    },
     "“%@” was not moved." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
@@ -95,6 +102,9 @@
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
     "“%@” was not started again." : {
+      "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
+    },
+    "“%@” was not ungrouped." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     }
   },

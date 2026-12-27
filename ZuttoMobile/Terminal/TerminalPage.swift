@@ -49,7 +49,8 @@ struct TerminalPage: View {
             }
         }
         .onChange(of: terminal.doubtfulInput, initial: true) { takeBackMessage() }
-        .onChange(of: drafts[terminal.id].isBlank) { takeBackMessage() }
+        .onChange(of: drafts[terminal.id].isEmpty) { takeBackMessage() }
+        .onChange(of: terminal.sending, initial: true) { drafts.follow(terminal) }
         .task(id: terminal.id) {
             await pictures.load(terminal.id)
         }

@@ -272,19 +272,19 @@ struct SSHCommandLineTests {
     // quotes, as one word for the machine's shell, and the image's extension.
 
     @Test func anImageIsKeptOnALinuxMachineByShOverTheSharedConnection() throws {
-        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " zutto-image png 22272 0a1b2c3d"
+        let line = "sh -c " + FileStaging.script.shellQuoted + " zutto-image png 22272 0a1b2c3d"
 
         #expect(try commands().stageImage(extension: "png", bytes: 22272, token: "0a1b2c3d") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "playground", line])
     }
 
     @Test func anImageIsKeptOnAMacTheSameWayOverItsKeptAliveConnection() throws {
-        let line = "sh -c " + SSHCommandLine.stagingScript.shellQuoted + " zutto-image jpg 5 ffffffff"
+        let line = "sh -c " + FileStaging.script.shellQuoted + " zutto-image jpg 5 ffffffff"
 
         #expect(try macCommands().stageImage(extension: "jpg", bytes: 5, token: "ffffffff") == Self.common + Self.alive + ["-o", "ControlMaster=no", "--", "work-mac", line])
     }
 
     @Test func theStagingLineIsOneLineNoShellReadsInsideItsQuotes() {
-        let script = SSHCommandLine.stagingScript
+        let script = FileStaging.script
 
         let hasNewline = script.contains(where: \.isNewline)
 
@@ -296,6 +296,19 @@ struct SSHCommandLineTests {
         #expect(script.contains("set -C"))
         #expect(script.contains("-mmin +1440"))
         #expect(!script.contains("/tmp"))
+    }
+
+    /// Any other file, as the app for iOS keeps one: with what of its name goes into a path without quotes.
+    @Test(arguments: [
+        ("Report 2026 (final).pdf", "PDF", "pdf 5 report-2026-final-pdf-0a1b2c3d file"),
+        ("Отчёт", "txt", "txt 5 otcet-0a1b2c3d file"),
+        ("'; rm -rf ~", "a'b", "a-b 5 rm-rf-0a1b2c3d file"),
+        ("…", "", "bin 5 0a1b2c3d file"),
+    ])
+    func anotherFileIsKeptUnderAPlainFormOfItsName(name: String, suffix: String, words: String) {
+        let line = FileStaging.keep(.file(name: name), extension: suffix, bytes: 5, token: "0a1b2c3d")
+
+        #expect(line == "sh -c " + FileStaging.script.shellQuoted + " zutto-image " + words)
     }
 
     @Test func imagesThatWereKeptAreRemovedByTheirPathsQuoted() throws {

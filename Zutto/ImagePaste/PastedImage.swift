@@ -21,7 +21,7 @@ nonisolated enum PastedImage: Equatable, Sendable {
     /// The kinds of file sent as an image, by their extension in lowercase: those
     /// Claude Code attaches from a pasted path. Any other file is pasted as its
     /// path on this Mac, as before.
-    static let fileExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp"]
+    static let fileExtensions = FileStaging.imageExtensions
 
     /// The most one image may be, as herdr has it: a larger one is not sent.
     static let byteLimit = 16 * 1024 * 1024

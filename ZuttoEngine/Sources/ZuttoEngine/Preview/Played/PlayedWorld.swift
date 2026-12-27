@@ -268,6 +268,8 @@ final class PlayedWorld {
                 link.holdRuns()
             }
 
+            link.proveAlways(true)
+
             link.play { line, program in
                 let heard = program.heard()
 
@@ -308,9 +310,15 @@ final class PlayedWorld {
     }
 
     /// A program was run on a link to the machine at a host. Only the agent's
-    /// program is played.
+    /// program is played, and what keeps a file there.
     private func run(_ line: String, as program: FakeSSHProgram, hearing heard: AsyncStream<[UInt8]>, on host: String) {
         activity += 1
+
+        if line.hasPrefix("sh -c " + FileStaging.script.shellQuoted) {
+            keep(as: program, hearing: heard, words: line.split(separator: " ").suffix(4).map(String.init))
+
+            return
+        }
 
         guard line.hasSuffix(" " + DaemonProgram.connectWord) || line.hasSuffix(" " + DaemonProgram.connectWord + "'"),
               let machine = machines.first(where: { $0.host == host }) else {
@@ -318,6 +326,41 @@ final class PlayedWorld {
         }
 
         machine.agent.serve(program, hearing: heard)
+    }
+
+    /// Plays the program that keeps a file: it hears as many bytes as it was told, and
+    /// says a path.
+    private func keep(as program: FakeSSHProgram, hearing heard: AsyncStream<[UInt8]>, words: [String]) {
+        // `zutto-image <extension> <bytes> <token>`, and `file` behind it for one that is
+        // no image.
+        let words = words.last == "file" ? Array(words.dropLast()) : Array(words.dropFirst())
+
+        guard words.count == 3, let bytes = Int(words[1]) else {
+            return
+        }
+
+        Task {
+            var arrived = 0
+
+            if bytes > 0 {
+                for await chunk in heard {
+                    arrived += chunk.count
+
+                    if arrived >= bytes {
+                        break
+                    }
+                }
+            }
+
+            guard arrived >= bytes else {
+                program.end(.exited(74))
+
+                return
+            }
+
+            program.output(Array("/run/user/1000/zutto-images/image-\(words[2]).\(words[0])\n".utf8))
+            program.end(.exited(0))
+        }
     }
 
     // MARK: The first picture

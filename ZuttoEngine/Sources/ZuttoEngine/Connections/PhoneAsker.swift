@@ -93,6 +93,13 @@ final class PhoneAsker: MachineConnection {
         connection.doubt(link: link)
     }
 
+    /// Whether the machine answers on the link this one rides, behind everything that was
+    /// sent on it: for one who sends much, and hands on no more than the machine keeps up
+    /// with. Unlike a doubt it ends nothing.
+    func answers(within limit: Duration) async -> Bool {
+        await connection.answers(onLink: link, within: limit)
+    }
+
     /// Whether the link this one rode stands proven, once the proof under way is
     /// over (`PhoneConnection.whenProven`): for one who doubted it and has
     /// something to ask of a link that answered.

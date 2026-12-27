@@ -135,6 +135,74 @@ struct RealConnectionTests {
         return String(decoding: printed, as: UTF8.self)
     }
 
+    /// Files of a message, kept by the line the app runs, with the Mac's own shell and
+    /// tools: the folder is the account's, as it is for a paste of the Mac app's.
+    @Test func filesAreKeptThereWholeAndRemovedAgain() async throws {
+        let made = try await connected()
+        let upload = FileUpload(way: try made.asker(), timing: SystemTiming())
+        let picture = Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
+        var paths: [String] = []
+
+        try FileManager.default.createDirectory(at: made.sshd.kept, withIntermediateDirectories: true)
+
+        for (name, bytes) in [("IMG 1.PNG", picture), ("Отчёт 2026.pdf", Data("text".utf8)), ("empty.txt", Data())] {
+            let file = made.sshd.kept.appending(path: name)
+
+            try bytes.write(to: file)
+
+            var parts: [Double] = []
+            let path = try await upload.keep(MessageAttachment(file: file, name: name)) { parts.append($0) }.get()
+
+            #expect(try Data(contentsOf: URL(filePath: path)) == bytes)
+            #expect(parts == parts.sorted())
+            #expect(try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int == 0o600)
+
+            paths.append(path)
+        }
+
+        #expect(paths[0].contains("/zutto-images/image-"))
+        #expect(paths[0].hasSuffix(".png"))
+        #expect(paths[1].contains("/zutto-images/file-"))
+        #expect(paths[1].contains("-otcet-2026-"))
+        #expect(paths[1].hasSuffix(".pdf"))
+
+        // The link carried it all, and is there still.
+        #expect(made.sshd.logins == 1)
+
+        upload.remove(paths)
+
+        #expect(await eventually { paths.allSatisfy { !FileManager.default.fileExists(atPath: $0) } })
+    }
+
+    @Test func aFileThatIsStoppedHalfwayLeavesNothingThere() async throws {
+        let made = try await connected()
+        let upload = FileUpload(way: try made.asker(), timing: SystemTiming())
+        let file = made.sshd.kept.appending(path: "large.png")
+
+        try FileManager.default.createDirectory(at: made.sshd.kept, withIntermediateDirectories: true)
+        try Data(count: 12_000_000).write(to: file)
+
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(path: "zutto-images").path
+        let before = Set((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [])
+        var part = 0.0
+
+        let task = Task {
+            await upload.keep(MessageAttachment(file: file, name: "large.png")) { part = $0 }
+        }
+
+        #expect(await eventually { part > 0 })
+        task.cancel()
+
+        guard case .failure(let failure) = await task.value else {
+            Issue.record("it was sent whole before it was stopped")
+
+            return
+        }
+
+        #expect(failure.kind == .lost)
+        #expect(await eventually { Set((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).subtracting(before).isEmpty })
+    }
+
     @Test func severalWhoAskShareOneLink() async throws {
         let made = try await connected()
 

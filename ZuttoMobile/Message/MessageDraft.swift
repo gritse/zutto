@@ -6,15 +6,27 @@
 import Foundation
 import ZuttoEngine
 
-/// What the person writes to the program in a tab, until it is sent.
+/// What the person writes to the program in a tab, with its pictures and files, until it is
+/// sent.
 struct MessageDraft: Equatable {
+    /// A message that was handed over.
+    struct Sent: Equatable {
+        var text: String
+        var attachments: [DraftAttachment]
+    }
+
     var text = "" {
         didSet {
             if text != oldValue {
-                cameBack = false
+                note = nil
             }
         }
     }
+
+    private(set) var attachments: [DraftAttachment] = []
+
+    /// What is said of it.
+    var note: MessageNote?
 
     /// Whether the field is there, in place of the row of keys.
     private(set) var isOpen = false
@@ -23,11 +35,28 @@ struct MessageDraft: Equatable {
     /// not when its tab is only shown again.
     private(set) var wantsKeyboard = false
 
-    /// Whether the text was sent already, and may not have arrived.
-    private(set) var cameBack = false
+    /// The message whose files are on their way. It stays in the field until it was sent.
+    private(set) var onItsWay: Sent?
+
+    /// The one with files that was sent last, which comes back when it may not have arrived.
+    private(set) var last: Sent?
 
     var isBlank: Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var isEmpty: Bool {
+        isBlank && attachments.isEmpty
+    }
+
+    /// Whether there is something to send, and all of it is ready.
+    var canBeSent: Bool {
+        !isEmpty && attachments.allSatisfy { $0.ready != nil }
+    }
+
+    /// How many more files it takes.
+    var room: Int {
+        MessageAttachment.countLimit - attachments.count
     }
 
     mutating func open() {
@@ -45,21 +74,81 @@ struct MessageDraft: Equatable {
         wantsKeyboard = false
     }
 
-    /// The message was handed over. The field stays, for the next one.
+    // MARK: The files
+
+    mutating func attach(_ attachment: DraftAttachment) {
+        attachments.append(attachment)
+        note = nil
+    }
+
+    /// One was made ready. It may have been taken out meanwhile.
+    ///
+    /// - Returns: Whether it is still wanted.
+    mutating func prepared(_ attachment: DraftAttachment) -> Bool {
+        guard let index = attachments.firstIndex(where: { $0.id == attachment.id }) else {
+            return false
+        }
+
+        attachments[index] = attachment
+
+        return true
+    }
+
+    mutating func remove(_ id: DraftAttachment.ID) {
+        attachments.removeAll { $0.id == id }
+    }
+
+    // MARK: Sending
+
+    /// The files are on their way.
+    mutating func begin() {
+        onItsWay = Sent(text: text, attachments: attachments)
+        note = nil
+    }
+
+    /// The message was handed over, and goes. The field stays, for the next one, with what was
+    /// written behind it meanwhile.
     mutating func sent() {
-        text = ""
+        let message = onItsWay ?? Sent(text: text, attachments: [])
+        let gone = Set(message.attachments.map(\.id))
+
+        onItsWay = nil
+        last = message.attachments.isEmpty ? nil : message
+        attachments.removeAll { gone.contains($0.id) }
+
+        if text.hasPrefix(message.text) {
+            text = String(text.dropFirst(message.text.count))
+        }
+
+        note = nil
+    }
+
+    /// It was stopped, or not sent, and is still in the field.
+    mutating func wasNotSent(_ reason: LocalizedStringResource? = nil) {
+        onItsWay = nil
+
+        if let reason {
+            note = .notSent(reason)
+            isOpen = true
+        }
     }
 
     /// Puts a message back that may not have arrived, never over what was written since.
     ///
     /// - Returns: Whether it did.
     mutating func takeBack(_ input: DoubtfulInput?) -> Bool {
-        guard case .message(let message) = input, isBlank else {
+        guard case .message(let message) = input, isEmpty, onItsWay == nil else {
             return false
         }
 
         text = message
-        cameBack = true
+
+        if let last, last.text == message {
+            attachments = last.attachments
+        }
+
+        last = nil
+        note = .mayNotHaveArrived
         isOpen = true
 
         return true

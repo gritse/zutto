@@ -200,6 +200,24 @@ final class TerminalUITests: XCTestCase {
         XCTAssertEqual(message.frame.height, line.height, accuracy: 2)
     }
 
+    /// Nothing is chosen here: the photos and files are the phone's own.
+    func testTheWaysToAPictureAreOffered() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+        app.buttons["Add to Message"].awaited().tap()
+
+        app.buttons["Photo Library"].awaited()
+        XCTAssertTrue(app.buttons["Add Files"].exists)
+        XCTAssertFalse(app.buttons["Add"].isEnabled)
+
+        app.buttons["Cancel"].tap()
+        app.buttons["Send"].awaited()
+        XCTAssertFalse(app.buttons["Send"].isEnabled)
+    }
+
     func testTheIconOfTheWorkspaceIsChosen() {
         let app = XCUIApplication.launched()
 

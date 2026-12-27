@@ -71,6 +71,19 @@ extension PhoneConnection {
         doubt(link: holding?.number)
     }
 
+    /// Whether the machine answers on a link, behind what was sent on it. Nothing follows
+    /// from it here: whoever asks doubts the link itself when it does not.
+    ///
+    /// - Parameter number: The link that is meant: `false` for one that is not the one
+    ///   there now.
+    func answers(onLink number: Int?, within limit: Duration) async -> Bool {
+        guard let number, let holding, holding.number == number else {
+            return false
+        }
+
+        return await holding.link.proves(within: limit)
+    }
+
     /// Whether a link stands proven, for one who doubted it and waits to hear what
     /// came of that: `true` once the proof under way passed, or at once when none is
     /// and the link is not in doubt.

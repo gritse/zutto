@@ -54,6 +54,9 @@ public final class ZuttoStore {
     /// What `failedChanges` says.
     var failed: FailedChanges?
 
+    /// What `TabTerminal.sending` says, of each tab.
+    var sendings: [WorkspaceTab.ID: MessageSending] = [:]
+
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
     public let build: AppBuild
@@ -97,6 +100,9 @@ public final class ZuttoStore {
 
     /// What carries out what the open tab asks for.
     @ObservationIgnored let tabs: TabHandler
+
+    /// What sends the messages that have files.
+    @ObservationIgnored let sender: MessageSender
 
     /// Whoever waits in `refresh()`.
     @ObservationIgnored private let refreshing = Refreshing()
@@ -159,6 +165,8 @@ public final class ZuttoStore {
             proof: services.times.proof
         )
 
+        sender = MessageSender(connections: connections, tabs: tabs, timing: services.timing)
+
         build = services.build
         isMadeUp = services.isMadeUp
         makeID = services.makeID
@@ -187,6 +195,14 @@ public final class ZuttoStore {
             self?.showing.terminals[id]
         }
 
+        sender.onChange = { [weak self] tab, sending in
+            self?.sendings[tab] = sending
+        }
+
+        sender.runsClaudeCode = { [weak self] id in
+            self?.showing.listedTabs[id]?.runsClaudeCode == true
+        }
+
         whatIsKept.hostKey = { [weak self] place in
             self?.state.machines.hostKey(at: place)
         }
@@ -210,6 +226,7 @@ public final class ZuttoStore {
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
+        sender.stop()
         tabs.stop()
         agents.stop()
         connections.stop()
