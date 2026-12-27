@@ -473,7 +473,9 @@ ZuttoEngine/
 │   ├── ZuttoTerminalTests/    in the Simulator
 │   └── ZuttoEngineLiveTests/  logins, connections and Zutto's own agent for real, on a Mac alone
 └── Tools/                     test-sshd.sh, an sshd to log in to, for those tests and for the test
-                               app, and test-agent.sh, Zutto's agent for that sshd
+                               app, test-agent.sh, Zutto's agent for that sshd, test-terminal.sh, the
+                               two with a shell for the sessions, and test-network.py, a network
+                               before that sshd which is cut, frozen, slowed or refused when told
 ```
 
 - **The interface** is `Interface/`, and `ZuttoStore.live` in `ZuttoTerminal`. `ZuttoStore` is `@MainActor` and `@Observable`, one for the app: `storage`, `machines`, `tabsWithNews`, `counts`, `phoneKey`, `build`, `isMadeUp`, `machine(_:)`, `workspace(_:)`, `tab(_:)`, `terminal(for:)`, `problems(in:editing:)`, `newMachine`, and `add`, `save`, `change`, `remove`, `trust`, `makeNewPhoneKey`, `startOver`, `tryAgain`, `refresh`, and for what is changed on a machine `newTab`, `newWorkspace`, `rename`, `move`, `closingQuestion`, `close`, `startAgain`, `failedChanges` and `holdLists`; in `ZuttoTerminal`, `TerminalSurface`, `TerminalStyle` and `TerminalPictures`.
