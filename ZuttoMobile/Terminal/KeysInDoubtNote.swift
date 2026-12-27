@@ -19,6 +19,8 @@ struct KeysInDoubtNote: View {
             .foregroundStyle(.orange)
             .padding(.vertical, 8)
             .padding(.horizontal, 14)
+            // Read over a terminal's text, which glass alone lets through.
+            .background(.background.opacity(0.85), in: .capsule)
             .glassEffect(in: .capsule)
             .padding(8)
             .allowsHitTesting(false)
