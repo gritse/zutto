@@ -22,7 +22,10 @@ struct WorkspaceDraftTests {
         draft.name = "Store"
         draft.icon = nil
         draft.color = .pink
-        draft.save(over: old, of: shop.id, in: store)
+
+        let isSaved = draft.save(over: old, of: shop.id, in: store)
+
+        #expect(isSaved)
 
         #expect(shop.name == "Store")
         #expect(shop.icon == nil)
@@ -37,7 +40,10 @@ struct WorkspaceDraftTests {
 
         store.setColor(.red, of: shop.id)
         draft.name = "Store"
-        draft.save(over: old, of: shop.id, in: store)
+
+        let isSaved = draft.save(over: old, of: shop.id, in: store)
+
+        #expect(isSaved)
 
         #expect(shop.name == "Store")
         #expect(shop.color == .red)
@@ -50,9 +56,27 @@ struct WorkspaceDraftTests {
         var draft = old
 
         draft.name = ""
-        draft.save(over: old, of: shop.id, in: store)
+
+        let isSaved = draft.save(over: old, of: shop.id, in: store)
+
+        #expect(isSaved)
 
         #expect(shop.name == nil)
         #expect(shop.label == "zsh")
+    }
+
+    /// The sheet stays open then, with what was changed in it.
+    @Test func nothingIsAskedForWhileTheMachineIsNotConnected() async throws {
+        let shop = try store.workspace(called: "Shop")
+        let old = WorkspaceDraft(shop)
+        var draft = old
+
+        draft.name = "Store"
+        store.director?.set(.troubled(Trouble(.noAnswer)), of: store.machines[0].id)
+        await store.director?.settle()
+
+        #expect(!draft.save(over: old, of: shop.id, in: store))
+        #expect(shop.name == "Shop")
+        #expect(store.failedChanges == nil)
     }
 }

@@ -22,7 +22,14 @@ struct WorkspaceDraft: Equatable {
 
     /// Asks for what differs from how the workspace was when the person began, so that
     /// what another Zutto changed meanwhile stays.
-    func save(over old: WorkspaceDraft, of workspace: Workspace.ID, in store: ZuttoStore) {
+    ///
+    /// - Returns: Whether it was asked for: `false` while the workspace takes no changes, and
+    ///   the draft is still needed.
+    func save(over old: WorkspaceDraft, of workspace: Workspace.ID, in store: ZuttoStore) -> Bool {
+        guard store.workspace(workspace)?.takesChanges == true else {
+            return false
+        }
+
         if name != old.name {
             store.rename(workspace, to: name)
         }
@@ -34,5 +41,7 @@ struct WorkspaceDraft: Equatable {
         if color != old.color {
             store.setColor(color, of: workspace)
         }
+
+        return true
     }
 }

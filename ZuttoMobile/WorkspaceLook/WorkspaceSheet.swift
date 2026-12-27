@@ -6,7 +6,9 @@
 import SwiftUI
 import ZuttoEngine
 
-/// A workspace's name, colour and icon, changed together once they are saved.
+/// A workspace's name, colour and icon, changed together once they are saved. While its
+/// machine takes no changes they wait here, as saving them would close the sheet and lose
+/// them.
 struct WorkspaceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ZuttoStore.self) private var store
@@ -27,6 +29,10 @@ struct WorkspaceSheet: View {
             Form {
                 Section {
                     WorkspaceLookPreview(draft: $draft, prompt: workspace.label, runsClaudeCode: workspace.runsClaudeCode)
+                } footer: {
+                    if store.machine(workspace.id.machine)?.trouble != nil {
+                        Text("The machine is not connected. You can save once it is again.")
+                    }
                 }
 
                 Section {
@@ -51,6 +57,7 @@ struct WorkspaceSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") { save() }
                         .buttonStyle(.glassProminent)
+                        .disabled(!workspace.takesChanges)
                 }
             }
         }
@@ -59,8 +66,9 @@ struct WorkspaceSheet: View {
     }
 
     private func save() {
-        draft.save(over: old, of: workspace.id, in: store)
-        dismiss()
+        if draft.save(over: old, of: workspace.id, in: store) {
+            dismiss()
+        }
     }
 }
 
