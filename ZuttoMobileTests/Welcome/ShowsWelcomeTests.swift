@@ -19,6 +19,12 @@ struct ShowsWelcomeTests {
     }
 
     @Test func listThatCannotBeReadIsNoEmptyOne() {
-        #expect(!ZuttoStore.preview(.unreadableList).showsWelcome)
+        let store = ZuttoStore.preview(.unreadableList)
+
+        #expect(!store.showsWelcome)
+
+        store.startOver()
+
+        #expect(store.showsWelcome)
     }
 }

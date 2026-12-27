@@ -7,6 +7,7 @@ import Foundation
 import Testing
 import UIKit
 @testable import ZuttoEngine
+@testable import ZuttoMobile
 @testable import ZuttoTerminal
 
 /// The pictures of the terminals between two runs of the app.
@@ -105,6 +106,26 @@ final class TerminalPicturesTests {
         await PictureFiles(folder: folder).tidy(keeping: [tab.machine: nil])
 
         #expect(try files.count == 1)
+    }
+
+    /// No machine is shown then, and none is gone.
+    @Test func picturesStayWhileTheListOfMachinesCannotBeRead() async throws {
+        let pictures = TerminalPictures(folder: folder)
+        let unreadable = ZuttoStore.preview(.unreadableList)
+
+        for tab in try tabs {
+            await pictures.keep(Self.picture, of: tab).value
+        }
+
+        await pictures.tidy(in: unreadable)
+
+        #expect(try files.count == 3)
+
+        // The person began an empty list: now they are gone.
+        unreadable.startOver()
+        await pictures.tidy(in: unreadable)
+
+        #expect(try files.isEmpty)
     }
 
     private var tabs: [WorkspaceTab.ID] {

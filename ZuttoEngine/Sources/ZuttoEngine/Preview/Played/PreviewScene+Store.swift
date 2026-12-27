@@ -57,6 +57,9 @@ extension PreviewScene {
         case .unreadableList:
             return .preview(Self.everydayMachines, storage: .unreadable(isFromANewerApp: false))
 
+        case .notSaved:
+            return .preview(Self.everydayMachines, storage: .notSaved)
+
         case .keyUnusable:
             return .preview([PreviewMachine("Workshop", items: nil)], hasUsableKey: false)
 

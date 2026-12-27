@@ -51,6 +51,9 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
     /// The list of machines cannot be read: nothing is shown until the person starts over.
     case unreadableList
 
+    /// The everyday list, which could not be written down on this phone.
+    case notSaved
+
     /// This phone's key cannot be used, with a machine that waits for one.
     case keyUnusable
 

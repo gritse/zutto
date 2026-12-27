@@ -7,8 +7,8 @@ import SwiftUI
 import ZuttoEngine
 import ZuttoTerminal
 
-/// The app's first screen: the welcome while there is no machine, and the machines
-/// otherwise.
+/// The app's first screen: the welcome while there is no machine, the machines otherwise,
+/// and why there are none to see when their list cannot be read.
 ///
 /// The sheets are presented from here and from neither of the two: adding the first
 /// machine or removing the last one takes one of them away while the sheet is still up,
@@ -20,7 +20,9 @@ struct RootScreen: View {
 
     var body: some View {
         ZStack {
-            if store.showsWelcome {
+            if let notice = StorageNotice(store.storage) {
+                StorageScreen(notice: notice) { store.startOver() }
+            } else if store.showsWelcome {
                 WelcomeScreen {
                     sheet = .add
                 }
@@ -29,8 +31,8 @@ struct RootScreen: View {
             }
         }
         .modifier(FailureAlert())
-        .task(id: store.machines.map(\.id)) {
-            await pictures.tidy(for: store.machines)
+        .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
+            await pictures.tidy(in: store)
         }
         .sheet(item: $sheet, onDismiss: { forgetNewMachine() }) { sheet in
             switch sheet {
@@ -52,6 +54,12 @@ struct RootScreen: View {
 #Preview("No machine") {
     RootScreen()
         .environment(ZuttoStore.preview(.firstLaunch))
+        .environment(TerminalPictures())
+}
+
+#Preview("A list that cannot be read") {
+    RootScreen()
+        .environment(ZuttoStore.preview(.unreadableList))
         .environment(TerminalPictures())
 }
 

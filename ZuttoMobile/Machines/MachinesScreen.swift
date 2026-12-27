@@ -49,6 +49,11 @@ struct MachinesScreen: View {
                     NewsList(filter: filter) { path = [$0] }
                 } else {
                     List(selection: $selection[in: folders]) {
+                        if store.storage == .notSaved {
+                            NotSavedSection()
+                                .selectionDisabled()
+                        }
+
                         ForEach(store.machines) { machine in
                             MachineSection(
                                 machine: machine,
@@ -99,7 +104,7 @@ struct MachinesScreen: View {
         .task(id: path) {
             // Back from a terminal, whose tab or others may have been closed.
             if path.isEmpty {
-                await pictures.tidy(for: store.machines)
+                await pictures.tidy(in: store)
             }
         }
     }
