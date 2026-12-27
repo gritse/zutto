@@ -36,7 +36,7 @@ struct ListRowLabel: View {
 #Preview {
     List {
         ListRowLabel(title: "Storefront", icon: .symbol("cart", .blue), signal: .needsYou)
-        ListRowLabel(title: "Refactoring", icon: .claude, signal: .working)
+        ListRowLabel(title: "Refactoring", icon: .claude(ClaudeLogo.clay), signal: .working)
         ListRowLabel(title: "Clients", icon: .folder, signal: nil)
     }
 }

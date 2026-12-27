@@ -13,10 +13,16 @@ public nonisolated struct ClosingQuestion: Hashable, Sendable, Identifiable {
     /// of. `nil` for a tab that leaves others behind.
     public let workspace: WorkspaceEntry?
 
-    /// Whether anything runs in a tab, as far as its machine said: `false` when every tab has ended, and for a
-    /// workspace without tabs, which close without a question.
+    /// Whether closing may end somebody's work: a program runs in a tab, or the machine did not say what does. A shell
+    /// that waits at its prompt closes without a question, as on the Mac, and so do a tab that has ended and a
+    /// workspace without tabs.
     public var needsAsking: Bool {
-        tabs.contains { $0.running != .nothing }
+        tabs.contains { tab in
+            switch tab.running {
+            case .program, .unknown: true
+            case .nothing, .prompt: false
+            }
+        }
     }
 
     /// What it lists: a question about the same things is the same question.

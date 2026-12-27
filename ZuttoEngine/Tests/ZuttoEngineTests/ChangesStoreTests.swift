@@ -275,6 +275,70 @@ struct ChangesStoreTests {
         #expect(played.asked.allSatisfy { $0.settings == nil })
     }
 
+    /// A workspace's look, and a folder made, filled, renamed and taken away: each is
+    /// shown before its function returns and reaches the machine.
+    @Test func looksAndFoldersReachTheMachine() async throws {
+        let (store, machine) = try await connected()
+        let work = try #require(store.workspace(Listing.workspace(1)))
+
+        store.setIcon("star", of: work.id)
+        store.setColor(.pink, of: work.id)
+
+        #expect(work.icon == "star")
+        #expect(work.color == .pink)
+        #expect(await eventually {
+            agent.catalog?.workspace(Self.workspace(1))?.icon == "star" && agent.catalog?.workspace(Self.workspace(1))?.color == "pink"
+        })
+
+        store.setIcon(nil, of: work.id)
+
+        #expect(work.icon == nil)
+        #expect(work.color == .pink)
+        #expect(await eventually { agent.catalog?.workspace(Self.workspace(1))?.icon == nil })
+
+        // A new folder can be moved to at once.
+        let id = try #require(store.newFolder(on: machine.id, named: "Sites"))
+
+        store.move([.workspace(work.id)], before: nil, in: .folder(id))
+
+        let folder = try #require(machine.items?.compactMap { item -> WorkspaceFolder? in
+            if case .folder(let folder) = item, folder.id == id {
+                return folder
+            }
+
+            return nil
+        }.first)
+
+        #expect(folder.name == "Sites")
+        #expect(folder.items == [.workspace(work)])
+        #expect(await eventually { agent.catalog?.workspace(Self.workspace(1))?.folder == id.inCatalog })
+
+        store.rename(id, to: "Pages")
+
+        #expect(folder.name == "Pages")
+        #expect(await eventually { agent.catalog?.folders.first { $0.id == id.inCatalog }?.name == "Pages" })
+
+        // Its workspace stays when it goes.
+        store.delete(id)
+
+        #expect(machine.items?.last == .workspace(work))
+        #expect(await eventually { agent.catalog?.folders.contains { $0.id == id.inCatalog } == false })
+        #expect(agent.catalog?.workspace(Self.workspace(1)) != nil)
+        #expect(store.failedChanges == nil)
+    }
+
+    @Test func aFolderThatIsNotMadeHasNoId() async throws {
+        let (store, machine) = try await connected()
+
+        #expect(store.newFolder(on: machine.id, named: "  ") == nil)
+        #expect(store.failedChanges == nil)
+
+        await leave(store)
+
+        #expect(store.newFolder(on: machine.id, named: "Sites") == nil)
+        #expect(store.failedChanges == Self.failed(.newFolder, "Sites", .notConnected))
+    }
+
     // MARK: The machine takes no changes
 
     /// Nothing is asked of a machine that takes no changes: creating returns `nil`,
@@ -811,7 +875,7 @@ struct ChangesStoreTests {
         #expect(sentence(.start, nil, .noAnswer) == sentence(.start, "Studio", .noAnswer))
 
         // Every kind and every reason has words of its own, with a label and without.
-        let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .rename, .move, .close, .startAgain, .start]
+        let kinds: [FailedChange.What] = [.newTab, .newWorkspace, .newFolder, .rename, .look, .move, .close, .delete, .startAgain, .start]
         let reasons: [FailedChange.Why] = [.notConnected, .refused(said: "x"), .noAnswer, .gone, .placeGone, .otherMachine, .intoItself]
         var sentences: Set<String> = []
 

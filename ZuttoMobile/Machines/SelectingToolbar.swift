@@ -21,9 +21,9 @@ struct SelectingToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Cancel", systemImage: "xmark") { finish() }
-                .buttonStyle(.glassProminent)
+            FinishModeButton { finish() }
         }
+        .sharedBackgroundVisibility(.hidden)
 
         ToolbarSpacer(.flexible, placement: .bottomBar)
 

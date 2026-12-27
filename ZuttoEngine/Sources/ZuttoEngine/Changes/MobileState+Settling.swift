@@ -182,8 +182,8 @@ nonisolated extension MachineCatalog {
             return lacks(request.folder) ? .placeGone : nil
         }
 
-        // A folder that is moved, and the one it goes into.
-        if lacks(request.folder) {
+        // A folder that is named, moved or closed, and the one it goes into.
+        if !makes, lacks(request.folder) {
             return .gone
         }
 

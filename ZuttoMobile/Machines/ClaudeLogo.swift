@@ -5,10 +5,13 @@
 
 import SwiftUI
 
-/// The Claude logo in its own colour, at the size a symbol in its place would have.
+/// The Claude logo in its own colour or another, at the size a symbol in its place would have.
 /// Where it comes from is in `claude-logo-NOTICE.txt`.
 struct ClaudeLogo: View {
-    private static let clay = Color(red: 217 / 255, green: 119 / 255, blue: 87 / 255)
+    /// Its own colour.
+    static let clay = Color(red: 217 / 255, green: 119 / 255, blue: 87 / 255)
+
+    var color = Self.clay
 
     var body: some View {
         // A symbol nobody sees takes the space, so that the logo grows with the text.
@@ -18,7 +21,7 @@ struct ClaudeLogo: View {
                 Image(.claudeLogo)
                     .resizable()
                     .scaledToFit()
-                    .foregroundStyle(Self.clay)
+                    .foregroundStyle(color)
                     .accessibilityLabel(Text("Claude Code"))
             }
     }
@@ -28,7 +31,7 @@ struct ClaudeLogo: View {
     HStack(spacing: 16) {
         ClaudeLogo()
 
-        ClaudeLogo()
+        ClaudeLogo(color: .purple)
             .font(.largeTitle)
     }
 }

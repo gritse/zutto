@@ -18,8 +18,8 @@ struct WorkspaceLookPreview: View {
     var body: some View {
         VStack(spacing: 20) {
             ZStack {
-                if draft.icon == nil, runsClaudeCode {
-                    ClaudeLogo()
+                if showsClaude {
+                    ClaudeLogo(color: color)
                 } else {
                     Image(systemName: draft.icon ?? "terminal")
                         .foregroundStyle(color)
@@ -44,7 +44,11 @@ struct WorkspaceLookPreview: View {
     }
 
     private var color: Color {
-        draft.color?.color ?? .accentColor
+        draft.color?.color ?? (showsClaude ? ClaudeLogo.clay : .accentColor)
+    }
+
+    private var showsClaude: Bool {
+        draft.icon == nil && runsClaudeCode
     }
 }
 

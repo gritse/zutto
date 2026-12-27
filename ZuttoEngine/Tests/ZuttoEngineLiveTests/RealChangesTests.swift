@@ -104,7 +104,6 @@ struct RealChangesTests {
 
         #expect(question.tabs.map(\.id) == tabs.map(\.id))
         #expect(question.workspace?.id == work.id)
-        #expect(question.needsAsking)
 
         let other = try await made.anotherZutto()
         let theirs = UUID().uuidString

@@ -250,10 +250,14 @@ struct MachinesReducerTests {
         let another = KnownHost(host: "ATTIC.example.", port: 22, key: "ssh-ed25519 AAAA another key")
         let cellar = KnownHost(host: "cellar.example", port: 22, key: "ssh-ed25519 AAAA cellar")
 
+        machines.records.append(.sample(4, name: "Cellar", host: "cellar.example"))
+
+        let before = machines
+
         // The same key again, and another key for a place that has one: neither is kept.
         #expect(machines.keep(Self.atticKey).isEmpty)
         #expect(machines.keep(another).isEmpty)
-        #expect(machines == listed)
+        #expect(machines == before)
 
         #expect(machines.keep(cellar) == [.write(.knownHosts([Self.workshopKey, Self.atticKey, cellar]))])
         #expect(machines.hostKey(at: HostPlace(host: "attic.EXAMPLE", port: 22)) == Self.atticKey.key)

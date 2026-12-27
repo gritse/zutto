@@ -12,8 +12,8 @@ struct ListRowIconView: View {
     var body: some View {
         ZStack {
             switch icon {
-            case .claude:
-                ClaudeLogo()
+            case .claude(let color):
+                ClaudeLogo(color: color)
 
             case .symbol(let name, let color):
                 Image(systemName: name)
@@ -27,7 +27,7 @@ struct ListRowIconView: View {
 
 #Preview {
     HStack {
-        ListRowIconView(icon: .claude)
+        ListRowIconView(icon: .claude(ClaudeLogo.clay))
         ListRowIconView(icon: .folder)
         ListRowIconView(icon: .symbol("terminal", .accentColor))
     }

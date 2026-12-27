@@ -8,6 +8,6 @@ nonisolated enum WorkspaceIconKind: Equatable, Sendable {
     /// An SF Symbol: the terminal, or the one the person chose.
     case symbol(String)
 
-    /// The Claude logo, which keeps its own colours.
+    /// The Claude logo.
     case claudeLogo
 }

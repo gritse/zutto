@@ -29,9 +29,7 @@ struct MachinesScreen: View {
     @State private var folderMachine: Machine.ID?
     @State private var isNamingFolder = false
 
-    /// The machines that could not be reached and were not connected since. Trying one
-    /// again does not take it out: only that it is connected does.
-    @State private var unreached: Set<Machine.ID> = []
+    @State private var unreached = UnreachedMachines()
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -84,7 +82,7 @@ struct MachinesScreen: View {
             makeFolder(named: name)
         }
         .onChange(of: standings, initial: true) {
-            noteUnreached()
+            unreached.note(standings)
         }
     }
 
@@ -95,16 +93,6 @@ struct MachinesScreen: View {
 
     private var standings: [Machine.ID: Standing] {
         Dictionary(uniqueKeysWithValues: store.machines.map { ($0.id, $0.standing) })
-    }
-
-    private func noteUnreached() {
-        for machine in store.machines {
-            switch machine.standing {
-            case .troubled: unreached.insert(machine.id)
-            case .connected: unreached.remove(machine.id)
-            case .connecting, .updating: break
-            }
-        }
     }
 
     private var folders: [ListItem.ID: Set<ListItem.ID>] {

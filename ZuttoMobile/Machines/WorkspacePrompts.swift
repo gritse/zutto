@@ -17,7 +17,12 @@ struct WorkspacePrompts {
     /// Whether the name of a new folder is asked, which the workspace goes into.
     var isNamingFolder = false
 
-    /// Closes the workspace, and asks first while anything runs in it.
+    /// Asks whether to close the workspace, whatever runs in it.
+    mutating func askToClose(_ workspace: Workspace, in store: ZuttoStore) {
+        closing = store.closingQuestion(for: workspace.id)
+    }
+
+    /// Closes the workspace, and asks first when a program runs in it, or nobody knows.
     mutating func close(_ workspace: Workspace, in store: ZuttoStore) {
         guard let question = store.closingQuestion(for: workspace.id) else {
             return

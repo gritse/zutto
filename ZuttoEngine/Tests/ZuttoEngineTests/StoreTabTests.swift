@@ -1238,7 +1238,7 @@ struct StoreTabTests {
         store.enteredBackground()
 
         #expect(store.state.tab.asked == [1])
-        #expect(await eventually { bench.ssh.open == 0 && bench.tabClients.awaited == 1 })
+        #expect(await eventually { bench.ssh.open == 0 && bench.tabClients.awaited == 1 && store.state.timeHeldFor == .answers })
         await settle()
 
         // The links are closed, and the time is still held.

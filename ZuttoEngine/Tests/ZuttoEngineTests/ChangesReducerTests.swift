@@ -31,6 +31,7 @@ nonisolated struct ChangesReducerTests {
     /// The ids the store would make for what is new.
     private static let newTab = WorkspaceTab.ID(machine: one, session: Listing.id("5E", 1))
     private static let newWorkspace = Workspace.ID(machine: one, workspace: Listing.id("AE", 1))
+    private static let newFolder = WorkspaceFolder.ID(machine: one, folder: Listing.id("FE", 1))
 
     private static func session(_ number: Int) -> String {
         Listing.id("50", number)
@@ -103,7 +104,7 @@ nonisolated struct ChangesReducerTests {
 
     /// Applies a word of the machine's agent: the shared library's part of the state
     /// is what its own reducer makes of it, and the effects are that reducer's,
-    /// unless others are named.
+    /// unless others are named. A word that changes the machine's list has it kept.
     private func expect(
         agent action: CatalogAction,
         on state: inout MobileState,
@@ -113,9 +114,18 @@ nonisolated struct ChangesReducerTests {
     ) {
         var catalog = state.catalog ?? CatalogState(zutto: "")
         let made = catalogReduce(catalog: &catalog, action: action)
+        let told = catalog.machines[Self.machine]
+        var saved: SavedList?
 
-        expect(.catalog(action), on: &state, effects: expected ?? made.effects.map(MobileEffect.catalog), sourceLocation: sourceLocation) {
+        if told?.mirror?.revision != Self.known(state).mirror?.revision {
+            saved = told.flatMap { SavedList($0, directories: state.directories[Self.one] ?? [:]) }
+        }
+
+        let saving = saved.map { [MobileEffect.lists(.write(Self.one, $0))] } ?? []
+
+        expect(.catalog(action), on: &state, effects: (expected ?? made.effects.map(MobileEffect.catalog)) + saving, sourceLocation: sourceLocation) {
             $0.catalog = catalog
+            $0.savedLists[Self.one] = saved ?? $0.savedLists[Self.one]
             change(&$0)
         }
     }
@@ -243,6 +253,150 @@ nonisolated struct ChangesReducerTests {
         #expect(state.changes.failed == nil)
     }
 
+    @Test func anIconAndAColourAreAskedAndShownAtOnceAndNoneGivesTheirOwnBack() {
+        let workspace = Listing.workspace(1)
+        var state = Self.readyWithoutALook()
+
+        let icon = CatalogRequest.set(id: 1, workspace: Self.workspace(1), icon: "hammer")
+        let color = CatalogRequest.set(id: 2, workspace: Self.workspace(1), color: "purple")
+        let noIcon = CatalogRequest.set(id: 3, workspace: Self.workspace(1), clear: [CatalogRequest.iconField])
+        let noColor = CatalogRequest.set(id: 4, workspace: Self.workspace(1), clear: [CatalogRequest.colorField])
+
+        let steps: [(ChangeAction, CatalogRequest, String?, ZuttoEngine.WorkspaceColor?)] = [
+            (.setIcon(workspace, to: "hammer"), icon, "hammer", nil),
+            (.setColor(workspace, to: .purple), color, "hammer", .purple),
+            (.setIcon(workspace, to: nil), noIcon, nil, .purple),
+            (.setColor(workspace, to: nil), noColor, nil, nil),
+        ]
+
+        for (index, (action, request, shownIcon, shownColor)) in steps.enumerated() {
+            let id = index + 1
+
+            expect(.change(action), on: &state, effects: Self.send([request])) {
+                $0.catalog?.machines[Self.machine]?.pending[id] = request
+                $0.catalog?.machines[Self.machine]?.asked = id
+                $0.changes.asked[Self.one, default: []].append(AskedChange(what: .look, label: "Work", open: [id: request]))
+            }
+
+            #expect(state.list(of: Self.one)?.shownWorkspaces[workspace]?.icon == shownIcon)
+            #expect(state.list(of: Self.one)?.shownWorkspaces[workspace]?.color == shownColor)
+
+            // What it has already is asked no more, and is no failure.
+            expect(.change(action), on: &state)
+        }
+
+        #expect(state.changes.failed == nil)
+    }
+
+    /// The machine, with a first workspace that was given neither icon nor colour.
+    private static func readyWithoutALook() -> MobileState {
+        var plain = ready()
+        var catalog = known(plain).mirror ?? Catalog(id: "")
+
+        _ = catalog.apply(
+            .set(id: 1, workspace: workspace(1), clear: [CatalogRequest.iconField, CatalogRequest.colorField]),
+            socketFolder: ""
+        )
+
+        plain.catalog?.machines[machine]?.mirror = catalog
+
+        return plain
+    }
+
+    /// An icon that is in no Zutto's list would be shown by none.
+    @Test func anIconNoZuttoHasIsNotAsked() {
+        var state = Self.ready()
+
+        expect(.change(.setIcon(Listing.workspace(1), to: "no.such.symbol")), on: &state)
+    }
+
+    @Test func aNewFolderIsAskedAndIsTheLastOfTheTopLevelAtOnce() throws {
+        var state = Self.ready()
+        let before = try #require(state.list(of: Self.one)?.items)
+        let request = CatalogRequest.create(id: 1, folder: CatalogFolder(id: Self.newFolder.inCatalog, name: "Sites"))
+
+        expect(.change(.newFolder(Self.newFolder, named: "  Sites ")), on: &state, effects: Self.send([request])) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: request]
+            $0.catalog?.machines[Self.machine]?.asked = 1
+            $0.changes.asked = [Self.one: [AskedChange(what: .newFolder, label: "Sites", open: [1: request])]]
+        }
+
+        let list = try #require(state.list(of: Self.one))
+
+        #expect(list.items == before + [.folder(Self.newFolder)])
+        #expect(list.folders[Self.newFolder]?.name == "Sites")
+        #expect(list.folders[Self.newFolder]?.items.isEmpty == true)
+
+        for event in Self.events(making: [request], in: state) {
+            expect(agent: .told(Self.machine, event), on: &state)
+        }
+
+        expect(agent: .replied(Self.machine, .done(id: 1, revision: 8)), on: &state) {
+            $0.changes.asked = [:]
+        }
+
+        #expect(state.list(of: Self.one)?.folders[Self.newFolder]?.name == "Sites")
+    }
+
+    /// A folder has no name of its own to go back to: one of blanks makes none, and
+    /// leaves the one there is.
+    @Test(arguments: ["", " \n "]) func aFolderNeedsAName(typed: String) {
+        var state = Self.ready()
+
+        expect(.change(.newFolder(Self.newFolder, named: typed)), on: &state)
+        expect(.change(.renameFolder(Listing.folder(1), to: typed)), on: &state)
+    }
+
+    /// A machine that has as many folders as it takes says so: it is asked, and what
+    /// it refuses is a failed change.
+    @Test func aFolderTheMachineRefusesIsAFailedChange() {
+        var state = Self.ready()
+
+        _ = mobileReduce(state: &state, action: .change(.newFolder(Self.newFolder, named: "Sites")))
+        _ = mobileReduce(state: &state, action: .catalog(.replied(Self.machine, .refused(id: 1, "too many folders"))))
+
+        #expect(state.changes.failed == FailedChanges([Self.failed(.newFolder, "Sites", .refused(said: "too many folders"))]))
+        #expect(state.list(of: Self.one)?.folders[Self.newFolder] == nil)
+    }
+
+    @Test func aFolderIsRenamed() {
+        var state = Self.ready()
+        let request = CatalogRequest.rename(id: 1, folder: Self.folder(1), to: "Servers")
+
+        expect(.change(.renameFolder(Listing.folder(1), to: " Servers ")), on: &state, effects: Self.send([request])) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: request]
+            $0.catalog?.machines[Self.machine]?.asked = 1
+            $0.changes.asked = [Self.one: [AskedChange(what: .rename, label: "Infra", open: [1: request])]]
+        }
+
+        #expect(state.list(of: Self.one)?.folders[Listing.folder(1)]?.name == "Servers")
+
+        expect(.change(.renameFolder(Listing.folder(1), to: "Servers")), on: &state)
+    }
+
+    /// Nothing ends by it: what was in the folder takes its place, in its order.
+    @Test func aFolderThatIsDeletedLeavesWhatWasInItInItsPlace() throws {
+        var state = Self.ready()
+        let before = try #require(state.list(of: Self.one))
+        let request = CatalogRequest.close(id: 1, folder: Self.folder(1))
+
+        expect(.change(.deleteFolder(Listing.folder(1))), on: &state, effects: Self.send([request])) {
+            $0.catalog?.machines[Self.machine]?.pending = [1: request]
+            $0.catalog?.machines[Self.machine]?.asked = 1
+            $0.changes.asked = [Self.one: [AskedChange(what: .delete, label: "Infra", open: [1: request])]]
+        }
+
+        let list = try #require(state.list(of: Self.one))
+
+        #expect(list.folders[Listing.folder(1)] == nil)
+        #expect(list.items == [
+            .workspace(Listing.workspace(4)), .workspace(Listing.workspace(1)), .folder(Listing.folder(2)),
+            .folder(Listing.folder(3)), .workspace(Listing.workspace(3)),
+        ])
+        #expect(list.workspaces == before.workspaces)
+        #expect(list.order == before.order)
+    }
+
     @Test func tabsAreMovedWithinTheirWorkspaceAndFromAnother() throws {
         var state = Self.ready()
 
@@ -308,6 +462,22 @@ nonisolated struct ChangesReducerTests {
     }
 
     // MARK: Closing
+
+    /// As on the Mac: a shell at its prompt has nothing to lose.
+    @Test(arguments: [
+        ([], false),
+        ([.nothing], false),
+        ([.prompt], false),
+        ([.prompt, .nothing, .prompt], false),
+        ([.program("make")], true),
+        ([.prompt, .program("claude")], true),
+        ([.prompt, .unknown], true),
+    ] as [([WorkspaceTab.Running], Bool)])
+    func closingAsksOnlyWhereAProgramRunsOrNobodyKnows(running: [WorkspaceTab.Running], asks: Bool) {
+        let tabs = running.enumerated().map { ClosingQuestion.Entry(id: Listing.tab($0.offset + 1), label: "zsh", running: $0.element) }
+
+        #expect(ClosingQuestion(tabs: tabs, workspace: nil).needsAsking == asks)
+    }
 
     @Test func theQuestionSaysWhatClosingEnds() {
         let state = Self.ready()
@@ -571,6 +741,11 @@ nonisolated struct ChangesReducerTests {
             (.change(.newWorkspace(newWorkspace, tab: newTab, in: Listing.folder(1), directory: nil)), .newWorkspace, "Infra"),
             (.change(.renameTab(Listing.tab(1), to: "x")), .rename, "build"),
             (.change(.renameWorkspace(Listing.workspace(1), to: "x")), .rename, "Work"),
+            (.change(.setIcon(Listing.workspace(1), to: "star")), .look, "Work"),
+            (.change(.setColor(Listing.workspace(1), to: .green)), .look, "Work"),
+            (.change(.newFolder(newFolder, named: "Sites")), .newFolder, "Sites"),
+            (.change(.renameFolder(Listing.folder(1), to: "x")), .rename, "Infra"),
+            (.change(.deleteFolder(Listing.folder(1))), .delete, "Infra"),
             (.change(.moveTabs([Listing.tab(1)], before: nil, in: Listing.workspace(1))), .move, "build"),
             (.change(.moveItems([.workspace(Listing.workspace(1))], before: nil, in: .topLevel(of: one))), .move, "Work"),
             (.change(.close(question)), .close, "build"),
@@ -626,6 +801,10 @@ nonisolated struct ChangesReducerTests {
             (.change(.newWorkspace(Self.newWorkspace, tab: Self.newTab, in: Listing.folder(99), directory: nil)), .newWorkspace, nil, .placeGone),
             (.change(.renameTab(gone, to: "x")), .rename, nil, .gone),
             (.change(.renameWorkspace(nowhere, to: "x")), .rename, nil, .gone),
+            (.change(.setIcon(nowhere, to: "star")), .look, nil, .gone),
+            (.change(.setColor(nowhere, to: nil)), .look, nil, .gone),
+            (.change(.renameFolder(Listing.folder(99), to: "x")), .rename, nil, .gone),
+            (.change(.deleteFolder(Listing.folder(99))), .delete, nil, .gone),
             (.change(.moveTabs([gone], before: nil, in: Listing.workspace(1))), .move, nil, .gone),
             (.change(.moveTabs([gone], before: nil, in: nowhere)), .move, nil, .gone),
             (.change(.moveTabs([Listing.tab(1)], before: gone, in: Listing.workspace(1))), .move, "build", .placeGone),

@@ -21,7 +21,7 @@ struct EditingWorkspaceRow: View {
             name: workspace.label,
             isShown: canChange,
             removeWords: "Close \(workspace.label)",
-            remove: { prompts.closing = store.closingQuestion(for: workspace.id) },
+            remove: { prompts.askToClose(workspace, in: store) },
             edit: { prompts.isEditing = true }
         ) {
             ListRowLabel(title: workspace.label, icon: ListRowIcon(of: workspace), signal: nil)

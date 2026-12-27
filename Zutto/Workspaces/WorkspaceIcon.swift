@@ -14,8 +14,7 @@ struct WorkspaceIcon: View {
     /// What the icon is drawn with. The workspace decides: `Workspace.iconKind`.
     let kind: WorkspaceIconKind
 
-    /// The colour of a symbol, or `nil` for the sidebar's own. The Claude logo keeps its
-    /// own colours.
+    /// The colour of a symbol or of the Claude logo, or `nil` for the sidebar's own.
     var color: WorkspaceColor?
 
     /// What the dot says, or `nil` when the icon has no dot.
@@ -30,6 +29,7 @@ struct WorkspaceIcon: View {
         switch kind {
         case .claudeLogo:
             ClaudeLogo()
+                .foregroundStyle(WorkspaceColor.iconStyle(color))
 
         case .symbol(let name):
             // Decoration: the symbol says nothing a workspace's name does not.

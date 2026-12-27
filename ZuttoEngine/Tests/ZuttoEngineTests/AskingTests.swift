@@ -371,7 +371,7 @@ nonisolated struct AskingTests {
     /// Leaving, in its order: the system's time, the connections' owner told that
     /// the app is away, each agent let go of, and then the links closed. What an
     /// agent showed stays, what was asked of it is given up, and one whose way waits
-    /// for the person is left as it is.
+    /// for the person is left as it is. The list of a machine that told one is kept.
     @Test(arguments: Followed.allCases)
     func leavingLetsGoOfEachAgentBetweenAwayAndTheLinksClosing(followed: Followed) {
         var state = Self.state(followed, phase: followed == .ready ? .open : .idle)
@@ -379,9 +379,12 @@ nonisolated struct AskingTests {
         // One that was left already is not let go of twice.
         let left: [MobileEffect] = followed == .notYet || followed == .left ? [] : [.catalog(.disconnect(Self.machine))]
 
-        #expect(effects == [.presence(.holdBackgroundTime), .connections(.away)] + left + [.connections(.closeLinks)])
-
         let after = state.catalog?.machines[Self.machine]
+        let kept = after.flatMap { SavedList($0, directories: [:]) }
+        let saving = kept.map { [MobileEffect.lists(.write(Self.one, $0))] } ?? []
+
+        #expect(effects == [.presence(.holdBackgroundTime), .connections(.away)] + left + [.connections(.closeLinks)] + saving)
+        #expect(state.savedLists[Self.one] == kept)
 
         switch followed {
         case .notYet:
@@ -502,14 +505,14 @@ nonisolated struct AskingTests {
     }
 
     /// A machine that goes has its agent followed no more, and what it told is
-    /// forgotten, before its connection ends.
+    /// forgotten, before its connection ends; what was kept of its list goes too.
     @Test(arguments: Followed.allCases)
     func aMachineThatGoesTakesItsAgentAlong(followed: Followed) {
         var state = Self.state(followed)
         let effects = mobileReduce(state: &state, action: .machines(.remove(Self.one)))
         let ended: [MobileEffect] = followed == .notYet ? [] : [.catalog(.disconnect(Self.machine))]
 
-        #expect(effects.filter { $0 != .machines(.write(.machines([]))) } == ended + [.connections(.end(connection: 1))])
+        #expect(effects.filter { $0 != .machines(.write(.machines([]))) } == ended + [.connections(.end(connection: 1)), .lists(.remove(Self.one))])
         #expect(state.catalog == CatalogState(zutto: "this run"))
     }
 

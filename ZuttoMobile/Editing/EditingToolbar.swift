@@ -21,8 +21,8 @@ struct EditingToolbar: ToolbarContent {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Done", systemImage: "checkmark") { finish() }
-                .buttonStyle(.glassProminent)
+            FinishModeButton { finish() }
         }
+        .sharedBackgroundVisibility(.hidden)
     }
 }
