@@ -22,6 +22,10 @@ struct EditingList: View {
 
     var body: some View {
         List {
+            if store.storage == .notSaved {
+                NotSavedSection()
+            }
+
             ForEach(store.machines) { machine in
                 Section {
                     EditingRows(

@@ -49,7 +49,32 @@ final class WelcomeUITests: XCTestCase {
     func testAListThatWasNotSavedSaysSoOverTheMachines() {
         let app = XCUIApplication.launched(on: "notSaved")
 
+        let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your machines could not be saved'")).firstMatch
+
         app.row("Storefront").awaited()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your machines could not be saved'")).firstMatch.exists)
+        XCTAssertTrue(notice.exists)
+
+        app.buttons["Filter"].tap()
+        app.staticTexts["Needs You"].awaited()
+        XCTAssertTrue(notice.exists)
+        app.buttons["Filter"].tap()
+
+        app.row("Storefront").awaited()
+        app.chooseFromMenu("Edit")
+        app.buttons["Edit Storefront"].awaited()
+        XCTAssertTrue(notice.exists)
+
+        // It is in the list with the rows, and a row still lands where it is dropped.
+        let row = app.row("Storefront").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        let place = app.row("Infra").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9))
+
+        row.press(forDuration: 1.2, thenDragTo: place, withVelocity: .slow, thenHoldForDuration: 1)
+
+        let isBelow = expectation(for: NSPredicate { _, _ in
+            MainActor.assumeIsolated { app.row("Storefront").frame.minY > app.row("Infra").frame.minY }
+        }, evaluatedWith: nil)
+
+        wait(for: [isBelow], timeout: 10)
+        XCTAssertLessThan(app.row("Storefront").frame.minY, app.row("vim notes.md").frame.minY)
     }
 }

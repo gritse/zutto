@@ -218,6 +218,14 @@ struct PreviewSceneTests {
     }
 
     @Test
+    func notSavedHasTheEverydayMachinesAndSaysThatTheyAreNotKept() {
+        let store = ZuttoStore.preview(.notSaved)
+
+        #expect(store.storage == .notSaved)
+        #expect(store.machines.map(\.name) == ["Workshop", "Mac Studio", "Old Laptop"])
+    }
+
+    @Test
     func keyUnusableHasNoKeyAndAMachineThatWaitsForOne() async {
         let store = ZuttoStore.preview(.keyUnusable)
 

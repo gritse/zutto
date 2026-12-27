@@ -17,22 +17,28 @@ struct NewsList: View {
     var body: some View {
         let sections = filter.sections(in: store)
 
-        List(sections) { section in
-            Section {
-                ForEach(section.tabs) { tab in
-                    let workspace = store.workspace(tab.workspace)
+        List {
+            if store.storage == .notSaved {
+                NotSavedSection()
+            }
 
-                    NewsRow(
-                        title: tab.label,
-                        place: place(of: tab, in: workspace),
-                        icon: ListRowIcon(of: tab, in: workspace),
-                        since: tab.signalSince
-                    ) {
-                        openTab(tab.id)
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.tabs) { tab in
+                        let workspace = store.workspace(tab.workspace)
+
+                        NewsRow(
+                            title: tab.label,
+                            place: place(of: tab, in: workspace),
+                            icon: ListRowIcon(of: tab, in: workspace),
+                            since: tab.signalSince
+                        ) {
+                            openTab(tab.id)
+                        }
                     }
+                } header: {
+                    Text(section.title)
                 }
-            } header: {
-                Text(section.title)
             }
         }
         .animation(.default, value: sections.map { $0.tabs.map(\.id) })
