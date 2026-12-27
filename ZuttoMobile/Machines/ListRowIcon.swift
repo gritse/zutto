@@ -6,7 +6,7 @@
 import SwiftUI
 import ZuttoEngine
 
-/// What a row of the list has in front of its name.
+/// What a row of the list, and the title of a terminal, has in front of its name.
 enum ListRowIcon: Equatable {
     case symbol(String, Color)
     case claude(Color)
@@ -21,6 +21,16 @@ enum ListRowIcon: Equatable {
             self = .claude(workspace.color?.color ?? ClaudeLogo.clay)
         } else {
             self = .symbol(workspace.icon ?? "terminal", workspace.color?.color ?? .accentColor)
+        }
+    }
+
+    /// The icon of one tab: its workspace's, but that the Claude logo is there only while
+    /// Claude Code runs in this very tab.
+    init(of tab: WorkspaceTab, in workspace: Workspace?) {
+        if workspace?.icon == nil, tab.runsClaudeCode {
+            self = .claude(workspace?.color?.color ?? ClaudeLogo.clay)
+        } else {
+            self = .symbol(workspace?.icon ?? "terminal", workspace?.color?.color ?? .accentColor)
         }
     }
 }

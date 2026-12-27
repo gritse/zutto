@@ -28,11 +28,19 @@ extension XCUIApplication {
             .firstMatch
     }
 
-    /// Chooses from the list's menu.
+    /// Chooses from the menu in the bar, the list's or an open tab's.
     @MainActor
-    func chooseFromListMenu(_ item: String) {
-        buttons["More"].tap()
-        buttons[item].tap()
+    func chooseFromMenu(_ item: String) {
+        buttons["More"].awaited().tap()
+        buttons[item].awaited().tap()
+    }
+
+    /// Opens a tab of a workspace that has several.
+    @MainActor
+    func openTab(_ name: String, of workspace: String) {
+        row(workspace).awaited().tap()
+        buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.awaited().tap()
+        navigationBars[name].awaited()
     }
 }
 

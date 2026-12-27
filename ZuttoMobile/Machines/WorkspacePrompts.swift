@@ -24,14 +24,6 @@ struct WorkspacePrompts {
 
     /// Closes the workspace, and asks first when a program runs in it, or nobody knows.
     mutating func close(_ workspace: Workspace, in store: ZuttoStore) {
-        guard let question = store.closingQuestion(for: workspace.id) else {
-            return
-        }
-
-        if question.needsAsking {
-            closing = question
-        } else {
-            store.close(question)
-        }
+        closing = store.closeUnlessAsking(store.closingQuestion(for: workspace.id))
     }
 }

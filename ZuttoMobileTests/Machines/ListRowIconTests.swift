@@ -34,4 +34,23 @@ struct ListRowIconTests {
         #expect(try icon("cart", claude: true) == .symbol("cart", .accentColor))
         #expect(try icon("terminal", claude: true) == .symbol("terminal", .accentColor))
     }
+
+    @Test func tabShowsTheLogoOnlyWhileClaudeCodeRunsInItself() throws {
+        #expect(try tabIcons() == [.symbol("terminal", .accentColor), .claude(ClaudeLogo.clay)])
+        #expect(try tabIcons(nil, .purple) == [.symbol("terminal", .purple), .claude(.purple)])
+    }
+
+    @Test func tabHasTheIconChosenForItsWorkspace() throws {
+        #expect(try tabIcons("cart", .green) == [.symbol("cart", .green), .symbol("cart", .green)])
+    }
+
+    /// The icons of a shell's tab and of one that runs Claude Code, in one workspace.
+    private func tabIcons(_ icon: String? = nil, _ color: WorkspaceColor? = nil) throws -> [ListRowIcon] {
+        let store = ZuttoStore.preview([PreviewMachine("Studio", items: [
+            .workspace("Shop", icon: icon, color: color, tabs: [PreviewTab("zsh"), PreviewTab("work", runsClaudeCode: true)]),
+        ])])
+        let workspace = try store.workspace(called: "Shop")
+
+        return workspace.tabs.map { ListRowIcon(of: $0, in: workspace) }
+    }
 }

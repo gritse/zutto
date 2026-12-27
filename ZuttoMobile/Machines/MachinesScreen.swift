@@ -53,7 +53,7 @@ struct MachinesScreen: View {
             .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WorkspaceTab.ID.self) { id in
-                TerminalScreen(id: id)
+                TerminalScreen(id: id) { path = [$0] }
             }
             .toolbar {
                 if isEditing {

@@ -47,7 +47,7 @@ final class MachineListUITests: XCTestCase {
         let app = XCUIApplication.launched()
 
         app.row("Storefront").awaited()
-        app.chooseFromListMenu("Select")
+        app.chooseFromMenu("Select")
 
         app.row("Storefront").tap()
         app.row("Infra").tap()
@@ -70,7 +70,7 @@ final class MachineListUITests: XCTestCase {
         let app = XCUIApplication.launched()
 
         app.row("Storefront").awaited()
-        app.chooseFromListMenu("Edit")
+        app.chooseFromMenu("Edit")
 
         app.buttons["Edit Storefront"].awaited().tap()
         app.navigationBars["Workspace"].awaited()
