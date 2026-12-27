@@ -28,6 +28,9 @@ nonisolated enum MobileAction: Equatable, Sendable {
     case machines(MachinesAction)
     case connections(ConnectionsAction)
 
+    /// What this phone kept of the machines' lists in an earlier run was read.
+    case savedListsRead([Machine.ID: SavedList])
+
     /// What following a machine's agent came to, as the shared library says it.
     case catalog(CatalogAction)
 

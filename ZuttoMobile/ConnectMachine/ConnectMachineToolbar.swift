@@ -13,8 +13,8 @@ struct ConnectMachineToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         if isShown {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { finish() }
+            ToolbarItem(placement: .cancellationAction) {
+                Button(role: .close) { finish() }
             }
         }
     }

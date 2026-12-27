@@ -19,4 +19,13 @@ protocol KeptFiling {
     /// Moves a file out of the way, under a name nothing reads, and deletes nothing.
     /// A file that is not there is no error.
     func setAside(_ file: KeptFile) throws
+
+    /// The bytes of a machine's list, or `nil` when none is kept.
+    func readList(of machine: Machine.ID) throws -> Data?
+
+    /// Writes a machine's list whole, in place of the one there.
+    func writeList(_ data: Data, of machine: Machine.ID) throws
+
+    /// Deletes a machine's list. One that is not there is no error.
+    func removeList(of machine: Machine.ID) throws
 }

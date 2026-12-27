@@ -10,6 +10,7 @@ struct RenameAlert: ViewModifier {
     let title: LocalizedStringResource
     let name: String
     let prompt: String
+    let button: LocalizedStringResource
     @Binding var isPresented: Bool
     let rename: (String) -> Void
 
@@ -23,7 +24,7 @@ struct RenameAlert: ViewModifier {
                 }
 
                 Button("Cancel", role: .cancel) {}
-                Button("Rename") { rename(typed) }
+                Button(button) { rename(typed) }
             }
             .onChange(of: isPresented) {
                 if isPresented {
@@ -38,9 +39,10 @@ extension View {
         title: LocalizedStringResource,
         name: String,
         prompt: String,
+        button: LocalizedStringResource = "Rename",
         isPresented: Binding<Bool>,
         rename: @escaping (String) -> Void
     ) -> some View {
-        modifier(RenameAlert(title: title, name: name, prompt: prompt, isPresented: isPresented, rename: rename))
+        modifier(RenameAlert(title: title, name: name, prompt: prompt, button: button, isPresented: isPresented, rename: rename))
     }
 }

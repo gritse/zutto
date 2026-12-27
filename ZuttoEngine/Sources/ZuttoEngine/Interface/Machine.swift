@@ -36,6 +36,11 @@ public final class Machine: Identifiable {
     /// a title.
     public internal(set) var items: [ListItem]?
 
+    /// Whether `items` is the list this phone kept of an earlier run, which may be long out of date: it is shown until
+    /// the machine tells its list, the first time in each run. Its tabs show no signal, nothing of it can be changed,
+    /// and the store's sums have none of it.
+    public internal(set) var isListFromBefore: Bool
+
     /// Every workspace, folders opened out, in the list's order: to count them, and for a list to choose one from.
     public internal(set) var workspaces: [Workspace]?
 
@@ -82,6 +87,7 @@ public final class Machine: Identifiable {
         workspaces = nil
         counts = shown.list?.counts ?? TabCounts(tabs: 0)
         takesChanges = shown.takesChanges
+        isListFromBefore = shown.isListFromBefore
         sameAs = shown.sameAs
         agentVersion = shown.agentVersion
         endsAtLogout = shown.endsAtLogout

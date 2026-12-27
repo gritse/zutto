@@ -14,10 +14,18 @@ nonisolated enum ChangeAction: Equatable, Sendable {
     /// or of the top level.
     case newWorkspace(Workspace.ID, tab: WorkspaceTab.ID, in: WorkspaceFolder.ID?, directory: String?)
 
+    /// A folder with a name as it was typed, at the end of its machine's list.
+    case newFolder(WorkspaceFolder.ID, named: String)
+
     /// A name as it was typed.
     case renameTab(WorkspaceTab.ID, to: String)
     case renameWorkspace(Workspace.ID, to: String)
     case renameFolder(WorkspaceFolder.ID, to: String)
+
+    /// A workspace's icon, one of `Workspace.icons`, and its colour: `nil` gives back
+    /// the one a workspace has by itself.
+    case setIcon(Workspace.ID, to: String?)
+    case setColor(Workspace.ID, to: WorkspaceColor?)
 
     /// Tabs to a place of a workspace: before another tab of it, or its end.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?, in: Workspace.ID)

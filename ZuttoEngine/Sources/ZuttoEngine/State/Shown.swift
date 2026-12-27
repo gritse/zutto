@@ -48,6 +48,7 @@ nonisolated struct ShownMaker: Sendable {
         let catalog: MachineCatalog?
         let directories: [String: String]?
         let seen: [String: SeenOutcome]?
+        let saved: SavedList?
         let hostKey: String?
         let isThere: Bool
     }
@@ -81,12 +82,15 @@ nonisolated struct ShownMaker: Sendable {
         shown.tried = state.machines.tried
 
         for record in state.machines.records {
+            let isTold = state.catalog?.machines[record.id.catalog]?.mirror != nil
+
             let from = From(
                 record: record,
                 connection: state.connections.records[record.id],
                 catalog: state.catalog?.machines[record.id.catalog],
                 directories: state.directories[record.id],
                 seen: state.seen[state.seenKey(of: record.id)],
+                saved: isTold ? nil : state.savedLists[record.id],
                 hostKey: state.machines.hostKey(at: record.place),
                 isThere: state.isThere
             )

@@ -8,6 +8,8 @@ import ZuttoEngine
 
 /// How a row of the list looks: an icon, a name and what a program there does. VoiceOver reads it as one.
 struct ListRowLabel: View {
+    @Environment(\.isReached) private var isReached
+
     let title: String
     let icon: ListRowIcon
     let signal: TabSignal?
@@ -25,6 +27,8 @@ struct ListRowLabel: View {
                 SignalSymbol(signal: signal)
             }
         }
+        .opacity(isReached ? 1 : 0.4)
+        .animation(.default, value: isReached)
         .accessibilityElement(children: .combine)
     }
 }

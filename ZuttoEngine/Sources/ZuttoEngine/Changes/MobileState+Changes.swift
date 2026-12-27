@@ -21,6 +21,18 @@ internal import ZuttoProtocol
 // (`ChangesState`).
 
 nonisolated extension MobileState {
+    private mutating func changeLook(of workspace: Workspace.ID, _ request: @escaping (Int) -> CatalogRequest) -> [MobileEffect] {
+        let machine = workspace.machine
+
+        guard let shown = list(of: machine)?.shownWorkspaces[workspace] else {
+            return fail(.look, about: nil, on: machine, whyMissing(on: machine))
+        }
+
+        return change(.look, about: shown.label, on: machine) { known in
+            known.askForChanges([request])
+        }
+    }
+
     mutating func take(_ action: ChangeAction) -> [MobileEffect] {
         switch action {
         case .newTab(let tab, let workspace, let directory):
@@ -28,6 +40,16 @@ nonisolated extension MobileState {
 
         case .newWorkspace(let workspace, let tab, let folder, let directory):
             return newWorkspace(workspace, with: tab, in: folder, directory: directory)
+
+        // Asked as it is, so that a machine that has too many says so.
+        case .newFolder(let folder, let typed):
+            guard let name = CatalogEditing.name(Self.name(typed) ?? "") else {
+                return []
+            }
+
+            return change(.newFolder, about: name, on: folder.machine) { known in
+                [known.ask { .create(id: $0, folder: CatalogFolder(id: folder.inCatalog, name: name)) }]
+            }
 
         case .renameTab(let tab, let typed):
             let machine = tab.machine
@@ -49,6 +71,23 @@ nonisolated extension MobileState {
 
             return change(.rename, about: shown.label, on: machine) { known in
                 known.askForChanges(MachineCatalog.renaming(workspace: workspace.inCatalog, to: Self.name(typed)))
+            }
+
+        case .setIcon(let workspace, let icon):
+            // One no Zutto has in its list would be shown by none.
+            guard icon.map({ WorkspaceIconChoice(symbol: $0) != nil }) ?? true else {
+                return []
+            }
+
+            return changeLook(of: workspace) { id in
+                icon.map { .set(id: id, workspace: workspace.inCatalog, icon: $0) }
+                    ?? .set(id: id, workspace: workspace.inCatalog, clear: [CatalogRequest.iconField])
+            }
+
+        case .setColor(let workspace, let color):
+            return changeLook(of: workspace) { id in
+                color.map { .set(id: id, workspace: workspace.inCatalog, color: $0.rawValue) }
+                    ?? .set(id: id, workspace: workspace.inCatalog, clear: [CatalogRequest.colorField])
             }
 
         case .renameFolder(let folder, let typed):

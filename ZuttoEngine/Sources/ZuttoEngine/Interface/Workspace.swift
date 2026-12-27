@@ -4,6 +4,7 @@
 //
 
 public import Observation
+internal import ZuttoClient
 
 /// A workspace on a machine, with its tabs. One object for one id in the whole run; one that went keeps its last
 /// values and changes no more.
@@ -21,6 +22,10 @@ public final class Workspace: Identifiable {
     /// The SF Symbol the person gave it on a Mac, by its name: one of those the Mac's picker has. `nil` for none, and
     /// for a name that is not among them, as a later Zutto's, for which the Mac shows its default icon too.
     public internal(set) var icon: String?
+
+    /// The SF Symbols a workspace can have, by their names, in the order the Mac's picker shows them: the same in every
+    /// Zutto, so that each shows what another chose.
+    public nonisolated static let icons = WorkspaceIconChoice.all.map(\.symbol)
 
     /// The colour the person gave its icon; `nil` for none, and for one this app does not know.
     public internal(set) var color: WorkspaceColor?

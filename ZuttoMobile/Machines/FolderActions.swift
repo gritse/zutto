@@ -6,9 +6,11 @@
 import SwiftUI
 import ZuttoEngine
 
-/// What a swipe on a folder offers: ungrouping it, which takes the folder away and
-/// leaves what is in it in its place, and a name.
+/// What a swipe on a folder offers, and touching and holding it unless the person
+/// selects: a name, and ungrouping it, which takes the folder away and leaves what is
+/// in it in its place.
 struct FolderActions: ViewModifier {
+    @Environment(\.editMode) private var editMode
     @Environment(ZuttoStore.self) private var store
 
     let folder: WorkspaceFolder
@@ -17,14 +19,15 @@ struct FolderActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .contextMenu {
+                if editMode?.wrappedValue.isEditing != true {
+                    FolderMenuItems(folder: folder, rename: { isRenaming = true }, ungroup: { ungroup() })
+                }
+            }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if folder.takesChanges {
-                    Button("Ungroup", systemImage: "folder.badge.minus") {
-                        withAnimation {
-                            store.delete(folder.id)
-                        }
-                    }
-                    .tint(.red)
+                    Button("Ungroup", systemImage: "folder.badge.minus") { ungroup() }
+                        .tint(.red)
 
                     Button("Rename", systemImage: "pencil") { isRenaming = true }
                         .tint(.blue)
@@ -33,5 +36,11 @@ struct FolderActions: ViewModifier {
             .renameAlert(title: "Rename Folder", name: folder.name, prompt: folder.name, isPresented: $isRenaming) { name in
                 store.rename(folder.id, to: name)
             }
+    }
+
+    private func ungroup() {
+        withAnimation {
+            store.delete(folder.id)
+        }
     }
 }

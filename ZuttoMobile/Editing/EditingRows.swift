@@ -13,15 +13,19 @@ struct EditingRows: View {
     let place: ListPlace
     let canMove: Bool
 
+    /// Whether the list is how it is now. One that is not takes no changes either.
+    let isReached: Bool
+
     var body: some View {
         if canMove {
             ForEach(EditingItem.rows(of: items, at: place)) { row in
-                EditingRow(row: row, canMove: true)
+                EditingRow(row: row, canChange: true)
             }
             .reorderable(collectionID: place)
         } else {
             ForEach(EditingItem.rows(of: items, at: place)) { row in
-                EditingRow(row: row, canMove: false)
+                EditingRow(row: row, canChange: false)
+                    .environment(\.isReached, isReached)
             }
         }
     }

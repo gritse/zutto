@@ -11,9 +11,7 @@ struct MachineSummary: View {
     let machine: Machine
 
     var body: some View {
-        if machine.standing != .connected {
-            MachineRowSymbol(look: ConnectionNotice(machine.standing).look)
-        } else if let signal = machine.workspaces?.compactMap(\.signal).max() {
+        if let signal = machine.workspaces?.compactMap(\.signal).max() {
             SignalSymbol(signal: signal)
         }
     }

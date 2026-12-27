@@ -39,7 +39,8 @@ struct ConnectMachinePage: View {
         }
         .navigationTitle(wasAdded ? "" : store.machine(id)?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(wasAdded)
+        // Back is the form, a step only for a machine that is still being added.
+        .navigationBarBackButtonHidden(isSaved)
         .sensoryFeedback(.success, trigger: wasAdded) { _, wasAdded in wasAdded }
         .sensoryFeedback(.error, trigger: hasFailed) { _, hasFailed in hasFailed }
         .onChange(of: isConnected, initial: true) {

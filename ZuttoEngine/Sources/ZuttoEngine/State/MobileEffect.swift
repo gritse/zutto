@@ -9,6 +9,7 @@ internal import ZuttoClient
 nonisolated enum MobileEffect: Equatable, Sendable {
     case machines(MachinesEffect)
     case connections(ConnectionsEffect)
+    case lists(ListsEffect)
 
     /// What following a machine's agent asks for, as the shared library says it.
     case catalog(CatalogEffect)

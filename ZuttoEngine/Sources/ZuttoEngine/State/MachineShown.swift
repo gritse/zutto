@@ -23,6 +23,9 @@ nonisolated struct MachineShown: Equatable, Sendable {
     /// Its list, or `nil` until its agent ever told one.
     var list: ListShown?
 
+    /// Whether that list is the one of an earlier run, which this phone kept.
+    var isListFromBefore = false
+
     /// Whether a change can be asked of it now, which its workspaces and tabs say too.
     var takesChanges = false
 
@@ -35,7 +38,7 @@ nonisolated struct MachineShown: Equatable, Sendable {
     /// while the app is left and comes back, and through an agent's update, and a
     /// machine that is in trouble drops out of them until it is connected again.
     var isCounted: Bool {
-        guard list != nil else {
+        guard list != nil, !isListFromBefore else {
             return false
         }
 
@@ -77,6 +80,12 @@ nonisolated extension MachineShown {
                 takesChanges: takes
             )
         }
+
+        if list == nil, let saved = state.savedLists[record.id], let told = saved.asTold {
+            list = ListShown(told, of: record.id, called: record.name, directories: saved.directories)
+            isListFromBefore = list != nil
+        }
+
         hostKey = state.machines.hostKey(at: record.place).map(HostKey.init(line:))
         self.connection = ConnectionShown(connection, isThere: state.isThere)
 

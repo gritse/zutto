@@ -11,14 +11,43 @@ struct KeptFolder: KeptFiling {
     let folder: URL
 
     func read(_ file: KeptFile) throws -> Data? {
+        try read(named: file.name)
+    }
+
+    func write(_ data: Data, to file: KeptFile) throws {
+        try write(data, named: file.name, options: .atomic)
+    }
+
+    func readList(of machine: Machine.ID) throws -> Data? {
+        try read(named: Self.listName(of: machine))
+    }
+
+    /// The names and folders in a list are locked with the phone.
+    func writeList(_ data: Data, of machine: Machine.ID) throws {
+        try write(data, named: Self.listName(of: machine), options: [.atomic, .completeFileProtection])
+    }
+
+    func removeList(of machine: Machine.ID) throws {
         do {
-            return try Data(contentsOf: folder.appending(path: file.name))
+            try FileManager.default.removeItem(at: folder.appending(path: Self.listName(of: machine)))
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
+    }
+
+    private static func listName(of machine: Machine.ID) -> String {
+        "list-\(machine.rawValue).json"
+    }
+
+    private func read(named name: String) throws -> Data? {
+        do {
+            return try Data(contentsOf: folder.appending(path: name))
         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
             return nil
         }
     }
 
-    func write(_ data: Data, to file: KeptFile) throws {
+    private func write(_ data: Data, named name: String, options: Data.WritingOptions) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         var folder = folder
@@ -27,7 +56,7 @@ struct KeptFolder: KeptFiling {
         values.isExcludedFromBackup = true
 
         try folder.setResourceValues(values)
-        try data.write(to: folder.appending(path: file.name), options: .atomic)
+        try data.write(to: folder.appending(path: name), options: options)
     }
 
     func setAside(_ file: KeptFile) throws {

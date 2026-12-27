@@ -6,12 +6,17 @@
 import SwiftUI
 import ZuttoEngine
 
-/// One machine: its name, which collapses it, what is wrong with it if anything is, and
-/// what is on it. What it had stays while it is not reached.
+/// One machine: its name, which collapses it, and what is on it, nothing else. What it
+/// had stays while it is not reached, greyed out, and so does what it had when the app
+/// ran before, until it tells its list.
 struct MachineSection: View {
     @Environment(\.editMode) private var editMode
 
     let machine: Machine
+
+    /// Whether its list is how it is now, or only being caught up with.
+    let isReached: Bool
+
     let open: () -> Void
     let openTab: (WorkspaceTab.ID) -> Void
 
@@ -20,16 +25,12 @@ struct MachineSection: View {
     var body: some View {
         Section {
             if isExpanded {
-                if machine.standing != .connected {
-                    MachineStatusRow(notice: ConnectionNotice(machine.standing), open: open)
-                        .selectionDisabled()
-                }
-
                 if let items = machine.items {
                     ForEach(items) { item in
                         ListItemRow(item: item, openTab: openTab)
                     }
                     .selectionDisabled(!canSelect)
+                    .environment(\.isReached, isReached)
 
                     if items.isEmpty {
                         Text("No Workspaces")
@@ -39,7 +40,7 @@ struct MachineSection: View {
                 }
             }
         } header: {
-            MachineSectionHeader(machine: machine, isExpanded: $isExpanded)
+            MachineSectionHeader(machine: machine, isExpanded: $isExpanded) { open() }
         }
     }
 
@@ -54,7 +55,7 @@ struct MachineSection: View {
     let store = ZuttoStore.preview()
 
     List(store.machines) { machine in
-        MachineSection(machine: machine, open: {}, openTab: { _ in })
+        MachineSection(machine: machine, isReached: true, open: {}, openTab: { _ in })
     }
     .environment(store)
 }

@@ -7,39 +7,50 @@ import SwiftUI
 import ZuttoEngine
 
 /// A machine's name as a title over what is on it: a tap collapses and expands it, as a
-/// folder. While it is collapsed it says what its rows would: that it is not connected,
-/// or the most urgent signal of its workspaces.
+/// folder. While it is collapsed it has the most urgent signal of its workspaces. What
+/// is wrong with the machine is behind a button of its own.
 struct MachineSectionHeader: View {
     let machine: Machine
     @Binding var isExpanded: Bool
+    let open: () -> Void
 
     var body: some View {
-        Button {
-            withAnimation {
-                isExpanded.toggle()
-            }
-        } label: {
-            HStack(spacing: 12) {
-                MachineTitle(name: machine.name)
-
-                if !isExpanded {
-                    MachineSummary(machine: machine)
+        HStack(spacing: 0) {
+            Button {
+                withAnimation {
+                    isExpanded.toggle()
                 }
+            } label: {
+                HStack(spacing: 12) {
+                    MachineTitle(machine: machine)
+
+                    if !isExpanded, machine.trouble == nil {
+                        MachineSummary(machine: machine)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .frame(minHeight: 44)
-            .contentShape(.rect)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
+
+            if let trouble = machine.trouble {
+                MachineTroubleButton(trouble: trouble) { open() }
+            }
         }
         .buttonStyle(.plain)
         .textCase(nil)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
     }
 }
 
 #Preview {
     @Previewable @State var isExpanded = false
-    let store = ZuttoStore.preview()
+    let store = ZuttoStore.preview(.troubles)
 
-    MachineSectionHeader(machine: store.machines[0], isExpanded: $isExpanded)
-        .padding()
+    VStack {
+        ForEach(store.machines) { machine in
+            MachineSectionHeader(machine: machine, isExpanded: $isExpanded) {}
+        }
+    }
+    .padding()
 }

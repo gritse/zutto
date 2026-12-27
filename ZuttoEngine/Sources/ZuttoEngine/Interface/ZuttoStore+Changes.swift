@@ -85,6 +85,18 @@ extension ZuttoStore {
         return state.isAsked(for: tab) ? tab : nil
     }
 
+    /// Makes a folder at the end of a machine's list, with nothing in it. A name that is empty, or of blanks alone,
+    /// makes none; a long one is cut. Its id can be moved to at once. `nil` when nothing was asked, which
+    /// `failedChanges` says then, but for a name that makes none.
+    @discardableResult
+    public func newFolder(on machine: Machine.ID, named name: String) -> WorkspaceFolder.ID? {
+        let folder = WorkspaceFolder.ID(machine: machine, folder: newListID())
+
+        send(.change(.newFolder(folder, named: name)))
+
+        return state.list(of: machine)?.folders[folder] == nil ? nil : folder
+    }
+
     /// Names a tab. A name that is empty, or of blanks alone, gives the automatic one back; a long one is cut.
     public func rename(_ tab: WorkspaceTab.ID, to name: String) {
         send(.change(.renameTab(tab, to: name)))
@@ -93,6 +105,16 @@ extension ZuttoStore {
     /// Names a workspace. A name that is empty, or of blanks alone, gives the automatic one back; a long one is cut.
     public func rename(_ workspace: Workspace.ID, to name: String) {
         send(.change(.renameWorkspace(workspace, to: name)))
+    }
+
+    /// Gives a workspace an icon, one of `Workspace.icons`; `nil` gives the one back that it has by itself.
+    public func setIcon(_ icon: String?, of workspace: Workspace.ID) {
+        send(.change(.setIcon(workspace, to: icon)))
+    }
+
+    /// Gives a workspace's icon a colour; `nil` gives the one back that it has by itself.
+    public func setColor(_ color: WorkspaceColor?, of workspace: Workspace.ID) {
+        send(.change(.setColor(workspace, to: color)))
     }
 
     /// Names a folder. A name that is empty, or of blanks alone, changes nothing: a folder has no automatic one. A long

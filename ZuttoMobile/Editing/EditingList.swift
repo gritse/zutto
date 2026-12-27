@@ -15,22 +15,36 @@ import ZuttoEngine
 struct EditingList: View {
     @Environment(ZuttoStore.self) private var store
 
+    /// Whether a machine's list is how it is now: one that is not is greyed out.
+    let isReached: (Machine) -> Bool
+
     let edit: (Machine) -> Void
 
     var body: some View {
         List {
             ForEach(store.machines) { machine in
                 Section {
-                    EditingRows(items: machine.items ?? [], place: .topLevel(of: machine.id), canMove: machine.takesChanges)
+                    EditingRows(
+                        items: machine.items ?? [],
+                        place: .topLevel(of: machine.id),
+                        canMove: machine.takesChanges,
+                        isReached: isReached(machine)
+                    )
                 } header: {
                     EditingMachineHeader(machine: machine) { edit(machine) }
                 }
 
                 ForEach((machine.items ?? []).allFolders) { folder in
                     Section {
-                        EditingRows(items: folder.items, place: .folder(folder.id), canMove: machine.takesChanges)
+                        EditingRows(
+                            items: folder.items,
+                            place: .folder(folder.id),
+                            canMove: machine.takesChanges,
+                            isReached: isReached(machine)
+                        )
                     } header: {
                         EditingFolderHeader(folder: folder)
+                            .opacity(isReached(machine) ? 1 : 0.4)
                     }
                 }
             }
@@ -54,6 +68,6 @@ struct EditingList: View {
 }
 
 #Preview {
-    EditingList { _ in }
+    EditingList(isReached: { _ in true }, edit: { _ in })
         .environment(ZuttoStore.preview())
 }

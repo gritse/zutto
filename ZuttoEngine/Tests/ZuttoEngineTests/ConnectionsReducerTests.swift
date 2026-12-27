@@ -86,7 +86,7 @@ nonisolated struct ConnectionsReducerTests {
         effects.filter { effect in
             switch effect {
             case .connections, .catalog: true
-            case .machines, .presence, .askSoon, .tab: false
+            case .machines, .lists, .presence, .askSoon, .tab: false
             }
         }
     }

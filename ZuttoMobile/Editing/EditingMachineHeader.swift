@@ -17,7 +17,7 @@ struct EditingMachineHeader: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            MachineTitle(name: machine.name)
+            MachineTitle(machine: machine)
 
             Button { edit() } label: {
                 Image(systemName: "pencil")

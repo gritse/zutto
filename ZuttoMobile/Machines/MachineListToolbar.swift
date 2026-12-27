@@ -4,23 +4,27 @@
 //
 
 import SwiftUI
+import ZuttoEngine
 
-/// The list's buttons: its menu at the top right, and another machine at the bottom right.
+/// The list's buttons: its menu at the top right, and what can be added at the bottom right.
 struct MachineListToolbar: ToolbarContent {
+    let machines: [Machine]
     let canSelect: Bool
     let select: () -> Void
     let edit: () -> Void
     let add: () -> Void
+    let makeWorkspace: (Machine) -> Void
+    let makeFolder: (Machine) -> Void
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            MachineListMenu(canSelect: canSelect, select: select, edit: edit)
+            MachineListMenu(canSelect: canSelect, select: select, edit: edit, add: add)
         }
 
         ToolbarSpacer(.flexible, placement: .bottomBar)
 
         ToolbarItem(placement: .bottomBar) {
-            Button("Add a Machine", systemImage: "plus") { add() }
+            AddMenu(machines: machines, makeWorkspace: makeWorkspace, makeFolder: makeFolder)
         }
     }
 }

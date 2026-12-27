@@ -1,0 +1,27 @@
+//
+//  AddMenu.swift
+//  Zutto
+//
+
+import SwiftUI
+import ZuttoEngine
+
+/// What can be added to the list: a workspace or a folder, on one of the machines.
+struct AddMenu: View {
+    let machines: [Machine]
+    let makeWorkspace: (Machine) -> Void
+    let makeFolder: (Machine) -> Void
+
+    var body: some View {
+        Menu("Add", systemImage: "plus") {
+            AddMenuChoice(title: "New Workspace", symbol: "terminal", machines: machines, make: makeWorkspace)
+            AddMenuChoice(title: "New Folder", symbol: "folder.badge.plus", machines: machines, make: makeFolder)
+        }
+        // The list's order: a menu that opens upwards turns its items around otherwise.
+        .menuOrder(.fixed)
+    }
+}
+
+#Preview {
+    AddMenu(machines: ZuttoStore.preview(.troubles).machines, makeWorkspace: { _ in }, makeFolder: { _ in })
+}

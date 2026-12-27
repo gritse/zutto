@@ -25,15 +25,28 @@ struct MachinesScreen: View {
     @State private var editMode = EditMode.inactive
     @State private var selection = ListSelection()
 
+    /// The machine a new folder is for, and whether its name is asked.
+    @State private var folderMachine: Machine.ID?
+    @State private var isNamingFolder = false
+
+    /// The machines that could not be reached and were not connected since. Trying one
+    /// again does not take it out: only that it is connected does.
+    @State private var unreached: Set<Machine.ID> = []
+
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {
                 if isEditing {
-                    EditingList(edit: edit)
+                    EditingList(isReached: { isReached($0) }, edit: edit)
                 } else {
                     List(selection: $selection[in: folders]) {
                         ForEach(store.machines) { machine in
-                            MachineSection(machine: machine, open: { open(machine) }, openTab: { path = [$0] })
+                            MachineSection(
+                                machine: machine,
+                                isReached: isReached(machine),
+                                open: { open(machine) },
+                                openTab: { path = [$0] }
+                            )
                         }
                     }
                     .environment(\.editMode, $editMode)
@@ -46,7 +59,7 @@ struct MachinesScreen: View {
             }
             .toolbar {
                 if isEditing {
-                    EditingToolbar(finish: { setEditing(false) })
+                    EditingToolbar(machines: store.machines, makeFolder: { askForFolder(on: $0) }, finish: { setEditing(false) })
                 } else if editMode.isEditing {
                     SelectingToolbar(
                         workspaces: selected,
@@ -55,8 +68,41 @@ struct MachinesScreen: View {
                         finish: { finishSelecting() }
                     )
                 } else {
-                    MachineListToolbar(canSelect: !selectable.isEmpty, select: { select() }, edit: { setEditing(true) }, add: add)
+                    MachineListToolbar(
+                        machines: store.machines,
+                        canSelect: !selectable.isEmpty,
+                        select: { select() },
+                        edit: { setEditing(true) },
+                        add: add,
+                        makeWorkspace: { makeWorkspace(on: $0) },
+                        makeFolder: { askForFolder(on: $0) }
+                    )
                 }
+            }
+        }
+        .renameAlert(title: "New Folder", name: "", prompt: ZuttoStore.newFolderName, button: "Create", isPresented: $isNamingFolder) { name in
+            makeFolder(named: name)
+        }
+        .onChange(of: standings, initial: true) {
+            noteUnreached()
+        }
+    }
+
+    /// Whether a machine's list is how it is now, or only being caught up with.
+    private func isReached(_ machine: Machine) -> Bool {
+        !unreached.contains(machine.id) && !machine.isListFromBefore
+    }
+
+    private var standings: [Machine.ID: Standing] {
+        Dictionary(uniqueKeysWithValues: store.machines.map { ($0.id, $0.standing) })
+    }
+
+    private func noteUnreached() {
+        for machine in store.machines {
+            switch machine.standing {
+            case .troubled: unreached.insert(machine.id)
+            case .connected: unreached.remove(machine.id)
+            case .connecting, .updating: break
             }
         }
     }
@@ -73,6 +119,29 @@ struct MachinesScreen: View {
     /// The workspaces that can be closed now: those of the machines that are connected.
     private var selectable: [Workspace] {
         store.machines.filter(\.takesChanges).flatMap { $0.workspaces ?? [] }
+    }
+
+    /// Makes a workspace and opens its terminal. What went wrong is said by the
+    /// failure's own notice.
+    private func makeWorkspace(on machine: Machine) {
+        if let tab = store.newWorkspace(on: machine.id) {
+            path = [tab]
+        }
+    }
+
+    private func askForFolder(on machine: Machine) {
+        folderMachine = machine.id
+        isNamingFolder = true
+    }
+
+    private func makeFolder(named typed: String) {
+        guard let folderMachine else {
+            return
+        }
+
+        withAnimation {
+            _ = store.makeFolder(on: folderMachine, named: typed)
+        }
     }
 
     private func setEditing(_ edits: Bool) {

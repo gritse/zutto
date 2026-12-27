@@ -10,6 +10,9 @@ final class FakeKeptFiles: KeptFiling {
     /// What each file says.
     var files: [KeptFile: Data]
 
+    /// What is kept of each machine's list.
+    var lists: [Machine.ID: Data] = [:]
+
     /// What was set aside, in the order it was.
     private(set) var setAside: [(file: KeptFile, data: Data)] = []
 
@@ -54,6 +57,22 @@ final class FakeKeptFiles: KeptFiling {
         if let data = files.removeValue(forKey: file) {
             setAside.append((file, data))
         }
+    }
+
+    func readList(of machine: Machine.ID) throws -> Data? {
+        lists[machine]
+    }
+
+    func writeList(_ data: Data, of machine: Machine.ID) throws {
+        guard !failsToWrite else {
+            throw Failure()
+        }
+
+        lists[machine] = data
+    }
+
+    func removeList(of machine: Machine.ID) throws {
+        lists[machine] = nil
     }
 
     nonisolated struct Failure: Error {}

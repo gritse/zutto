@@ -20,6 +20,7 @@
     "No tab was made in “%@”." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
     },
+    "No folder was made." : {},
     "No tab was made." : {},
     "No workspace was made in “%@”." : {
       "comment" : "%@ is what the list calls the thing: a tab, a workspace or a folder, which is not known here. Word it so that it fits any of them, without a gender or an article of its own."
@@ -30,7 +31,16 @@
     "The connection to the machine was lost." : {},
     "The connection to this tab's session failed." : {},
     "The connection was lost before the machine answered." : {},
+    "The folder “%@” was not made." : {
+      "comment" : "%@ is the name the person gave the new folder."
+    },
     "The folder was not ungrouped." : {},
+    "The look of “%@” was not changed." : {
+      "comment" : "%@ is what the list calls a workspace. Its look is its icon and its colour."
+    },
+    "The look was not changed." : {
+      "comment" : "The look of a workspace: its icon and its colour."
+    },
     "The machine answered and did not finish the login in time." : {},
     "The machine answers, and nothing listens on this port." : {},
     "The machine does not answer." : {},

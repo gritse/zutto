@@ -41,7 +41,7 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
 
     /// What the person did. It grows: keep a `default`.
     public enum What: Hashable, Sendable {
-        case newTab, newWorkspace, rename, move, close, delete, startAgain
+        case newTab, newWorkspace, newFolder, rename, look, move, close, delete, startAgain
 
         /// A new tab was made, alone or with its workspace, and its session did not start: the tab is in the list,
         /// ended, and its label is the change's.
@@ -86,8 +86,12 @@ public nonisolated struct FailedChange: Hashable, Sendable, Identifiable {
         case (.newTab, nil): .engine("No tab was made.")
         case (.newWorkspace, let label?): .engine("No workspace was made in “\(label)”.")
         case (.newWorkspace, nil): .engine("No workspace was made.")
+        case (.newFolder, let label?): .engine("The folder “\(label)” was not made.")
+        case (.newFolder, nil): .engine("No folder was made.")
         case (.rename, let label?): .engine("“\(label)” was not renamed.")
         case (.rename, nil): .engine("The name was not changed.")
+        case (.look, let label?): .engine("The look of “\(label)” was not changed.")
+        case (.look, nil): .engine("The look was not changed.")
         case (.move, let label?): .engine("“\(label)” was not moved.")
         case (.move, nil): .engine("The move was not made.")
         case (.close, let label?): .engine("“\(label)” was not closed.")

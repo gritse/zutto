@@ -84,6 +84,9 @@ public final class ZuttoStore {
     @ObservationIgnored var madeUp: PreviewDirector?
 
     @ObservationIgnored private let kept: KeptHandler
+
+    /// What keeps the machines' lists between two runs.
+    @ObservationIgnored private let lists: ListKeeper
     @ObservationIgnored let showing = Showing()
 
     /// The owner of the machines' connections.
@@ -108,8 +111,8 @@ public final class ZuttoStore {
     @ObservationIgnored private let whatIsKept: WhatIsKept
     @ObservationIgnored private let makeID: () -> UUID
 
-    /// Reads the two files before it returns, so that the first screen shows the
-    /// machines and none has to show that it loads. The keychain is asked behind that,
+    /// Reads the files before it returns, so that the first screen shows the machines
+    /// with the lists they had and none has to show that it loads. The keychain is asked behind that,
     /// and nothing is asked of a machine until the app is in front (`becameActive`).
     init(services: EngineServices) {
         let kept = KeptHandler(
@@ -126,6 +129,7 @@ public final class ZuttoStore {
         let whatIsKept = WhatIsKept()
 
         self.kept = kept
+        lists = ListKeeper(files: services.files)
         self.whatIsKept = whatIsKept
         timing = services.timing
         background = services.background
@@ -161,6 +165,10 @@ public final class ZuttoStore {
 
         kept.onAction = { [weak self] action in
             self?.send(.machines(action))
+        }
+
+        lists.onAction = { [weak self] action in
+            self?.send(action)
         }
 
         connections.onAction = { [weak self] action in
@@ -368,6 +376,7 @@ public final class ZuttoStore {
             switch effect {
             case .machines(let effect): kept.execute(effect)
             case .connections(let effect): connections.execute(effect)
+            case .lists(let effect): lists.execute(effect)
             case .catalog(let effect): agents.execute(effect) { state.machines.record($0)?.system }
             case .presence(.holdBackgroundTime): holdBackgroundTime()
             case .presence(.giveBackBackgroundTime): background.end()

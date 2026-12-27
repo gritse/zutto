@@ -31,7 +31,7 @@ struct AddMachineSheet: View {
     }
 
     /// For a machine that is in the list: it begins with its form, or with how connecting
-    /// to it goes, from which the form is one step back.
+    /// to it goes, which has a button for the form where that can help.
     init(machine: Machine, beginsWithForm: Bool) {
         isNew = false
         _draft = State(initialValue: MachineDraft(machine))

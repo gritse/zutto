@@ -28,6 +28,10 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// of the machine.
     var directories: [Machine.ID: [String: String]] = [:]
 
+    /// What this phone keeps of each machine's list between two runs. It is shown only
+    /// until the machine's agent told its list in this run.
+    var savedLists: [Machine.ID: SavedList] = [:]
+
     /// The one open tab, and the surfaces in sight.
     var tab = TabState()
 

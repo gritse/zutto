@@ -19,13 +19,13 @@ struct ConnectMachineForm: View {
 
     var body: some View {
         Form {
-            ConnectionNoticeSection(notice: ConnectionNotice(machine.standing), said: trouble?.said)
+            ConnectionNoticeSection(notice: ConnectionNotice(machine.standing), said: machine.trouble?.said)
 
-            if let trouble {
+            if let trouble = machine.trouble {
                 TroubleActionsSection(trouble: trouble, tryAgain: { store.tryAgain(machine.id) }, edit: edit)
             }
 
-            if trouble?.remedy == .showPhoneKey {
+            if machine.trouble?.remedy == .showPhoneKey {
                 PhoneKeySection(key: store.phoneKey, makeNewKey: { store.makeNewPhoneKey() })
             }
 
@@ -40,14 +40,6 @@ struct ConnectMachineForm: View {
             }
         }
         .animation(.default, value: machine.standing)
-    }
-
-    private var trouble: Trouble? {
-        guard case .troubled(let trouble) = machine.standing else {
-            return nil
-        }
-
-        return trouble
     }
 }
 

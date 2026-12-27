@@ -321,6 +321,10 @@ final class Showing {
         if next.takesChanges != old?.takesChanges {
             object.takesChanges = next.takesChanges
         }
+
+        if next.isListFromBefore != old?.isListFromBefore {
+            object.isListFromBefore = next.isListFromBefore
+        }
     }
 
     // MARK: A machine's list

@@ -93,6 +93,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             + leaving.map(MobileEffect.tab)
             + state.leaveAgents()
             + [.connections(.closeLinks)]
+            + state.machines.saved.flatMap { state.saveList(of: $0.id) }
 
     // Each link is reset before the time is given back, as the app may be halted
     // right behind that (`PhoneConnections.closeLinksNow`).
@@ -110,8 +111,24 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
     case .machines(let action):
         let (effects, changes) = machinesReduce(machines: &state.machines, action: action)
+        let followed = effects.map(MobileEffect.machines) + state.follow(changes)
 
-        return effects.map(MobileEffect.machines) + state.follow(changes)
+        switch action {
+        case .filesRead:
+            return followed + state.readSavedLists()
+
+        // Reached otherwise, it may be another machine, whose list is another too.
+        case .change, .remove:
+            return followed + (changes.gone + changes.toConnect + changes.otherSystem).flatMap { state.forgetSavedList(of: $0) }
+
+        default:
+            return followed
+        }
+
+    case .savedListsRead(let lists):
+        state.take(lists)
+
+        return []
 
     case .connections(let action):
         return reduceConnections(state: &state, action: action)
@@ -146,6 +163,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         // What the open tab's machine showed before, which says what was started
         // again since.
         let before = state.tab.open?.id.machine.catalog == action.machine ? catalog.machines[action.machine]?.view : nil
+        let revision = catalog.machines[action.machine]?.mirror?.revision
         let changes = catalogReduce(catalog: &catalog, action: action)
 
         state.catalog = catalog
@@ -163,7 +181,15 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             state.forgetOutcomes(of: action.machine)
         }
 
-        return changes.effects.map(MobileEffect.catalog) + state.tellOpenTab(changes, of: action.machine, since: before)
+        // Each change of the list is kept as it comes. What changes all the time, the
+        // titles and the folders, is kept with it, and when the app is left.
+        var saving: [MobileEffect] = []
+
+        if catalog.machines[action.machine]?.mirror?.revision != revision, let id = Machine.ID(action.machine) {
+            saving = state.saveList(of: id)
+        }
+
+        return changes.effects.map(MobileEffect.catalog) + state.tellOpenTab(changes, of: action.machine, since: before) + saving
 
     case .tab(let action):
         // The tab's part asks what the rest of the state says of a tab, as it was
@@ -298,7 +324,7 @@ nonisolated extension MobileState {
             return []
         }
 
-        return machines.save(id).map(MobileEffect.machines)
+        return machines.save(id).map(MobileEffect.machines) + saveList(of: id)
     }
 
     /// Has the connections and the agents follow what changed among the machines.
