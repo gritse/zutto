@@ -37,6 +37,9 @@ struct MessageDraft: Equatable {
     /// as it is.
     private(set) var onItsWay: Sent?
 
+    /// When its files set out.
+    private var setOut: ContinuousClock.Instant?
+
     /// The one with files that was sent last, which comes back when it may not have arrived.
     private(set) var last: Sent?
 
@@ -146,10 +149,20 @@ struct MessageDraft: Equatable {
 
     // MARK: Sending
 
+    /// How long what stops a message does nothing: it takes the place of what sends one, and
+    /// the second of two quick taps is meant for that.
+    static let stopDelay = Duration.milliseconds(500)
+
     /// The files are on their way.
-    mutating func begin() {
+    mutating func begin(at now: ContinuousClock.Instant = .now) {
         onItsWay = Sent(text: text, attachments: attachments)
+        setOut = now
         note = nil
+    }
+
+    /// Whether a tap means to stop the files that are on their way.
+    func canBeStopped(at now: ContinuousClock.Instant = .now) -> Bool {
+        setOut.map { now - $0 >= Self.stopDelay } ?? false
     }
 
     /// The message was handed over, and goes. The field stays, for the next one.
@@ -158,6 +171,7 @@ struct MessageDraft: Equatable {
         let gone = Set(message.attachments.map(\.id))
 
         onItsWay = nil
+        setOut = nil
         last = message.attachments.isEmpty ? nil : message
         attachments.removeAll { gone.contains($0.id) }
         text = ""
@@ -167,6 +181,7 @@ struct MessageDraft: Equatable {
     /// It was stopped, or not sent, and is still in the field.
     mutating func wasNotSent(_ reason: LocalizedStringResource? = nil, terminalHasKeyboard: Bool = false) {
         onItsWay = nil
+        setOut = nil
 
         if let reason {
             note = .notSent(reason)

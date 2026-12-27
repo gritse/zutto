@@ -111,8 +111,9 @@ struct MessageBar: View {
             SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
                 send()
             } stop: {
-                KeyFeedback.play()
-                drafts.stop(terminal)
+                if drafts.stop(terminal) {
+                    KeyFeedback.play()
+                }
             }
         }
     }

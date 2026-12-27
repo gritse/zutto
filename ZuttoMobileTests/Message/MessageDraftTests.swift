@@ -140,6 +140,24 @@ struct MessageDraftTests {
         #expect(draft.text == "look")
     }
 
+    @Test func theSecondOfTwoQuickTapsOnSendStopsNothing() {
+        var draft = MessageDraft()
+        let now = ContinuousClock.now
+
+        #expect(!draft.canBeStopped(at: now))
+
+        draft.write("look")
+        draft.attach(file("a.png"))
+        draft.begin(at: now)
+
+        #expect(!draft.canBeStopped(at: now + .milliseconds(200)))
+        #expect(draft.canBeStopped(at: now + .milliseconds(500)))
+
+        draft.wasNotSent()
+
+        #expect(!draft.canBeStopped(at: now + .seconds(1)))
+    }
+
     @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() {
         var draft = MessageDraft()
 

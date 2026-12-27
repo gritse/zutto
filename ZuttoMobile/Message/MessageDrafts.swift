@@ -141,12 +141,21 @@ final class MessageDrafts {
         }
     }
 
-    func stop(_ terminal: TabTerminal) {
+    /// Stops a message whose files are on their way.
+    ///
+    /// - Returns: Whether the tap was taken for that: not right after the one that sent it.
+    func stop(_ terminal: TabTerminal) -> Bool {
+        guard self[terminal.id].canBeStopped() else {
+            return false
+        }
+
         terminal.stopSending()
 
         if terminal.sending == nil {
             self[terminal.id].wasNotSent()
         }
+
+        return true
     }
 
     /// The files of the message before go only now: that one can no longer come back.
