@@ -141,17 +141,19 @@ final class TerminalUITests: XCTestCase {
 
         let control = app.buttons["Control"].awaited()
 
+        // In sight as the row comes, on the narrowest iPhone too. Those behind Option may not
+        // be, and a tap on one scrolls the row.
+        XCTAssertTrue(app.buttons["Control C"].isHittable)
+
         // Held for one key, whichever it is.
         control.tap()
         XCTAssertTrue(control.isSelected)
 
-        app.buttons["Tab"].tap()
+        app.buttons["Escape"].tap()
         XCTAssertFalse(control.isSelected)
 
-        XCTAssertTrue(app.buttons["Control C"].isHittable)
-
         // The rest of the keys is behind the edge.
-        app.buttons["Tab"].swipeLeft()
+        app.buttons["Escape"].swipeLeft()
         app.buttons["Tilde"].awaited().tap()
 
         app.buttons["Hide Keyboard"].tap()
