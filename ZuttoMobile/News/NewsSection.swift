@@ -7,7 +7,7 @@ import Foundation
 import ZuttoEngine
 
 /// The tabs that want the same of the person: an answer, a look at what failed, or at what
-/// is done.
+/// is done; and those that want nothing, by what they do.
 struct NewsSection: Identifiable {
     let signal: TabSignal
     let tabs: [WorkspaceTab]
@@ -25,10 +25,13 @@ struct NewsSection: Identifiable {
         }
     }
 
+    /// What waits for the person comes before what works by itself.
+    private static let order: [TabSignal] = [.needsYou, .failed, .finished, .working, .idle]
+
     /// The sections there is something in, the most urgent first, each with its tabs in the
     /// order they came.
     static func sections(of tabs: [WorkspaceTab]) -> [NewsSection] {
-        TabSignal.allCases.filter(\.isNews).sorted(by: >).compactMap { signal in
+        order.compactMap { signal in
             let tabs = tabs.filter { $0.signal == signal }
 
             return tabs.isEmpty ? nil : NewsSection(signal: signal, tabs: tabs)

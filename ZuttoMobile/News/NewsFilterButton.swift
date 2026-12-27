@@ -6,58 +6,79 @@
 import SwiftUI
 
 /// Shows only what wants something of the person, as Mail's filter shows only what was not
-/// read: lit while it is on, with what the list is filtered by beside it.
+/// read: lit while it is on, with what the list is filtered by beside it, which opens what
+/// can be added.
 struct NewsFilterButton: View {
-    @Binding var isOn: Bool
+    @Binding var filter: NewsFilter
 
     var body: some View {
-        Button { toggle() } label: {
-            HStack(spacing: 10) {
+        HStack(spacing: 10) {
+            Button { toggle() } label: {
                 Image(systemName: "line.3.horizontal.decrease")
-                    .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .foregroundStyle(filter.isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                     .frame(width: 36, height: 36)
                     .background {
-                        if isOn {
+                        if filter.isOn {
                             Circle()
                                 .fill(.tint)
                         }
                     }
-
-                if isOn {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Filtered by:")
-                            .foregroundStyle(.primary)
-
-                        Text("Needs Attention")
-                            .foregroundStyle(.tint)
-                    }
-                    .font(.caption.weight(.semibold))
-                    .fixedSize()
-                    .padding(.trailing, 8)
-                }
+                    .contentShape(.rect)
             }
+            .accessibilityLabel(Text("Filter"))
+            .accessibilityValue(filter.isOn ? Text("On") : Text("Off"))
+
+            if filter.isOn {
+                options
+            }
+        }
+    }
+
+    private var options: some View {
+        Menu {
+            Section("Also Show") {
+                Toggle("Working", isOn: $filter.showsWorking.animation())
+                Toggle("Idle", isOn: $filter.showsIdle.animation())
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Filtered by:")
+                    .foregroundStyle(Color.primary)
+
+                HStack(spacing: 3) {
+                    Text(verbatim: filter.words)
+                        .lineLimit(1)
+
+                    Image(systemName: "chevron.down")
+                        .imageScale(.small)
+                }
+                .foregroundStyle(.tint)
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.trailing, 8)
             .contentShape(.rect)
         }
-        .accessibilityLabel(Text("Filter"))
-        .accessibilityValue(isOn ? Text("Needs Attention") : Text("Off"))
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        // Both can be chosen without opening it again.
+        .menuActionDismissBehavior(.disabled)
+        .accessibilityLabel(Text("Filtered by"))
+        .accessibilityValue(Text(verbatim: filter.words))
     }
 
     private func toggle() {
         withAnimation {
-            isOn.toggle()
+            filter.isOn.toggle()
         }
     }
 }
 
 #Preview {
-    @Previewable @State var isOn = true
+    @Previewable @State var filter = NewsFilter(isOn: true, showsWorking: true)
 
     NavigationStack {
         Text("List")
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
-                    NewsFilterButton(isOn: $isOn)
+                    NewsFilterButton(filter: $filter)
                 }
 
                 ToolbarSpacer(.flexible, placement: .bottomBar)

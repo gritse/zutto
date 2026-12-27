@@ -62,6 +62,16 @@ final class MachineListUITests: XCTestCase {
         app.staticTexts["Needs You"].awaited()
         app.staticTexts["Failed"].awaitGone()
 
+        // What works is added, and stays chosen while the filter is off.
+        XCTAssertFalse(app.staticTexts["Working"].exists)
+        app.buttons["Filtered by"].tap()
+        app.buttons["Working"].awaited().tap()
+        app.row("npm run dev").awaited()
+
+        // The menu stays for a second choice: a tap beside it closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
+        app.buttons["Working"].awaitGone()
+
         app.buttons["Filter"].tap()
         app.row("Storefront").awaited()
     }

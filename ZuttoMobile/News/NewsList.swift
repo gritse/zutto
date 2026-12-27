@@ -6,15 +6,16 @@
 import SwiftUI
 import ZuttoEngine
 
-/// The tabs of all machines that want something of the person, by what they want. One that
-/// failed or is done goes from here once its terminal was looked at.
+/// The tabs of all machines that want something of the person, by what they want, and those the
+/// filter adds. One that failed or is done is no news once its terminal was looked at.
 struct NewsList: View {
     @Environment(ZuttoStore.self) private var store
 
+    let filter: NewsFilter
     let openTab: (WorkspaceTab.ID) -> Void
 
     var body: some View {
-        let sections = NewsSection.sections(of: store.tabsWithNews)
+        let sections = filter.sections(in: store)
 
         List(sections) { section in
             Section {
@@ -34,11 +35,11 @@ struct NewsList: View {
                 Text(section.title)
             }
         }
-        .animation(.default, value: store.tabsWithNews.map(\.id))
+        .animation(.default, value: sections.map { $0.tabs.map(\.id) })
         .overlay {
             if sections.isEmpty {
                 ContentUnavailableView {
-                    Text("Nothing Needs You")
+                    Text(filter.added.isEmpty ? "Nothing Needs You" : "No Tabs")
                 } description: {
                     // What a machine has that is not reached nobody knows.
                     if store.machines.contains(where: { $0.standing != .connected }) {
@@ -59,14 +60,14 @@ struct NewsList: View {
 
 #Preview {
     NavigationStack {
-        NewsList { _ in }
+        NewsList(filter: NewsFilter(isOn: true)) { _ in }
     }
     .environment(ZuttoStore.preview(.needsYou))
 }
 
 #Preview("Nothing") {
     NavigationStack {
-        NewsList { _ in }
+        NewsList(filter: NewsFilter(isOn: true)) { _ in }
     }
     .environment(ZuttoStore.preview(.quiet))
 }

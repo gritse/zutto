@@ -22,6 +22,40 @@ struct NewsTests {
         #expect(sections.flatMap(\.tabs).map(\.id) == store.tabsWithNews.map(\.id))
     }
 
+    @Test func whatWorksAndWhatIsIdleCanBeAdded() {
+        let store = ZuttoStore.preview(.everyday)
+        var filter = NewsFilter(isOn: true)
+
+        #expect(filter.sections(in: store).map(\.signal) == [.needsYou, .failed, .finished])
+        #expect(filter.words == "Needs Attention")
+
+        filter.showsWorking = true
+        #expect(filter.sections(in: store).map(\.signal) == [.needsYou, .failed, .finished, .working])
+        #expect(filter.words == "Needs Attention, Working")
+
+        filter.showsIdle = true
+
+        let sections = filter.sections(in: store)
+
+        #expect(sections.map(\.signal) == [.needsYou, .failed, .finished, .working, .idle])
+
+        // As many of each as the store counts.
+        #expect(sections.last?.tabs.count == store.tabs(showing: [.idle]).count)
+        #expect(store.tabs(showing: Set(TabSignal.allCases.filter(\.isNews))).count == store.tabsWithNews.count)
+    }
+
+    /// What it had last is not what it does now.
+    @Test func aMachineInTroubleAddsNothing() throws {
+        let store = ZuttoStore.preview([
+            PreviewMachine("Off", standing: .troubled(Trouble(.noAnswer)), items: [
+                .workspace("Work", tabs: [PreviewTab("claude", signal: .working, runsClaudeCode: true)]),
+            ]),
+        ])
+
+        #expect(store.machines.first?.workspaces?.first?.tabs.count == 1)
+        #expect(store.tabs(showing: [.working]).isEmpty)
+    }
+
     @Test func aSectionWithNothingInItIsLeftOut() {
         let store = ZuttoStore.preview(.needsYou)
         let failed = store.tabsWithNews.filter { $0.signal == .failed }

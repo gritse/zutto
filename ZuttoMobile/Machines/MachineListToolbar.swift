@@ -10,7 +10,7 @@ import ZuttoEngine
 /// be added at the bottom right.
 struct MachineListToolbar: ToolbarContent {
     let machines: [Machine]
-    @Binding var isFiltered: Bool
+    @Binding var filter: NewsFilter
     let canSelect: Bool
     let select: () -> Void
     let edit: () -> Void
@@ -24,7 +24,7 @@ struct MachineListToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .bottomBar) {
-            NewsFilterButton(isOn: $isFiltered)
+            NewsFilterButton(filter: $filter)
         }
 
         ToolbarSpacer(.flexible, placement: .bottomBar)
