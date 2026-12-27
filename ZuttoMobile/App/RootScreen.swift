@@ -5,6 +5,7 @@
 
 import SwiftUI
 import ZuttoEngine
+import ZuttoTerminal
 
 /// The app's first screen: the welcome while there is no machine, and the machines
 /// otherwise.
@@ -14,6 +15,7 @@ import ZuttoEngine
 /// and what presents a sheet takes it along.
 struct RootScreen: View {
     @Environment(ZuttoStore.self) private var store
+    @Environment(TerminalPictures.self) private var pictures
     @State private var sheet: MachineSheet?
 
     var body: some View {
@@ -27,6 +29,9 @@ struct RootScreen: View {
             }
         }
         .modifier(FailureAlert())
+        .task(id: store.machines.map(\.id)) {
+            await pictures.tidy(for: store.machines)
+        }
         .sheet(item: $sheet, onDismiss: { forgetNewMachine() }) { sheet in
             switch sheet {
             case .add: AddMachineSheet()
@@ -47,9 +52,11 @@ struct RootScreen: View {
 #Preview("No machine") {
     RootScreen()
         .environment(ZuttoStore.preview(.firstLaunch))
+        .environment(TerminalPictures())
 }
 
 #Preview("Machines") {
     RootScreen()
         .environment(ZuttoStore.preview())
+        .environment(TerminalPictures())
 }

@@ -47,6 +47,90 @@ final class TerminalUITests: XCTestCase {
         app.row("Storefront").awaited()
     }
 
+    func testTheCardsOpenMakeAndCloseTabs() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("zsh", of: "Storefront")
+        app.buttons["Tabs"].awaited().tap()
+        app.navigationBars["Storefront"].awaited()
+
+        // Back to the tab before.
+        app.buttons["Done"].awaited().tap()
+        app.navigationBars["zsh"].awaited()
+
+        // To another one.
+        app.buttons["Tabs"].awaited().tap()
+        app.card("npm run dev").awaited().tap()
+        app.navigationBars["npm run dev"].awaited()
+
+        // The one behind the cards closes: its neighbour takes its place.
+        app.buttons["Tabs"].awaited().tap()
+        app.buttons["Close npm run dev"].awaited().tap()
+        app.staticTexts["Close “npm run dev”?"].awaited()
+        app.buttons["Close"].firstMatch.tap()
+        app.card("npm run dev").awaitGone()
+        app.buttons["Done"].tap()
+        app.navigationBars["zsh"].awaited()
+
+        app.buttons["Tabs"].awaited().tap()
+        app.buttons["New Tab"].awaited().tap()
+        app.buttons["Tabs"].awaited()
+        XCTAssertFalse(app.navigationBars["zsh"].exists)
+    }
+
+    func testACardIsClosedByASwipe() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+        app.buttons["Tabs"].awaited().tap()
+
+        // To the right nothing happens, neither to a card nor beside them: no way back to
+        // the list, as from a terminal.
+        app.card("zsh").awaited().swipeRight()
+        app.navigationBars["Storefront"].swipeRight()
+        app.card("zsh").awaited()
+
+        // A program runs there: it is asked first, and the card stays.
+        app.card("npm run dev").awaited().swipeLeft()
+        app.staticTexts["Close “npm run dev”?"].awaited()
+        app.buttons["Close"].firstMatch.tap()
+        app.card("npm run dev").awaitGone()
+
+        app.card("zsh").awaited().swipeLeft()
+        app.card("zsh").awaitGone()
+        app.buttons["Close claude"].awaited()
+    }
+
+    func testASwipeOnTheTitleLeadsToTheTabBesideIt() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("zsh", of: "Storefront")
+
+        app.title("zsh").swipeRight()
+        app.navigationBars["npm run dev"].awaited()
+
+        app.title("npm run dev").swipeLeft()
+        app.navigationBars["zsh"].awaited()
+
+        // The last one: a quick swipe that goes too far makes no tab, a long one does.
+        app.title("zsh").swipeLeft()
+        app.navigationBars["zsh"].awaited()
+
+        let title = app.title("zsh")
+
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).press(
+            forDuration: 0.05,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.1)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.2
+        )
+        app.navigationBars["zsh"].awaitGone()
+
+        // The one before it is the one it was made from.
+        app.navigationBars.staticTexts.firstMatch.swipeRight()
+        app.navigationBars["zsh"].awaited()
+    }
+
     func testTheIconOfTheWorkspaceIsChosen() {
         let app = XCUIApplication.launched()
 

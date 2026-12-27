@@ -1,0 +1,116 @@
+//
+//  TabPager.swift
+//  Zutto
+//
+
+import Observation
+import SwiftUI
+import ZuttoEngine
+
+/// The tab a terminal's screen shows, and the way to the one beside it under a finger. An
+/// object, so that a step of the finger draws the two terminals and the two titles alone,
+/// and that the titles, which are the bar's, change in the same moment as the terminals.
+@Observable
+final class TabPager {
+    /// Between two terminals while one goes and the other comes.
+    static let gap: CGFloat = 16
+
+    var tabs: OpenTabs
+
+    /// The terminal's width.
+    var width: CGFloat = 0
+
+    /// How far the terminal was moved, below zero to the left, and what comes with it.
+    private(set) var offset: CGFloat = 0
+    private(set) var neighbour: TabSwipe.Neighbour?
+
+    /// How the offset changes: `nil` under the finger.
+    private(set) var animation: Animation?
+
+    /// Whether the neighbour is on its way without the finger.
+    private(set) var isTurning = false
+
+    init(_ tab: WorkspaceTab.ID) {
+        tabs = OpenTabs(tab)
+    }
+
+    /// The part of the way that is done, from -1, the next tab is there, to 1, the one
+    /// before is.
+    var progress: CGFloat {
+        width > 0 ? offset / (width + Self.gap) : 0
+    }
+
+    /// Whether a new tab is made if the finger lifts now.
+    var isMakingTab: Bool {
+        neighbour == .new && TabSwipe.turns(to: .new, distance: offset, speed: 0, width: width)
+    }
+
+    func move(to distance: CGFloat, among all: [WorkspaceTab.ID], canMakeTabs: Bool) {
+        guard !isTurning else {
+            return
+        }
+
+        animation = nil
+        neighbour = TabSwipe.neighbour(of: tabs.shown, in: all, canMakeTabs: canMakeTabs, toward: distance)
+        offset = TabSwipe.offset(distance: distance, hasNeighbour: neighbour != nil)
+    }
+
+    /// The finger lifted: the neighbour comes all the way, or the terminal goes back.
+    ///
+    /// - Parameters:
+    ///   - makeTab: Makes the new tab; `nil` when it cannot be made.
+    ///   - leaving: Called before the terminal leaves the screen.
+    func lift(distance: CGFloat, speed: CGFloat, makeTab: () -> WorkspaceTab.ID?, leaving: () -> Void) {
+        guard !isTurning else {
+            return
+        }
+
+        guard let neighbour, TabSwipe.turns(to: neighbour, distance: distance, speed: speed, width: width),
+              let next = tab(of: neighbour, makeTab: makeTab)
+        else {
+            goBack()
+
+            return
+        }
+
+        leaving()
+        self.neighbour = .tab(next)
+        isTurning = true
+
+        settle(at: distance < 0 ? -width - Self.gap : width + Self.gap) {
+            self.tabs.show(next)
+            self.animation = nil
+            self.offset = 0
+            self.neighbour = nil
+            self.isTurning = false
+        }
+    }
+
+    private func tab(of neighbour: TabSwipe.Neighbour, makeTab: () -> WorkspaceTab.ID?) -> WorkspaceTab.ID? {
+        switch neighbour {
+        case .tab(let tab): tab
+        case .new: makeTab()
+        }
+    }
+
+    private func goBack() {
+        settle(at: 0) {
+            // Another swipe may have begun meanwhile.
+            if self.offset == 0, !self.isTurning {
+                self.neighbour = nil
+            }
+        }
+    }
+
+    private func settle(at end: CGFloat, then done: @escaping () -> Void) {
+        let settling = Animation.snappy(duration: 0.25)
+
+        animation = settling
+
+        withAnimation(settling) {
+            offset = end
+        } completion: {
+            done()
+        }
+    }
+}

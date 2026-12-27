@@ -69,6 +69,9 @@ final class SurfaceController: UIViewController {
     /// surface is in sight and something covers it, and ends with any of the three.
     var settlingKeyboard: Task<Void, Never>?
 
+    /// What keeps the terminal's picture as the surface goes, if anything does.
+    var pictures: TerminalPictures?
+
     /// How the app opens a link, as SwiftUI has it where the surface is.
     var openLink: (URL) -> Void = { _ in }
 
@@ -84,6 +87,13 @@ final class SurfaceController: UIViewController {
             self,
             selector: #selector(keyboardWasShown),
             name: UIResponder.keyboardDidShowNotification,
+            object: nil
+        )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appIsBeingLeft),
+            name: UIApplication.willResignActiveNotification,
             object: nil
         )
     }
@@ -173,6 +183,13 @@ final class SurfaceController: UIViewController {
         }
     }
 
+    /// The app may be ended from here on without another word.
+    @objc private func appIsBeingLeft() {
+        if isInSight {
+            pictures?.take(of: terminal)
+        }
+    }
+
     @objc private func keyboardWasShown() {
         keyboardCame()
     }
@@ -223,6 +240,7 @@ final class SurfaceController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
 
+        pictures?.take(of: terminal)
         isLeaving = true
         layoutMoved()
     }
@@ -316,6 +334,27 @@ final class SurfaceController: UIViewController {
         if old.superview === viewIfLoaded {
             old.removeFromSuperview()
         }
+    }
+
+    /// The terminal as it is on screen; `nil` while its tab has nothing there yet.
+    func drawTerminal(scale: CGFloat) -> UIImage? {
+        guard terminal.hasPicture, let shown = hosted.last, shown.window != nil, !shown.bounds.isEmpty else {
+            return nil
+        }
+
+        let format = UIGraphicsImageRendererFormat()
+
+        format.scale = scale
+        format.opaque = true
+
+        var isDrawn = false
+        let area = CGRect(origin: .zero, size: shown.bounds.size)
+
+        let image = UIGraphicsImageRenderer(size: area.size, format: format).image { _ in
+            isDrawn = shown.drawHierarchy(in: area, afterScreenUpdates: false)
+        }
+
+        return isDrawn ? image : nil
     }
 
     func open(_ url: URL) {

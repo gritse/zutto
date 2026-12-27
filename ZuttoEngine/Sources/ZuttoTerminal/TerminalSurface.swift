@@ -31,10 +31,14 @@ public import ZuttoEngine
 public struct TerminalSurface: UIViewControllerRepresentable {
     private let terminal: TabTerminal
     private let style: TerminalStyle
+    private let pictures: TerminalPictures?
 
-    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard) {
+    /// - Parameter pictures: Where the terminal's last picture is kept as the surface goes out of sight; `nil`:
+    ///   nowhere.
+    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard, pictures: TerminalPictures? = nil) {
         self.terminal = terminal
         self.style = style
+        self.pictures = pictures
     }
 
     public func makeUIViewController(context: Context) -> UIViewController {
@@ -43,6 +47,8 @@ public struct TerminalSurface: UIViewControllerRepresentable {
         controller.openLink = { [openURL = context.environment.openURL] url in
             openURL(url)
         }
+
+        controller.pictures = pictures
 
         return controller
     }
@@ -56,6 +62,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
             openURL(url)
         }
 
+        controller.pictures = pictures
         controller.show(terminal, style: style)
     }
 }

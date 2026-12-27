@@ -5,11 +5,13 @@
 
 import SwiftUI
 import ZuttoEngine
+import ZuttoTerminal
 
 /// The machines, each a section with its workspaces and folders. Several workspaces can
 /// be selected, of any machines that are connected, and closed at once.
 struct MachinesScreen: View {
     @Environment(ZuttoStore.self) private var store
+    @Environment(TerminalPictures.self) private var pictures
 
     let open: (Machine) -> Void
     let edit: (Machine) -> Void
@@ -53,7 +55,7 @@ struct MachinesScreen: View {
             .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WorkspaceTab.ID.self) { id in
-                TerminalScreen(id: id) { path = [$0] }
+                TerminalScreen(id: id, pictures: pictures)
             }
             .toolbar {
                 if isEditing {
@@ -83,6 +85,12 @@ struct MachinesScreen: View {
         }
         .onChange(of: standings, initial: true) {
             unreached.note(standings)
+        }
+        .task(id: path) {
+            // Back from a terminal, whose tab or others may have been closed.
+            if path.isEmpty {
+                await pictures.tidy(for: store.machines)
+            }
         }
     }
 
@@ -161,9 +169,11 @@ struct MachinesScreen: View {
 #Preview {
     MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
         .environment(ZuttoStore.preview())
+        .environment(TerminalPictures())
 }
 
 #Preview("Machines in trouble") {
     MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
         .environment(ZuttoStore.preview(.troubles))
+        .environment(TerminalPictures())
 }

@@ -18,8 +18,15 @@ struct ZuttoMobileApp: App {
         WindowGroup {
             RootScreen()
                 .environment(ZuttoStore.ofThisApp)
+                .environment(TerminalPictures.ofThisApp)
         }
     }
+}
+
+extension TerminalPictures {
+    /// The app's pictures of its terminals, kept between two runs; those of made-up
+    /// machines are not.
+    static let ofThisApp = TerminalPictures(folder: ZuttoStore.ofThisApp.isMadeUp ? nil : folder)
 }
 
 extension ZuttoStore {

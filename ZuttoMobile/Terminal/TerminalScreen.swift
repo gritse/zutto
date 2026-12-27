@@ -7,52 +7,215 @@ import SwiftUI
 import ZuttoEngine
 import ZuttoTerminal
 
-/// One tab's terminal. What keeps it from being used, as another Zutto that shows it,
-/// is said over its last picture. The terminal's background goes on under the bar and down
-/// to the screen's edges.
+/// One tab's terminal, and the cards of all the tabs of its workspace, which it shrinks
+/// into. A swipe on the title leads to the tab beside it. The terminal's background goes on under the bar and down to the screen's edges.
 struct TerminalScreen: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
-    let id: WorkspaceTab.ID
-    let openTab: (WorkspaceTab.ID) -> Void
-
+    private let pictures: TerminalPictures
     private let style = TerminalStyle.standard
 
+    /// The tab that is shown, and the way to another.
+    @State private var pager: TabPager
+
+    /// The workspace whose tabs are shown as cards.
+    @State private var workspace: Workspace.ID?
+
+    @State private var cards = CardFrames()
+
+    /// Whether the terminal is drawn in its card's place, or on its way there.
+    @State private var isShrunk = false
+
+    /// Where the title is, in the window.
+    @State private var titleArea = CGRect.zero
+
+    init(id: WorkspaceTab.ID, pictures: TerminalPictures) {
+        self.pictures = pictures
+        _pager = State(initialValue: TabPager(id))
+    }
+
     var body: some View {
-        let terminal = store.terminal(for: id)
+        let terminal = store.terminal(for: tabs.shown)
+        let isGone = terminal.cover == .gone && tabs.phase == .page
 
-        TerminalSurface(terminal, style: style)
-            .opacity(terminal.cover == nil ? 1 : 0.3)
-            .overlay {
-                if let notice = TerminalNotice(terminal.cover) {
-                    TerminalNoticeView(notice: notice, terminal: terminal)
-                }
+        ZStack(alignment: .topLeading) {
+            if tabs.showsCards {
+                overview
+                    .opacity(isShrunk ? 1 : 0)
             }
-            .background {
-                (colorScheme == .dark ? style.dark : style.light).background
-                    .ignoresSafeArea()
-            }
-            .navigationTitle(store.tab(id)?.label ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if let tab = store.tab(id) {
-                    ToolbarItem(placement: .principal) {
-                        TerminalTitle(tab: tab)
-                    }
 
-                    ToolbarItem(placement: .primaryAction) {
-                        TabMenu(tab: tab, openTab: openTab)
-                    }
+            TerminalPage(terminal: terminal, style: style, pictures: pictures, isMoving: tabs.showsCards)
+                .modifier(PageFlight(
+                    isShrunk: isShrunk && !reducesMotion,
+                    card: tabs.phase == .cards ? nil : cards.frames[tabs.shown]
+                ))
+                .modifier(PagerOffset(pager: pager))
+                .opacity(tabs.phase == .cards || (reducesMotion && isShrunk) ? 0 : 1)
+                .allowsHitTesting(!tabs.showsCards)
+                .accessibilityHidden(tabs.showsCards)
+
+            NeighbourPage(pager: pager, pictures: pictures)
+        }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { pager.width = $0 }
+        .coordinateSpace(.named(CardFrames.space))
+        .environment(cards)
+        .background {
+            background
+                .ignoresSafeArea()
+        }
+        .background {
+            SwipeBack(isEnabled: !tabs.showsCards)
+
+            // Also while a tab comes: the swipe would lead back to the list otherwise.
+            BarSwipe(
+                isEnabled: !tabs.showsCards,
+                area: titleArea,
+                moved: { swipe(to: $0) },
+                ended: { swipeEnded(distance: $0, speed: $1) }
+            )
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(tabs.showsCards)
+        .toolbar {
+            if !tabs.showsCards, let tab = store.tab(tabs.shown) {
+                ToolbarItem(placement: .principal) {
+                    TerminalTitle(pager: pager)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleArea = $0 }
+                }
+
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Tabs", systemImage: "square.on.square") { openCards(from: tab) }
+                        .disabled(pager.isTurning)
+
+                    TabMenu(tab: tab) { show($0) }
                 }
             }
-            .onChange(of: terminal.cover, initial: true) {
-                // The tab was closed, here or on another Zutto.
-                if terminal.cover == .gone {
-                    dismiss()
-                }
+        }
+        .onChange(of: isGone, initial: true) {
+            // The tab was closed, here or on another Zutto.
+            if isGone {
+                dismiss()
             }
+        }
+        .onChange(of: tabs.phase) {
+            // Only now is the terminal in the place of the card it grows out of.
+            if tabs.phase == .leaving {
+                grow()
+            }
+        }
+        .task(id: tabs.phase) {
+            // The shown tab may have no card, as one that was closed just then.
+            if tabs.phase == .opening, (try? await Task.sleep(for: .milliseconds(300))) != nil {
+                shrink()
+            }
+        }
+    }
+
+    private var tabs: OpenTabs {
+        pager.tabs
+    }
+
+    private var overview: some View {
+        let shown = workspace.flatMap { store.workspace($0) }
+
+        return TabsOverview(
+            tabs: shown?.tabs ?? [],
+            current: tabs.shown,
+            pictures: pictures,
+            background: background,
+            canMakeTabs: shown?.takesChanges == true,
+            open: { pager.tabs.leaveCards(for: $0) },
+            makeTab: { makeTab() },
+            finish: { pager.tabs.leaveCards() },
+            cameIntoSight: { cardCame(of: $0) },
+            tabsChanged: { tabsChanged(from: $0, to: $1) }
+        )
+    }
+
+    private var background: Color {
+        (colorScheme == .dark ? style.dark : style.light).background
+    }
+
+    private var title: String {
+        let label = tabs.showsCards ? workspace.flatMap { store.workspace($0)?.label } : store.tab(tabs.shown)?.label
+
+        return label ?? ""
+    }
+
+    private func show(_ tab: WorkspaceTab.ID) {
+        pictures.take(of: store.terminal(for: tabs.shown))
+        pager.tabs.show(tab)
+    }
+
+    private func swipe(to distance: CGFloat) {
+        let workspace = store.tab(tabs.shown).flatMap { store.workspace($0.workspace) }
+
+        pager.move(to: distance, among: workspace?.tabs.map(\.id) ?? [], canMakeTabs: workspace?.takesChanges == true)
+    }
+
+    private func swipeEnded(distance: CGFloat, speed: CGFloat) {
+        pager.lift(distance: distance, speed: speed) {
+            store.tab(tabs.shown).flatMap { store.newTab(beside: $0) }
+        } leaving: {
+            pictures.take(of: store.terminal(for: tabs.shown))
+        }
+    }
+
+    private func openCards(from tab: WorkspaceTab) {
+        let terminal = store.terminal(for: tab.id)
+
+        pictures.take(of: terminal)
+        terminal.isFocused = false
+        cards.frames = [:]
+        workspace = tab.workspace
+        pager.tabs.openCards()
+    }
+
+    /// The terminal shrinks once it is known where to.
+    private func cardCame(of tab: WorkspaceTab.ID) {
+        if tab == tabs.shown, tabs.phase == .opening {
+            shrink()
+        }
+    }
+
+    private func shrink() {
+        guard !isShrunk else {
+            return
+        }
+
+        withAnimation(.smooth(duration: 0.35)) {
+            isShrunk = true
+        } completion: {
+            pager.tabs.finishOpening()
+        }
+    }
+
+    private func grow() {
+        withAnimation(.smooth(duration: 0.35)) {
+            isShrunk = false
+        } completion: {
+            pager.tabs.finishLeaving()
+        }
+    }
+
+    /// What went wrong is said by the failure's own notice.
+    private func makeTab() {
+        if let current = store.tab(tabs.chosen), let new = store.newTab(beside: current) {
+            pager.tabs.leaveCards(for: new)
+        }
+    }
+
+    /// Without tabs the workspace is gone too, and the list is what is left.
+    private func tabsChanged(from old: [WorkspaceTab.ID], to new: [WorkspaceTab.ID]) {
+        pager.tabs.tabsChanged(from: old, to: new)
+
+        if new.isEmpty {
+            dismiss()
+        }
     }
 }
 
@@ -60,7 +223,7 @@ struct TerminalScreen: View {
     let store = ZuttoStore.preview()
 
     NavigationStack {
-        TerminalScreen(id: store.tabsWithNews[0].id) { _ in }
+        TerminalScreen(id: store.tabsWithNews[0].id, pictures: TerminalPictures())
     }
     .environment(store)
 }

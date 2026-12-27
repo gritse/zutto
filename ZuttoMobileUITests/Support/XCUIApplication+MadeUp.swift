@@ -35,6 +35,22 @@ extension XCUIApplication {
         buttons[item].awaited().tap()
     }
 
+    /// The title of an open tab, which is said behind its icon.
+    @MainActor
+    func title(_ name: String) -> XCUIElement {
+        navigationBars[name].descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", name))
+            .firstMatch
+    }
+
+    /// The card of a tab, by its name, which is said behind its icon.
+    @MainActor
+    func card(_ name: String) -> XCUIElement {
+        buttons
+            .matching(NSPredicate(format: "label CONTAINS %@ AND NOT label BEGINSWITH 'Close '", name))
+            .firstMatch
+    }
+
     /// Opens a tab of a workspace that has several.
     @MainActor
     func openTab(_ name: String, of workspace: String) {
