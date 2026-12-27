@@ -87,6 +87,55 @@ struct ShortSoundTests {
         #expect(player.said == HeldPlayer.Log(calls: ["prepare"]))
     }
 
+    /// Plays nothing, and says on which thread it went.
+    private final class PassingPlayer: SoundPlaying {
+        let onGone: @Sendable (_ wasOnTheMainThread: Bool) -> Void
+
+        init(onGone: @escaping @Sendable (Bool) -> Void) {
+            self.onGone = onGone
+        }
+
+        deinit {
+            onGone(Thread.isMainThread)
+        }
+
+        func prepare() -> Bool { true }
+        func start() -> Bool { true }
+        func stop() {}
+    }
+
+    /// Letting go of a player can wait for the system as starting one does.
+    @Test func thePlayerBeforeGoesOnTheSoundsThreadAndNotSooner() async {
+        let gone = Went()
+
+        let sound = ShortSound(limit: .seconds(60)) {
+            PassingPlayer { gone.note($0) }
+        }
+
+        sound.play()
+
+        #expect(await eventually { !sound.isUnderWay })
+        #expect(gone.threads.isEmpty)
+
+        sound.play()
+
+        #expect(await eventually { !sound.isUnderWay })
+        #expect(gone.threads == [false])
+    }
+
+    /// For each player that went, whether that was on the main thread.
+    private final class Went: Sendable {
+        private let said = Mutex<[Bool]>([])
+
+        var threads: [Bool] {
+            said.withLock { $0 }
+        }
+
+        func note(_ wasOnTheMainThread: Bool) {
+            said.withLock { $0.append(wasOnTheMainThread) }
+        }
+    }
+
     @Test func theChimesFileIsInTheApp() {
         #expect(MachineAddedSound.file != nil)
     }
