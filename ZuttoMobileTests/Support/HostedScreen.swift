@@ -45,6 +45,31 @@ final class HostedScreen {
 
         return first(in: window)
     }
+
+    /// How dark the darkest point is in a part of the screen, as it is drawn, from 0, black, to
+    /// 1: what is greyed out has none that is black.
+    func darkestPoint(in area: CGRect) throws -> Double {
+        let picture = UIGraphicsImageRenderer(bounds: area).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+
+        let drawn = try #require(picture.cgImage)
+        var points = [UInt8](repeating: 0, count: drawn.width * drawn.height)
+
+        let context = try #require(CGContext(
+            data: &points,
+            width: drawn.width,
+            height: drawn.height,
+            bitsPerComponent: 8,
+            bytesPerRow: drawn.width,
+            space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+
+        context.draw(drawn, in: CGRect(x: 0, y: 0, width: drawn.width, height: drawn.height))
+
+        return Double(points.min() ?? 255) / 255
+    }
 }
 
 /// Waits until something holds; `false`: it did not, in the time there was.
