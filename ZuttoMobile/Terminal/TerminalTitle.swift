@@ -7,8 +7,8 @@ import SwiftUI
 import ZuttoEngine
 
 /// The title of a tab's terminal, on glass of its own that takes the room the bar's buttons
-/// leave: the tab's icon and its name. Under a swipe it goes with the terminal, and the
-/// title of the tab that comes follows it.
+/// leave: the tab's icon and its name. Under a swipe the title of the tab that comes takes
+/// its room from it.
 struct TerminalTitle: View {
     @Environment(ZuttoStore.self) private var store
 
@@ -17,43 +17,61 @@ struct TerminalTitle: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
-        ZStack {
-            if let tab = store.tab(pager.tabs.shown) {
-                label(of: tab)
-                    .offset(x: pager.progress * width)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            .overlay(alignment: .leading) {
+                ZStack(alignment: .leading) {
+                    ForEach(bubbles) { bubble in
+                        TitleBubble(icon: bubble.icon, name: bubble.name, width: bubble.width)
+                            .offset(x: bubble.place)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityHidden(bubble.id != pager.turns)
+                            .transition(.identity)
+                    }
+                }
             }
-
-            neighbour
-                .offset(x: (pager.progress + (pager.offset < 0 ? 1 : -1)) * width)
-                .accessibilityHidden(true)
-        }
-        // The bar is drawn apart from the screen, whose animations do not reach it.
-        .animation(pager.animation, value: pager.progress)
-        .frame(maxWidth: .infinity)
-        .clipShape(.capsule)
-        .glassEffect(in: .capsule)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            // The bar is drawn apart from the screen, whose animations do not reach it.
+            .animation(pager.animation, value: pager.progress)
     }
 
-    @ViewBuilder private var neighbour: some View {
-        switch pager.neighbour {
+    /// One of the bubbles, known by the number of its tab's turn (`TabPager.turns`).
+    private struct Bubble: Identifiable {
+        let id: Int
+        let icon: ListRowIcon
+        let name: Text
+        let width: CGFloat
+
+        /// Where it begins.
+        let place: CGFloat
+    }
+
+    private var bubbles: [Bubble] {
+        let split = TitleSplit(width: width, progress: pager.neighbour == nil ? 0 : pager.progress)
+        let isAtRight = pager.isNeighbourAtRight
+        var bubbles: [Bubble] = []
+
+        if let (icon, name) = look(of: .tab(pager.tabs.shown)) {
+            bubbles.append(Bubble(id: pager.turns, icon: icon, name: name, width: split.leaving, place: isAtRight ? 0 : width - split.leaving))
+        }
+
+        if let neighbour = pager.neighbour, let (icon, name) = look(of: neighbour) {
+            bubbles.append(Bubble(id: pager.turns + 1, icon: icon, name: name, width: split.arriving, place: isAtRight ? width - split.arriving : 0))
+        }
+
+        return bubbles
+    }
+
+    private func look(of tab: TabSwipe.Neighbour) -> (ListRowIcon, Text)? {
+        switch tab {
         case .tab(let id):
-            if let tab = store.tab(id) {
-                label(of: tab)
-            }
+            store.tab(id).map { (ListRowIcon(of: $0, in: store.workspace($0.workspace)), Text(verbatim: $0.label)) }
 
         case .new:
-            TitleLabel(icon: .symbol("plus", .secondary), name: Text("New Tab"))
-
-        case nil:
-            EmptyView()
+            (.symbol("plus", .secondary), Text("New Tab"))
         }
-    }
-
-    private func label(of tab: WorkspaceTab) -> TitleLabel {
-        TitleLabel(icon: ListRowIcon(of: tab, in: store.workspace(tab.workspace)), name: Text(verbatim: tab.label))
     }
 }
 

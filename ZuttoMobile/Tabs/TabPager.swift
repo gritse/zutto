@@ -24,6 +24,19 @@ final class TabPager {
     private(set) var offset: CGFloat = 0
     private(set) var neighbour: TabSwipe.Neighbour?
 
+    /// Whether the neighbour is at the right, the terminal having gone to the left. Kept
+    /// until all is at rest and not read off the offset, which is 0 from the moment the
+    /// terminal begins to go back: what flies back would change sides on its way.
+    private(set) var isNeighbourAtRight = true
+
+    /// Whether the terminal is out of its place, under a finger or on its way.
+    private(set) var isMoving = false
+
+    /// How many times another tab came. What is drawn of the tab that is shown is known by
+    /// this number, and of its neighbour by the next: so what came stays as it is when it
+    /// is the shown one, and is not drawn anew in the place of what went.
+    private(set) var turns = 0
+
     /// How the offset changes: `nil` under the finger.
     private(set) var animation: Animation?
 
@@ -50,6 +63,12 @@ final class TabPager {
             return
         }
 
+        // Where the finger began the terminal is in its place, on neither side.
+        if distance != 0 {
+            isNeighbourAtRight = distance < 0
+        }
+
+        isMoving = true
         animation = nil
         neighbour = TabSwipe.neighbour(of: tabs.shown, in: all, canMakeTabs: canMakeTabs, toward: distance)
         offset = TabSwipe.offset(distance: distance, hasNeighbour: neighbour != nil)
@@ -79,11 +98,18 @@ final class TabPager {
 
         settle(at: distance < 0 ? -width - Self.gap : width + Self.gap) {
             self.tabs.show(next)
+            self.turns += 1
             self.animation = nil
             self.offset = 0
             self.neighbour = nil
             self.isTurning = false
+            self.isMoving = false
         }
+    }
+
+    /// How far the neighbour is from the terminal, for a screen of a width.
+    func distance(ofWidth width: CGFloat) -> CGFloat {
+        isNeighbourAtRight ? width + Self.gap : -width - Self.gap
     }
 
     private func tab(of neighbour: TabSwipe.Neighbour, makeTab: () -> WorkspaceTab.ID?) -> WorkspaceTab.ID? {
@@ -98,6 +124,7 @@ final class TabPager {
             // Another swipe may have begun meanwhile.
             if self.offset == 0, !self.isTurning {
                 self.neighbour = nil
+                self.isMoving = false
             }
         }
     }

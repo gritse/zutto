@@ -458,6 +458,85 @@ struct StoreTabTests {
         #expect(terminal.takesInput)
     }
 
+    /// The agent says who shows a tab before anybody opens it: a tab that is another
+    /// Zutto's says so at once, not only once its session refused.
+    @Test func aTabItsMachineSaysIsShownElsewhereSaysSoBeforeItsSessionAnswers() async throws {
+        let (store, _, tabs) = try await connected()
+        let terminal = store.terminal(for: tabs[0])
+
+        agent.agent.happen(.status([:], windows: [Self.first: "another Zutto"]))
+
+        #expect(await eventually { terminal.cover == .shownElsewhere })
+        #expect(store.terminal(for: tabs[1]).cover == .opening(isSlow: false))
+
+        // The session is asked all the same, and takes nothing.
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+
+        #expect(terminal.cover == .shownElsewhere)
+        #expect(bench.tabClients.attaches.map(\.takingBack) == [false])
+
+        try attach(1).client.lose(.replaced)
+        try attach(1).shell.onLost()
+
+        #expect(terminal.cover == .shownElsewhere)
+        #expect(bench.tabClients.attaches.count == 1)
+    }
+
+    /// What the agent said last can be some seconds old.
+    @Test func aSessionThatIsFreeAfterAllIsShown() async throws {
+        let (store, _, tabs) = try await connected()
+        let terminal = store.terminal(for: tabs[0])
+
+        agent.agent.happen(.status([:], windows: [Self.first: "another Zutto"]))
+        #expect(await eventually { terminal.cover == .shownElsewhere })
+
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+        try attach(1).shell.onPainted()
+
+        #expect(terminal.cover == nil)
+        #expect(terminal.takesInput)
+    }
+
+    /// The button is there before the session refused, and does not wait for that.
+    @Test func aTabIsTakenBackBeforeItsSessionAnswered() async throws {
+        let (store, _, tabs) = try await connected()
+        let terminal = store.terminal(for: tabs[0])
+
+        agent.agent.happen(.status([:], windows: [Self.first: "another Zutto"]))
+        #expect(await eventually { terminal.cover == .shownElsewhere })
+
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+        terminal.showHere()
+
+        #expect(bench.tabClients.attaches.map(\.takingBack) == [false, true])
+        #expect(try attach(1).client.isClosed)
+
+        // The agent has not said yet that the other window went.
+        #expect(terminal.cover == .opening(isSlow: false))
+
+        try attach(2).shell.onPainted()
+
+        #expect(terminal.cover == nil)
+    }
+
+    @Test func aTabThisZuttoShowsOrNobodyIsNotShownElsewhere() async throws {
+        let (store, _, tabs) = try await connected()
+        let terminal = store.terminal(for: tabs[0])
+        let own = try #require(store.state.zutto)
+
+        agent.agent.happen(.status([:], windows: [Self.first: "another Zutto"]))
+        #expect(await eventually { terminal.cover == .shownElsewhere })
+
+        agent.agent.happen(.status([:], windows: [Self.first: own]))
+        #expect(await eventually { terminal.cover == .opening(isSlow: false) })
+
+        agent.agent.happen(.status([:], windows: [Self.first: "another Zutto"]))
+        #expect(await eventually { terminal.cover == .shownElsewhere })
+
+        agent.agent.happen(.status([:], windows: [Self.first: ""]))
+        #expect(await eventually { terminal.cover == .opening(isSlow: false) })
+    }
+
     @Test func aTakenTabThatNoWindowShowsAnyMoreAttachesAgainAndTakesNothing() async throws {
         let (_, _, terminal, _) = try await opened()
         let first = try attach(1)

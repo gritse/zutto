@@ -569,6 +569,7 @@ struct TabReducerTests {
             $0.open?.attachment = SessionAttachment(phase: .rejoining)
             $0.open?.attach = 2
             $0.attaches = 2
+            $0.open?.takesBack = true
         }
     }
 

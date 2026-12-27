@@ -19,7 +19,12 @@ nonisolated struct TerminalShown: Equatable, Sendable {
     ///   - open: The tab as the open one, or `nil` for a tab that is not open.
     ///   - facts: What the rest of the state says of the tab.
     init(_ open: OpenTab?, _ facts: TabFacts) {
-        cover = TerminalCover.over(open?.attachment.phase ?? .unattached, isSlow: open?.isSlow == true, facts)
+        cover = TerminalCover.over(
+            open?.attachment.phase ?? .unattached,
+            isSlow: open?.isSlow == true,
+            takesBack: open?.takesBack == true,
+            facts
+        )
         hasPicture = open?.hasPicture == true
 
         // What covers the terminal means no input: nothing is typed into a terminal
@@ -60,11 +65,15 @@ nonisolated extension TerminalCover {
     /// | 4 | Its session speaks another version | `failed(.otherVersion)` |
     /// | 5 | The app is away; or the tab waits for its machine; or it is not attached and its machine is not connected | `reconnecting`, with the machine's trouble |
     /// | 6 | It lost its session otherwise | `failed` |
-    /// | 7 | It waits to attach, or attaches | `opening` |
-    /// | 8 | It is attached | none |
+    /// | 7 | It waits to attach, or attaches, not taking the session back, and its machine's agent said last that another Zutto shows it | `shownElsewhere` |
+    /// | 8 | It waits to attach, or attaches | `opening` |
+    /// | 9 | It is attached | none |
     ///
-    /// A tab that is not open is one that waits to attach.
-    static func over(_ phase: SessionAttachmentPhase, isSlow: Bool, _ facts: TabFacts) -> TerminalCover? {
+    /// A tab that is not open is one that waits to attach. Row 7 says what the session is
+    /// about to answer, half a second before it does, so that no picture stands there as if
+    /// the tab were free. When the session says otherwise the tab is attached, and nothing
+    /// covers it.
+    static func over(_ phase: SessionAttachmentPhase, isSlow: Bool, takesBack: Bool, _ facts: TabFacts) -> TerminalCover? {
         if facts.isGone {
             return .gone
         }
@@ -95,7 +104,7 @@ nonisolated extension TerminalCover {
 
         switch phase {
         case .lost(let loss): return .failed(TerminalFailure(loss: loss))
-        case .unattached, .rejoining, .detached, .reconnecting: return .opening(isSlow: isSlow)
+        case .unattached, .rejoining, .detached, .reconnecting: return facts.isShownElsewhere && !takesBack ? .shownElsewhere : .opening(isSlow: isSlow)
         case .attached: return nil
         }
     }

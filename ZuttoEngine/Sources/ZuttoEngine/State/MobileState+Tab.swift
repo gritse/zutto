@@ -51,6 +51,7 @@ nonisolated extension MobileState {
         facts.isListed = true
         facts.sessionRuns = known.canAttach(to: session.id)
         facts.socket = session.socket.isEmpty ? nil : session.socket
+        facts.isShownElsewhere = known.isShown(session.id, byAnotherThan: facts.zutto)
 
         if session.state == .ended, !known.isStarting(session.id) {
             facts.ending = WorkspaceTab.Ending(session.endReason)

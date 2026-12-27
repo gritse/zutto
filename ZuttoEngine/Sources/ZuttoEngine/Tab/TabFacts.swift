@@ -53,6 +53,9 @@ nonisolated struct TabFacts: Equatable, Sendable {
     /// Why the machine is not connected, while it is in trouble.
     var trouble: Trouble?
 
+    /// Whether another Zutto shows the tab, as its machine's agent said last.
+    var isShownElsewhere = false
+
     /// Whether the machine is connected: its agent followed over a link that is there.
     var isConnected = false
 

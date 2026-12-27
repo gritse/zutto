@@ -31,6 +31,14 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
     public internal(set) var titles: [String: String] = [:]
     public internal(set) var facts: [String: CatalogFacts] = [:]
 
+    /// Which Zutto's window shows a session, as the agent said last on the connection
+    /// there is, by the session's id; none for a session nobody shows. The rules of an
+    /// open tab go by each word as it comes (`CatalogChanges.shownElsewhere`), never by
+    /// this: it can be a few seconds old, or be about this app's own lost connection. It
+    /// is for saying at once what a session is about to answer
+    /// (`isShown(_:byAnotherThan:)`).
+    var windows: [String: String] = [:]
+
     /// How many times in a row the agent was tried again by itself after a wait that
     /// grows, and after a hand-over, since a connection last stayed (`CatalogRetry`).
     var retries = 0

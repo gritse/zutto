@@ -17,6 +17,15 @@ public nonisolated extension MachineCatalog {
         !isStarting(session) && view?.session(session)?.state == .running
     }
 
+    /// Whether another Zutto's window shows a session, as the agent said last: a tab that
+    /// attaches to it, taking nobody's place, is about to be refused. The session alone
+    /// decides that, a moment later, and may say otherwise.
+    ///
+    /// - Parameter zutto: What this app's own windows are called (`CatalogState.zutto`).
+    func isShown(_ session: String, byAnotherThan zutto: String) -> Bool {
+        windows[session].map { $0 != zutto } ?? false
+    }
+
     /// The sessions that run now and had ended in the catalog as it was shown
     /// before: started again by the agent or by another Zutto, so that a tab which
     /// lost one of them is told `SessionAttachment.restarted`.

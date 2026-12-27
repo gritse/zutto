@@ -26,11 +26,16 @@ struct TerminalCoverTests {
     struct Case: Sendable, CustomTestStringConvertible {
         var phase: SessionAttachmentPhase
         var isSlow: Bool
+        var takesBack: Bool
         var facts: TabFacts
+
+        var cover: TerminalCover? {
+            TerminalCover.over(phase, isSlow: isSlow, takesBack: takesBack, facts)
+        }
 
         var testDescription: String {
             "\(phase), slow \(isSlow), there \(facts.isThere), machine \(facts.isMachineListed), list \(facts.isListKnown)/\(facts.isListed), "
-                + "ending \(String(describing: facts.ending)), connected \(facts.isConnected), trouble \(facts.trouble != nil)"
+                + "ending \(String(describing: facts.ending)), connected \(facts.isConnected), trouble \(facts.trouble != nil), elsewhere \(facts.isShownElsewhere), takes back \(takesBack)"
         }
     }
 
@@ -50,6 +55,7 @@ struct TerminalCoverTests {
         ("not started", { [.lost(.unreachable), .lost(.couldNotStart(.timedOut))].contains($0.phase) }, { _ in .failed(TerminalFailure(.notStarted)) }),
         ("lost otherwise", { $0.phase.loss != nil }, { _ in .failed(TerminalFailure(.connectionFailed)) }),
         ("attached", { $0.phase == .attached }, { _ in nil }),
+        ("another Zutto shows it, its machine says", { $0.facts.isShownElsewhere && !$0.takesBack }, { _ in .shownElsewhere }),
         ("on its way", { _ in true }, { .opening(isSlow: $0.isSlow) }),
     ]
 
@@ -57,7 +63,7 @@ struct TerminalCoverTests {
         var cases: [Case] = []
 
         for phase in phases {
-            for bits in 0..<(1 << 7) {
+            for bits in 0..<(1 << 9) {
                 func bit(_ index: Int) -> Bool {
                     bits & (1 << index) != 0
                 }
@@ -71,8 +77,9 @@ struct TerminalCoverTests {
                 facts.ending = bit(4) ? .lost : nil
                 facts.isConnected = bit(5)
                 facts.trouble = !bit(5) && bit(6) ? trouble : nil
+                facts.isShownElsewhere = bit(7)
 
-                cases.append(Case(phase: phase, isSlow: bits % 3 == 0, facts: facts))
+                cases.append(Case(phase: phase, isSlow: bits % 3 == 0, takesBack: bit(8), facts: facts))
             }
         }
 
@@ -91,7 +98,7 @@ struct TerminalCoverTests {
 
             used.insert(row.name)
 
-            let cover = TerminalCover.over(one.phase, isSlow: one.isSlow, one.facts)
+            let cover = one.cover
 
             #expect(cover == row.cover(one), "\(row.name): \(one.testDescription)")
         }
@@ -107,7 +114,7 @@ struct TerminalCoverTests {
                 continue
             }
 
-            #expect(TerminalCover.over(one.phase, isSlow: one.isSlow, one.facts) == nil, "\(one.testDescription)")
+            #expect(one.cover == nil, "\(one.testDescription)")
         }
     }
 
@@ -146,6 +153,7 @@ struct TerminalCoverTests {
                 open.attachment = SessionAttachment(phase: one.phase)
                 open.attach = bits & 2 != 0 ? 1 : nil
                 open.isSlow = one.isSlow
+                open.takesBack = one.takesBack
 
                 let shown = TerminalShown(open, facts)
                 let isInItsList = facts.isMachineListed && (!facts.isListKnown || facts.isListed)

@@ -62,6 +62,49 @@ struct TabSwipeTests {
         #expect(pager.tabs.shown == tabs[2])
     }
 
+    /// The icon of the tab that came once slid in a second time, when all was at rest.
+    @Test func tabThatCameIsKnownByTheNumberItHadAsTheNeighbour() {
+        let pager = TabPager(tabs[0])
+
+        pager.width = 400
+        pager.move(to: -200, among: tabs, canMakeTabs: true)
+
+        let neighbour = pager.turns + 1
+
+        pager.lift(distance: -200, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.tabs.shown == tabs[1])
+        #expect(pager.turns == neighbour)
+        #expect(pager.neighbour == nil)
+
+        // A swipe that goes back is no turn.
+        pager.move(to: -20, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -20, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.turns == neighbour)
+    }
+
+    /// The plus once flew across the screen, from the right to the left: the offset is 0 from
+    /// the moment the terminal begins to go back. Without a screen the way back is over at once.
+    @Test func whatGoesBackStaysOnItsSide() {
+        let pager = TabPager(tabs[2])
+
+        pager.width = 400
+        pager.move(to: -100, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -100, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.offset == 0)
+        #expect(!pager.isMoving)
+        #expect(pager.distance(ofWidth: 400) == 416)
+
+        // The other side, on the way back too.
+        pager.move(to: 100, among: tabs, canMakeTabs: true)
+        pager.lift(distance: 100, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.offset == 0)
+        #expect(pager.distance(ofWidth: 400) == -416)
+    }
+
     @Test(arguments: [
         (distance: -150.0, speed: 0.0, turns: true),
         (distance: 150.0, speed: 0.0, turns: true),

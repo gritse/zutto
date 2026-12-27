@@ -33,6 +33,10 @@ nonisolated struct OpenTab: Equatable, Sendable {
     /// covers it.
     var hasPicture = false
 
+    /// Whether the last attach was made on the person's word, taking the session from
+    /// whatever window shows it.
+    var takesBack = false
+
     /// Whether the attach under way has taken long.
     var isSlow = false
 

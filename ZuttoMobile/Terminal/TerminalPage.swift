@@ -15,8 +15,8 @@ struct TerminalPage: View {
     let style: TerminalStyle
     let pictures: TerminalPictures
 
-    /// Whether the page is on its way into a card or out of one, where nothing is said yet.
-    let isMoving: Bool
+    /// Whether the page goes into a card, where there is no room to say anything.
+    let isLeaving: Bool
 
     @State private var takesAWhile = false
 
@@ -48,7 +48,7 @@ struct TerminalPage: View {
     }
 
     private var notice: TerminalNotice? {
-        if isMoving || (terminal.cover == .opening(isSlow: false) && !takesAWhile) {
+        if isLeaving || (terminal.cover == .opening(isSlow: false) && !takesAWhile) {
             return nil
         }
 
@@ -57,5 +57,5 @@ struct TerminalPage: View {
 }
 
 #Preview {
-    TerminalPage(terminal: .preview(), style: .standard, pictures: TerminalPictures(), isMoving: false)
+    TerminalPage(terminal: .preview(), style: .standard, pictures: TerminalPictures(), isLeaving: false)
 }

@@ -47,7 +47,7 @@ struct TerminalScreen: View {
                     .opacity(isShrunk ? 1 : 0)
             }
 
-            TerminalPage(terminal: terminal, style: style, pictures: pictures, isMoving: tabs.showsCards)
+            TerminalPage(terminal: terminal, style: style, pictures: pictures, isLeaving: tabs.phase == .opening || tabs.phase == .cards)
                 .modifier(PageFlight(
                     isShrunk: isShrunk && !reducesMotion,
                     card: tabs.phase == .cards ? nil : cards.frames[tabs.shown]
@@ -63,8 +63,7 @@ struct TerminalScreen: View {
         .coordinateSpace(.named(CardFrames.space))
         .environment(cards)
         .background {
-            background
-                .ignoresSafeArea()
+            PagesBackground(pager: pager, color: background)
         }
         .background {
             SwipeBack(isEnabled: !tabs.showsCards)

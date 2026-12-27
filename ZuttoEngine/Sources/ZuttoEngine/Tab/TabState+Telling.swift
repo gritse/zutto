@@ -104,6 +104,7 @@ nonisolated extension TabState {
                 attaches += 1
                 open.attach = attaches
                 open.isSlow = false
+                open.takesBack = takingBack
 
                 effects.append(.attach(TabAttach(
                     number: attaches,

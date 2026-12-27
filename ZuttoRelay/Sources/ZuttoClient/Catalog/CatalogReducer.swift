@@ -97,6 +97,9 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         known.build = build
         known.greeting = greeting
 
+        // Who shows what may have changed while nobody told.
+        known.windows = [:]
+
         // A mirror that was shown stays while the window subscribes again, after a
         // hand-over: the holders run on.
         if known.mirror == nil {
@@ -146,7 +149,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             changes.reportedQuietly = isSnapshot || known.subscription != nil
         }
 
-        // Told, not kept. What a holder tells is acted on as it comes: a tab
+        // Acted on as it is told, and never by what was kept (`MachineCatalog.windows`): a tab
         // another Zutto took is freed by the event that says no window shows its
         // session, and a tab that waits for its machine yields to the one that says
         // another's does. A value kept from before could be about this window's own
@@ -277,6 +280,7 @@ private nonisolated func takeReports(of event: CatalogEvent, into known: inout M
 
         known.statuses = event.statuses ?? [:]
         known.titles = event.titles ?? [:]
+        known.windows = (event.windows ?? [:]).filter { !$0.value.isEmpty }
         known.facts = known.facts.filter { sessions.contains($0.key) }
 
     case CatalogEvent.statusWord:
@@ -286,6 +290,10 @@ private nonisolated func takeReports(of event: CatalogEvent, into known: inout M
 
         for (session, title) in event.titles ?? [:] {
             known.titles[session] = title.isEmpty ? nil : title
+        }
+
+        for (session, zutto) in event.windows ?? [:] {
+            known.windows[session] = zutto.isEmpty ? nil : zutto
         }
 
     case CatalogEvent.factsWord:
@@ -301,6 +309,7 @@ private nonisolated func takeReports(of event: CatalogEvent, into known: inout M
         known.statuses[session] = nil
         known.titles[session] = nil
         known.facts[session] = nil
+        known.windows[session] = nil
 
     default:
         return false

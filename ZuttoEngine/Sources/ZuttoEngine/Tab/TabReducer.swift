@@ -82,8 +82,16 @@ nonisolated func tabReduce(
 
         let facts = facts(id)
         let attachesNow = facts.canAttach && tab.host != nil
+        var effects: [TabEffect] = []
 
-        return (tab.tell(facts) { $0.takeBack(attachesNow: attachesNow) }, nil, nil)
+        // The person was told before the session was: its refusal is not waited for.
+        if TerminalShown(tab.open, facts).cover == .shownElsewhere, tab.open?.attachment.phase != .lost(.replaced) {
+            effects += tab.tell(facts) { $0.lost(.replaced, onAnotherMachine: true, tries: TabTimes.tries) }
+        }
+
+        effects += tab.tell(facts) { $0.takeBack(attachesNow: attachesNow) }
+
+        return (effects, nil, nil)
 
     case .startAgain(let id):
         return startAgain(id, in: &tab, facts(id))
