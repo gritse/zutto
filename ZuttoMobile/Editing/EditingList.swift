@@ -27,7 +27,7 @@ struct EditingList: View {
                     EditingRows(
                         items: machine.items ?? [],
                         place: .topLevel(of: machine.id),
-                        canMove: machine.takesChanges,
+                        canChange: machine.takesChanges,
                         isReached: isReached(machine)
                     )
                 } header: {
@@ -39,7 +39,7 @@ struct EditingList: View {
                         EditingRows(
                             items: folder.items,
                             place: .folder(folder.id),
-                            canMove: machine.takesChanges,
+                            canChange: machine.takesChanges,
                             isReached: isReached(machine)
                         )
                     } header: {
