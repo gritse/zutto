@@ -148,6 +148,8 @@ final class TerminalUITests: XCTestCase {
         app.buttons["Tab"].tap()
         XCTAssertFalse(control.isSelected)
 
+        XCTAssertTrue(app.buttons["Control C"].isHittable)
+
         // The rest of the keys is behind the edge.
         app.buttons["Tab"].swipeLeft()
         app.buttons["Tilde"].awaited().tap()

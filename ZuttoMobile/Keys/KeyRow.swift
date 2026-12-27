@@ -15,7 +15,7 @@ struct KeyRow: View {
     var body: some View {
         HStack(spacing: 8) {
             ScrollView(.horizontal) {
-                HStack(spacing: 6) {
+                HStack(spacing: 2) {
                     ForEach(RowKey.allCases, id: \.self) { key in
                         RowKeyButton(key: key, terminal: terminal)
                     }
@@ -29,7 +29,7 @@ struct KeyRow: View {
             HStack(spacing: 0) {
                 ArrowPad(terminal: terminal)
 
-                Button { terminal.isFocused = false } label: {
+                Button { hideKeyboard() } label: {
                     Image(systemName: "keyboard.chevron.compact.down")
                 }
                 .buttonStyle(RowKeyStyle())
@@ -41,6 +41,11 @@ struct KeyRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .disabled(terminal.cover != nil)
+    }
+
+    private func hideKeyboard() {
+        KeyFeedback.play()
+        terminal.isFocused = false
     }
 }
 

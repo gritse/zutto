@@ -9,7 +9,7 @@ import ZuttoEngine
 /// A key of the row above the keyboard: one the iPhone's keyboard does not have, or has only
 /// behind another layer.
 enum RowKey: Hashable, CaseIterable {
-    case escape, control, option, shift, tab
+    case escape, interrupt, control, option, shift, tab
     case slash, bar, tilde, dash
     case home, end, pageUp, pageDown
 
@@ -31,13 +31,15 @@ enum RowKey: Hashable, CaseIterable {
         case .option: "option"
         case .shift: "shift"
         case .tab: "arrow.right.to.line"
-        case .slash, .bar, .tilde, .dash, .home, .end, .pageUp, .pageDown: nil
+        case .interrupt, .slash, .bar, .tilde, .dash, .home, .end, .pageUp, .pageDown: nil
         }
     }
 
     /// What stands on it, as on a keyboard's; empty for one with a symbol.
     var text: String {
         switch self {
+        // As a terminal prints it.
+        case .interrupt: "^C"
         case .slash: "/"
         case .bar: "|"
         case .tilde: "~"
@@ -54,6 +56,7 @@ enum RowKey: Hashable, CaseIterable {
     var name: LocalizedStringResource {
         switch self {
         case .escape: "Escape"
+        case .interrupt: "Control C"
         case .control: "Control"
         case .option: "Option"
         case .shift: "Shift"
@@ -81,6 +84,7 @@ enum RowKey: Hashable, CaseIterable {
 
         switch self {
         case .escape: terminal.press(.escape)
+        case .interrupt: terminal.press(.character("c"), with: .control)
         case .tab: terminal.press(.tab)
         case .home: terminal.press(.home)
         case .end: terminal.press(.end)

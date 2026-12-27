@@ -14,20 +14,25 @@ struct RowKeyButton: View {
     var body: some View {
         let isHeld = key.modifier.map { terminal.heldModifiers.contains($0) } ?? false
 
-        Button { key.press(in: terminal) } label: {
+        Button { press() } label: {
             ZStack {
                 if let symbol = key.symbol {
                     Image(systemName: symbol)
                 } else {
                     // One character is as large as the symbols, a word as small as on a key.
                     Text(verbatim: key.text)
-                        .font(.system(size: key.text.count == 1 ? 20 : 14, weight: .medium, design: .monospaced))
+                        .font(.system(size: [1: 20, 2: 17][key.text.count] ?? 14, weight: .medium, design: .monospaced))
                 }
             }
         }
         .buttonStyle(RowKeyStyle(isLit: isHeld))
         .accessibilityLabel(Text(key.name))
         .accessibilityAddTraits(isHeld ? .isSelected : [])
+    }
+
+    private func press() {
+        KeyFeedback.play()
+        key.press(in: terminal)
     }
 }
 
