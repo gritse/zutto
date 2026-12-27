@@ -77,4 +77,36 @@ final class WelcomeUITests: XCTestCase {
         wait(for: [isBelow], timeout: 10)
         XCTAssertLessThan(app.row("Storefront").frame.minY, app.row("vim notes.md").frame.minY)
     }
+
+    func testANewMachineIsKeptOnceItIsConnected() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.sendNewMachine()
+        app.staticTexts["Is This Your Machine?"].awaited()
+        app.buttons["Trust and Log In"].tap()
+        app.staticTexts["Connected"].awaited()
+
+        // For another one the form is empty again.
+        app.buttons["Add Another"].tap()
+        XCTAssertFalse(app.navigationBars["New Machine"].buttons["Add"].awaited().isEnabled)
+
+        app.buttons["Cancel"].tap()
+        app.row("studio.local").awaited()
+    }
+
+    func testAMachineThatWasOnlyTriedIsNotKept() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.sendNewMachine()
+        app.staticTexts["Is This Your Machine?"].awaited()
+
+        // Not trusted: back to the form, with what was typed, and out of it.
+        app.buttons["Cancel"].tap()
+        app.navigationBars["New Machine"].awaited()
+        XCTAssertEqual(app.textFields["Host"].value as? String, "studio.local")
+
+        app.buttons["Cancel"].tap()
+        app.buttons["Add a Machine"].awaited()
+        XCTAssertFalse(app.row("studio.local").exists)
+    }
 }
