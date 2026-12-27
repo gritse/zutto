@@ -128,6 +128,43 @@ final class TerminalPicturesTests {
         #expect(try files.isEmpty)
     }
 
+    @Test func theOldestOfTooManyPicturesGo() async throws {
+        let machine = store.machines[0].id
+        let tabs = (0...PictureFiles.limit).map { WorkspaceTab.ID(machine: machine, session: "\($0)") }
+        let files = PictureFiles(folder: folder)
+
+        await files.write(Self.picture, of: tabs[0])
+
+        // The others come within a moment: this one is from yesterday.
+        let oldest = try #require(try self.files.first)
+
+        try FileManager.default.setAttributes([.modificationDate: Date.now - 86400], ofItemAtPath: oldest.path(percentEncoded: false))
+
+        for tab in tabs.dropFirst() {
+            await files.write(Self.picture, of: tab)
+        }
+
+        await files.tidy(keeping: [machine: Set(tabs)])
+
+        #expect(try self.files.count == PictureFiles.limit)
+        #expect(await files.read(tabs[0]) == nil)
+        #expect(await files.read(tabs[1]) != nil)
+    }
+
+    /// Each takes a few megabytes.
+    @Test func onlyTheLastPicturesAreInMemory() throws {
+        let machine = store.machines[0].id
+        let tabs = (0...TerminalPictures.limit).map { WorkspaceTab.ID(machine: machine, session: "\($0)") }
+        let pictures = TerminalPictures()
+
+        for tab in tabs {
+            pictures.keep(Self.picture, of: tab)
+        }
+
+        #expect(pictures[tabs[0]] == nil)
+        #expect(tabs.dropFirst().allSatisfy { pictures[$0] != nil })
+    }
+
     private var tabs: [WorkspaceTab.ID] {
         get throws {
             let all = store.machines.flatMap { $0.workspaces ?? [] }.flatMap(\.tabs).map(\.id)

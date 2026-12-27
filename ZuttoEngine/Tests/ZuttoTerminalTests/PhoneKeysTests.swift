@@ -349,6 +349,30 @@ struct PhoneKeysTests {
         // Nothing to hear or feel in a test: it is called, and returns.
         view.bell(source: view)
     }
+
+    /// A program chooses where its links lead, and they could start another app or a
+    /// call.
+    @Test(arguments: [
+        ("https://zutto.example/a?b=c", true), ("HTTP://zutto.example", true),
+        ("tel:112", false), ("shortcuts://run-shortcut?name=x", false), ("file:///etc/passwd", false),
+        ("javascript:alert(1)", false), ("README.md:12", false), ("", false),
+    ])
+    func onlyLinksOfTheWebOpen(link: String, opens: Bool) {
+        let view = PhoneTerminalView(size: CGSize(width: 300, height: 300), style: .standard, isDark: false)
+        var opened: [URL] = []
+
+        view.onLink = { opened.append($0) }
+        view.requestOpenLink(source: view, request: TerminalLinkRequest(link: link, params: [:], isExplicit: true))
+
+        #expect(opened == (opens ? [URL(string: link)] : []))
+    }
+
+    @Test func noProgramReadsThePhonesClipboard() {
+        let view = PhoneTerminalView(size: CGSize(width: 300, height: 300), style: .standard, isDark: false)
+
+        #expect(view.clipboardRead(source: view) == nil)
+        #expect(view.clipboardRead(source: view, selection: "c") == nil)
+    }
 }
 
 #endif
