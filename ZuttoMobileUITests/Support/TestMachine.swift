@@ -96,12 +96,26 @@ struct TestMachine {
 
     /// How many connections the app has made since the script started.
     var connectionsMade: Int {
-        state.last.flatMap(Int.init) ?? 0
+        count(at: 2)
     }
 
     /// How many are open.
     var connectionsOpen: Int {
-        state.count == 3 ? Int(state[1]) ?? 0 : 0
+        count(at: 1)
+    }
+
+    /// A number the network says. Without one the test fails: none would be taken for "no
+    /// connection".
+    private func count(at place: Int) -> Int {
+        let state = state
+
+        guard state.count == 3, let count = Int(state[place]) else {
+            XCTFail("the network does not say how it is: \(state)")
+
+            return -1
+        }
+
+        return count
     }
 
     private var state: [String] {

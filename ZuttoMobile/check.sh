@@ -195,8 +195,9 @@ check_text() {
     # The tests that connect for real start it without -preview, and only with a machine of
     # their own in hand, which there is in a Simulator of their own alone.
     [ -n "$(found_in 'func launched\(on machine: TestMachine\)' "$ui_tests/Support/XCUIApplication+Live.swift")" ] &&
+        [ "$(found_in 'XCUIApplication\(' "$ui_tests/Support/XCUIApplication+Live.swift" | grep -c .)" = 1 ] &&
         [ -n "$(found_in 'environment\["SIMULATOR_UDID"\] == device' "$ui_tests/Support/TestMachine.swift")" ] ||
-        fail "$ui_tests starts the app on its real store without asking for the Simulator that $engine/Tools/test-app.sh made: a UI test would tap in the person's own workspaces"
+        fail "$ui_tests starts the app on its real store in more than one place, or without asking for the Simulator that $engine/Tools/test-app.sh made: a UI test would tap in the person's own workspaces"
 
     [ -n "$(found_in 'launchArguments = \["-preview"' "$ui_tests")" ] ||
         fail "$ui_tests/Support/XCUIApplication+MadeUp.swift does not start the app with -preview: a UI test would tap in the person's own workspaces"

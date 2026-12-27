@@ -63,6 +63,12 @@ fail() {
     exit 1
 }
 
+# The app looks for a zutto-session where the Mac's sshd finds programs, before it looks in
+# the home folder that has the tests' own.
+found=$(env -i HOME=/var/empty PATH=/usr/bin:/bin:/usr/sbin:/sbin "$(dscl . -read "/Users/$(id -un)" UserShell | awk '{ print $2 }')" -c 'command -v zutto-session')
+
+[ -z "$found" ] || fail "a login on this Mac finds $found, which the app would take for the tests' agent"
+
 own=$(mktemp -d /tmp/zutto-l-XXXXXX) || exit 73
 device=
 terminal=
@@ -153,8 +159,13 @@ xcrun simctl bootstatus "$device" -b > /dev/null
 
 # Plays the person who copied the app's key and pastes it on the machine: a test asks for it
 # with a file, as it may not read what another app copied.
+#
+# And when this script was killed without a chance to end anything, it ends the run and the
+# Simulator. The sshd, the agent and the network end by themselves, as their pipes close.
 (
-    while :; do
+    trap '' HUP INT
+
+    while kill -0 $$ 2> /dev/null; do
         # What was copied can take a moment to be there, in a Simulator that has just begun.
         if [ -e "$own/m/ui/copied" ] && key=$(xcrun simctl pbpaste "$device" | grep '^ecdsa-sha2-nistp256 '); then
             printf '%s\n' "$key" >> "$own/m/sshd/authorized_keys"
@@ -163,7 +174,13 @@ xcrun simctl bootstatus "$device" -b > /dev/null
 
         sleep 0.3
     done
-) 7>&- 8>&- &
+
+    [ ! -s "$own/run" ] || kill -9 "$(cat "$own/run")" 2> /dev/null
+    xcrun simctl shutdown "$device" 2> /dev/null
+    xcrun simctl delete "$device"
+    sleep 3
+    rm -rf "$own"
+) > /dev/null 2>&1 7>&- 8>&- &
 paster=$!
 
 while IFS= read -r line; do
@@ -185,6 +202,7 @@ xcodebuild test "${packages[@]}" -scheme ZuttoMobile -destination "platform=iOS 
     -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
     CODE_SIGN_IDENTITY=- "$@" > "$build/live.log" 2>&1 7>&- 8>&- &
 run=$!
+echo $run > "$own/run"
 
 for _ in $(seq 1 "$limit"); do
     kill -0 $run 2> /dev/null || break
@@ -192,8 +210,15 @@ for _ in $(seq 1 "$limit"); do
 done
 
 if kill -0 $run 2> /dev/null; then
-    kill $run
     echo "test-app.sh: ended after $limit s: something hangs" >&2
+    kill $run
+
+    for _ in $(seq 1 15); do
+        kill -0 $run 2> /dev/null || break
+        sleep 1
+    done
+
+    kill -9 $run 2> /dev/null
 fi
 
 wait $run

@@ -12,6 +12,9 @@ import XCTest
 final class ConnectionLiveUITests: XCTestCase {
     private var machine: TestMachine?
 
+    /// The keys a test took away from the machine, until they are back.
+    private var forgotten: String?
+
     override func setUp() async throws {
         continueAfterFailure = false
 
@@ -21,9 +24,13 @@ final class ConnectionLiveUITests: XCTestCase {
         self.machine = machine
     }
 
-    /// A test that failed leaves the network as it was then.
+    /// A test that failed leaves the network and the keys as they were then.
     override func tearDown() async throws {
         machine?.network("pass")
+
+        if let forgotten {
+            try machine?.take(keys: forgotten)
+        }
     }
 
     func testAMachineIsAddedRemovedAndAddedAgain() throws {
@@ -70,11 +77,12 @@ final class ConnectionLiveUITests: XCTestCase {
         app.navigationBars[name].awaited()
 
         // Back to the list, and in again: the same shell.
+        let attaches = machine.attaches
+
         app.navigationBars.buttons.firstMatch.tap()
         app.row(name).awaited().tap()
         app.navigationBars[name].awaited()
-        app.awaitUncovered()
-        app.textViews["Terminal"].awaited().tap()
+        app.awaitInput(on: machine, after: attaches)
         app.typeText("echo $word > \(kept)\n")
         machine.waitUntil("the shell still knows the word") { machine.read(kept) == "kept\n" }
     }
@@ -91,8 +99,7 @@ final class ConnectionLiveUITests: XCTestCase {
 
         machine.network("cut")
         machine.waitUntil("the app connected again") { machine.connectionsMade > made }
-        machine.waitUntil("the tab attached again") { machine.attaches > attaches }
-        app.awaitUncovered()
+        app.awaitInput(on: machine, after: attaches)
 
         // The keyboard is where it was.
         app.proveTyping(on: machine, as: "after")
@@ -105,12 +112,14 @@ final class ConnectionLiveUITests: XCTestCase {
         app.openNewTerminal(on: machine)
         app.proveTyping(on: machine, as: "before")
 
+        let attaches = machine.attaches
+
         machine.network("refuse")
         machine.network("cut")
         app.awaitCovered(within: 10)
 
         machine.network("pass")
-        app.awaitUncovered(within: 60)
+        app.awaitInput(on: machine, after: attaches, within: 60)
         app.proveTyping(on: machine, as: "after")
     }
 
@@ -123,16 +132,19 @@ final class ConnectionLiveUITests: XCTestCase {
         app.openNewTerminal(on: machine)
         app.proveTyping(on: machine, as: "before")
 
-        // Nobody can know yet that it does not arrive.
+        let attaches = machine.attaches
+
+        // Nobody can know yet that it does not arrive: it was taken, and not refused.
         machine.network("freeze")
         app.typeText("echo late > \(late)\n")
+        XCTAssertTrue(app.buttons["Escape"].isEnabled, "the app knew too soon for this test")
 
         // The app finds out by itself, and says so.
         app.awaitCovered(within: 45)
         app.typeText("echo covered > \(covered)\n")
 
         machine.network("pass")
-        app.awaitUncovered(within: 60)
+        app.awaitInput(on: machine, after: attaches, within: 60)
         app.proveTyping(on: machine, as: "after")
 
         // What came before would have arrived before.
@@ -153,16 +165,16 @@ final class ConnectionLiveUITests: XCTestCase {
         machine.waitUntil("the app let go of the machine", within: 10) { machine.connectionsOpen == 0 }
 
         let made = machine.connectionsMade
+        let attaches = machine.attaches
 
         // Long enough for a try that must not come.
         sleep(5)
         XCTAssertEqual(machine.connectionsMade, made, "the app connected while it was away")
 
         app.activate()
-        app.awaitUncovered()
+        app.awaitInput(on: machine, after: attaches)
 
         // The same tab, whose shell ran on.
-        app.textViews["Terminal"].awaited().tap()
         app.typeText("echo $word > \(kept)\n")
         machine.waitUntil("the shell still knows the word") { machine.read(kept) == "kept\n" }
     }
@@ -172,6 +184,7 @@ final class ConnectionLiveUITests: XCTestCase {
         let app = try XCUIApplication.launched(on: machine)
         let keys = try machine.forgetKeys()
 
+        forgotten = keys
         machine.network("cut")
 
         // It asks for no login again by itself: the person puts the key there, and says so.
@@ -179,6 +192,7 @@ final class ConnectionLiveUITests: XCTestCase {
         app.staticTexts["This iPhone's Key"].awaited()
 
         try machine.take(keys: keys)
+        forgotten = nil
         app.buttons["Try Again"].awaited().tap()
         app.staticTexts["Connected"].awaited(within: 30)
     }

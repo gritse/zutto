@@ -18,12 +18,12 @@ final class TroubleUITests: XCTestCase {
         let app = XCUIApplication.launched(on: "hostKeyChanged")
 
         app.buttons["Not Connected"].awaited().tap()
-        app.buttons["Remove Machine"].awaited()
-
+        app.buttons["Remove Machine…"].awaited()
         XCTAssertFalse(app.buttons["Trust and Log In"].exists)
-        XCTAssertFalse(app.buttons["Try Again"].exists)
 
-        app.buttons["Remove Machine"].tap()
+        app.buttons["Remove Machine…"].tap()
+        app.staticTexts["Remove “Workshop”?"].awaited()
+        app.buttons["Remove"].firstMatch.tap()
         app.buttons["Add a Machine"].awaited()
     }
 

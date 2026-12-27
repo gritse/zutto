@@ -56,9 +56,10 @@ final class TerminalLiveUITests: XCTestCase {
         try machine.takeLastSession()
         app.staticTexts["Shown in Another Zutto"].awaited(within: 20)
 
+        let attaches = machine.attaches
+
         app.buttons["Show It Here"].tap()
-        app.staticTexts["Shown in Another Zutto"].awaitGone(within: 20)
-        app.textViews["Terminal"].awaited().tap()
+        app.awaitInput(on: machine, after: attaches)
         app.proveTyping(on: machine, as: "after")
     }
 

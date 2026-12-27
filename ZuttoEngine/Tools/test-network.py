@@ -36,6 +36,9 @@ and the other side is reset, as nothing would send it any more. A connection tha
 closed in order still delivers it, late, as a real one does: so a test sees whether the
 app gives a silent connection up in the way that keeps old input from arriving.
 
+"slow" is no measure of a real network: a piece waits until the one before it has gone on,
+so many small pieces wait far longer than they would there. Take no times from it.
+
 One thing differs from a network that is gone: a new connection into a frozen one is
 made, by the Mac, and then hears nothing, where a real one would not be made.
 

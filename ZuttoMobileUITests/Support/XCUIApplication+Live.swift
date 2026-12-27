@@ -60,12 +60,14 @@ extension XCUIApplication {
     }
 
     /// Waits until the list says nothing of the machine's connection, neither that it is
-    /// under way nor that it failed.
+    /// under way nor that it failed. Looked for as one, as one may take another's place.
     @MainActor
     func awaitConnected(file: StaticString = #filePath, line: UInt = #line) {
-        staticTexts["Connecting…"].awaitGone(within: 30, file: file, line: line)
-        staticTexts["Reconnecting…"].awaitGone(within: 30, file: file, line: line)
-        XCTAssertFalse(buttons["Not Connected"].exists, "the machine is in trouble", file: file, line: line)
+        let said = descendants(matching: .any)
+            .matching(NSPredicate(format: "label IN %@", ["Connecting…", "Reconnecting…", "Not Connected"]))
+            .firstMatch
+
+        said.awaitGone(within: 30, file: file, line: line)
     }
 
     /// Makes a workspace on the machine, whose first tab opens, and has its terminal take
@@ -76,21 +78,38 @@ extension XCUIApplication {
         let attaches = machine.attaches
 
         buttons["Add"].awaited(file: file, line: line).tap()
-        buttons["New Workspace"].awaited(file: file, line: line).tap()
-
-        machine.waitUntil("the tab is one of the test's agent", file: file, line: line) { machine.attaches > attaches }
-
-        awaitUncovered(file: file, line: line)
-        textViews["Terminal"].awaited(file: file, line: line).tap()
-        buttons["Hide Keyboard"].awaited(file: file, line: line)
+        enabledButton("New Workspace").awaited(file: file, line: line).tap()
+        awaitInput(on: machine, after: attaches, file: file, line: line)
     }
 
-    /// Waits until nothing is said over the terminal.
+    /// Waits until the terminal takes what is typed: the app connected to the tab's session
+    /// once more than it had, and the keys of the row, which are greyed out while typing is
+    /// refused, can be tapped. That nothing is said over the terminal would be no sign: for a
+    /// moment nothing is said yet.
     @MainActor
-    func awaitUncovered(within seconds: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
-        for title in ["Opening…", "Reconnecting…", "Not Connected"] {
-            staticTexts[title].awaitGone(within: seconds, file: file, line: line)
+    func awaitInput(
+        on machine: TestMachine,
+        after attaches: Int,
+        within seconds: TimeInterval = 30,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        machine.waitUntil("the app connected to the tab's session", within: seconds, file: file, line: line) {
+            machine.attaches > attaches
         }
+
+        // The row is there while the terminal has the keyboard.
+        if !buttons["Escape"].exists {
+            textViews["Terminal"].awaited(file: file, line: line).tap()
+        }
+
+        enabledButton("Escape").awaited(within: seconds, file: file, line: line)
+    }
+
+    /// A button by its label, only while it can be tapped.
+    @MainActor
+    func enabledButton(_ label: String) -> XCUIElement {
+        buttons.matching(NSPredicate(format: "label == %@ AND isEnabled == true", label)).firstMatch
     }
 
     /// Waits until the terminal says that its machine is not there.
@@ -114,7 +133,6 @@ extension XCUIApplication {
     @MainActor
     private func write(_ text: String, into field: XCUIElement, over old: String = "") {
         bringIntoSight(field)
-
 
         if old.isEmpty {
             field.tap()
