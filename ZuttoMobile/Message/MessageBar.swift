@@ -16,6 +16,10 @@ struct MessageBar: View {
     let terminal: TabTerminal
     let drafts: MessageDrafts
 
+    /// Whether the page goes into a card. The field stays, unseen, and has no keyboard then: it
+    /// would lie over the cards.
+    let isLeaving: Bool
+
     @State private var field: MessageFieldHandle
 
     @State private var isAdding = false
@@ -23,9 +27,10 @@ struct MessageBar: View {
     /// Whether the keyboard was up when the sheet came. After it the field has it.
     @State private var hadKeyboard = false
 
-    init(terminal: TabTerminal, drafts: MessageDrafts, field: MessageFieldHandle = MessageFieldHandle()) {
+    init(terminal: TabTerminal, drafts: MessageDrafts, isLeaving: Bool = false, field: MessageFieldHandle = MessageFieldHandle()) {
         self.terminal = terminal
         self.drafts = drafts
+        self.isLeaving = isLeaving
         _field = State(initialValue: field)
     }
 
@@ -82,6 +87,9 @@ struct MessageBar: View {
             if draft.wantsKeyboard {
                 field.takeKeyboard()
             }
+        }
+        .onChange(of: isLeaving) {
+            field.keepKeyboardAway(isLeaving)
         }
         .sheet(isPresented: $isAdding) {
             if hadKeyboard {

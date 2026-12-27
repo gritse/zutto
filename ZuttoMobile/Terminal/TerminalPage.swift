@@ -33,7 +33,7 @@ struct TerminalPage: View {
                 Color.clear
                     .frame(height: KeyRow.height)
                     .overlay(alignment: .bottom) {
-                        MessageBar(terminal: terminal, drafts: drafts)
+                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving)
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)

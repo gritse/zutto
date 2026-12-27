@@ -19,6 +19,11 @@ final class MessageTextView: UITextView {
     /// into it.
     private let standIn = UITextView()
 
+    /// Whether it takes no keyboard now. Giving it up is not enough for a view that goes out
+    /// of sight: SwiftUI, as it takes the touches from the views above it, has UIKit give the
+    /// keyboard back in the same turn.
+    var keepsKeyboardAway = false
+
     /// Called when the view came into a window, before which it can have no keyboard.
     var onWindow: () -> Void = {}
 
@@ -35,6 +40,7 @@ final class MessageTextView: UITextView {
 
         standIn.alpha = 0
         standIn.isUserInteractionEnabled = false
+        standIn.isAccessibilityElement = false
         standIn.accessibilityElementsHidden = true
         addSubview(standIn)
     }
@@ -47,6 +53,10 @@ final class MessageTextView: UITextView {
     override var accessibilityValue: String? {
         get { text.isEmpty ? prompt : super.accessibilityValue }
         set { super.accessibilityValue = newValue }
+    }
+
+    override var canBecomeFirstResponder: Bool {
+        !keepsKeyboardAway && super.canBecomeFirstResponder
     }
 
     override func didMoveToWindow() {

@@ -40,6 +40,17 @@ final class MessageFieldHandle {
         _ = view.becomeFirstResponder()
     }
 
+    /// The keyboard goes away and stays away, while the field is not seen; what was written
+    /// stays.
+    func keepKeyboardAway(_ isAway: Bool) {
+        view?.keepsKeyboardAway = isAway
+
+        if isAway {
+            wantsKeyboard = false
+            _ = view?.resignFirstResponder()
+        }
+    }
+
     /// Ends what is being written, and only then has its text used.
     ///
     /// The field gives up the keyboard for it and has it back in the same turn: text that is

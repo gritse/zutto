@@ -200,6 +200,29 @@ final class TerminalUITests: XCTestCase {
         XCTAssertEqual(message.frame.height, line.height, accuracy: 2)
     }
 
+    /// The keyboard lay over the cards, and went on writing into the field behind them.
+    func testTheCardsPutTheKeyboardOfTheMessageAway() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+        app.keyboards.firstMatch.awaited()
+
+        app.buttons["Tabs"].tap()
+        app.keyboards.firstMatch.awaitGone()
+        XCTAssertTrue(app.buttons["New Tab"].awaited().isHittable)
+
+        // The field is there again, and what was written in it.
+        app.buttons["Done"].tap()
+        app.textViews["Message"].awaited().tap()
+        app.textViews["Message"].typeText("run the tests")
+        app.buttons["Tabs"].tap()
+        app.navigationBars["Storefront"].awaited()
+        app.buttons["Done"].awaited().tap()
+        XCTAssertTrue((app.textViews["Message"].awaited().value as? String)?.lowercased().contains("run the tests") == true)
+    }
+
     /// The keyboard goes along with a swipe, which closed the field that was open there.
     func testAMessageStaysInSightWhenItsTabIsSwipedBackTo() {
         let app = XCUIApplication.launched()
