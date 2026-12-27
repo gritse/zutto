@@ -48,6 +48,9 @@ struct TerminalPage: View {
                 drafts[terminal.id].close()
             }
         }
+        .sensoryFeedback(trigger: RefusedInputs(of: terminal)) { old, new in
+            new.areMore(than: old) ? .error : nil
+        }
         .onChange(of: terminal.doubtfulInput, initial: true) { takeBackMessage() }
         .onChange(of: drafts[terminal.id].isEmpty) { takeBackMessage() }
         .onChange(of: terminal.sending, initial: true) { drafts.follow(terminal) }
@@ -83,6 +86,11 @@ struct TerminalPage: View {
             .overlay {
                 if let notice {
                     TerminalNoticeView(notice: notice, terminal: terminal)
+                }
+            }
+            .overlay(alignment: .top) {
+                if terminal.saysKeysAreInDoubt, !isLeaving {
+                    KeysInDoubtNote { terminal.doubtfulInput = nil }
                 }
             }
     }

@@ -8,7 +8,8 @@ import ZuttoEngine
 
 /// The row above the keyboard: the keys a terminal wants and the iPhone's keyboard has not
 /// at hand, in a capsule that scrolls, before it what opens the field for a message, and
-/// behind it the arrows and what puts the keyboard away.
+/// behind it the arrows and what puts the keyboard away. The keys are greyed out while what
+/// is typed is refused, also for the moment in which nothing covers the terminal yet.
 struct KeyRow: View {
     /// How high it is, and the field for a message in its place while that has one line: so
     /// the terminal keeps its size when one takes the other's place.
@@ -40,6 +41,7 @@ struct KeyRow: View {
 
             HStack(spacing: 0) {
                 ArrowPad(terminal: terminal)
+                    .disabled(!terminal.takesInput)
 
                 Button { hideKeyboard() } label: {
                     Image(systemName: "keyboard.chevron.compact.down")

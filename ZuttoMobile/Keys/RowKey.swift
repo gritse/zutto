@@ -74,15 +74,17 @@ enum RowKey: Hashable, CaseIterable {
 
     /// Presses it: a modifier is held for the next key, whichever keyboard that comes from,
     /// or let go when it was held.
-    @MainActor
-    func press(in terminal: TabTerminal) {
+    ///
+    /// - Returns: Whether it counted: `false` for a key the terminal refused.
+    @MainActor @discardableResult
+    func press(in terminal: TabTerminal) -> Bool {
         if let modifier {
             terminal.heldModifiers.formSymmetricDifference(modifier)
 
-            return
+            return true
         }
 
-        switch self {
+        return switch self {
         case .escape: terminal.press(.escape)
         case .interrupt: terminal.press(.character("c"), with: .control)
         case .tab: terminal.press(.tab)
@@ -91,7 +93,7 @@ enum RowKey: Hashable, CaseIterable {
         case .pageUp: terminal.press(.pageUp)
         case .pageDown: terminal.press(.pageDown)
         case .slash, .bar, .tilde, .dash: terminal.type(text)
-        case .control, .option, .shift: break
+        case .control, .option, .shift: true
         }
     }
 }

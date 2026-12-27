@@ -6,7 +6,8 @@
 import SwiftUI
 import ZuttoEngine
 
-/// A key of the row above the keyboard. A modifier is lit while it is held.
+/// A key of the row above the keyboard. A modifier is lit while it is held, and a key that
+/// would be refused now is greyed out.
 struct RowKeyButton: View {
     let key: RowKey
     let terminal: TabTerminal
@@ -26,13 +27,15 @@ struct RowKeyButton: View {
             }
         }
         .buttonStyle(RowKeyStyle(isLit: isHeld))
+        .disabled(!terminal.takesInput)
         .accessibilityLabel(Text(key.name))
         .accessibilityAddTraits(isHeld ? .isSelected : [])
     }
 
     private func press() {
-        KeyFeedback.play()
-        key.press(in: terminal)
+        if key.press(in: terminal) {
+            KeyFeedback.play()
+        }
     }
 }
 
