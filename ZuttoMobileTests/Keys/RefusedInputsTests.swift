@@ -32,4 +32,20 @@ struct RefusedInputsTests {
     @Test func fewerAreNoRefusal() {
         #expect(!RefusedInputs(tab: one, count: 0).areMore(than: RefusedInputs(tab: one, count: 2)))
     }
+
+    /// Backspace that is held makes ten a second.
+    @Test func aRunOfRefusedKeysIsFeltOnce() {
+        var runs = RefusalRuns()
+        let start = ContinuousClock.now
+
+        for key in 0..<30 {
+            runs.note(at: start + .milliseconds(100 * key))
+        }
+
+        #expect(runs.count == 1)
+
+        runs.note(at: start + .milliseconds(2900) + RefusalRuns.pause)
+
+        #expect(runs.count == 2)
+    }
 }

@@ -45,9 +45,7 @@ struct TerminalPage: View {
         .onChange(of: KeyboardPlace(of: terminal)) { old, new in
             drafts.keyboardMoved(from: old, to: new)
         }
-        .sensoryFeedback(trigger: RefusedInputs(of: terminal)) { old, new in
-            new.areMore(than: old) ? .error : nil
-        }
+        .modifier(RefusalFeedback(terminal: terminal))
         .onChange(of: terminal.doubtfulInput, initial: true) { takeBackMessage() }
         .onChange(of: drafts[terminal.id].isEmpty) { takeBackMessage() }
         .onChange(of: terminal.sending, initial: true) { drafts.follow(terminal) }
