@@ -244,6 +244,28 @@ struct PhoneShellTests {
         #expect(used == 3)
     }
 
+    /// The phone's keyboard says a letter and not a key.
+    @Test func ctrlWithACyrillicLetterIsTheKeyInItsPlace() async throws {
+        try await painted()
+
+        shell.held = .control
+        shell.type("с")
+        #expect(await eventually { client.written == "\u{03}" })
+
+        // As the keyboard begins a line.
+        shell.held = .control
+        shell.type("В")
+        #expect(await eventually { client.written == "\u{03}\u{04}" })
+
+        shell.held = .option
+        shell.type("и")
+        #expect(await eventually { client.written == "\u{03}\u{04}\u{1B}b" })
+
+        // Alone it is the letter.
+        shell.type("с")
+        #expect(await eventually { client.written == "\u{03}\u{04}\u{1B}bс" })
+    }
+
     /// All that is held counts for one key, and all of it goes with that key.
     @Test func whatIsHeldTogetherCountsTogetherAndGoesTogether() async throws {
         var used = 0

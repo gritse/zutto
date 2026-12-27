@@ -264,9 +264,13 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
 
     /// What the system's keyboard types, and a screen's row (`type`). A `shift` that is
     /// held is for a Return above all, which the system's keyboard has no `shift` for: a
-    /// new line in a program that tells the two apart.
+    /// new line in a program that tells the two apart. With `ctrl` or `option` held, a
+    /// Cyrillic letter is the key it is on (`LatinKey`).
     override func insertText(_ text: String) {
         asOneKey {
+            let isWithAKey = !isPuttingHeldAside && (controlModifier || metaModifier)
+            let text = isWithAKey ? LatinKey.of(text) ?? text : text
+
             guard shiftModifier, !isPuttingHeldAside else {
                 super.insertText(text)
 
