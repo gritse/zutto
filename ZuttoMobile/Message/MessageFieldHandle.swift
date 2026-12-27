@@ -1,0 +1,69 @@
+//
+//  MessageFieldHandle.swift
+//  Zutto
+//
+
+import UIKit
+
+/// The way from a screen to the text view of its field for a message, for what has to happen
+/// at once and in one order: who has the keyboard, and the end of what is being written.
+@MainActor
+final class MessageFieldHandle {
+    private weak var view: MessageTextView?
+
+    /// Whether the field is to have the keyboard once its text view is in a window.
+    private var wantsKeyboard = false
+
+    var hasKeyboard: Bool {
+        view?.isFirstResponder == true
+    }
+
+    func holds(_ view: MessageTextView) {
+        self.view = view
+
+        view.onWindow = { [weak self] in
+            if self?.wantsKeyboard == true {
+                self?.takeKeyboard()
+            }
+        }
+    }
+
+    /// The keyboard goes to the field from whatever has it.
+    func takeKeyboard() {
+        guard let view, view.window != nil else {
+            wantsKeyboard = true
+
+            return
+        }
+
+        wantsKeyboard = false
+        _ = view.becomeFirstResponder()
+    }
+
+    /// Ends what is being written, and only then has its text used.
+    ///
+    /// The field gives up the keyboard for it and has it back in the same turn: text that is
+    /// taken out of the view while a word is only proposed, or a dictation goes on, comes back
+    /// or stays behind. `unmarkText()` in its place does not do.
+    ///
+    /// - Parameter use: Takes the text, and answers what is in the field from now on.
+    func settle(_ use: (String) -> String) {
+        guard let view else {
+            return
+        }
+
+        let hadKeyboard = view.isFirstResponder
+
+        view.endWriting()
+
+        let left = use(view.text)
+
+        if view.text != left {
+            view.text = left
+        }
+
+        if hadKeyboard {
+            _ = view.becomeFirstResponder()
+        }
+    }
+}

@@ -6,7 +6,7 @@
 import SwiftUI
 import ZuttoEngine
 
-/// The field for a message, in the place of the row of keys: a text field as any, with
+/// What a message is written in, in the place of the row of keys: a field as any, with
 /// corrections, swipes and dictation, and the message goes to the program as one paste and a
 /// Return, its pictures and files before it. In a shell it corrects nothing, as a command is
 /// no prose.
@@ -16,12 +16,18 @@ struct MessageBar: View {
     let terminal: TabTerminal
     let drafts: MessageDrafts
 
-    @FocusState private var isFocused: Bool
+    @State private var field: MessageFieldHandle
 
     @State private var isAdding = false
 
     /// Whether the field had the keyboard when the sheet came, and has it again after it.
     @State private var hadKeyboard = false
+
+    init(terminal: TabTerminal, drafts: MessageDrafts, field: MessageFieldHandle = MessageFieldHandle()) {
+        self.terminal = terminal
+        self.drafts = drafts
+        _field = State(initialValue: field)
+    }
 
     private var draft: MessageDraft {
         drafts[terminal.id]
@@ -72,14 +78,15 @@ struct MessageBar: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .onAppear {
+        .onChange(of: draft.wantsKeyboard, initial: true) {
             if draft.wantsKeyboard {
-                isFocused = true
-                drafts[terminal.id].gotKeyboard()
+                field.takeKeyboard()
             }
         }
         .sheet(isPresented: $isAdding) {
-            isFocused = hadKeyboard
+            if hadKeyboard {
+                field.takeKeyboard()
+            }
         } content: {
             AddToMessageSheet(room: draft.room) { sources in
                 drafts.attach(sources, to: terminal.id)
@@ -88,7 +95,6 @@ struct MessageBar: View {
     }
 
     private var line: some View {
-        @Bindable var drafts = drafts
         let isProse = store.tab(terminal.id)?.runsClaudeCode == true
 
         return HStack(alignment: .bottom, spacing: 0) {
@@ -99,15 +105,8 @@ struct MessageBar: View {
             .disabled(isSending || draft.room <= 0)
             .accessibilityLabel(Text("Add to Message"))
 
-            TextField(text: $drafts[terminal.id].text, prompt: Text(isProse ? "Message Claude" : "Command"), axis: .vertical) {
-                Text("Message")
-            }
-            .lineLimit(1...5)
-            .focused($isFocused)
-            .autocorrectionDisabled(!isProse)
-            .textInputAutocapitalization(isProse ? .sentences : .never)
-            .padding(.vertical, 11)
-            .accessibilityLabel(Text("Message"))
+            MessageLine(text: text, isProse: isProse, isLocked: draft.isLocked, handle: field) { drafts[terminal.id].gotKeyboard() }
+                .padding(.vertical, 11)
 
             SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
                 send()
@@ -118,9 +117,17 @@ struct MessageBar: View {
         }
     }
 
+    private var text: Binding<String> {
+        Binding {
+            draft.text
+        } set: {
+            drafts[terminal.id].write($0)
+        }
+    }
+
     private func addFiles() {
         KeyFeedback.play()
-        hadKeyboard = isFocused
+        hadKeyboard = field.hasKeyboard
         isAdding = true
     }
 
@@ -132,7 +139,7 @@ struct MessageBar: View {
     }
 
     private func send() {
-        if drafts.send(to: terminal) {
+        if drafts.send(from: field, to: terminal) {
             KeyFeedback.play()
         }
     }

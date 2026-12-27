@@ -15,7 +15,7 @@ struct MessageDraftTests {
         var draft = MessageDraft()
 
         draft.open()
-        draft.text = "run the tests"
+        draft.write("run the tests")
         draft.close()
 
         #expect(!draft.isOpen)
@@ -32,10 +32,10 @@ struct MessageDraftTests {
     @Test func blanksAreNoMessage() {
         var draft = MessageDraft()
 
-        draft.text = " \n "
+        draft.write(" \n ")
         #expect(draft.isBlank)
 
-        draft.text = " a "
+        draft.write(" a ")
         #expect(!draft.isBlank)
     }
 
@@ -51,14 +51,14 @@ struct MessageDraftTests {
         // The keyboard comes only on the person's word.
         #expect(!draft.wantsKeyboard)
 
-        draft.text += " again"
+        draft.write(draft.text + " again")
         #expect(draft.note == nil)
     }
 
     @Test func nothingComesBackOverWhatWasWrittenSince() {
         var draft = MessageDraft()
 
-        draft.text = "another"
+        draft.write("another")
 
         let took2 = draft.takeBack(.message("run the tests"))
         #expect(!took2)
@@ -90,7 +90,7 @@ struct MessageDraftTests {
         var draft = MessageDraft()
         let picture = file("a.png")
 
-        draft.text = "look"
+        draft.write("look")
         draft.attach(DraftAttachment(id: picture.id))
 
         // Not before the picture is ready.
@@ -104,18 +104,46 @@ struct MessageDraftTests {
         #expect(draft.text == "look")
         #expect(draft.attachments == [picture])
 
-        // Written on meanwhile: that is the next message.
-        draft.text = "look and more"
         draft.sent()
 
-        #expect(draft.text == " and more")
+        #expect(draft.text.isEmpty)
         #expect(draft.attachments.isEmpty)
+    }
+
+    /// Corrected while it went, it stayed in the field afterwards and looked as if it was not
+    /// sent.
+    @Test func whatIsOnItsWayStaysAsItIs() {
+        var draft = MessageDraft()
+
+        draft.write("lok")
+        draft.attach(file("a.png"))
+        draft.begin()
+
+        #expect(draft.isLocked)
+
+        draft.write("look")
+
+        #expect(draft.text == "lok")
+
+        draft.sent()
+
+        #expect(!draft.isLocked)
+        #expect(draft.text.isEmpty)
+
+        // One that was not sent can be corrected again.
+        draft.write("lok")
+        draft.attach(file("b.png"))
+        draft.begin()
+        draft.wasNotSent("Not sent: the connection was lost.")
+        draft.write("look")
+
+        #expect(draft.text == "look")
     }
 
     @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() {
         var draft = MessageDraft()
 
-        draft.text = "look"
+        draft.write("look")
         draft.attach(file("a.png"))
         draft.begin()
         draft.close()
@@ -132,7 +160,7 @@ struct MessageDraftTests {
         var draft = MessageDraft()
         let picture = file("a.png")
 
-        draft.text = "look"
+        draft.write("look")
         draft.attach(picture)
         draft.begin()
         draft.sent()
@@ -144,7 +172,7 @@ struct MessageDraftTests {
         // A later one, without files, comes back alone.
         draft.begin()
         draft.sent()
-        draft.text = "and?"
+        draft.write("and?")
         draft.sent()
 
         let tookTheNext = draft.takeBack(.message("and?"))
@@ -179,7 +207,7 @@ struct MessageDraftTests {
         let drafts = MessageDrafts()
         let tabs = ["one", "two"].map { WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: $0) }
 
-        drafts[tabs[0]].text = "to the first"
+        drafts[tabs[0]].write("to the first")
 
         #expect(drafts[tabs[0]].text == "to the first")
         #expect(drafts[tabs[1]].text.isEmpty)

@@ -15,13 +15,7 @@ struct MessageDraft: Equatable {
         var attachments: [DraftAttachment]
     }
 
-    var text = "" {
-        didSet {
-            if text != oldValue {
-                note = nil
-            }
-        }
-    }
+    private(set) var text = ""
 
     private(set) var attachments: [DraftAttachment] = []
 
@@ -35,7 +29,8 @@ struct MessageDraft: Equatable {
     /// not when its tab is only shown again.
     private(set) var wantsKeyboard = false
 
-    /// The message whose files are on their way. It stays in the field until it was sent.
+    /// The message whose files are on their way. It stays in the field until it was sent, and
+    /// as it is.
     private(set) var onItsWay: Sent?
 
     /// The one with files that was sent last, which comes back when it may not have arrived.
@@ -58,6 +53,24 @@ struct MessageDraft: Equatable {
     var room: Int {
         MessageAttachment.countLimit - attachments.count
     }
+
+    /// Whether what is in the field cannot be changed: it is on its way.
+    var isLocked: Bool {
+        onItsWay != nil
+    }
+
+    /// The person writes. What is on its way stays as it is: what became of it is said of the
+    /// text that was sent, which is then taken out of the field.
+    mutating func write(_ written: String) {
+        guard !isLocked, written != text else {
+            return
+        }
+
+        text = written
+        note = nil
+    }
+
+    // MARK: The field and the keyboard
 
     mutating func open() {
         isOpen = true
@@ -106,8 +119,7 @@ struct MessageDraft: Equatable {
         note = nil
     }
 
-    /// The message was handed over, and goes. The field stays, for the next one, with what was
-    /// written behind it meanwhile.
+    /// The message was handed over, and goes. The field stays, for the next one.
     mutating func sent() {
         let message = onItsWay ?? Sent(text: text, attachments: [])
         let gone = Set(message.attachments.map(\.id))
@@ -115,11 +127,7 @@ struct MessageDraft: Equatable {
         onItsWay = nil
         last = message.attachments.isEmpty ? nil : message
         attachments.removeAll { gone.contains($0.id) }
-
-        if text.hasPrefix(message.text) {
-            text = String(text.dropFirst(message.text.count))
-        }
-
+        text = ""
         note = nil
     }
 

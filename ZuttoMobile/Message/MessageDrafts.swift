@@ -72,6 +72,23 @@ final class MessageDrafts {
         discard(removed)
     }
 
+    /// Sends what stands in a tab's field at this moment, once what is being written there was
+    /// ended. What is dictated behind it is the next message's.
+    ///
+    /// - Returns: Whether it was sent, or is on its way.
+    func send(from field: MessageFieldHandle, to terminal: TabTerminal) -> Bool {
+        var isSent = false
+
+        field.settle { text in
+            self[terminal.id].write(text)
+            isSent = send(to: terminal)
+
+            return self[terminal.id].text
+        }
+
+        return isSent
+    }
+
     /// Sends what is written in a terminal's tab. What is refused stays in the field.
     ///
     /// - Returns: Whether it was sent, or is on its way.
