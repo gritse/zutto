@@ -3,23 +3,19 @@
 //  Zutto
 //
 
-import AVFoundation
+import Foundation
 
-/// The chime of a machine that was added. It is silent with the ring switch off, and
-/// leaves music that plays alone.
+/// The chime of a machine that was added.
 enum MachineAddedSound {
-    private static let player: AVAudioPlayer? = {
-        guard let file = Bundle.main.url(forResource: "MachineAdded", withExtension: "caf") else {
-            return nil
-        }
+    /// The sound's file. It is named nowhere else.
+    static let file = Bundle.main.url(forResource: "MachineAdded", withExtension: "caf")
 
-        return try? AVAudioPlayer(contentsOf: file)
-    }()
+    private static let sound = ShortSound { [file] in
+        file.flatMap(AudioFilePlayer.init)
+    }
 
+    /// Returns at once, and is not heard at all when the phone's audio does not answer.
     static func play() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
-
-        player?.currentTime = 0
-        player?.play()
+        sound.play()
     }
 }
