@@ -280,8 +280,9 @@ Zutto/
 │                   the reply as it is typed, the handler that reads, writes and types
 │                   it, and the sheet with its text and what it is presented from
 ├── Folders/        folders of workspaces in the sidebar (0.1.6): a folder as the window
-│                   mirrors it from a catalog, with its samples, the window's part of the state (mirrored,
-│                   collapsed, a workspace's menu), what a group and a folder have in
+│                   mirrors it from a catalog, with its samples, the window's part of
+│                   the state (mirrored, collapsed, a workspace's menu, where a new
+│                   workspace made on a folder starts), what a group and a folder have in
 │                   their one order, a workspace or a folder, as rows with their ids and
 │                   as the outline's nodes, where a dragged one goes, the rule that
 │                   says where it may and a dragged row's pasteboard type, a folder as

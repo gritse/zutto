@@ -829,12 +829,8 @@ private nonisolated func apply(
     case .renameBegan, .renameEnded:
         return []
 
-    // In the directory the header's New Workspace would take, on the folder's machine.
     case .newWorkspace:
-        let section = SidebarSection.ID(machine: id.machine.remoteName)
-        let recent = state.config.newWorkspacesInheritDirectory ? state.recentTab(onMachineOf: section) : nil
-
-        return state.askForCatalogWorkspace(on: id.machine, directory: recent?.tab.directory, inFolder: id.folder)
+        return state.askForCatalogWorkspace(on: id.machine, directory: state.directoryForNewWorkspace(in: id), inFolder: id.folder)
 
     // The menu that was chosen from gave the keyboard to the sidebar; after VoiceOver's
     // action the folder is gone, and VoiceOver goes with the keyboard to the terminal.

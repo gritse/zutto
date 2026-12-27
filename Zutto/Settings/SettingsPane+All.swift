@@ -31,6 +31,10 @@ nonisolated extension SettingsPane {
                         explanation: "Otherwise they start in your home folder.")
         ),
         SettingsGroup(
+            SettingsRow(["folder-inherit-working-directory"], label: "In a sidebar folder:", .toggle("Start new workspaces where most of its workspaces are"),
+                        explanation: "For + and New Workspace in Folder. ⌘N goes by the setting above.")
+        ),
+        SettingsGroup(
             SettingsRow(["workspace-close-on-last-tab"], label: "Workspaces:", .toggle("Close a workspace with its last tab"),
                         explanation: "Otherwise it stays in the sidebar without tabs.")
         ),

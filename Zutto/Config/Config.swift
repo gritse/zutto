@@ -112,8 +112,17 @@ nonisolated struct Config: Equatable, Sendable {
     /// one), made on the selected workspace's machine either way, and one made on a
     /// machine's header or in New Workspace On, from the tab of that machine selected
     /// most recently when the selected one is elsewhere. On unless
-    /// `workspace-inherit-working-directory = false`: then it starts at home there.
+    /// `workspace-inherit-working-directory = false`: then it starts at home there. One
+    /// made on a folder goes by `newWorkspacesTakeFoldersDirectory` first.
     var newWorkspacesInheritDirectory: Bool { bool("workspace-inherit-working-directory") }
+
+    /// Whether a new workspace made on a folder in the sidebar starts its shell in the
+    /// directory most of the folder's workspaces are in
+    /// (`WorkspacesState.commonDirectory(of:)`), whatever
+    /// `workspace-inherit-working-directory` says, which decides for a folder that is
+    /// empty or whose directories are not known, and without this one. On unless
+    /// `folder-inherit-working-directory = false`.
+    var newWorkspacesTakeFoldersDirectory: Bool { bool("folder-inherit-working-directory") }
 
     /// Whether a tab without a name or a terminal title shows its position in the strip.
     /// With numbering off it shows the directory its shell is in. Off unless

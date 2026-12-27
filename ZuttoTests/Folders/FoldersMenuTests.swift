@@ -11,11 +11,12 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// A folder's own menu: New Workspace in Folder, in the directory the header's New
-/// Workspace takes, selected and in sight; Rename…, its popover counted while it is up
-/// and forgotten off screen, a name cut and trimmed and one of nothing not asked;
-/// Delete Folder, asking nothing first, its workspaces loose where it was. And New
-/// Folder… on the plain sidebar's empty space. On this Mac and on a Mac in the list.
+/// A folder's own menu: New Workspace in Folder, selected and in sight, in the directory
+/// the folder's workspaces are in (`FoldersDirectoryTests` has which one that is); Rename…,
+/// its popover counted while it is up and forgotten off screen, a name cut and trimmed
+/// and one of nothing not asked; Delete Folder, asking nothing first, its workspaces
+/// loose where it was. And New Folder… on the plain sidebar's empty space. On this Mac
+/// and on a Mac in the list.
 ///
 /// Beside the menu, the New Workspace that names no folder: ⌘N makes one in the folder
 /// the selected workspace is in, its last, selected and in sight, and a loose one from
@@ -43,7 +44,7 @@ struct FoldersMenuTests {
 
     // MARK: New Workspace in Folder
 
-    @Test func newWorkspaceInFolderIsTheFoldersLastSelectedInTheSelectedTabsDirectory() {
+    @Test func newWorkspaceInFolderIsTheFoldersLastSelectedInTheFoldersDirectory() {
         var state = Self.inTmp()
         let effects = workspacesReduce(state: &state, action: .folder(S.infra, .newWorkspace))
         let sent = S.sent(effects)
@@ -52,15 +53,15 @@ struct FoldersMenuTests {
         #expect(sent.first?.folder == S.infraID)
         #expect(sent.first?.session == nil)
         #expect(sent.last?.workspace == sent.first?.workspace)
-        #expect(sent.last?.directory == "/tmp")
+        #expect(sent.last?.directory == CatalogSamples.session.directory)
         #expect(state.selectedWorkspace?.folder == S.infraID)
         #expect(state.sidebarSections.first?.folders.first?.workspaces.last?.id == state.selection)
     }
 
-    @Test func withoutTheSettingItStartsAtHome() {
+    @Test func withoutTheSettingsItStartsAtHome() {
         var state = Self.inTmp()
 
-        state.config = Config(values: ["workspace-inherit-working-directory": ["false"]])
+        state.config = Config(values: ["folder-inherit-working-directory": ["false"], "workspace-inherit-working-directory": ["false"]])
 
         let sent = S.sent(workspacesReduce(state: &state, action: .folder(S.infra, .newWorkspace)))
 
@@ -79,13 +80,16 @@ struct FoldersMenuTests {
         #expect(state.collapsedFolders.isEmpty)
     }
 
+    /// This Mac's folder has the same id, and its workspaces are elsewhere.
     @Test func newWorkspaceInAFolderOfAMacIsAskedOfItsAgentInItsDirectory() {
         var state = S.foldersOnBoth()
 
         workspacesReduce(state: &state, action: .selectWorkspace(5))
 
-        if let tab = state.workspaces[id: 5]?.selectedTab {
-            state.workspaces[id: 5]?.tabs[id: tab]?.directory = "/srv"
+        for id in [Workspace.ID](7...8) {
+            if let tab = state.workspaces[id: id]?.selectedTab {
+                state.workspaces[id: id]?.tabs[id: tab]?.directory = "/srv"
+            }
         }
 
         let effects = workspacesReduce(state: &state, action: .folder(Self.macInfra, .newWorkspace))

@@ -21,7 +21,8 @@ nonisolated enum FolderAction: Equatable, Sendable {
     case renameEnded
 
     /// The person asked for a workspace in the folder, with New Workspace in Folder: it
-    /// is the folder's last, and selected.
+    /// is the folder's last, and selected. Its shell starts where most of the folder's
+    /// workspaces are (`WorkspacesState.directoryForNewWorkspace(in:)`).
     case newWorkspace
 
     /// The person deleted the folder, from its menu or as VoiceOver's action. Nothing
