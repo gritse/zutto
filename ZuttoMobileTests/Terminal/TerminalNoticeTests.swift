@@ -41,6 +41,14 @@ struct TerminalNoticeTests {
         #expect(TerminalNotice(.shownElsewhere)?.action == .showHere)
     }
 
+    @Test func aSessionThatEndedSaysWhyAndCanBeStartedAgain() {
+        let ending = WorkspaceTab.Ending.shellEnded
+        let notice = TerminalNotice(.ended(ending))
+
+        #expect(notice?.text == ending.explanation)
+        #expect(notice?.action == .startAgain)
+    }
+
     @Test func aFailureSaysWhyAndHasAButtonOnlyWhereThatCanHelp() {
         for kind in TerminalFailure.Kind.allCases {
             let failure = TerminalFailure(kind)
