@@ -20,6 +20,9 @@ struct MachinesScreen: View {
     /// The tab whose terminal is open.
     @State private var path: [WorkspaceTab.ID] = []
 
+    /// The messages that are written in the tabs and not sent yet.
+    @State private var drafts = MessageDrafts()
+
     /// Whether machines are edited and workspaces put in another order.
     @State private var isEditing = false
 
@@ -55,7 +58,7 @@ struct MachinesScreen: View {
             .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WorkspaceTab.ID.self) { id in
-                TerminalScreen(id: id, pictures: pictures)
+                TerminalScreen(id: id, pictures: pictures, drafts: drafts)
             }
             .toolbar {
                 if isEditing {

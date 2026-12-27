@@ -7,13 +7,25 @@ import SwiftUI
 import ZuttoEngine
 
 /// The row above the keyboard: the keys a terminal wants and the iPhone's keyboard has not
-/// at hand, in a capsule that scrolls, and beside it the arrows and what puts the keyboard
-/// away.
+/// at hand, in a capsule that scrolls, before it what opens the field for a message, and
+/// behind it the arrows and what puts the keyboard away.
 struct KeyRow: View {
+    /// How high it is, and the field for a message in its place while that has one line: so
+    /// the terminal keeps its size when one takes the other's place.
+    static let height: CGFloat = 56
+
     let terminal: TabTerminal
+    let write: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
+            Button { startWriting() } label: {
+                Image(systemName: "square.and.pencil")
+            }
+            .buttonStyle(RowKeyStyle())
+            .glassEffect(in: .circle)
+            .accessibilityLabel(Text("Write a Message"))
+
             ScrollView(.horizontal) {
                 HStack(spacing: 2) {
                     ForEach(RowKey.allCases, id: \.self) { key in
@@ -39,8 +51,13 @@ struct KeyRow: View {
             .glassEffect(in: .capsule)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .frame(height: Self.height)
         .disabled(terminal.cover != nil)
+    }
+
+    private func startWriting() {
+        KeyFeedback.play()
+        write()
     }
 
     private func hideKeyboard() {
@@ -50,5 +67,5 @@ struct KeyRow: View {
 }
 
 #Preview {
-    KeyRow(terminal: .preview(holdsControl: true))
+    KeyRow(terminal: .preview(holdsControl: true)) {}
 }

@@ -16,6 +16,7 @@ struct TerminalScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     private let pictures: TerminalPictures
+    private let drafts: MessageDrafts
     private let style = TerminalStyle.standard
 
     /// The tab that is shown, and the way to another.
@@ -32,8 +33,9 @@ struct TerminalScreen: View {
     /// Where the title is, in the window.
     @State private var titleArea = CGRect.zero
 
-    init(id: WorkspaceTab.ID, pictures: TerminalPictures) {
+    init(id: WorkspaceTab.ID, pictures: TerminalPictures, drafts: MessageDrafts) {
         self.pictures = pictures
+        self.drafts = drafts
         _pager = State(initialValue: TabPager(id))
     }
 
@@ -47,7 +49,7 @@ struct TerminalScreen: View {
                     .opacity(isShrunk ? 1 : 0)
             }
 
-            TerminalPage(terminal: terminal, style: style, pictures: pictures, isLeaving: tabs.phase == .opening || tabs.phase == .cards)
+            TerminalPage(terminal: terminal, style: style, pictures: pictures, drafts: drafts, isLeaving: tabs.phase == .opening || tabs.phase == .cards)
                 .modifier(PageFlight(
                     isShrunk: isShrunk && !reducesMotion,
                     card: tabs.phase == .cards ? nil : cards.frames[tabs.shown]
@@ -222,7 +224,7 @@ struct TerminalScreen: View {
     let store = ZuttoStore.preview()
 
     NavigationStack {
-        TerminalScreen(id: store.tabsWithNews[0].id, pictures: TerminalPictures())
+        TerminalScreen(id: store.tabsWithNews[0].id, pictures: TerminalPictures(), drafts: MessageDrafts())
     }
     .environment(store)
 }

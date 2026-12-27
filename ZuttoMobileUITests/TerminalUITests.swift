@@ -158,6 +158,48 @@ final class TerminalUITests: XCTestCase {
         app.buttons["Hide Keyboard"].awaitGone()
     }
 
+    func testAMessageIsWrittenKeptAndSent() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+
+        let message = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Message' AND elementType IN %@", [XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue]))
+            .firstMatch
+        let send = app.buttons["Send"]
+
+        XCTAssertFalse(send.isEnabled)
+
+        // The field has the keyboard as it comes.
+        message.awaited().typeText("run the tests")
+        XCTAssertTrue(send.isEnabled)
+
+        // Back to the keys and here again: it is still written.
+        app.buttons["Show Keys"].tap()
+        app.buttons["Escape"].awaited()
+        app.buttons["Write a Message"].tap()
+        XCTAssertTrue((message.awaited().value as? String)?.lowercased().contains("run the tests") == true)
+
+        // It grows with its lines, up from where it was, and the terminal keeps its size.
+        // Typed into by a test, the field is without the keyboard on the screen: something
+        // is typed before anything is measured.
+        message.typeText(" now")
+
+        let terminal = app.textViews["Terminal"].frame
+        let line = message.frame
+
+        message.typeText("\nand the others\nthen stop")
+        XCTAssertGreaterThan(message.frame.height, line.height * 2)
+        XCTAssertEqual(message.frame.maxY, line.maxY, accuracy: 2)
+        XCTAssertEqual(app.textViews["Terminal"].frame, terminal)
+
+        send.tap()
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertEqual(message.frame.height, line.height, accuracy: 2)
+    }
+
     func testTheIconOfTheWorkspaceIsChosen() {
         let app = XCUIApplication.launched()
 
