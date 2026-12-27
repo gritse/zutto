@@ -149,7 +149,7 @@ struct PhoneKeysTests {
     @Test func aHeldCtrlCountsForAKeyThatTypesNothing() async throws {
         var used = 0
 
-        shell.onControlUsed = { used += 1 }
+        shell.onHeldUsed = { used += 1 }
 
         try await played.painted()
 

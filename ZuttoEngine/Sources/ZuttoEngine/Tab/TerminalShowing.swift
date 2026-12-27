@@ -33,8 +33,8 @@ package protocol TabShelling: AnyObject {
     /// person's doing or a surface's that leaves, which keeps the wish.
     var onFocus: (_ hasFocus: Bool, _ changesTheWish: Bool) -> Void { get set }
 
-    /// Called when `ctrl` was used up by a key.
-    var onControlUsed: () -> Void { get set }
+    /// Called when a key used up what was held for it.
+    var onHeldUsed: () -> Void { get set }
 
     /// Makes a fresh view in the size of the surface, off the screen, tells the
     /// session that size, and has the session paint it: so the paint comes in this
@@ -63,8 +63,8 @@ package protocol TabShelling: AnyObject {
     /// returns: a key that is pressed after it arrives after it.
     func paste(_ text: String)
 
-    /// Whether `ctrl` is held for the next key, whichever keyboard it comes from.
-    var holdsControl: Bool { get set }
+    /// The modifiers held for the next key, whichever keyboard it comes from.
+    var held: KeyModifiers { get set }
 
     /// Gives the view the keyboard, or takes it away, on the person's or a screen's
     /// word: it is taken from whatever has it.
@@ -75,4 +75,17 @@ package protocol TabShelling: AnyObject {
     /// on the screen has it. A text field that took it meanwhile keeps it, and the
     /// wish went with it.
     func restoreFocus()
+}
+
+extension TabShelling {
+    /// `ctrl` alone among what is held.
+    package var holdsControl: Bool {
+        get {
+            held.contains(.control)
+        }
+
+        set {
+            held = newValue ? held.union(.control) : held.subtracting(.control)
+        }
+    }
 }

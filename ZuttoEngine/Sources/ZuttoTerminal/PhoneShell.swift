@@ -21,7 +21,7 @@ final class PhoneShell: TabShelling {
     var onShellEnded: () -> Void = {}
     var onGrid: (TerminalGrid) -> Void = { _ in }
     var onFocus: (Bool, Bool) -> Void = { _, _ in }
-    var onControlUsed: () -> Void = {}
+    var onHeldUsed: () -> Void = {}
 
     private let session: TabSession
     private let shell: SessionShell<PhoneTerminalView>
@@ -38,12 +38,14 @@ final class PhoneShell: TabShelling {
 
     /// What waits for the app to be in front, to make the view then.
     private var activation: (any NSObjectProtocol)?
-    private var controlReset: (any NSObjectProtocol)?
+    private var resets: [any NSObjectProtocol] = []
 
-    private var wantsControl = false
+    /// What is held for the next key, as it was asked for: what the view has less of was
+    /// used up by one.
+    private var wantsHeld: KeyModifiers = []
 
-    /// Whether `ctrl` is being set from here, and not used up by a key.
-    private var isSettingControl = false
+    /// Whether what is held is being set from here, and not used up by a key.
+    private var isSettingHeld = false
 
     init(session: TabSession, isAppActive: @escaping () -> Bool) {
         self.session = session
@@ -85,20 +87,30 @@ final class PhoneShell: TabShelling {
         stopWaiting()
     }
 
-    var holdsControl: Bool {
+    var held: KeyModifiers {
         get {
-            view?.controlModifier ?? wantsControl
+            view?.heldModifiers ?? wantsHeld
         }
 
         set {
-            wantsControl = newValue
+            wantsHeld = newValue
 
-            // The view says that `ctrl` was reset whoever turns it off: only a key
-            // that used it up is told on.
-            isSettingControl = true
-            view?.controlModifier = newValue
-            isSettingControl = false
+            // The view says that `ctrl` and `option` were reset whoever turns them off:
+            // only a key that used them up is told on.
+            isSettingHeld = true
+            view?.heldModifiers = newValue
+            isSettingHeld = false
         }
+    }
+
+    /// Lets go of all that was held once a key used up any of it.
+    private func letGoOfWhatWasUsed() {
+        guard let view, !isSettingHeld, !view.isPuttingHeldAside, !view.isInAKey, view.heldModifiers != wantsHeld else {
+            return
+        }
+
+        held = []
+        onHeldUsed()
     }
 
     func attach(for surface: Int) {
@@ -140,18 +152,21 @@ final class PhoneShell: TabShelling {
             controller?.open(url)
         }
 
-        fresh.controlModifier = wantsControl
+        fresh.heldModifiers = wantsHeld
         fresh.layoutIfNeeded()
         view = fresh
 
-        controlReset = NotificationCenter.default.addObserver(forName: .terminalViewControlModifierReset, object: fresh, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.isSettingControl, self.view?.isPuttingControlAside != true else {
-                    return
-                }
+        fresh.onKey = { [weak self] in
+            self?.letGoOfWhatWasUsed()
+        }
 
-                self.wantsControl = false
-                self.onControlUsed()
+        // A key that comes past the view's own ways for one, as Backspace of the
+        // system's keyboard.
+        resets = [Notification.Name.terminalViewControlModifierReset, .terminalViewMetaModifierReset].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: fresh, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.letGoOfWhatWasUsed()
+                }
             }
         }
 
@@ -206,11 +221,8 @@ final class PhoneShell: TabShelling {
     func discard() {
         stopWaiting()
 
-        if let controlReset {
-            NotificationCenter.default.removeObserver(controlReset)
-        }
-
-        controlReset = nil
+        resets.forEach(NotificationCenter.default.removeObserver)
+        resets = []
 
         guard let view else {
             return
@@ -218,6 +230,7 @@ final class PhoneShell: TabShelling {
 
         view.onGrid = { _, _ in }
         view.onFocus = { _ in }
+        view.onKey = {}
         shell.stopReporting()
 
         if let surface {

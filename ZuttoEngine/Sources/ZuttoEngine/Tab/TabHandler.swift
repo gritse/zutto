@@ -204,11 +204,11 @@ final class TabHandler {
         return attach.session.takesInput
     }
 
-    /// Holds `ctrl` for the next key in every view of the tab, whichever of them is
-    /// typed into, or lets it go in all of them.
-    func holdControl(_ holds: Bool, in tab: WorkspaceTab.ID) {
-        for attach in attaches.values where attach.tab == tab && attach.shell.holdsControl != holds {
-            attach.shell.holdsControl = holds
+    /// Holds modifiers for the next key in every view of the tab, whichever of them is
+    /// typed into, and lets the others go in all of them.
+    func hold(_ held: KeyModifiers, in tab: WorkspaceTab.ID) {
+        for attach in attaches.values where attach.tab == tab && attach.shell.held != held {
+            attach.shell.held = held
         }
     }
 

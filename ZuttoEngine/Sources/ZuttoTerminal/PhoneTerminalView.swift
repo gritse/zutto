@@ -51,9 +51,21 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// Called with an `http` or `https` link the person tapped.
     var onLink: (URL) -> Void = { _ in }
 
-    /// Whether `ctrl` is taken off and put back from inside the view, around a word
-    /// that is typed as it is, and not used up by a key (`endComposition`).
-    var isPuttingControlAside = false
+    /// Whether `shift` is held for the next key, as SwiftTerm's view holds `ctrl` and
+    /// `option` (`heldModifiers`).
+    var shiftModifier = false
+
+    /// Called when a key was typed or pressed, with every sequence of it sent: only
+    /// then is what was held for it let go, as SwiftTerm uses the modifiers up one
+    /// after the other on the way.
+    var onKey: () -> Void = {}
+
+    /// Whether a key is on its way through the view (`asOneKey`).
+    private(set) var isInAKey = false
+
+    /// Whether what is held is taken off and put back from inside the view, around a
+    /// word that is typed as it is, and not used up by a key (`endComposition`).
+    var isPuttingHeldAside = false
 
     /// Whether a change of the grid is told as it comes. It is not while one thing
     /// changes the grid in steps (`changingItsSizeOnce`).
@@ -248,6 +260,42 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// prose.
     @objc var inlinePredictionType: UITextInlinePredictionType {
         .no
+    }
+
+    /// What the system's keyboard types, and a screen's row (`type`). A `shift` that is
+    /// held is for a Return above all, which the system's keyboard has no `shift` for: a
+    /// new line in a program that tells the two apart.
+    override func insertText(_ text: String) {
+        asOneKey {
+            guard shiftModifier, !isPuttingHeldAside else {
+                super.insertText(text)
+
+                return
+            }
+
+            shiftModifier = false
+
+            if text == "\n" {
+                press(TerminalView.FunctionalKey.enter, modifiers: .shift)
+            } else {
+                super.insertText(text.uppercased())
+            }
+        }
+    }
+
+    /// Does what one key does, and says that it did once all of it is done, also where
+    /// one way into the view leads to another.
+    func asOneKey(_ key: () -> Void) {
+        guard !isInAKey else {
+            key()
+
+            return
+        }
+
+        isInAKey = true
+        key()
+        isInAKey = false
+        onKey()
     }
 
     override func becomeFirstResponder() -> Bool {

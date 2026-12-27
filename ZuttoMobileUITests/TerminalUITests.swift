@@ -131,6 +131,31 @@ final class TerminalUITests: XCTestCase {
         app.navigationBars["zsh"].awaited()
     }
 
+    func testTheRowOfKeysComesAndGoesWithTheKeyboard() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("zsh", of: "Storefront")
+        XCTAssertFalse(app.buttons["Escape"].exists)
+
+        app.textViews["Terminal"].awaited().tap()
+
+        let control = app.buttons["Control"].awaited()
+
+        // Held for one key, whichever it is.
+        control.tap()
+        XCTAssertTrue(control.isSelected)
+
+        app.buttons["Tab"].tap()
+        XCTAssertFalse(control.isSelected)
+
+        // The rest of the keys is behind the edge.
+        app.buttons["Tab"].swipeLeft()
+        app.buttons["Tilde"].awaited().tap()
+
+        app.buttons["Hide Keyboard"].tap()
+        app.buttons["Hide Keyboard"].awaitGone()
+    }
+
     func testTheIconOfTheWorkspaceIsChosen() {
         let app = XCUIApplication.launched()
 

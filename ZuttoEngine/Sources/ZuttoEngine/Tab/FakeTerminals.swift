@@ -50,8 +50,8 @@ final class FakeTabShell: TabShelling {
     var onShellEnded: () -> Void = {}
     var onGrid: (TerminalGrid) -> Void = { _ in }
     var onFocus: (Bool, Bool) -> Void = { _, _ in }
-    var onControlUsed: () -> Void = {}
-    var holdsControl = false
+    var onHeldUsed: () -> Void = {}
+    var held: KeyModifiers = []
 
     /// Whether something else on the played screen has the keyboard, as a text
     /// field the person tapped.
@@ -87,26 +87,20 @@ final class FakeTabShell: TabShelling {
     func press(_ key: TerminalInput, with modifiers: KeyModifiers) {
         calls.append(.press(key, modifiers))
 
-        if key == .pageUp || key == .pageDown, modifiers.isEmpty, !holdsControl, !isOnAlternateScreen {
+        if key == .pageUp || key == .pageDown, modifiers.isEmpty, held.isEmpty, !isOnAlternateScreen {
             return
         }
 
         session.write(Array("<\(key)>".utf8)[...])
 
-        if holdsControl {
-            holdsControl = false
-            onControlUsed()
-        }
+        useHeld()
     }
 
     func type(_ text: String) {
         calls.append(.type(text))
         session.write(Array(text.utf8)[...])
 
-        if holdsControl {
-            holdsControl = false
-            onControlUsed()
-        }
+        useHeld()
     }
 
     func paste(_ text: String) {
@@ -126,10 +120,12 @@ final class FakeTabShell: TabShelling {
         onFocus(wanted, true)
     }
 
-    /// A key that was typed into this shell's view used `ctrl` up.
-    func useControl() {
-        holdsControl = false
-        onControlUsed()
+    /// A key that was typed into this shell's view used up what was held.
+    func useHeld() {
+        if !held.isEmpty {
+            held = []
+            onHeldUsed()
+        }
     }
 
     /// The person types on the system's keyboard, into this shell's view.

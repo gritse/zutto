@@ -19,7 +19,7 @@ extension PhoneTerminalView {
     /// Presses a key of a screen's own row.
     ///
     /// A key that types nothing goes through the terminal library's call for one,
-    /// which encodes it as the program asked, with the modifiers held. `ctrl` that
+    /// which encodes it as the program asked, with the modifiers held. What
     /// is held in the view for one key counts for it too, and is used up by it: the
     /// view has no key row of the library's, so its own `ctrl` is the one that
     /// counts there. A page key alone scrolls what the view shows of a shell's own
@@ -33,6 +33,40 @@ extension PhoneTerminalView {
     /// before, and `ctrl` with a character comes after the word. Escape alone drops
     /// the word and sends nothing more, as a person expects of an input method.
     func press(_ key: TerminalInput, with held: KeyModifiers) {
+        asOneKey {
+            send(key, with: held)
+        }
+    }
+
+    /// The modifiers held for the next key: `ctrl` and `option` are SwiftTerm's, `shift`
+    /// is this view's.
+    var heldModifiers: KeyModifiers {
+        get {
+            var held: KeyModifiers = []
+
+            if controlModifier {
+                held.insert(.control)
+            }
+
+            if metaModifier {
+                held.insert(.option)
+            }
+
+            if shiftModifier {
+                held.insert(.shift)
+            }
+
+            return held
+        }
+
+        set {
+            controlModifier = newValue.contains(.control)
+            metaModifier = newValue.contains(.option)
+            shiftModifier = newValue.contains(.shift)
+        }
+    }
+
+    private func send(_ key: TerminalInput, with held: KeyModifiers) {
         if case .character(let character) = key {
             endComposition(typingIt: true)
             type(character, with: held)
@@ -52,6 +86,9 @@ extension PhoneTerminalView {
             }
         }
 
+        let held = shiftModifier ? held.union(.shift) : held
+
+        shiftModifier = false
         press(functional, modifiers: KittyKeyboardModifiers(held))
     }
 
@@ -69,9 +106,9 @@ extension PhoneTerminalView {
     }
 
     /// Ends the word the input system composes: typed as far as it went, or
-    /// dropped. A `ctrl` that is held is not for the word, which is typed as it is,
-    /// but for the key that follows it: it is put aside meanwhile, without a word to
-    /// whoever hears that a key used it up.
+    /// dropped. What is held is not for the word, which is typed as it is, but for the
+    /// key that follows it: it is put aside meanwhile, without a word to whoever hears
+    /// that a key used it up.
     func endComposition(typingIt: Bool) {
         guard isComposing else {
             return
@@ -81,13 +118,13 @@ extension PhoneTerminalView {
             setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         }
 
-        let held = controlModifier
+        let held = heldModifiers
 
-        isPuttingControlAside = true
-        controlModifier = false
+        isPuttingHeldAside = true
+        heldModifiers = []
         unmarkText()
-        controlModifier = held
-        isPuttingControlAside = false
+        heldModifiers = held
+        isPuttingHeldAside = false
     }
 
     /// A character, with `ctrl` as the view's own `ctrl` for one key, and `option`

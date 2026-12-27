@@ -222,7 +222,9 @@ nonisolated struct PlayedScreen {
     // MARK: Drawing
 
     /// Empties the screen and what is above it, with the cursor at home.
-    private static let cleared = "\u{1B}[0m\u{1B}[H\u{1B}[2J\u{1B}[3J"
+    /// The cursor stands still: a UI test waits for every animation to end, up to a minute at each step, and
+    /// one that blinks never does.
+    private static let cleared = "\u{1B}[0m\u{1B}[H\u{1B}[2J\u{1B}[3J\u{1B}[2 q"
 
     private static func cursor(row: Int, column: Int) -> String {
         "\u{1B}[\(max(row, 1));\(max(column, 1))H"

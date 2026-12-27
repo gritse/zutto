@@ -71,14 +71,14 @@ extension TabHandler {
             terminal.took(focus: hasFocus, changingTheWish: changesTheWish)
         }
 
-        // One key used `ctrl` up in one view: it is let go in every view of the tab,
-        // or a fresh one would hold it for a key that comes much later.
-        shell.onControlUsed = { [weak self] in
-            self?.terminal(tab)?.controlWasUsed()
-            self?.holdControl(false, in: tab)
+        // One key used what was held up in one view: it is let go in every view of the
+        // tab, or a fresh one would hold it for a key that comes much later.
+        shell.onHeldUsed = { [weak self] in
+            self?.terminal(tab)?.heldWereUsed()
+            self?.hold([], in: tab)
         }
 
-        shell.holdsControl = terminal(tab)?.holdsControl == true
+        shell.held = terminal(tab)?.heldModifiers ?? []
         attaches[number] = Attach(tab: tab, session: session, shell: shell)
         shell.attach(for: asked.surface)
     }
@@ -155,7 +155,7 @@ extension TabHandler {
     }
 
     /// Puts an attach's view into a surface, and asserts there what the tab's
-    /// terminal holds whichever view it has: `ctrl` for the next key, and the wish
+    /// terminal holds whichever view it has: modifiers for the next key, and the wish
     /// for the keyboard, which was kept until there is something to give it to.
     func put(_ attach: Attach, into surface: Int) {
         attach.shell.place(in: surface)
@@ -164,8 +164,8 @@ extension TabHandler {
             return
         }
 
-        if attach.shell.holdsControl != terminal.holdsControl {
-            attach.shell.holdsControl = terminal.holdsControl
+        if attach.shell.held != terminal.heldModifiers {
+            attach.shell.held = terminal.heldModifiers
         }
 
         if terminal.wantsFocus {

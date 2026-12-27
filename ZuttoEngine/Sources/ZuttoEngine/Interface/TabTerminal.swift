@@ -85,19 +85,31 @@ public final class TabTerminal: Identifiable {
         }
     }
 
-    /// `ctrl` for the next key, whichever keyboard it comes from; it goes off by itself after one.
-    public var holdsControl: Bool {
+    /// Modifiers for the next key, whichever keyboard it comes from: `shift` with the Return of the system's is a
+    /// new line in a program that knows it. They go off by themselves after one key, all of them.
+    public var heldModifiers: KeyModifiers {
         get {
-            control
+            held
         }
 
         set {
-            guard newValue != control else {
+            guard newValue != held else {
                 return
             }
 
-            control = newValue
-            store?.tabs.holdControl(newValue, in: id)
+            held = newValue
+            store?.tabs.hold(newValue, in: id)
+        }
+    }
+
+    /// `ctrl` alone among `heldModifiers`.
+    public var holdsControl: Bool {
+        get {
+            held.contains(.control)
+        }
+
+        set {
+            heldModifiers = newValue ? held.union(.control) : held.subtracting(.control)
         }
     }
 
@@ -110,7 +122,7 @@ public final class TabTerminal: Identifiable {
     /// Whether the terminal is to have the keyboard, when it can.
     @ObservationIgnored private(set) var wantsFocus = false
 
-    private var control = false
+    private var held: KeyModifiers = []
 
     @ObservationIgnored private weak var store: ZuttoStore?
 
@@ -159,8 +171,8 @@ public final class TabTerminal: Identifiable {
 
     /// Sends a longer text as one paste, then Return by itself. `true`: it was handed over, and the box can be
     /// cleared. `false`: refused, nothing was sent. Should the connection go before the session prints anything
-    /// after it, `doubtfulInput` has the text; it is never sent again by itself. A `ctrl` that is held is let go
-    /// and not applied: it is for a key, and the message's Return is none the person pressed.
+    /// after it, `doubtfulInput` has the text; it is never sent again by itself. Modifiers that are held are let go
+    /// and not applied: they are for a key, and the message's Return is none the person pressed.
     @discardableResult
     public func send(_ message: String, pressingReturn: Bool = true) -> Bool {
         guard !message.isEmpty || pressingReturn else {
@@ -168,7 +180,7 @@ public final class TabTerminal: Identifiable {
         }
 
         return store?.tabs.send(to: id) { session, shell in
-            holdsControl = false
+            heldModifiers = []
 
             // Return alone is a key.
             guard !message.isEmpty else {
@@ -224,10 +236,10 @@ public final class TabTerminal: Identifiable {
         }
     }
 
-    /// A key used `ctrl` up.
-    func controlWasUsed() {
-        if control {
-            control = false
+    /// A key used the held modifiers up.
+    func heldWereUsed() {
+        if !held.isEmpty {
+            held = []
         }
     }
 }

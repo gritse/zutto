@@ -43,8 +43,8 @@ final class HeadlessShell: TabShelling {
     var onShellEnded: () -> Void = {}
     var onGrid: (TerminalGrid) -> Void = { _ in }
     var onFocus: (Bool, Bool) -> Void = { _, _ in }
-    var onControlUsed: () -> Void = {}
-    var holdsControl = false
+    var onHeldUsed: () -> Void = {}
+    var held: KeyModifiers = []
 
     let session: TabSession
 
@@ -136,9 +136,9 @@ final class HeadlessShell: TabShelling {
             bytes = []
         }
 
-        if holdsControl {
-            holdsControl = false
-            onControlUsed()
+        if !held.isEmpty {
+            held = []
+            onHeldUsed()
         }
 
         session.write(bytes[...])

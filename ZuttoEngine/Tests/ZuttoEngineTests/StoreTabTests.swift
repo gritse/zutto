@@ -1051,9 +1051,9 @@ struct StoreTabTests {
         #expect(shell.holdsControl)
 
         var usedByAKey = false
-        let before = shell.onControlUsed
+        let before = shell.onHeldUsed
 
-        shell.onControlUsed = {
+        shell.onHeldUsed = {
             usedByAKey = true
             before()
         }
@@ -1096,7 +1096,7 @@ struct StoreTabTests {
         #expect(old.shell.holdsControl)
         #expect(fresh.shell.holdsControl)
 
-        old.shell.useControl()
+        old.shell.useHeld()
 
         #expect(!terminal.holdsControl)
         #expect(!fresh.shell.holdsControl)
@@ -1107,6 +1107,27 @@ struct StoreTabTests {
         fresh.shell.onPainted()
 
         #expect(fresh.shell.holdsControl)
+    }
+
+    @Test func severalModifiersAreHeldAtOnceAndGoWithOneKey() async throws {
+        let (_, _, terminal, _) = try await opened()
+        let shell = try attach(1).shell
+
+        terminal.heldModifiers = .shift
+        terminal.holdsControl = true
+
+        #expect(terminal.heldModifiers == [.shift, .control])
+        #expect(shell.held == [.shift, .control])
+
+        terminal.holdsControl = false
+
+        #expect(shell.held == .shift)
+
+        terminal.holdsControl = true
+        #expect(terminal.press(.tab))
+
+        #expect(terminal.heldModifiers.isEmpty)
+        #expect(shell.held.isEmpty)
     }
 
     /// The wish for the keyboard is kept until there is a view to give it to, and

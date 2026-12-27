@@ -188,7 +188,7 @@ struct PhoneShellTests {
     @Test func ctrlIsHeldForOneKeyWhicheverWayItComes() async throws {
         var used = 0
 
-        shell.onControlUsed = { used += 1 }
+        shell.onHeldUsed = { used += 1 }
 
         try await painted()
 
@@ -213,6 +213,61 @@ struct PhoneShellTests {
         #expect(used == 2)
     }
 
+    /// `option` is the escape before a character, and `shift` a capital letter; a Return of
+    /// the system's keyboard with `shift` is another key to a program that asked.
+    @Test func optionAndShiftAreHeldForOneKeyAsCtrlIs() async throws {
+        var used = 0
+
+        shell.onHeldUsed = { used += 1 }
+
+        try await painted()
+
+        shell.held = .option
+        shell.type("b")
+        #expect(await eventually { client.written == "\u{1B}b" })
+        #expect(shell.held.isEmpty)
+
+        shell.held = .shift
+        shell.type("b")
+        #expect(await eventually { client.written == "\u{1B}bB" })
+        #expect(shell.held.isEmpty)
+
+        shell.held = .shift
+        shell.press(.tab, with: [])
+        #expect(await eventually { client.written == "\u{1B}bB\u{1B}[Z" })
+        #expect(shell.held.isEmpty)
+        #expect(used == 3)
+
+        // Nothing is left for the key after.
+        shell.type("b")
+        #expect(await eventually { client.written == "\u{1B}bB\u{1B}[Zb" })
+        #expect(used == 3)
+    }
+
+    /// All that is held counts for one key, and all of it goes with that key.
+    @Test func whatIsHeldTogetherCountsTogetherAndGoesTogether() async throws {
+        var used = 0
+
+        shell.onHeldUsed = { used += 1 }
+
+        try await painted()
+
+        shell.held = [.control, .option, .shift]
+        shell.press(.up, with: [])
+
+        #expect(await eventually { client.written == "\u{1B}[1;8A" })
+        #expect(shell.held.isEmpty)
+        #expect(used == 1)
+
+        // A letter takes `ctrl` alone outside the Kitty protocol, and leaves nothing held.
+        shell.held = [.control, .option]
+        shell.type("c")
+
+        #expect(await eventually { client.written == "\u{1B}[1;8A\u{03}" })
+        #expect(shell.held.isEmpty)
+        #expect(used == 2)
+    }
+
     /// A message is no key. The engine lets `ctrl` go before it hands a message
     /// over (`TabTerminal.send`): the view then writes the paste and a plain Return,
     /// and says of no key that it used `ctrl` up, though SwiftTerm's view says "reset"
@@ -220,7 +275,7 @@ struct PhoneShellTests {
     @Test func aMessageAfterCtrlWasLetGoIsAPasteAndAPlainReturn() async throws {
         var used = 0
 
-        shell.onControlUsed = { used += 1 }
+        shell.onHeldUsed = { used += 1 }
 
         try await painted()
 
