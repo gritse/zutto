@@ -36,7 +36,9 @@ struct KeyRow: View {
                     }
                 }
                 .padding(.horizontal, 6)
-                .glassEffect(in: .capsule)
+                // Behind the keys and not around them: under a mask that fades (`EdgeFade`) the
+                // system draws what is in glass in full, a key that is off or pressed too.
+                .background { Color.clear.glassEffect(in: .capsule) }
             }
             .scrollIndicators(.hidden)
             .modifier(EdgeFade())

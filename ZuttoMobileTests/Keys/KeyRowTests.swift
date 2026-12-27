@@ -76,4 +76,25 @@ struct KeyRowTests {
 
         #expect(try isBlack(Self.hide, on: screen))
     }
+
+    /// Nothing covers the terminal then: that the keys are grey is all there is to see.
+    @Test func keysAreGreyWhileTheConnectionProvesItself() async throws {
+        let terminal = TabTerminal.preview(isConnectionInDoubt: true)
+        let screen = try HostedScreen(Row(terminal: terminal))
+
+        defer { screen.close() }
+
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(terminal.cover == nil)
+
+        for part in [Self.keys, Self.arrows] {
+            #expect(try !isBlack(part, on: screen), "\(part)")
+        }
+
+        // A message can be begun, and the keyboard put away.
+        for part in [Self.write, Self.hide] {
+            #expect(try isBlack(part, on: screen), "\(part)")
+        }
+    }
 }

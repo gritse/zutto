@@ -3,7 +3,6 @@
 //  ZuttoMobileTests
 //
 
-import SwiftUI
 import Testing
 @testable import ZuttoEngine
 @testable import ZuttoMobile
@@ -42,16 +41,5 @@ struct RowKeyTests {
         #expect(!RowKey.escape.press(in: doubted))
         #expect(!RowKey.tilde.press(in: doubted))
         #expect(doubted.refusedInputs == 2)
-    }
-
-    @Test func keyThatWouldBeRefusedLooksSo() throws {
-        #expect(try picture(of: .preview()) == picture(of: .preview()))
-        #expect(try picture(of: .preview()) != picture(of: .preview(isConnectionInDoubt: true)))
-    }
-
-    private func picture(of terminal: TabTerminal) throws -> Data {
-        let image = ImageRenderer(content: RowKeyButton(key: .escape, terminal: terminal)).uiImage
-
-        return try #require(image?.pngData())
     }
 }
