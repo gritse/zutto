@@ -8,7 +8,8 @@ import ZuttoEngine
 import ZuttoTerminal
 
 /// The machines, each a section with its workspaces and folders. Several workspaces can
-/// be selected, of any machines that are connected, and closed at once.
+/// be selected, of any machines that are connected, and closed at once. Filtered, it has
+/// the tabs that want something of the person in their place.
 struct MachinesScreen: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(TerminalPictures.self) private var pictures
@@ -22,6 +23,9 @@ struct MachinesScreen: View {
 
     /// The messages that are written in the tabs and not sent yet.
     @State private var drafts = MessageDrafts()
+
+    /// Whether only the tabs are shown that want something of the person.
+    @State private var isFiltered = false
 
     /// Whether machines are edited and workspaces put in another order.
     @State private var isEditing = false
@@ -41,6 +45,8 @@ struct MachinesScreen: View {
             ZStack {
                 if isEditing {
                     EditingList(isReached: { isReached($0) }, edit: edit)
+                } else if isFiltered {
+                    NewsList { path = [$0] }
                 } else {
                     List(selection: $selection[in: folders]) {
                         ForEach(store.machines) { machine in
@@ -73,7 +79,8 @@ struct MachinesScreen: View {
                 } else {
                     MachineListToolbar(
                         machines: store.machines,
-                        canSelect: !selectable.isEmpty,
+                        isFiltered: $isFiltered,
+                        canSelect: !selectable.isEmpty && !isFiltered,
                         select: { select() },
                         edit: { setEditing(true) },
                         add: add,

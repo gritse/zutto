@@ -43,6 +43,29 @@ final class MachineListUITests: XCTestCase {
         app.row("Storefront").awaited()
     }
 
+    func testTheFilterShowsWhatNeedsThePerson() {
+        let app = XCUIApplication.launched(on: "needsYou")
+
+        app.row("Storefront").awaited()
+        app.buttons["Filter"].tap()
+
+        app.staticTexts["Needs You"].awaited()
+        app.row("Storefront").awaitGone()
+        XCTAssertTrue(app.staticTexts["Failed"].exists)
+
+        // What failed was looked at, and is no news any more.
+        app.row("pytest").awaited().tap()
+        app.navigationBars["pytest"].awaited()
+        app.textViews["Terminal"].awaited()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.staticTexts["Needs You"].awaited()
+        app.staticTexts["Failed"].awaitGone()
+
+        app.buttons["Filter"].tap()
+        app.row("Storefront").awaited()
+    }
+
     func testSelectedWorkspacesAreClosedAfterOneQuestion() {
         let app = XCUIApplication.launched()
 
