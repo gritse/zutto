@@ -1,0 +1,136 @@
+//
+//  XCUIApplication+Live.swift
+//  ZuttoMobileUITests
+//
+
+import XCTest
+
+extension XCUIApplication {
+    /// The app, started for real, with the test machine and no other in its list. Every test
+    /// that lets the app connect starts it here and nowhere else (`check.sh`): it takes the
+    /// machine first, which there is only where `test-app.sh` runs, in a Simulator of its own.
+    @MainActor
+    static func launched(on machine: TestMachine) throws -> XCUIApplication {
+        let app = XCUIApplication()
+
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+
+        if app.buttons["Add a Machine"].waitForExistence(timeout: 5) {
+            try app.addFirst(machine)
+        }
+
+        app.row(TestMachine.name).awaited()
+        app.awaitConnected()
+
+        return app
+    }
+
+    /// Adds the machine from the welcome screen, as a person does: its key goes to the
+    /// machine, and the host key is compared.
+    @MainActor
+    func addFirst(_ machine: TestMachine) throws {
+        buttons["Add a Machine"].awaited().tap()
+        navigationBars["New Machine"].awaited()
+
+        // The test's agent is found as one on a Linux machine is.
+        buttons["Linux"].tap()
+        write("127.0.0.1", into: textFields["Host"])
+        write(machine.user, into: textFields["User"])
+        write(machine.port, into: textFields["Port"], over: "22")
+        write(TestMachine.name, into: textFields["Name"])
+
+        if !machine.takesAKey {
+            let copy = buttons["Copy Key"]
+
+            bringIntoSight(copy)
+            copy.tap()
+            try machine.pasteCopiedKey()
+        }
+
+        buttons["Add"].firstMatch.tap()
+
+        // Nobody has trusted the host key yet, and nothing was asked for a login.
+        staticTexts["Is This Your Machine?"].awaited()
+        staticTexts[machine.fingerprint].awaited()
+        buttons["Trust and Log In"].tap()
+
+        staticTexts["Connected"].awaited(within: 30)
+        buttons["Done"].tap()
+    }
+
+    /// Waits until the list says nothing of the machine's connection, neither that it is
+    /// under way nor that it failed.
+    @MainActor
+    func awaitConnected(file: StaticString = #filePath, line: UInt = #line) {
+        staticTexts["Connecting…"].awaitGone(within: 30, file: file, line: line)
+        staticTexts["Reconnecting…"].awaitGone(within: 30, file: file, line: line)
+        XCTAssertFalse(buttons["Not Connected"].exists, "the machine is in trouble", file: file, line: line)
+    }
+
+    /// Makes a workspace on the machine, whose first tab opens, and has its terminal take
+    /// the keyboard. Nothing is typed before the test's own agent said that the session is
+    /// one of its.
+    @MainActor
+    func openNewTerminal(on machine: TestMachine, file: StaticString = #filePath, line: UInt = #line) {
+        let attaches = machine.attaches
+
+        buttons["Add"].awaited(file: file, line: line).tap()
+        buttons["New Workspace"].awaited(file: file, line: line).tap()
+
+        machine.waitUntil("the tab is one of the test's agent", file: file, line: line) { machine.attaches > attaches }
+
+        awaitUncovered(file: file, line: line)
+        textViews["Terminal"].awaited(file: file, line: line).tap()
+        buttons["Hide Keyboard"].awaited(file: file, line: line)
+    }
+
+    /// Waits until nothing is said over the terminal.
+    @MainActor
+    func awaitUncovered(within seconds: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        for title in ["Opening…", "Reconnecting…", "Not Connected"] {
+            staticTexts[title].awaitGone(within: seconds, file: file, line: line)
+        }
+    }
+
+    /// Waits until the terminal says that its machine is not there.
+    @MainActor
+    func awaitCovered(within seconds: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        let said = staticTexts.matching(NSPredicate(format: "label IN %@", ["Reconnecting…", "Not Connected"])).firstMatch
+
+        XCTAssertTrue(said.waitForExistence(timeout: seconds), "the terminal does not say that it is not connected", file: file, line: line)
+    }
+
+    /// Types a line into the shell that writes a word into a file, and waits until it is
+    /// there.
+    @MainActor
+    func proveTyping(on machine: TestMachine, as word: String, file: StaticString = #filePath, line: UInt = #line) {
+        let name = machine.newName(word)
+
+        typeText("echo \(word) > \(name)\n")
+        machine.waitUntil("what was typed arrived: \(word)", file: file, line: line) { machine.read(name) == word + "\n" }
+    }
+
+    @MainActor
+    private func write(_ text: String, into field: XCUIElement, over old: String = "") {
+        bringIntoSight(field)
+
+
+        if old.isEmpty {
+            field.tap()
+        } else {
+            // What is in it is at its right end, and is chosen as a word, to be typed over.
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).doubleTap()
+        }
+
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
+    }
+
+    @MainActor
+    private func bringIntoSight(_ element: XCUIElement) {
+        for _ in 0..<5 where !(element.exists && element.isHittable) {
+            swipeUp(velocity: .slow)
+        }
+    }
+}

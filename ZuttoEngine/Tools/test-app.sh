@@ -1,0 +1,213 @@
+#!/bin/bash
+#
+# Runs the app's UI tests that connect for real (ZuttoMobileUITests/*LiveUITests.swift), on
+# a Mac: the app in a Simulator, over a network that fails when a test tells it to, to
+# an sshd and Zutto's agent of the tests' own.
+#
+#   ZuttoEngine/Tools/test-app.sh [<an iPhone>] [<an argument for xcodebuild>...]
+#
+# The iPhone is a model as `xcrun simctl list devicetypes` names it, "iPhone 17" without
+# one. An argument such as -only-testing:ZuttoMobileUITests/ConnectionLiveUITests/<test>
+# takes the place of all of them.
+#
+# It touches nothing of anybody's. It makes a Simulator, with no machine and no key in it,
+# and deletes it at the end; the tests refuse to run in any other. The app has one machine
+# there, the network of test-network.py on 127.0.0.1, which leads to test-terminal.sh's
+# sshd: its home folder is empty but for the way to an agent on a socket and with a catalog
+# of the tests' own. So whichever Zuttos the build of the app reaches, a Debug Zutto's or
+# the person's, it finds that agent and no other.
+#
+# ZUTTO_ENGINE_AGENT names a zutto-session built for this Mac, as for check.sh; without it
+# the script builds one. ZUTTO_IOS_BUILD is the folder to build in, .build/ZuttoMobile in
+# the repository without it. The log and the result are there, live.log and
+# live.xcresult. ZUTTO_LIVE_LIMIT says after how many seconds a run that hangs is ended,
+# 1800 without it. The plain test action of the scheme ZuttoMobile leaves these tests out.
+
+set -uo pipefail
+
+repository=$(cd "$(dirname "$0")/../.." && pwd)
+tools=$repository/ZuttoEngine/Tools
+build=${ZUTTO_IOS_BUILD:-"$repository/.build/ZuttoMobile"}
+limit=${ZUTTO_LIVE_LIMIT:-1800}
+phone="iPhone 17"
+
+case ${1:-} in
+'' | -*) ;;
+*)
+    phone=$1
+    shift
+    ;;
+esac
+
+chosen=no
+
+for word in "$@"; do
+    case $word in
+    -only-testing:*) chosen=yes ;;
+    esac
+done
+
+unset XCODE_XCCONFIG_FILE
+cd "$repository" || exit 1
+
+if [ $chosen = no ]; then
+    for suite in ZuttoMobileUITests/*LiveUITests.swift; do
+        set -- "$@" "-only-testing:${suite%.swift}"
+    done
+fi
+
+mkdir -p "$build"
+
+fail() {
+    echo "test-app.sh: $1" >&2
+    exit 1
+}
+
+own=$(mktemp -d /tmp/zutto-l-XXXXXX) || exit 73
+device=
+terminal=
+network=
+paster=
+run=
+
+end() {
+    trap '' EXIT HUP INT TERM
+    kill $run $paster 2> /dev/null
+    [ -z "$network" ] || { kill $network && wait $network; } 2> /dev/null
+    [ -z "$terminal" ] || { kill $terminal && wait $terminal; } 2> /dev/null
+
+    if [ -n "$device" ]; then
+        xcrun simctl shutdown "$device" 2> /dev/null
+        xcrun simctl delete "$device"
+    fi
+
+    rm -rf "$own"
+}
+
+trap end EXIT
+trap 'exit 1' HUP INT TERM
+
+packages=(-project Zutto.xcodeproj -derivedDataPath "$build" -disableAutomaticPackageResolution -skipPackagePluginValidation)
+
+agent=${ZUTTO_ENGINE_AGENT:-}
+
+if [ -z "$agent" ]; then
+    echo "== zutto-session for this Mac"
+
+    xcodebuild build "${packages[@]}" -scheme zutto-session -configuration Debug -destination 'platform=macOS,arch=arm64' \
+        CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= > "$build/live-agent.log" 2>&1 ||
+        fail "zutto-session was not built: $build/live-agent.log"
+
+    agent=$build/Build/Products/Debug/zutto-session
+fi
+
+[ -x "$agent" ] || fail "$agent is no zutto-session"
+
+# Two ports that nothing listens on now.
+ports=$(python3 -c '
+import socket
+
+taken = [socket.socket() for _ in range(2)]
+
+for each in taken:
+    each.bind(("127.0.0.1", 0))
+
+print(*[each.getsockname()[1] for each in taken])
+')
+sshd_port=${ports% *}
+port=${ports#* }
+
+# Waits until a file has a line that begins with a word.
+said() {
+    local tries=0
+
+    until grep -q "^$2" "$1" 2> /dev/null; do
+        tries=$((tries + 1))
+        [ $tries -le 300 ] || fail "no '$2' in $(cat "$1")"
+        sleep 0.1
+    done
+}
+
+# Each runs until its standard input ends: a pipe that this script holds open.
+mkfifo "$own/terminal-in" "$own/network-in"
+exec 7<> "$own/terminal-in" 8<> "$own/network-in"
+
+"$tools/test-terminal.sh" "$own/m" "$sshd_port" "$agent" < "$own/terminal-in" > "$own/terminal" 2>&1 7>&- 8>&- &
+terminal=$!
+said "$own/terminal" ready
+
+"$tools/test-network.py" "$own/net" "$port" "$sshd_port" < "$own/network-in" > "$build/live-network.log" 2>&1 7>&- 8>&- &
+network=$!
+
+for _ in $(seq 1 100); do
+    [ -e "$own/net/state" ] && break
+    sleep 0.1
+done
+
+[ -e "$own/net/state" ] || fail "the network does not run: $(cat "$build/live-network.log")"
+
+runtime=$(xcrun simctl list runtimes | awk '/^iOS (2[7-9]|[3-9][0-9])/ { id = $NF } END { print id }')
+device=$(xcrun simctl create "Zutto's live tests" "$phone" "$runtime") ||
+    fail "no Simulator was made: is '$phone' a model that xcrun simctl list devicetypes names?"
+xcrun simctl bootstatus "$device" -b > /dev/null
+
+# Plays the person who copied the app's key and pastes it on the machine: a test asks for it
+# with a file, as it may not read what another app copied.
+(
+    while :; do
+        # What was copied can take a moment to be there, in a Simulator that has just begun.
+        if [ -e "$own/m/ui/copied" ] && key=$(xcrun simctl pbpaste "$device" | grep '^ecdsa-sha2-nistp256 '); then
+            printf '%s\n' "$key" >> "$own/m/sshd/authorized_keys"
+            rm -f "$own/m/ui/copied"
+        fi
+
+        sleep 0.3
+    done
+) 7>&- 8>&- &
+paster=$!
+
+while IFS= read -r line; do
+    case $line in
+    TEST_RUNNER_*=*) export "${line?}" ;;
+    esac
+done < "$own/terminal"
+
+export TEST_RUNNER_ZUTTO_LIVE_PORT=$port
+export TEST_RUNNER_ZUTTO_LIVE_NETWORK=$own/net
+export TEST_RUNNER_ZUTTO_LIVE_DEVICE=$device
+
+echo "== The app's tests over a real connection, on an $phone"
+
+rm -rf "$build/live.xcresult"
+
+xcodebuild test "${packages[@]}" -scheme ZuttoMobile -destination "platform=iOS Simulator,id=$device" \
+    -resultBundlePath "$build/live.xcresult" -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+    CODE_SIGN_IDENTITY=- "$@" > "$build/live.log" 2>&1 7>&- 8>&- &
+run=$!
+
+for _ in $(seq 1 "$limit"); do
+    kill -0 $run 2> /dev/null || break
+    sleep 1
+done
+
+if kill -0 $run 2> /dev/null; then
+    kill $run
+    echo "test-app.sh: ended after $limit s: something hangs" >&2
+fi
+
+wait $run
+status=$?
+run=
+
+grep -E "error: |Test [Cc]ase .*(passed|failed|skipped)" "$build/live.log" | sed "s|$repository/||" | cut -c1-300 | sort -u
+
+# A run in which every test was left out passes too.
+if [ $status = 0 ] && ! grep -qE "Test [Cc]ase .*passed" "$build/live.log"; then
+    echo "test-app.sh: no test ran: $build/live.log" >&2
+    status=1
+fi
+
+[ $status = 0 ] || echo "test-app.sh: failed: $build/live.log, $build/live.xcresult, and what the network did in $build/live-network.log" >&2
+
+exit $status

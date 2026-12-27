@@ -44,7 +44,9 @@
 #   3. Builds the app, Debug, and runs its tests, ZuttoSSH's and ZuttoEngine's in a
 #      Simulator, where the packages' tests against a server inside the test or on
 #      fakes run and those against sshd do not, as the Simulator starts no program;
-#      the app's own say that it was started on made-up data (ZuttoMobileAppTests);
+#      the app's own say that it was started on made-up data (ZuttoMobileAppTests), and
+#      its UI tests over a real connection are left out (ZuttoEngine/Tools/test-app.sh
+#      runs them);
 #      then reads from the built app that it says the project's version, its own build
 #      number, the Debug identifier and this checkout's commit. Then the engine's test
 #      app with the tests it hosts, which are there for what only an app has, the
@@ -187,8 +189,14 @@ check_text() {
 
     # A UI test taps what it finds. It starts the app in one place, which passes
     # -preview, so that it never meets the machines of the person whose phone it is on.
-    found=$(found_in 'XCUIApplication\(|launchArguments|import +Zutto' "$ui_tests" | grep -v "^$ui_tests/Support/XCUIApplication+MadeUp.swift:" || true)
+    found=$(found_in 'XCUIApplication\(|launchArguments|import +Zutto' "$ui_tests" | grep -vE "^$ui_tests/Support/XCUIApplication\+(MadeUp|Live).swift:" || true)
     refuse "a UI test starts the app through XCUIApplication.launched(on:) alone, and imports nothing of Zutto's" "$found"
+
+    # The tests that connect for real start it without -preview, and only with a machine of
+    # their own in hand, which there is in a Simulator of their own alone.
+    [ -n "$(found_in 'func launched\(on machine: TestMachine\)' "$ui_tests/Support/XCUIApplication+Live.swift")" ] &&
+        [ -n "$(found_in 'environment\["SIMULATOR_UDID"\] == device' "$ui_tests/Support/TestMachine.swift")" ] ||
+        fail "$ui_tests starts the app on its real store without asking for the Simulator that $engine/Tools/test-app.sh made: a UI test would tap in the person's own workspaces"
 
     [ -n "$(found_in 'launchArguments = \["-preview"' "$ui_tests")" ] ||
         fail "$ui_tests/Support/XCUIApplication+MadeUp.swift does not start the app with -preview: a UI test would tap in the person's own workspaces"

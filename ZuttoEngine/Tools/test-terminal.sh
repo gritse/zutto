@@ -95,11 +95,13 @@ exec "$program" "\$@"
 WORDS
 chmod 755 "$folder/zutto-session"
 
-# What a session runs: a shell with a prompt of its own, in the tests' folder.
+# What a session runs: a shell with a prompt of its own, in the tests' folder. Its cursor
+# stands still, as a UI test waits a minute for one that blinks before each thing it does.
 cat > "$folder/shell.sh" <<WORDS
 #!/bin/sh
 export PS1='\$ '
 export HISTFILE=/dev/null
+printf '\\033[2 q'
 cd "$ui"
 exec /bin/sh -i
 WORDS

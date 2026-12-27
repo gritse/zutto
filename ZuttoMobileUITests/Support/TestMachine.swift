@@ -1,0 +1,206 @@
+//
+//  TestMachine.swift
+//  ZuttoMobileUITests
+//
+
+import XCTest
+
+/// What `ZuttoEngine/Tools/test-app.sh` starts on the Mac for the tests that let the app
+/// connect for real, and says in the environment: an `sshd` with a home folder of its own,
+/// in it Zutto's agent with a catalog of its own, whose tabs run a shell in `folder`, and
+/// before that server a network that fails when it is told to (`test-network.py`).
+///
+/// The Simulator's programs read and write the Mac's files, so a test sees there what
+/// arrived.
+@MainActor
+struct TestMachine {
+    /// What it is called in the app.
+    static let name = "Test Machine"
+
+    /// The port of the network before the server.
+    let port: String
+    let user: String
+
+    /// The host key's fingerprint, as the server's script printed it.
+    let fingerprint: String
+
+    private let keys: URL
+    private let folder: URL
+    private let network: URL
+
+    /// What another Zutto asks of the agent is written into it, a request a line.
+    private let asked: URL
+
+    /// - Throws: A skip where the script did not start the tests.
+    init() throws {
+        let environment = ProcessInfo.processInfo.environment
+
+        guard let port = environment["ZUTTO_LIVE_PORT"],
+              let user = environment["ZUTTO_SSHD_USER"],
+              let fingerprint = environment["ZUTTO_SSHD_FINGERPRINT"],
+              let keys = environment["ZUTTO_SSHD_KEYS"],
+              let folder = environment["ZUTTO_UI_FOLDER"],
+              let asked = environment["ZUTTO_SSHD_ASKED"],
+              let network = environment["ZUTTO_LIVE_NETWORK"],
+              let device = environment["ZUTTO_LIVE_DEVICE"]
+        else {
+            throw XCTSkip("no machine was started for this test: run it with ZuttoEngine/Tools/test-app.sh")
+        }
+
+        // A Simulator that somebody uses may have their machines in it: the script makes one
+        // for the tests alone, and an iPhone is none.
+        guard environment["SIMULATOR_UDID"] == device else {
+            throw Refusal.notTheTestsOwnSimulator
+        }
+
+        // A test writes into it: it is the test server's, never a person's.
+        guard !keys.contains("/.ssh/"), keys.hasSuffix("/sshd/authorized_keys") else {
+            throw Refusal.notATestsKeys
+        }
+
+        self.port = port
+        self.user = user
+        self.fingerprint = fingerprint
+        self.keys = URL(filePath: keys)
+        self.folder = URL(filePath: folder)
+        self.network = URL(filePath: network)
+        self.asked = URL(filePath: asked)
+    }
+
+    private enum Refusal: Error {
+        case notTheTestsOwnSimulator
+        case notATestsKeys
+    }
+
+    // MARK: The network
+
+    /// Tells the network what it does from now on, and waits until it does: `pass`,
+    /// `freeze`, `slow <ms>`, `refuse` or `cut`.
+    func network(_ word: String, file: StaticString = #filePath, line: UInt = #line) {
+        let asked = network.appending(path: "do")
+        let new = network.appending(path: "do.new")
+
+        do {
+            try word.write(to: new, atomically: false, encoding: .utf8)
+            try FileManager.default.moveItem(at: new, to: asked)
+        } catch {
+            XCTFail("the network was not told '\(word)': \(error)", file: file, line: line)
+        }
+
+        waitUntil("the network does '\(word)'", file: file, line: line) {
+            !FileManager.default.fileExists(atPath: asked.path)
+        }
+
+        XCTAssertNotEqual(state, ["unknown"], "the network does not know '\(word)'", file: file, line: line)
+    }
+
+    /// How many connections the app has made since the script started.
+    var connectionsMade: Int {
+        state.last.flatMap(Int.init) ?? 0
+    }
+
+    /// How many are open.
+    var connectionsOpen: Int {
+        state.count == 3 ? Int(state[1]) ?? 0 : 0
+    }
+
+    private var state: [String] {
+        let text = (try? String(contentsOf: network.appending(path: "state"), encoding: .utf8)) ?? ""
+
+        return text.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    // MARK: The keys that may log in
+
+    var takesAKey: Bool {
+        (try? String(contentsOf: keys, encoding: .utf8))?.contains("ecdsa-sha2-nistp256 ") == true
+    }
+
+    /// Takes every key away, and hands back what was there.
+    func forgetKeys() throws -> String {
+        let old = try String(contentsOf: keys, encoding: .utf8)
+
+        try "".write(to: keys, atomically: false, encoding: .utf8)
+
+        return old
+    }
+
+    func take(keys text: String) throws {
+        try text.write(to: keys, atomically: false, encoding: .utf8)
+    }
+
+    /// Puts the key that was copied in the app on the machine, as a person pastes it there.
+    func pasteCopiedKey(file: StaticString = #filePath, line: UInt = #line) throws {
+        try "".write(to: folder.appending(path: "copied"), atomically: true, encoding: .utf8)
+
+        waitUntil("the copied key is on the machine", file: file, line: line) { takesAKey }
+    }
+
+    // MARK: What arrived
+
+    /// What a shell wrote into a file of the tests' folder, in which it starts.
+    func read(_ name: String) -> String? {
+        try? String(contentsOf: folder.appending(path: name), encoding: .utf8)
+    }
+
+    /// How often the app connected to a tab's session.
+    var attaches: Int {
+        read("attaches")?.split(whereSeparator: \.isNewline).count ?? 0
+    }
+
+    // MARK: Another Zutto
+
+    /// The session the app connected to last, by the id in its socket's name.
+    private func lastSession() throws -> String {
+        let socket = try XCTUnwrap(read("attaches")?.split(whereSeparator: \.isNewline).last, "the app opened no tab")
+        let id = try XCTUnwrap(socket.matches(of: /[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/).last, "\(socket) names no session")
+
+        return String(id.output.0)
+    }
+
+    /// Another window shows the session, for twenty seconds.
+    func takeLastSession() throws {
+        try lastSession().write(to: folder.appending(path: "take"), atomically: true, encoding: .utf8)
+    }
+
+    func closeLastSession() throws {
+        let session = try lastSession()
+        let request = #"{"ask":"close","id":1,"session":"\#(session)"}"# + "\n"
+        let file = try FileHandle(forWritingTo: asked)
+
+        defer {
+            try? file.close()
+        }
+
+        try file.seekToEnd()
+        try file.write(contentsOf: Data(request.utf8))
+    }
+
+    // MARK: Waiting
+
+    /// A name for a file that no test before wrote.
+    func newName(_ word: String) -> String {
+        "\(word)-\(UUID().uuidString.prefix(8).lowercased())"
+    }
+
+    /// Waits until something is so, which is looked at several times a second.
+    func waitUntil(
+        _ what: String,
+        within seconds: TimeInterval = 30,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        _ isSo: () -> Bool
+    ) {
+        let end = Date.now + seconds
+
+        while !isSo() {
+            guard Date.now < end else {
+                XCTFail("not in \(Int(seconds)) s: \(what)", file: file, line: line)
+
+                return
+            }
+
+            RunLoop.current.run(until: .now + 0.1)
+        }
+    }
+}

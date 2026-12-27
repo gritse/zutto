@@ -8,7 +8,8 @@ import XCTest
 extension XCUIApplication {
     /// The app, started on made-up machines: a scene of the engine's by its name
     /// (`PreviewScene`). Every UI test starts it here and nowhere else, as the app
-    /// without this argument has the person's own machines (`check.sh`).
+    /// without this argument has the person's own machines (`check.sh`), but for those that
+    /// connect for real, to a machine of the tests' own (`launched(on: TestMachine)`).
     @MainActor
     static func launched(on scene: String = "everyday") -> XCUIApplication {
         let app = XCUIApplication()
@@ -33,6 +34,17 @@ extension XCUIApplication {
     func chooseFromMenu(_ item: String) {
         buttons["More"].awaited().tap()
         buttons[item].awaited().tap()
+    }
+
+    /// Fills the form for the first machine in and sends it.
+    @MainActor
+    func sendNewMachine() {
+        buttons["Add a Machine"].awaited().tap()
+        textFields["Host"].awaited().tap()
+        textFields["Host"].typeText("studio.local")
+        textFields["User"].tap()
+        textFields["User"].typeText("kim")
+        navigationBars["New Machine"].buttons["Add"].tap()
     }
 
     /// The title of an open tab, which is said behind its icon.
@@ -76,14 +88,14 @@ extension XCUIApplication {
 extension XCUIElement {
     /// Waits for what the test goes on with.
     @MainActor @discardableResult
-    func awaited(file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
-        XCTAssertTrue(waitForExistence(timeout: 10), "\(self) did not come", file: file, line: line)
+    func awaited(within seconds: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        XCTAssertTrue(waitForExistence(timeout: seconds), "\(self) did not come", file: file, line: line)
 
         return self
     }
 
     @MainActor
-    func awaitGone(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(waitForNonExistence(timeout: 10), "\(self) did not go", file: file, line: line)
+    func awaitGone(within seconds: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(waitForNonExistence(timeout: seconds), "\(self) did not go", file: file, line: line)
     }
 }
