@@ -30,13 +30,13 @@ struct AddMachineSheet: View {
         _draft = State(initialValue: draft)
     }
 
-    /// For a machine that is in the list: it begins with how connecting to it goes, and
-    /// the form is one step back.
-    init(machine: Machine) {
+    /// For a machine that is in the list: it begins with its form, or with how connecting
+    /// to it goes, from which the form is one step back.
+    init(machine: Machine, beginsWithForm: Bool) {
         isNew = false
         _draft = State(initialValue: MachineDraft(machine))
         _added = State(initialValue: machine.id)
-        _path = State(initialValue: [machine.id])
+        _path = State(initialValue: beginsWithForm ? [] : [machine.id])
     }
 
     var body: some View {

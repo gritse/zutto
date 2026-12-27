@@ -51,6 +51,33 @@ nonisolated extension MobileState {
                 known.askForChanges(MachineCatalog.renaming(workspace: workspace.inCatalog, to: Self.name(typed)))
             }
 
+        case .renameFolder(let folder, let typed):
+            let machine = folder.machine
+
+            guard let shown = list(of: machine)?.folders[folder] else {
+                return fail(.rename, about: nil, on: machine, whyMissing(on: machine))
+            }
+
+            // A folder has no automatic name: one of blanks is none, and it keeps its own.
+            guard let name = CatalogEditing.name(Self.name(typed) ?? "") else {
+                return []
+            }
+
+            return change(.rename, about: shown.name, on: machine) { known in
+                known.askForChanges([{ .rename(id: $0, folder: folder.inCatalog, to: name) }])
+            }
+
+        case .deleteFolder(let folder):
+            let machine = folder.machine
+
+            guard let shown = list(of: machine)?.folders[folder] else {
+                return fail(.delete, about: nil, on: machine, whyMissing(on: machine))
+            }
+
+            return change(.delete, about: shown.name, on: machine) { known in
+                known.askForChanges([{ .close(id: $0, folder: folder.inCatalog) }])
+            }
+
         case .moveTabs(let tabs, let other, let workspace):
             return move(tabs, before: other, in: workspace)
 

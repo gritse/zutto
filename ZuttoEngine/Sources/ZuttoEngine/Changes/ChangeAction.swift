@@ -17,6 +17,7 @@ nonisolated enum ChangeAction: Equatable, Sendable {
     /// A name as it was typed.
     case renameTab(WorkspaceTab.ID, to: String)
     case renameWorkspace(Workspace.ID, to: String)
+    case renameFolder(WorkspaceFolder.ID, to: String)
 
     /// Tabs to a place of a workspace: before another tab of it, or its end.
     case moveTabs([WorkspaceTab.ID], before: WorkspaceTab.ID?, in: Workspace.ID)
@@ -27,6 +28,9 @@ nonisolated enum ChangeAction: Equatable, Sendable {
 
     /// What the person was asked about is closed.
     case close(ClosingQuestion)
+
+    /// A folder goes, and what is in it stays.
+    case deleteFolder(WorkspaceFolder.ID)
 
     /// The notice of what failed was put away.
     case putAwayWhatFailed

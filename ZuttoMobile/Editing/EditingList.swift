@@ -1,0 +1,59 @@
+//
+//  EditingList.swift
+//  Zutto
+//
+
+import SwiftUI
+import ZuttoEngine
+
+/// The list while it is edited: each machine with its buttons, and its workspaces and
+/// folders to drag into another order. Every folder is a section of its own, so that a
+/// row dragged from one section to another goes into the folder or out of it.
+///
+/// A section that is put in another order has nothing in it but the rows that are
+/// dragged: the system reports a drop at a wrong place otherwise.
+struct EditingList: View {
+    @Environment(ZuttoStore.self) private var store
+
+    let edit: (Machine) -> Void
+
+    var body: some View {
+        List {
+            ForEach(store.machines) { machine in
+                Section {
+                    EditingRows(items: machine.items ?? [], place: .topLevel(of: machine.id), canMove: machine.takesChanges)
+                } header: {
+                    EditingMachineHeader(machine: machine) { edit(machine) }
+                }
+
+                ForEach((machine.items ?? []).allFolders) { folder in
+                    Section {
+                        EditingRows(items: folder.items, place: .folder(folder.id), canMove: machine.takesChanges)
+                    } header: {
+                        EditingFolderHeader(folder: folder)
+                    }
+                }
+            }
+        }
+        .reorderContainer(for: EditingItem.self, in: ListPlace.self) { difference in
+            move(difference.sources, to: difference.destination)
+        }
+        .holdingLists(of: store)
+    }
+
+    private func move(_ rows: [EditingItem.ID], to destination: ReorderDifference<EditingItem.ID, ListPlace>.Destination) {
+        let items = rows.compactMap(\.item)
+
+        // An empty place's own row is nothing to move.
+        guard !items.isEmpty else {
+            return
+        }
+
+        store.move(items, before: destination.position.item?.item, in: destination.collectionID)
+    }
+}
+
+#Preview {
+    EditingList { _ in }
+        .environment(ZuttoStore.preview())
+}

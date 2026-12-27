@@ -33,7 +33,7 @@ struct ConnectMachineForm: View {
                 EndsAtLogoutSection()
             }
 
-            if isSaved, machine.standing != .connected {
+            if isSaved {
                 Section {
                     Button("Remove Machine", role: .destructive) { remove() }
                 }

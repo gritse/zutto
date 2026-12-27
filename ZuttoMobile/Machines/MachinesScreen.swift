@@ -1,0 +1,112 @@
+//
+//  MachinesScreen.swift
+//  Zutto
+//
+
+import SwiftUI
+import ZuttoEngine
+
+/// The machines, each a section with its workspaces and folders. Several workspaces can
+/// be selected, of any machines that are connected, and closed at once.
+struct MachinesScreen: View {
+    @Environment(ZuttoStore.self) private var store
+
+    let open: (Machine) -> Void
+    let edit: (Machine) -> Void
+    let add: () -> Void
+
+    /// The tab whose terminal is open.
+    @State private var path: [WorkspaceTab.ID] = []
+
+    /// Whether machines are edited and workspaces put in another order.
+    @State private var isEditing = false
+
+    /// The system's mode in which rows are ticked.
+    @State private var editMode = EditMode.inactive
+    @State private var selection = ListSelection()
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ZStack {
+                if isEditing {
+                    EditingList(edit: edit)
+                } else {
+                    List(selection: $selection[in: folders]) {
+                        ForEach(store.machines) { machine in
+                            MachineSection(machine: machine, open: { open(machine) }, openTab: { path = [$0] })
+                        }
+                    }
+                    .environment(\.editMode, $editMode)
+                }
+            }
+            .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: WorkspaceTab.ID.self) { id in
+                TerminalScreen(id: id)
+            }
+            .toolbar {
+                if isEditing {
+                    EditingToolbar(finish: { setEditing(false) })
+                } else if editMode.isEditing {
+                    SelectingToolbar(
+                        workspaces: selected,
+                        isAllSelected: selected.count == selectable.count,
+                        toggleAll: { toggleAll() },
+                        finish: { finishSelecting() }
+                    )
+                } else {
+                    MachineListToolbar(canSelect: !selectable.isEmpty, select: { select() }, edit: { setEditing(true) }, add: add)
+                }
+            }
+        }
+    }
+
+    private var folders: [ListItem.ID: Set<ListItem.ID>] {
+        store.machines.flatMap { $0.items ?? [] }.folderContents
+    }
+
+    /// The ticked workspaces that are still there, in the list's order.
+    private var selected: [Workspace] {
+        store.machines.flatMap { $0.workspaces ?? [] }.filter { selection.ticked.contains(.workspace($0.id)) }
+    }
+
+    /// The workspaces that can be closed now: those of the machines that are connected.
+    private var selectable: [Workspace] {
+        store.machines.filter(\.takesChanges).flatMap { $0.workspaces ?? [] }
+    }
+
+    private func setEditing(_ edits: Bool) {
+        withAnimation {
+            isEditing = edits
+        }
+    }
+
+    private func toggleAll() {
+        let isAllSelected = selected.count == selectable.count
+
+        selection[in: folders] = isAllSelected ? [] : Set(selectable.map { .workspace($0.id) })
+    }
+
+    private func select() {
+        withAnimation {
+            editMode = .active
+        }
+    }
+
+    private func finishSelecting() {
+        withAnimation {
+            editMode = .inactive
+            selection = ListSelection()
+        }
+    }
+}
+
+#Preview {
+    MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
+        .environment(ZuttoStore.preview())
+}
+
+#Preview("Machines in trouble") {
+    MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
+        .environment(ZuttoStore.preview(.troubles))
+}

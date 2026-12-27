@@ -23,15 +23,15 @@ struct RootScreen: View {
                     sheet = .add
                 }
             } else {
-                FirstScreen { machine in
-                    sheet = .open(machine)
-                }
+                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { sheet = .add })
             }
         }
+        .modifier(FailureAlert())
         .sheet(item: $sheet, onDismiss: { forgetNewMachine() }) { sheet in
             switch sheet {
             case .add: AddMachineSheet()
-            case .open(let machine): AddMachineSheet(machine: machine)
+            case .open(let machine): AddMachineSheet(machine: machine, beginsWithForm: false)
+            case .edit(let machine): AddMachineSheet(machine: machine, beginsWithForm: true)
             }
         }
     }

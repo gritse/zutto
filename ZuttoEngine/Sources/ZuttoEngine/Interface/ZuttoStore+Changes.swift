@@ -95,6 +95,17 @@ extension ZuttoStore {
         send(.change(.renameWorkspace(workspace, to: name)))
     }
 
+    /// Names a folder. A name that is empty, or of blanks alone, changes nothing: a folder has no automatic one. A long
+    /// one is cut.
+    public func rename(_ folder: WorkspaceFolder.ID, to name: String) {
+        send(.change(.renameFolder(folder, to: name)))
+    }
+
+    /// Deletes a folder. Nothing ends by it: what is in it takes its place in the list, in the order it had.
+    public func delete(_ folder: WorkspaceFolder.ID) {
+        send(.change(.deleteFolder(folder)))
+    }
+
     /// Moves tabs to a place of a workspace: before another tab of it, or to its end with `nil`, which is what
     /// `reorderContainer` of iOS 27 reports. They may come from other workspaces of the same machine, and keep the
     /// order the list has them in. A pane takes its whole split along; a place before a later pane of a split is
