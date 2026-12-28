@@ -31,7 +31,8 @@ struct MachineListToolbar: ToolbarContent {
         ToolbarSpacer(WindowCorner.isTaken ? .fixed : .flexible, placement: .bottomBar)
 
         ToolbarItem(placement: .bottomBar) {
-            AddMenu(machines: machines, add: add, makeWorkspace: makeWorkspace, makeFolder: makeFolder)
+            // The filtered list has tabs alone.
+            AddMenu(machines: machines, add: add, makeWorkspace: makeWorkspace, makeFolder: filter.isOn ? nil : makeFolder)
         }
 
         if WindowCorner.isTaken {

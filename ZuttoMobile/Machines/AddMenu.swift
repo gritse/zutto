@@ -11,7 +11,9 @@ struct AddMenu: View {
     let machines: [Machine]
     let add: () -> Void
     let makeWorkspace: (Machine) -> Void
-    let makeFolder: (Machine) -> Void
+
+    /// `nil` where a new folder would not be seen.
+    let makeFolder: ((Machine) -> Void)?
 
     var body: some View {
         if machines.isEmpty {
@@ -19,7 +21,10 @@ struct AddMenu: View {
         } else {
             Menu("Add", systemImage: "plus") {
                 AddMenuChoice(title: "New Workspace", symbol: "terminal", machines: machines, make: makeWorkspace)
-                AddMenuChoice(title: "New Folder", symbol: "folder.badge.plus", machines: machines, make: makeFolder)
+
+                if let makeFolder {
+                    AddMenuChoice(title: "New Folder", symbol: "folder.badge.plus", machines: machines, make: makeFolder)
+                }
             }
             // The list's order: a menu that opens upwards turns its items around otherwise.
             .menuOrder(.fixed)

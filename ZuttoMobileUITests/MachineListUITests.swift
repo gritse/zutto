@@ -66,6 +66,27 @@ final class MachineListUITests: XCTestCase {
         app.row("Payments API").awaited()
     }
 
+    /// A folder was made, and nothing was seen of it.
+    func testTheFilteredListMakesNoFolder() {
+        let app = XCUIApplication.launched(on: "quiet")
+
+        app.buttons["Add"].awaited().tap()
+        app.buttons["New Folder"].awaited()
+        app.closeMenu(with: "New Folder")
+
+        app.buttons["Filter"].tap()
+        app.staticTexts["Nothing Needs You"].awaited()
+        app.buttons["Add"].tap()
+        app.buttons["New Workspace"].awaited()
+        XCTAssertFalse(app.buttons["New Folder"].exists)
+
+        // It opens at once, and the list is filtered as before after it.
+        app.buttons["New Workspace"].tap()
+        app.textViews["Terminal"].awaited()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.staticTexts["Nothing Needs You"].awaited()
+    }
+
     func testTheFilterShowsWhatNeedsThePerson() {
         let app = XCUIApplication.launched(on: "needsYou")
 
