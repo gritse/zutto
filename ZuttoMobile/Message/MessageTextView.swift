@@ -15,6 +15,9 @@ final class MessageTextView: UITextView, UITextViewDelegate {
     /// out all of it, at each letter.
     private static let longText = 2000
 
+    /// The text as the view and what it is written into agreed on last.
+    var known = ""
+
     /// What the field says while it is empty, for VoiceOver: what is seen of it is not the
     /// text view's.
     var prompt = ""
@@ -107,6 +110,8 @@ final class MessageTextView: UITextView, UITextViewDelegate {
     /// Puts another text in the place of what was written, which no undoing brings back. A
     /// word that is still proposed is none any more, also when the text is the same.
     func replace(with other: String) {
+        known = other
+
         guard text != other || markedTextRange != nil else {
             return
         }
@@ -117,7 +122,7 @@ final class MessageTextView: UITextView, UITextViewDelegate {
 
         delegate = nil
 
-        // Only now, that the text was read: before, a word whose mark is ended is not told of.
+        // Setting a text ends no mark. Whoever wants the text there is has read it by now.
         if markedTextRange != nil {
             unmarkText()
         }

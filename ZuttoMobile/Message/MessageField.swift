@@ -33,7 +33,7 @@ struct MessageField: UIViewRepresentable {
         let view = MessageTextView()
 
         view.delegate = context.coordinator
-        view.text = text
+        view.replace(with: text)
         handle.holds(view)
 
         return view
@@ -48,8 +48,7 @@ struct MessageField: UIViewRepresentable {
 
         // Only what was changed elsewhere, as by a message that came back or was sent: what
         // the view has and did not tell of is not written over.
-        if context.coordinator.known != text {
-            context.coordinator.known = text
+        if view.known != text {
             view.replace(with: text)
         }
     }
