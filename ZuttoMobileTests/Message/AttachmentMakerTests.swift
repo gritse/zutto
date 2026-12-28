@@ -292,6 +292,28 @@ struct AttachmentMakerTests {
         #expect(point[2] < 20)
     }
 
+    /// Colours nothing is drawn in with eight bits: it was refused as a file that cannot be read.
+    @Test(arguments: [CGColorSpace.extendedLinearDisplayP3, CGColorSpace.itur_2100_HLG, CGColorSpace.genericGrayGamma2_2])
+    func aCameraPhotoOfAnyColourSpaceIsSent(name: CFString) throws {
+        let space = try #require(CGColorSpace(name: name))
+        let isGray = space.model == .monochrome
+
+        let context = try #require(CGContext(
+            data: nil, width: 64, height: 48, bitsPerComponent: isGray ? 8 : 16, bytesPerRow: 0, space: space,
+            bitmapInfo: isGray
+                ? CGImageAlphaInfo.none.rawValue
+                : CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.floatComponents.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+        ))
+
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+
+        let made = try read(AttachmentMaker.made(of: UIImage(cgImage: try #require(context.makeImage())), id: UUID(), in: files))
+
+        #expect(try properties(of: made.bytes)[kCGImagePropertyPixelWidth] as? Int == 64)
+        #expect(made.preview)
+    }
+
     // MARK: Bringing it here
 
     /// Refused by its size, before any of it is read or copied.

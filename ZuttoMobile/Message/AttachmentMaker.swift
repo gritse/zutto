@@ -428,15 +428,19 @@ nonisolated enum AttachmentMaker {
     private static func drawn(_ image: UIImage, longest: Int) -> CGImage? {
         let scale = CGFloat(longest) / max(image.size.width, image.size.height)
         let size = CGSize(width: max((image.size.width * scale).rounded(), 1), height: max((image.size.height * scale).rounded(), 1))
-        let own = image.cgImage?.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
 
-        guard
-            let colors = own ?? CGColorSpace(name: CGColorSpace.displayP3),
-            let context = CGContext(
+        // Nothing is drawn in some of them, as in those with more light than a JPEG has: then in the
+        // colours of an iPhone's screen.
+        let spaces = [image.cgImage?.colorSpace, CGColorSpace(name: CGColorSpace.displayP3)].compactMap(\.self)
+
+        let context = spaces.lazy.compactMap { colors in
+            CGContext(
                 data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                 space: colors, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             )
-        else {
+        }.first
+
+        guard let context else {
             return nil
         }
 
