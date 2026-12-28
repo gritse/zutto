@@ -98,9 +98,12 @@ extension XCUIApplication {
             machine.attaches > attaches
         }
 
-        // The row is there while the terminal has the keyboard.
-        if !buttons["Escape"].exists {
-            textViews["Terminal"].awaited(file: file, line: line).tap()
+        // The row is there while the terminal has the keyboard. A tap brings none while a notice
+        // is still over it.
+        textViews["Terminal"].awaited(file: file, line: line)
+
+        for _ in 0..<5 where !buttons["Escape"].waitForExistence(timeout: 1) {
+            textViews["Terminal"].tap()
         }
 
         enabledButton("Escape").awaited(within: seconds, file: file, line: line)
