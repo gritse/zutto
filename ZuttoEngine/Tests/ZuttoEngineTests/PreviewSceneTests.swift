@@ -31,7 +31,7 @@ struct PreviewSceneTests {
     /// The scenes are all here: a scene that is added has a test, or this fails.
     @Test
     func everySceneHasItsTest() {
-        #expect(PreviewScene.allCases.count == 19)
+        #expect(PreviewScene.allCases.count == 20)
     }
 
     @Test
@@ -269,5 +269,15 @@ struct PreviewSceneTests {
         #expect(ZuttoStore.preview(machines, storage: .notSaved).machines.count == 1)
         #expect(ZuttoStore.preview(machines, storage: .notReadableNow).storage == .notReadableNow)
         #expect(ZuttoStore.preview(machines, storage: .unreadable(isFromANewerApp: true)).storage == .unreadable(isFromANewerApp: true))
+    }
+
+    @Test
+    func aMessageIsLeftInTheTabThatHasEnded() throws {
+        let store = ZuttoStore.preview(.messageInEndedTab)
+        let site = try #require(store.machines[0].workspaces?.first { $0.name == "Old site" })
+        let tab = try #require(site.tabs.first)
+
+        #expect(tab.phase == .ended(.lost))
+        #expect(store.messages.inField(of: tab.id)?.text == "run the tests")
     }
 }

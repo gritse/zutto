@@ -65,4 +65,7 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
 
     /// One connected machine on which nothing is open.
     case noWorkspaces
+
+    /// The everyday list, with a message that was left unsent in the tab that has ended, "zsh" of "Old site".
+    case messageInEndedTab
 }

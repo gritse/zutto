@@ -53,7 +53,7 @@ struct TabLine: View {
 
 `workspaces` is every workspace in one flat list; `machine.items` has the person's folders too.
 
-`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a move, closing, a machine added and its host key trusted). The scenes: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.refusing`, `.unreadableList`, `.notSaved`, `.keyUnusable`, `.quiet`, `.noWorkspaces`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
+`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a move, closing, a machine added and its host key trusted). The scenes: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.refusing`, `.unreadableList`, `.notSaved`, `.keyUnusable`, `.quiet`, `.noWorkspaces`, `.messageInEndedTab`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
 
 <!-- sample: own-data -->
 ```swift

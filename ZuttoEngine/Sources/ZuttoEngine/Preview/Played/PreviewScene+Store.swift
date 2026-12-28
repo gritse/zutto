@@ -83,6 +83,15 @@ extension PreviewScene {
 
         case .noWorkspaces:
             return .preview([PreviewMachine("Workshop")])
+
+        case .messageInEndedTab:
+            let store = ZuttoStore.preview(Self.everydayMachines)
+
+            if let tab = store.machines[0].workspaces?.first(where: { $0.name == "Old site" })?.tabs.first {
+                store.messages.write("run the tests", with: [], in: tab.id)
+            }
+
+            return store
         }
     }
 
