@@ -72,7 +72,7 @@ public nonisolated struct Trouble: Hashable, Sendable {
         case .thisAppTooOld:
             .engine("Zutto on the machine is newer than this app. Update this app.")
         case .agentFailed:
-            .engine("Zutto on the machine could not be reached.")
+            .engine("Zutto on the machine could not be reached. It may be of another version than this app.")
         }
     }
 

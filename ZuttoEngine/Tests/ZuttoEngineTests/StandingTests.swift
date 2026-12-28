@@ -124,7 +124,7 @@ nonisolated struct StandingTests {
     }
 
     private static let lost = "The connection to the machine was lost."
-    private static let failed = "Zutto on the machine could not be reached."
+    private static let failed = "Zutto on the machine could not be reached. It may be of another version than this app."
 
     static let rows = [
         // A Mac, and a Linux machine.

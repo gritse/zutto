@@ -85,7 +85,7 @@
     "What it was about is not there any more." : {},
     "Workspace %lld" : {},
     "Zutto is not running on the machine. On a Mac it runs while somebody is logged in there." : {},
-    "Zutto on the machine could not be reached." : {},
+    "Zutto on the machine could not be reached. It may be of another version than this app." : {},
     "Zutto on the machine does not answer." : {},
     "Zutto on the machine is newer than this app. Update this app." : {},
     "Zutto on the machine is older than this app needs. Update it there." : {},

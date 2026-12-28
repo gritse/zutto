@@ -37,6 +37,15 @@ struct TerminalNoticeTests {
         #expect(notice?.isWaiting == false)
     }
 
+    /// Asking a newer Zutto again cannot help.
+    @Test func aMachineThatIsNewerThanThisAppIsNotTriedAgain() {
+        let trouble = Trouble(.thisAppTooOld)
+        let notice = TerminalNotice(.reconnecting(trouble))
+
+        #expect(notice?.text == trouble.explanation)
+        #expect(notice?.action == nil)
+    }
+
     @Test func aTabThatAnotherZuttoShowsCanBeShownHere() {
         #expect(TerminalNotice(.shownElsewhere)?.action == .showHere)
     }

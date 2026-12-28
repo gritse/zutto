@@ -39,7 +39,9 @@ struct TerminalNotice: Equatable {
         case .reconnecting(let trouble?):
             title = "Not Connected"
             text = trouble.explanation
-            action = .tryAgain
+
+            // A Zutto that is newer than this app stays so, however often it is asked.
+            action = trouble.kind == .thisAppTooOld ? nil : .tryAgain
 
         case .shownElsewhere:
             title = "Shown in Another Zutto"
