@@ -33,6 +33,9 @@ struct TerminalScreen: View {
     /// Whether the terminal is drawn in its card's place, or on its way there.
     @State private var isShrunk = false
 
+    /// The workspace a swipe on the title began in: the shown tab may be closed under the finger.
+    @State private var swiped: Workspace.ID?
+
     /// Where the title is, in the window.
     @State private var titleArea = CGRect.zero
 
@@ -161,14 +164,22 @@ struct TerminalScreen: View {
     }
 
     private func swipe(to distance: CGFloat) {
-        let workspace = store.tab(tabs.shown).flatMap { store.workspace($0.workspace) }
+        if let workspace = store.tab(tabs.shown)?.workspace, workspace != swiped {
+            swiped = workspace
+        }
+
+        let workspace = swiped.flatMap { store.workspace($0) }
 
         pager.move(to: distance, among: workspace?.tabs.map(\.id) ?? [], canMakeTabs: workspace?.takesChanges == true)
     }
 
     private func swipeEnded(distance: CGFloat, speed: CGFloat) {
         pager.lift(distance: distance, speed: speed) {
-            store.tab(tabs.shown).flatMap { store.newTab(beside: $0) }
+            if let tab = store.tab(tabs.shown) {
+                store.newTab(beside: tab)
+            } else {
+                swiped.flatMap { store.workspace($0) }.flatMap { store.newTab(in: $0.id) }
+            }
         } leaving: {
             pictures.take(of: store.terminal(for: tabs.shown))
         }

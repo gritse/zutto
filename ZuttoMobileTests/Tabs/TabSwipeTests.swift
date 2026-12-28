@@ -160,6 +160,49 @@ struct TabSwipeTests {
         #expect(pager.turns == 2)
     }
 
+    /// The tab one swipes from is closed by another Zutto while the finger is down: the list came at once.
+    @Test(arguments: [
+        (shown: 0, distance: -200.0, leadsTo: 1),
+        (shown: 1, distance: 200.0, leadsTo: 0),
+        // Lifted back: nothing is there any more, and the list comes.
+        (shown: 0, distance: -20.0, leadsTo: 0),
+        // The new tab, behind the last one.
+        (shown: 2, distance: -200.0, leadsTo: 3),
+        (shown: 2, distance: -20.0, leadsTo: 2),
+        // Cancelled.
+        (shown: 0, distance: 0.0, leadsTo: 0),
+    ])
+    func aTabClosedUnderTheFingerWaitsForTheLift(shown: Int, distance: Double, leadsTo: Int) async {
+        let all = tabs + [WorkspaceTab.ID(machine: tabs[0].machine, session: "made")]
+        let pager = TabPager(tabs[shown])
+
+        #expect(pager.staysOnlyForItsTab)
+        pager.width = 400
+        pager.move(to: distance / 2, among: tabs, canMakeTabs: true)
+        #expect(!pager.staysOnlyForItsTab)
+
+        pager.move(to: distance, among: tabs.filter { $0 != tabs[shown] }, canMakeTabs: true)
+        #expect(!pager.staysOnlyForItsTab)
+
+        pager.lift(distance: distance, speed: 0, makeTab: { all[3] }, leaving: {})
+
+        // Without a screen the way is over at once, but for the frame a made tab waits.
+        #expect(await eventually { pager.staysOnlyForItsTab })
+        #expect(pager.tabs.shown == all[leadsTo])
+    }
+
+    @Test func aNeighbourThatIsClosedDoesNotCome() {
+        let pager = TabPager(tabs[0])
+
+        pager.width = 400
+        pager.move(to: -200, among: tabs, canMakeTabs: false)
+        #expect(pager.neighbour == .tab(tabs[1]))
+
+        // With the tab one swipes from, and before it.
+        pager.move(to: -200, among: [tabs[2]], canMakeTabs: false)
+        #expect(pager.neighbour == nil)
+    }
+
     /// It is noted for the next run whenever it is another: at the lift, and never at the end, when the person may be
     /// in the list again.
     @Test(arguments: [-200.0, -20.0])

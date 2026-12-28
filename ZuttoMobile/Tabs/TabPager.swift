@@ -45,15 +45,18 @@ final class TabPager {
 
     @ObservationIgnored private let animate: EndingAnimation
 
+    /// The workspace's tabs as they were with the shown one last, which may be closed under the finger.
+    @ObservationIgnored private var known: [WorkspaceTab.ID] = []
+
     init(_ tab: WorkspaceTab.ID, animate: EndingAnimation = EndingAnimation()) {
         tabs = OpenTabs(tab)
         self.animate = animate
     }
 
     /// Whether the screen is there for the shown tab alone, and goes with it when it is closed: not while the cards
-    /// are shown, nor once another tab is on its way.
+    /// are shown, nor while a finger may still bring another tab, or one is on its way.
     var staysOnlyForItsTab: Bool {
-        tabs.phase == .page && !isTurning
+        tabs.phase == .page && !isMoving
     }
 
     /// The tab that is shown, or the one that comes once the finger lifted. Noted for the next run: noted only at the
@@ -77,9 +80,15 @@ final class TabPager {
         neighbour == .new && TabSwipe.turns(to: .new, distance: offset, speed: 0, width: width)
     }
 
+    /// - Parameter all: The workspace's tabs, without the shown one once it is closed: what comes beside it is still
+    ///   what was there.
     func move(to distance: CGFloat, among all: [WorkspaceTab.ID], canMakeTabs: Bool) {
         guard !isTurning else {
             return
+        }
+
+        if all.contains(tabs.shown) {
+            known = all
         }
 
         // Where the finger began the terminal is in its place, on neither side.
@@ -89,7 +98,12 @@ final class TabPager {
 
         isMoving = true
         animation = nil
-        neighbour = TabSwipe.neighbour(of: tabs.shown, in: all, canMakeTabs: canMakeTabs, toward: distance)
+        neighbour = TabSwipe.neighbour(of: tabs.shown, in: known, canMakeTabs: canMakeTabs, toward: distance)
+
+        if case .tab(let id) = neighbour, !all.contains(id) {
+            neighbour = nil
+        }
+
         offset = TabSwipe.offset(distance: distance, hasNeighbour: neighbour != nil)
     }
 
