@@ -43,7 +43,8 @@ struct NoticeButton: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
+                    // The line of the largest text is high enough by itself, and turned there is no room for more.
+                    .padding(.vertical, 2)
                     .frame(maxWidth: place == .lineOfField ? .infinity : nil, minHeight: SendButton.height)
                     .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
                     .padding(SendButton.inset)

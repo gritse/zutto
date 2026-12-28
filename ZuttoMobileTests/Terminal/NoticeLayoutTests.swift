@@ -65,9 +65,9 @@ struct NoticeLayoutTests {
 
     /// Turned, with the keyboard up: a message of one line leaves 40, one with pictures nothing.
     @Test func theTitleIsShownWhereTheStripUnderTheBarIsFree() {
-        #expect(NoticePlace.hasRoom(for: 38, in: 44, covered: 4))
-        #expect(!NoticePlace.hasRoom(for: 38, in: 44, covered: 7))
-        #expect(!NoticePlace.hasRoom(for: 38, in: 44, covered: 150))
+        #expect(NoticePlace.hasRoom(for: 36.4, in: 44, covered: 4))
+        #expect(!NoticePlace.hasRoom(for: 36.4, in: 44, covered: 8))
+        #expect(!NoticePlace.hasRoom(for: 36.4, in: 44, covered: 150))
     }
 
     @Test func whatIsNotSeenIsReadBeforeTheButton() {

@@ -16,9 +16,10 @@ struct NoticeTitle: View {
             .font(.headline)
             .lineLimit(1)
             .padding(.horizontal, 14)
-            .padding(.vertical, 5)
+            // Turned, with the keyboard up, the strip is 40 high.
+            .padding(.vertical, 4)
             .glassEffect(in: .capsule)
-            .padding(.vertical, 3)
+            .padding(.vertical, 2)
             .accessibilityHidden(true)
     }
 }
