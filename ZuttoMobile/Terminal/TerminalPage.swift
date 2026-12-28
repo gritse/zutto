@@ -21,7 +21,9 @@ struct TerminalPage: View {
     /// Whether the page goes into a card, where there is no room to say anything.
     let isLeaving: Bool
 
-    @State private var takesAWhile = false
+    /// The tab that is being opened for a while already. By its id, as another tab takes its place in the
+    /// same page: a mere "yes" was still there for that one's first moment.
+    @State private var slowTab: WorkspaceTab.ID?
 
     /// What the field and the row of keys leave free at the bottom, on an iPad.
     @State private var corner = WindowCorner.Room()
@@ -72,10 +74,10 @@ struct TerminalPage: View {
             await pictures.load(terminal.id)
         }
         .task(id: terminal.id) {
-            takesAWhile = false
+            slowTab = nil
 
             if (try? await Task.sleep(for: .milliseconds(700))) != nil {
-                takesAWhile = true
+                slowTab = terminal.id
             }
         }
     }
@@ -103,7 +105,7 @@ struct TerminalPage: View {
     }
 
     private var notice: TerminalNotice? {
-        if isLeaving || (terminal.cover == .opening(isSlow: false) && !takesAWhile) {
+        if isLeaving || (terminal.cover == .opening(isSlow: false) && slowTab != terminal.id) {
             return nil
         }
 
