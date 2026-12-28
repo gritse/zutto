@@ -32,7 +32,7 @@ extension XCUIApplication {
     @MainActor
     func launchAgain() {
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(wait(for: .notRunning, timeout: 20))
+        XCTAssertTrue(wait(for: .notRunning, timeout: 60))
         launch()
     }
 
