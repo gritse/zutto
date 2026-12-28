@@ -68,6 +68,55 @@ struct ListSelectionTests {
         #expect(selection.ticked.isEmpty)
     }
 
+    /// "Select All" once unticked what was in a folder that was ticked before.
+    @Test func allOfThemAreTickedWhateverWasTickedBefore() throws {
+        let store = ZuttoStore.preview([
+            PreviewMachine("Studio", items: [
+                .workspace("Shop", tabs: [PreviewTab("zsh")]),
+                .folder("Clients", [.workspace("Payments", tabs: [PreviewTab("zsh")])]),
+            ]),
+        ])
+
+        let items = try #require(store.machines[0].items)
+        var selection = ListSelection()
+
+        selection[in: items.folderContents] = [items[1].id]
+        #expect(selection.workspaces(on: store.machines).map(\.name) == ["Payments"])
+        #expect(!selection.isAll(on: store.machines))
+
+        selection.toggleAll(on: store.machines)
+        #expect(selection.workspaces(on: store.machines).map(\.name) == ["Shop", "Payments"])
+        #expect(selection.ticked.contains(items[1].id))
+        #expect(selection.isAll(on: store.machines))
+
+        selection.toggleAll(on: store.machines)
+        #expect(selection.ticked.isEmpty)
+    }
+
+    /// A machine that went takes its workspaces out of what is counted and closed, and they are ticked still when it is
+    /// back.
+    @Test func workspacesOfAMachineThatWentAreNotCounted() async {
+        let store = ZuttoStore.preview([
+            PreviewMachine("Studio", items: [.workspace("Shop", tabs: [PreviewTab("zsh")])]),
+            PreviewMachine("Attic", items: [.workspace("Notes", tabs: [PreviewTab("zsh")])]),
+        ])
+
+        var selection = ListSelection()
+
+        selection.toggleAll(on: store.machines)
+        #expect(selection.workspaces(on: store.machines).count == 2)
+
+        store.director?.set(.troubled(Trouble(.noAnswer)), of: store.machines[1].id)
+        #expect(await eventually { !store.machines[1].takesChanges })
+        #expect(store.machines[1].workspaces?.count == 1)
+        #expect(selection.workspaces(on: store.machines).map(\.name) == ["Shop"])
+        #expect(selection.isAll(on: store.machines))
+
+        store.director?.set(.connected, of: store.machines[1].id)
+        #expect(await eventually { store.machines[1].takesChanges })
+        #expect(selection.workspaces(on: store.machines).count == 2)
+    }
+
     private static let machine = Machine.ID(rawValue: "A0000000-0000-4000-8000-000000000001")
 
     private static func workspace(_ id: String) -> ListItem.ID {

@@ -84,15 +84,15 @@ struct MachinesScreen: View {
                 } else if editMode.isEditing {
                     SelectingToolbar(
                         workspaces: selected,
-                        isAllSelected: selected.count == selectable.count,
-                        toggleAll: { toggleAll() },
+                        isAllSelected: selection.isAll(on: store.machines),
+                        toggleAll: { selection.toggleAll(on: store.machines) },
                         finish: { finishSelecting() }
                     )
                 } else {
                     MachineListToolbar(
                         machines: store.machines,
                         filter: $filter,
-                        canSelect: !selectable.isEmpty && !filter.isOn,
+                        canSelect: !ListSelection.selectable(on: store.machines).isEmpty && !filter.isOn,
                         select: { select() },
                         edit: { setEditing(true) },
                         add: add,
@@ -153,14 +153,8 @@ struct MachinesScreen: View {
         store.machines.flatMap { $0.items ?? [] }.folderContents
     }
 
-    /// The ticked workspaces that are still there, in the list's order.
     private var selected: [Workspace] {
-        store.machines.flatMap { $0.workspaces ?? [] }.filter { selection.ticked.contains(.workspace($0.id)) }
-    }
-
-    /// The workspaces that can be closed now: those of the machines that are connected.
-    private var selectable: [Workspace] {
-        store.machines.filter(\.takesChanges).flatMap { $0.workspaces ?? [] }
+        selection.workspaces(on: store.machines)
     }
 
     /// Makes a workspace and opens its terminal. What went wrong is said by the
@@ -190,12 +184,6 @@ struct MachinesScreen: View {
         withAnimation {
             isEditing = edits
         }
-    }
-
-    private func toggleAll() {
-        let isAllSelected = selected.count == selectable.count
-
-        selection[in: folders] = isAllSelected ? [] : Set(selectable.map { .workspace($0.id) })
     }
 
     private func select() {

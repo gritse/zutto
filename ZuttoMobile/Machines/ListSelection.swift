@@ -30,16 +30,44 @@ struct ListSelection: Equatable {
                 result.subtract(folders[folder] ?? [])
             }
 
-            // A folder without workspaces has nothing to tick.
-            for (folder, workspaces) in folders {
-                if !workspaces.isEmpty, workspaces.isSubset(of: result) {
-                    result.insert(folder)
-                } else {
-                    result.remove(folder)
-                }
-            }
-
-            ticked = result
+            tick(result, in: folders)
         }
+    }
+
+    /// Ticks these and nothing else, and each folder all of whose workspaces are among them. No folder is named as
+    /// ticked or unticked by it, as a person's tap does.
+    private mutating func tick(_ items: Set<ListItem.ID>, in folders: [ListItem.ID: Set<ListItem.ID>]) {
+        ticked = items
+
+        // A folder without workspaces has nothing to tick.
+        for (folder, workspaces) in folders {
+            if !workspaces.isEmpty, workspaces.isSubset(of: items) {
+                ticked.insert(folder)
+            } else {
+                ticked.remove(folder)
+            }
+        }
+    }
+
+    /// The workspaces that can be ticked and closed now, in the list's order: those of the machines that are
+    /// connected.
+    static func selectable(on machines: [Machine]) -> [Workspace] {
+        machines.filter(\.takesChanges).flatMap { $0.workspaces ?? [] }
+    }
+
+    /// The ticked ones of them. One whose machine went meanwhile stays ticked for when it is back.
+    func workspaces(on machines: [Machine]) -> [Workspace] {
+        Self.selectable(on: machines).filter { ticked.contains(.workspace($0.id)) }
+    }
+
+    func isAll(on machines: [Machine]) -> Bool {
+        workspaces(on: machines).count == Self.selectable(on: machines).count
+    }
+
+    /// Ticks all of them, whatever was ticked before, or none once all are.
+    mutating func toggleAll(on machines: [Machine]) {
+        let all = Set(Self.selectable(on: machines).map { ListItem.ID.workspace($0.id) })
+
+        tick(isAll(on: machines) ? [] : all, in: machines.flatMap { $0.items ?? [] }.folderContents)
     }
 }
