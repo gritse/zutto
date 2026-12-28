@@ -51,6 +51,11 @@ struct MachinesScreen: View {
                     NewsList(filter: filter) { path = [$0] }
                 } else {
                     List(selection: $selection[in: folders]) {
+                        if store.isDemo {
+                            DemoSection()
+                                .selectionDisabled()
+                        }
+
                         if store.storage == .notSaved {
                             NotSavedSection()
                                 .selectionDisabled()

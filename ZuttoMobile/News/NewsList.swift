@@ -18,6 +18,10 @@ struct NewsList: View {
         let sections = filter.sections(in: store)
 
         List {
+            if store.isDemo {
+                DemoSection()
+            }
+
             if store.storage == .notSaved {
                 NotSavedSection()
             }

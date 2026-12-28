@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The welcome screen's one button, as wide as the screen's text.
+/// The welcome screen's first button, as wide as the screen's text.
 struct AddMachineButton: View {
     let add: () -> Void
 

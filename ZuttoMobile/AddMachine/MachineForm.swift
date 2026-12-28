@@ -17,7 +17,12 @@ struct MachineForm: View {
         Form {
             MachineSystemSection(system: $draft.system)
             MachineFieldsSection(draft: $draft, problems: problems)
-            PhoneKeySection(key: store.phoneKey, makeNewKey: { store.makeNewPhoneKey() })
+
+            if store.isDemo {
+                DemoKeySection()
+            } else {
+                PhoneKeySection(key: store.phoneKey, makeNewKey: { store.makeNewPhoneKey() })
+            }
         }
         .scrollDismissesKeyboard(.interactively)
     }

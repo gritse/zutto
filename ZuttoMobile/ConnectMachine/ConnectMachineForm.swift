@@ -27,7 +27,7 @@ struct ConnectMachineForm: View {
                 TroubleActionsSection(trouble: trouble, tryAgain: { store.tryAgain(machine.id) }, edit: edit)
             }
 
-            if machine.trouble?.remedy == .showPhoneKey {
+            if machine.trouble?.remedy == .showPhoneKey, !store.isDemo {
                 PhoneKeySection(key: store.phoneKey, makeNewKey: { store.makeNewPhoneKey() })
             }
 

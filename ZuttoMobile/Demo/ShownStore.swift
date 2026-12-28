@@ -1,0 +1,53 @@
+//
+//  ShownStore.swift
+//  Zutto
+//
+
+import Observation
+import SwiftUI
+import ZuttoEngine
+import ZuttoTerminal
+
+/// What the app's screens are over: the person's own machines, or the demo while they try it.
+///
+/// The demo is a store beside the app's own, which goes on meanwhile, with its own pictures and its own
+/// fields for a message. All of it is in memory, and gone once the person leaves: an app that was ended
+/// begins with the person's own machines again.
+@Observable
+final class ShownStore {
+    /// A store with what the app keeps beside it.
+    struct Shown {
+        let store: ZuttoStore
+        let pictures: TerminalPictures
+        let drafts: MessageDrafts
+    }
+
+    static let ofThisApp = ShownStore(own: Shown(store: .ofThisApp, pictures: .ofThisApp, drafts: .ofThisApp))
+
+    private let own: Shown
+    private var demo: Shown?
+
+    init(own: Shown) {
+        self.own = own
+    }
+
+    var shown: Shown {
+        demo ?? own
+    }
+
+    func tryDemo() {
+        guard demo == nil else {
+            return
+        }
+
+        let store = ZuttoStore.demo()
+
+        demo = Shown(store: store, pictures: TerminalPictures(folder: nil), drafts: MessageDrafts(store.messages))
+    }
+
+    /// The demo goes with all that was done in it.
+    func leaveDemo() {
+        demo = nil
+        AttachmentMaker.removeCopies()
+    }
+}

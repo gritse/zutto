@@ -11,15 +11,22 @@ import ZuttoTerminal
 /// person's Macs and Linux machines. Nothing runs on the phone itself.
 ///
 /// Everything below the screens is the engine's: one store, handed down to every
-/// screen, which reads its objects and calls its functions.
+/// screen, which reads its objects and calls its functions. While the person tries the
+/// demo it is another store, and the screens begin anew (`ShownStore`).
 @main
 struct ZuttoMobileApp: App {
+    private let shownStore = ShownStore.ofThisApp
+
     var body: some Scene {
         WindowGroup {
+            let shown = shownStore.shown
+
             RootScreen()
-                .environment(ZuttoStore.ofThisApp)
-                .environment(TerminalPictures.ofThisApp)
-                .environment(MessageDrafts.ofThisApp)
+                .id(ObjectIdentifier(shown.store))
+                .environment(shown.store)
+                .environment(shown.pictures)
+                .environment(shown.drafts)
+                .environment(shownStore)
                 .task {
                     AttachmentMaker.removeLeftovers()
                     await AwakeWhileSending.follow(ZuttoStore.ofThisApp.messages)
@@ -61,8 +68,8 @@ extension ZuttoStore {
     /// no argument. With `-keeping` and a name, the made-up store keeps what was not finished
     /// under that name, and the app ends once it is left, for a UI test that starts it again. Xcode 27.2 draws none of the app's windows then, so nobody asks for
     /// this store; the word is heeded because nothing promises that, and the real one
-    /// would read the person's key. A Release build has no made-up data, and is always
-    /// the real thing.
+    /// would read the person's key. A Release build has no preview's data, and is
+    /// always the real thing, but for the demo (`ShownStore`).
     static let ofThisApp: ZuttoStore = {
         #if DEBUG
         let process = ProcessInfo.processInfo

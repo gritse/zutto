@@ -227,7 +227,7 @@ check_text() {
 
     # Started with -preview, the app takes the made-up store in place of the real
     # one: the tests it hosts start it so, and never read a keychain or connect to a
-    # machine. Only a Debug build takes the argument: a Release build has no made-up
+    # machine. Only a Debug build takes the argument: a Release build has no preview's
     # data, and what a person installs is always the real thing.
     found=$(found_in '"-preview"' "$app")
 
@@ -247,6 +247,13 @@ check_text() {
 
     found=$(outside_debug '.preview(' "$entry")
     refuse "the app's entry file makes a made-up store only in a Debug build (#if DEBUG); a #Preview goes into its screen's own file" "$found"
+
+    # The demo is begun by the person, in one place, beside the app's own store.
+    found=$(found_in '(ZuttoStore|:|=|return) *\.?demo\(\)' "$app" | grep -v "^$app/Demo/ShownStore.swift:" || true)
+    refuse "the store of the demo is made in Demo/ShownStore.swift alone" "$found"
+
+    [ "$(found_in 'ZuttoStore\.demo\(\)' "$app/Demo/ShownStore.swift" | grep -c .)" = 1 ] ||
+        fail "$app/Demo/ShownStore.swift does not make the store of the demo in one place"
 }
 
 # What is built into the app that others made, besides the packages, and the packages the

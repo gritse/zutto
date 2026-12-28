@@ -8,7 +8,8 @@ import ZuttoEngine
 import ZuttoTerminal
 
 /// The app's first screen: the welcome while there is no machine, the machines otherwise,
-/// and why there are none to see when their list cannot be read.
+/// and why there are none to see when their list cannot be read. The demo has its list also
+/// without a machine, as the way out of it is there.
 ///
 /// The sheets are presented from here and from neither of the two: adding the first
 /// machine or removing the last one takes one of them away while the sheet is still up,
@@ -16,6 +17,7 @@ import ZuttoTerminal
 struct RootScreen: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(TerminalPictures.self) private var pictures
+    @Environment(ShownStore.self) private var shown: ShownStore?
     @State private var sheet: MachineSheet?
 
     /// Whether the sheet that is up, or was last, is for a new machine.
@@ -30,10 +32,8 @@ struct RootScreen: View {
         ZStack {
             if let notice = StorageNotice(store.storage) {
                 StorageScreen(notice: notice) { store.startOver() }
-            } else if store.showsWelcome {
-                WelcomeScreen {
-                    add()
-                }
+            } else if store.showsWelcome, !store.isDemo {
+                WelcomeScreen(addMachine: { add() }, tryDemo: { shown?.tryDemo() }, about: { sheet = .about })
             } else {
                 MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() }, about: { sheet = .about })
             }

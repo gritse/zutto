@@ -78,6 +78,13 @@ nonisolated enum AttachmentMaker {
         _ = folder
     }
 
+    /// Removes every copy there is, once nobody has a message it could be for.
+    static func removeCopies() {
+        for copy in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            try? FileManager.default.removeItem(at: copy)
+        }
+    }
+
     /// Where the copies are until something was made of them. What an earlier run left there goes
     /// the first time it is asked for.
     private static let folder: URL = {

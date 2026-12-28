@@ -22,6 +22,10 @@ struct EditingList: View {
 
     var body: some View {
         List {
+            if store.isDemo {
+                DemoSection()
+            }
+
             if store.storage == .notSaved {
                 NotSavedSection()
             }

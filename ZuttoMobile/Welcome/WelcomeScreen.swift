@@ -5,11 +5,13 @@
 
 import SwiftUI
 
-/// What the app shows while it has no machine: what Zutto is, in a few words, and the
-/// one thing to do next. It is there at the first launch, and again once the last
+/// What the app shows while it has no machine: what Zutto is, in a few words, and what
+/// to do next. It is there at the first launch, and again once the last
 /// machine was removed.
 struct WelcomeScreen: View {
     let addMachine: () -> Void
+    let tryDemo: () -> Void
+    let about: () -> Void
 
     var body: some View {
         ScrollView {
@@ -17,6 +19,10 @@ struct WelcomeScreen: View {
                 WelcomeHeader()
                 WelcomePoints()
                 WelcomeRequirement()
+
+                Button("About Zutto") { about() }
+                    .buttonStyle(.borderless)
+                    .font(.footnote)
             }
             .frame(maxWidth: 480)
             .padding(.horizontal, 32)
@@ -27,11 +33,11 @@ struct WelcomeScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .safeAreaBar(edge: .bottom) {
-            AddMachineButton(add: addMachine)
+            WelcomeButtons(addMachine: addMachine, tryDemo: tryDemo)
         }
     }
 }
 
 #Preview {
-    WelcomeScreen {}
+    WelcomeScreen(addMachine: {}, tryDemo: {}, about: {})
 }

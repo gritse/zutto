@@ -1,0 +1,102 @@
+//
+//  DemoUITests.swift
+//  ZuttoMobileUITests
+//
+
+import XCTest
+
+/// The demo, from the welcome screen and back to it.
+@MainActor
+final class DemoUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    func testTheDemoIsTriedAndLeft() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+        let notice = app.staticTexts["Demo: these machines are made up."]
+
+        app.buttons["Try the Demo"].awaited().tap()
+        notice.awaited()
+        app.row("Studio Mac").awaited()
+        app.row("Linux Server").awaited()
+
+        // Its assistant takes a message, and works on it.
+        app.row("Weather App").tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'assistant'")).firstMatch.awaited().tap()
+        app.navigationBars["assistant"].awaited()
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+        app.textViews["Message"].awaited().typeText("Yes")
+        app.enabledButton("Send").awaited().tap()
+
+        // It is done while the person looks at the list.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.row("Weather App").awaited()
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Needs you'")).firstMatch.awaitGone()
+
+        notice.awaited()
+        app.buttons["Leave"].tap()
+        app.buttons["Try the Demo"].awaited()
+        XCTAssertFalse(app.row("Studio Mac").exists)
+
+        // It is not remembered.
+        app.buttons["Try the Demo"].tap()
+        notice.awaited()
+        app.terminate()
+        app.launch()
+        app.buttons["Try the Demo"].awaited()
+        XCTAssertFalse(notice.exists)
+    }
+
+    /// The notice stays over each of the lists, and without a machine too.
+    func testTheWayOutIsAlwaysThere() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+        let leave = app.buttons["Leave"]
+
+        app.buttons["Try the Demo"].awaited().tap()
+        leave.awaited()
+
+        app.buttons["Filter"].tap()
+        app.staticTexts["Needs You"].awaited()
+        XCTAssertTrue(leave.exists)
+        app.buttons["Filter"].tap()
+
+        app.chooseFromMenu("Edit")
+
+        for machine in ["Studio Mac", "Linux Server"] {
+            XCTAssertTrue(leave.exists)
+            app.buttons["Remove \(machine)"].awaited().tap()
+            app.staticTexts["Remove “\(machine)”?"].awaited()
+            app.buttons["Remove"].firstMatch.tap()
+            app.buttons["Remove \(machine)"].awaitGone()
+        }
+
+        app.buttons["Done"].tap()
+        leave.awaited().tap()
+        app.buttons["Try the Demo"].awaited()
+    }
+
+    /// Its key would let in nobody, so nobody can put it on a machine of theirs.
+    func testTheDemosKeyIsNotHandedOut() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.buttons["Add a Machine"].awaited().tap()
+        app.buttons["Copy Key"].awaited()
+        app.buttons["Cancel"].tap()
+
+        app.buttons["Try the Demo"].awaited().tap()
+        app.chooseFromMenu("Add Machine")
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This is the demo'")).firstMatch.awaited()
+        XCTAssertFalse(app.buttons["Copy Key"].exists)
+        XCTAssertFalse(app.buttons["Share Key"].exists)
+    }
+
+    func testAboutIsReachedWithoutAMachine() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.buttons["About Zutto"].awaited().tap()
+        app.navigationBars["About Zutto"].awaited().buttons["Close"].tap()
+        app.buttons["Try the Demo"].awaited()
+    }
+}
