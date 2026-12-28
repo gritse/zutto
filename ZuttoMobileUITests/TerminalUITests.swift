@@ -221,6 +221,12 @@ final class TerminalUITests: XCTestCase {
         app.navigationBars["Storefront"].awaited()
         app.buttons["Done"].awaited().tap()
         XCTAssertTrue((app.textViews["Message"].awaited().value as? String)?.lowercased().contains("run the tests") == true)
+
+        // A tap on the terminal is for typing there, once it is out of its card.
+        app.buttons["Tabs"].awaited()
+        app.textViews["Terminal"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        app.buttons["Escape"].awaited()
+        app.textViews["Message"].awaitGone()
     }
 
     /// The keyboard goes along with a swipe, which closed the field that was open there.

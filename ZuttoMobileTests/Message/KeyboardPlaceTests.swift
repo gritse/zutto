@@ -15,54 +15,46 @@ struct KeyboardPlaceTests {
     private let one = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "one")
     private let two = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "two")
 
-    private func terminalTakesKeyboard(of tab: WorkspaceTab.ID) {
-        drafts.keyboardMoved(from: KeyboardPlace(tab: tab, isInTerminal: false), to: KeyboardPlace(tab: tab, isInTerminal: true))
+    private func terminalHasKeyboard(of tab: WorkspaceTab.ID, afterATap isTapped: Bool) {
+        drafts.keyboardMoved(
+            from: KeyboardPlace(tab: tab, isInTerminal: false),
+            to: KeyboardPlace(tab: tab, isInTerminal: true, taps: isTapped ? 1 : 0)
+        )
     }
 
     @Test func aTapOnTheTerminalClosesTheField() {
         drafts[one].open()
         drafts[one].gotKeyboard()
         drafts[one].write("run")
-        terminalTakesKeyboard(of: one)
+        terminalHasKeyboard(of: one, afterATap: true)
 
         #expect(!drafts[one].isOpen)
         #expect(drafts[one].text == "run")
     }
 
-    /// A message came back while the person typed in the terminal. After a sheet, or once the
-    /// app was left, the terminal has the keyboard again: nobody tapped it.
-    @Test func theFieldStaysWhenTheTerminalHasBackWhatItHad() {
-        let took = drafts[one].takeBack(.message("run the tests"), terminalHasKeyboard: true)
-
-        #expect(took)
-
-        terminalTakesKeyboard(of: one)
-
-        #expect(drafts[one].isOpen)
-
-        // Once the person wrote in the field, a tap on the terminal is one.
-        drafts[one].gotKeyboard()
-        terminalTakesKeyboard(of: one)
-
-        #expect(!drafts[one].isOpen)
-    }
-
-    @Test func aMessageThatWasNotSentStaysBesideTheTerminalToo() {
-        drafts[one].write("look")
-        drafts[one].wasNotSent("Not sent: the connection was lost.", terminalHasKeyboard: true)
-        terminalTakesKeyboard(of: one)
-
-        #expect(drafts[one].isOpen)
-    }
-
-    @Test func theFieldThatCameWithoutAKeyboardGoesWithATap() {
+    /// After a sheet, once the app was left, or as the tab is opened again and its terminal is
+    /// painted: nobody tapped it, and the person has yet to read what the field says.
+    @Test func theFieldStaysWhenTheTerminalHasItsKeyboardBack() {
         let took = drafts[one].takeBack(.message("run the tests"))
 
         #expect(took)
 
-        terminalTakesKeyboard(of: one)
+        terminalHasKeyboard(of: one, afterATap: false)
+
+        #expect(drafts[one].isOpen)
+
+        // The terminal has it already, and is tapped.
+        drafts.keyboardMoved(from: KeyboardPlace(tab: one, isInTerminal: true), to: KeyboardPlace(tab: one, isInTerminal: true, taps: 1))
 
         #expect(!drafts[one].isOpen)
+    }
+
+    @Test func aMessageThatWasNotSentStaysInSightToo() {
+        drafts[two].write("look")
+        drafts[two].wasNotSent("Not sent: the connection was lost.")
+        terminalHasKeyboard(of: two, afterATap: false)
+
+        #expect(drafts[two].isOpen)
     }
 
     @Test func theKeyboardBroughtAlongByASwipeIsForTheOpenField() {
@@ -74,7 +66,7 @@ struct KeyboardPlaceTests {
         #expect(drafts[two].wantsKeyboard)
 
         // The terminal is painted, and has the keyboard first.
-        terminalTakesKeyboard(of: two)
+        terminalHasKeyboard(of: two, afterATap: false)
 
         #expect(drafts[two].isOpen)
     }

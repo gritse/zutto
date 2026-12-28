@@ -72,14 +72,16 @@ final class MessageDrafts {
         discard(removed)
     }
 
-    /// Who has the keyboard changed, or which tab is shown.
+    /// The person tapped the terminal, to type there, or another tab is shown. That the terminal
+    /// has the keyboard again after a sheet, or as its tab is opened, closes no field: it may
+    /// have come with a message the person has to look at.
     func keyboardMoved(from old: KeyboardPlace, to new: KeyboardPlace) {
         if old.tab != new.tab {
             if old.isInTerminal {
                 self[new.tab].broughtKeyboard()
             }
-        } else if new.isInTerminal, !old.isInTerminal {
-            self[new.tab].terminalTookKeyboard()
+        } else if new.taps > old.taps {
+            self[new.tab].close()
         }
     }
 
@@ -133,7 +135,7 @@ final class MessageDrafts {
             terminal.sending = nil
 
         case .failed(let failure):
-            self[terminal.id].wasNotSent(failure.explanation, terminalHasKeyboard: terminal.isFocused)
+            self[terminal.id].wasNotSent(failure.explanation)
             terminal.sending = nil
 
         case .uploading, .pasting, nil:

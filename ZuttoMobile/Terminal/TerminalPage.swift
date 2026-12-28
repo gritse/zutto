@@ -63,7 +63,7 @@ struct TerminalPage: View {
 
     /// A message that may not have arrived comes back into the field, once that is empty.
     private func takeBackMessage() {
-        if drafts[terminal.id].takeBack(terminal.doubtfulInput, terminalHasKeyboard: terminal.isFocused) {
+        if drafts[terminal.id].takeBack(terminal.doubtfulInput) {
             terminal.doubtfulInput = nil
         }
     }
