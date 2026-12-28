@@ -18,7 +18,9 @@ struct TerminalTitle: View {
 
     var body: some View {
         Color.clear
-            .frame(maxWidth: .infinity)
+            // It asks for the screen's width, and the bar gives it what its buttons leave. The bar
+            // of iOS 27.2 gives a title no more than it asks for, and a colour asks for ten points.
+            .frame(idealWidth: pager.width, maxWidth: .infinity)
             .frame(height: 44)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .overlay(alignment: .leading) {
