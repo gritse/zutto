@@ -70,6 +70,9 @@
 # the repository without it. ZUTTO_SSH_RUNS says how often the package's test of a
 # server that renews its keys is run on the Mac, once without it.
 #
+# All four parts took about 55 minutes in a virtual Mac that had nothing else to do, most of it the
+# third, with an empty folder to build in, which grew to about 6 GB.
+#
 # Nothing is signed with an identity and no account is needed: in the Simulator the app
 # is signed to run locally, which its tests need, and for an iPhone it is only compiled.
 
