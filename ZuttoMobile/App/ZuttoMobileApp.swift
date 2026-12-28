@@ -15,18 +15,17 @@ import ZuttoTerminal
 /// demo it is another store, and the screens begin anew (`ShownStore`).
 @main
 struct ZuttoMobileApp: App {
-    private let shownStore = ShownStore.ofThisApp
-
     var body: some Scene {
         WindowGroup {
-            let shown = shownStore.shown
+            // Made here and not with the app, which begins before the system has it.
+            let shown = ShownStore.ofThisApp.shown
 
             RootScreen()
                 .id(ObjectIdentifier(shown.store))
                 .environment(shown.store)
                 .environment(shown.pictures)
                 .environment(shown.drafts)
-                .environment(shownStore)
+                .environment(ShownStore.ofThisApp)
                 .task {
                     AttachmentMaker.removeLeftovers()
                     await AwakeWhileSending.follow(ZuttoStore.ofThisApp.messages)
