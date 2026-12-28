@@ -358,7 +358,10 @@ final class SurfaceController: UIViewController {
         var isDrawn = false
         let area = CGRect(origin: .zero, size: shown.bounds.size)
 
-        let image = UIGraphicsImageRenderer(size: area.size, format: format).image { _ in
+        // Whole pixels: one that the terminal covers in part is dark, as a line at the edge.
+        let whole = CGSize(width: (area.width * scale).rounded(.down) / scale, height: (area.height * scale).rounded(.down) / scale)
+
+        let image = UIGraphicsImageRenderer(size: whole, format: format).image { _ in
             isDrawn = shown.drawHierarchy(in: area, afterScreenUpdates: false)
         }
 

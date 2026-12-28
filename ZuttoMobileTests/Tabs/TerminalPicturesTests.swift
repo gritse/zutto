@@ -3,7 +3,7 @@
 //  ZuttoMobileTests
 //
 
-import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import ZuttoEngine
@@ -40,6 +40,46 @@ final class TerminalPicturesTests {
         await next.load(tab)
 
         #expect(next[tab] != nil)
+    }
+
+    /// A row or a column of pixels that the terminal covered in part was a grey line in the
+    /// picture.
+    @Test(arguments: [CGSize(width: 402, height: 463.4), CGSize(width: 402.3, height: 700)])
+    func pictureHasNoLineAtItsEdges(size: CGSize) async throws {
+        let store = ZuttoStore.preview()
+        let terminal = store.terminal(for: try store.workspace(called: "Storefront").tabs[0].id)
+
+        let screen = try HostedScreen(
+            TerminalSurface(terminal, style: .standard).frame(width: size.width, height: size.height)
+        )
+
+        defer { screen.close() }
+
+        #expect(await eventually { terminal.hasPicture && screen.view(PhoneTerminalView.self)?.window != nil })
+        try await Task.sleep(for: .milliseconds(300))
+
+        let controller = try #require(Surfaces.controller(showing: terminal))
+        let image = try #require(controller.drawTerminal(scale: TerminalPictures.scale)?.cgImage)
+        let inside = try color(of: image, x: image.width - 2, y: image.height - 2)
+
+        #expect(try color(of: image, x: image.width - 2, y: image.height - 1) == inside)
+        #expect(try color(of: image, x: image.width - 1, y: image.height - 2) == inside)
+    }
+
+    private func color(of image: CGImage, x: Int, y: Int) throws -> [UInt8] {
+        var point = [UInt8](repeating: 0, count: 4)
+
+        try point.withUnsafeMutableBytes { bytes in
+            let reading = try #require(CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ))
+            let pixel = try #require(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+
+            reading.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+
+        return point
     }
 
     @Test func pictureOfATabThatWasNotSeenIsNone() async throws {
