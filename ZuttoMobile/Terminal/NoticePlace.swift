@@ -15,14 +15,15 @@ nonisolated struct NoticePlace: Layout {
         min(whole / 2, whole - covered - height / 2)
     }
 
-    /// Whether not even the notice's button has room over the field, which takes it in then.
+    /// Whether not even the last part of the notice has room over the field: its button, which the field takes in then,
+    /// or the title of one without a button.
     ///
     /// - Parameters:
-    ///   - button: The button's height, or 0 while it is not known.
+    ///   - part: The part's height, or 0 while it is not known.
     ///   - height: The terminal's.
-    static func isFull(for button: CGFloat, in height: CGFloat, covered: CGFloat) -> Bool {
-        button > 0 && height > 0
-            && !hasRoom(for: NoticeLayout.height(ofButton: button) + 2 * TerminalNoticeView.margin.height, in: height, covered: covered)
+    static func isFull(for part: CGFloat, in height: CGFloat, covered: CGFloat) -> Bool {
+        part > 0 && height > 0
+            && !hasRoom(for: NoticeLayout.height(of: part) + 2 * TerminalNoticeView.margin.height, in: height, covered: covered)
     }
 
     static func hasRoom(for part: CGFloat, in height: CGFloat, covered: CGFloat) -> Bool {

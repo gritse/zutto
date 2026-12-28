@@ -79,5 +79,6 @@ struct NoticeLayoutTests {
     @Test func whatIsNotSeenIsReadBeforeTheButton() {
         #expect(NoticeButton.spoken(["Ended", "The shell ended."], before: "Start Again") == "Ended, The shell ended., Start Again")
         #expect(NoticeButton.spoken([], before: "Start Again") == "Start Again")
+        #expect(NoticeButton.spoken(["This Zutto is newer."], after: "Not Connected") == "Not Connected, This Zutto is newer.")
     }
 }

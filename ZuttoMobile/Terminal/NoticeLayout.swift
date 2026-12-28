@@ -58,9 +58,9 @@ nonisolated struct NoticeLayout: Layout {
     /// Where the parts are put that there is no room for.
     static let outside: CGFloat = -10_000
 
-    /// How high a notice is that is nothing but its button.
-    static func height(ofButton button: CGFloat) -> CGFloat {
-        button + 2 * close.margin
+    /// How high a notice is that is nothing but one of its parts.
+    static func height(of part: CGFloat) -> CGFloat {
+        part + 2 * close.margin
     }
 
     /// How wide a notice is at most, and one with its button beside the text.
@@ -92,7 +92,7 @@ nonisolated struct NoticeLayout: Layout {
     }
 
     private func plan(for proposal: ProposedViewSize, _ subviews: Subviews) -> Plan {
-        let parts = Dictionary(uniqueKeysWithValues: subviews.map { ($0[PartKey.self], $0) })
+        let parts = Dictionary(subviews.map { ($0[PartKey.self], $0) }, uniquingKeysWith: { first, _ in first })
         let width = min(proposal.width ?? Self.width, Self.width)
         let room = proposal.height ?? .infinity
         let beside = beside(in: min(proposal.width ?? Self.width, Self.widthBeside), parts)

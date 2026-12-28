@@ -60,6 +60,13 @@ struct NoticeButton: View {
             .joined(separator: ", ")
     }
 
+    /// A title that is seen alone, with the rest of its notice.
+    static func spoken(_ unseen: [LocalizedStringResource], after title: LocalizedStringResource) -> String {
+        ([title] + unseen)
+            .map { String(localized: $0) }
+            .joined(separator: ", ")
+    }
+
     private var title: LocalizedStringResource {
         switch action {
         case .tryAgain: "Try Again"

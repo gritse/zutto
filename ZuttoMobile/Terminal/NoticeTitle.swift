@@ -6,21 +6,30 @@
 import SwiftUI
 import ZuttoEngine
 
-/// What is left of a notice whose button is in the field for a message: its title, in the strip between the bar and
-/// the field. VoiceOver reads it with the button.
+/// What is left of a notice where the strip between the bar and the field, or the keyboard, is too low for it: its
+/// title. Its button is in the field then, and VoiceOver reads the title there.
 struct NoticeTitle: View {
     let notice: TerminalNotice
 
     var body: some View {
-        Text(notice.title)
-            .font(.headline)
-            .lineLimit(1)
-            .padding(.horizontal, 14)
-            // Turned, with the keyboard up, the strip is 40 high.
-            .padding(.vertical, 4)
-            .glassEffect(in: .capsule)
-            .padding(.vertical, 2)
-            .accessibilityHidden(true)
+        HStack(spacing: 8) {
+            if notice.isWaiting {
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            Text(notice.title)
+                .font(.headline)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        // Turned, with the keyboard up, the strip is 40 high.
+        .padding(.vertical, 4)
+        .glassEffect(in: .capsule)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: NoticeButton.spoken([notice.text].compactMap(\.self), after: notice.title)))
+        .accessibilityHidden(notice.action != nil)
     }
 }
 

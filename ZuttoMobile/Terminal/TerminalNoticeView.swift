@@ -14,8 +14,8 @@ struct TerminalNoticeView: View {
     let notice: TerminalNotice
     let terminal: TabTerminal
 
-    /// Hears how high the button is.
-    var measured: (CGFloat) -> Void = { _ in }
+    /// Hears how high the title and the button are.
+    var measured: (NoticeLayout.Part, CGFloat) -> Void = { _, _ in }
 
     /// The parts that `NoticeLayout` had no room for.
     @State private var unseen: Set<NoticeLayout.Part> = []
@@ -31,6 +31,7 @@ struct TerminalNoticeView: View {
                 Text(notice.title)
                     .font(.headline)
             }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured(.title, $0) }
             .modifier(words(.title))
 
             if let text = notice.text {
@@ -42,7 +43,7 @@ struct TerminalNoticeView: View {
 
             if let action = notice.action {
                 NoticeButton(action: action, terminal: terminal, unseen: unseenWords)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured($0) }
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured(.button, $0) }
                     .noticePart(.button)
             }
         }

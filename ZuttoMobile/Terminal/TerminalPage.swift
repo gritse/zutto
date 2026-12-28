@@ -32,7 +32,7 @@ struct TerminalPage: View {
     @State private var fieldHeight: CGFloat = 0
 
     @State private var screenHeight: CGFloat = 0
-    @State private var noticeButtonHeight: CGFloat = 0
+    @State private var noticeHeights: [NoticeLayout.Part: CGFloat] = [:]
     @State private var noticeTitleHeight: CGFloat = 0
 
     /// What the field and the row of keys leave free at the bottom, on an iPad.
@@ -50,7 +50,7 @@ struct TerminalPage: View {
                 Color.clear
                     .frame(height: KeyRow.height)
                     .overlay(alignment: .bottom) {
-                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving, notice: isNoticeInField ? notice : nil)
+                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving, notice: isNoticeInStrip ? notice : nil)
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)
@@ -95,7 +95,7 @@ struct TerminalPage: View {
 
     private var screen: some View {
         let notice = notice
-        let isInField = isNoticeInField
+        let isInStrip = isNoticeInStrip
 
         return TerminalSurface(terminal, style: style, pictures: pictures, onTextSize: onTextSize)
             .overlay {
@@ -108,16 +108,16 @@ struct TerminalPage: View {
             .overlay {
                 if let notice {
                     NoticePlace(covered: covered) {
-                        TerminalNoticeView(notice: notice, terminal: terminal) { noticeButtonHeight = $0 }
+                        TerminalNoticeView(notice: notice, terminal: terminal) { noticeHeights[$0] = $1 }
                     }
-                    // It stays, unseen, as its button says when there is room for it again.
-                    .opacity(isInField ? 0 : 1)
-                    .allowsHitTesting(!isInField)
-                    .accessibilityHidden(isInField)
+                    // It stays, unseen, as its last part says when there is room for it again.
+                    .opacity(isInStrip ? 0 : 1)
+                    .allowsHitTesting(!isInStrip)
+                    .accessibilityHidden(isInStrip)
                 }
             }
             .overlay(alignment: .top) {
-                if let notice, isInField {
+                if let notice, isInStrip {
                     NoticeTitle(notice: notice)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeTitleHeight = $0 }
                         .padding(.top, NoticePlace.titleTop(for: noticeTitleHeight, in: screenHeight, covered: covered))
@@ -137,9 +137,17 @@ struct TerminalPage: View {
         drafts[terminal.id].isOpen ? max(fieldHeight - KeyRow.height, 0) : 0
     }
 
-    private var isNoticeInField: Bool {
-        drafts[terminal.id].isOpen && notice?.action != nil
-            && NoticePlace.isFull(for: noticeButtonHeight, in: screenHeight, covered: covered)
+    /// Whether only the notice's title is seen, under the bar. Its button is in the field for a message then; where that is
+    /// not open, a notice with a button stays as it is.
+    private var isNoticeInStrip: Bool {
+        guard let notice, drafts[terminal.id].isOpen || notice.action == nil else {
+            return false
+        }
+
+        // What stays last of it.
+        let part = noticeHeights[notice.action == nil ? .title : .button] ?? 0
+
+        return NoticePlace.isFull(for: part, in: screenHeight, covered: covered)
     }
 
     private var notice: TerminalNotice? {
