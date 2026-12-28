@@ -224,19 +224,30 @@ nonisolated extension ConnectionsState {
                 continue
             }
 
-            guard kept.isAskedAgainAtAReturn, !connection.isHeldBack(at: now) else {
-                continue
+            if kept.isAskedAgainAtAReturn {
+                asking = asking + askAgain(record.id, connection, at: now)
             }
-
-            asking.effects.append(.askAgain(connection: connection.number))
-            asking.machines.append(ConnectionsAsking.Machine(id: record.id, onThePersonsWord: true))
         }
 
         return asking
     }
 
+    /// The one try the engine begins itself, unless the machine is held back.
+    private func askAgain(_ machine: Machine.ID, _ connection: ConnectionRecord, at now: ContinuousClock.Instant) -> ConnectionsAsking {
+        guard !connection.isHeldBack(at: now) else {
+            return .nothing
+        }
+
+        return ConnectionsAsking(
+            effects: [.askAgain(connection: connection.number)],
+            machines: [ConnectionsAsking.Machine(id: machine, onThePersonsWord: true)]
+        )
+    }
+
     /// The network changed under the app in front: a link that is there is proven,
-    /// and a machine may be asked, unless it keeps a trouble or is held back.
+    /// and a machine may be asked, unless it keeps a trouble or is held back. Of the
+    /// troubles, another machine's host key is asked again, as at a return
+    /// (`SSHTrouble.isAskedAgainOnAnotherNetwork`).
     /// Whoever follows its agent is told of the change apart from this, and tries at
     /// once what it waits to try again (`RetryTiming.onWake`).
     ///
@@ -251,6 +262,12 @@ nonisolated extension ConnectionsState {
 
             if connection.phase.hasLink {
                 asking.effects.append(.prove(connection: connection.number))
+            }
+
+            if connection.waitsFor?.isAskedAgainOnAnotherNetwork == true, connection.phase != .trying, case .ready = machines.phoneKey {
+                asking = asking + askAgain(record.id, connection, at: now)
+
+                continue
             }
 
             asking = asking + open(record, with: machines.phoneKey, isThere: true, onThePersonsWord: false, at: now)

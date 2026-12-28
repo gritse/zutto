@@ -921,8 +921,8 @@ nonisolated struct ConnectionsReducerTests {
 
     /// The table of what only the person can mend, at a return: a refused login is
     /// asked again once a minute at most, a key that did not sign each time unless
-    /// the machine is held back, a host key and a server this app cannot speak with
-    /// never. Everything else may be asked. What is asked again has the one try the
+    /// the machine is held back, as another machine's host key, and one that nobody trusted
+    /// yet and a server this app cannot speak with never. Everything else may be asked. What is asked again has the one try the
     /// engine begins itself, as the trouble stays kept through it, and whoever
     /// follows the machine's agent asks beside it and waits for that try.
     @Test(arguments: [
@@ -931,7 +931,7 @@ nonisolated struct ConnectionsReducerTests {
         Returned(phase: .failed(.loginRefused), away: .seconds(3600), effects: [.askAgain(connection: 1)], isAsked: true),
         Returned(phase: .failed(.keyCannotSign), away: .seconds(1), effects: [.askAgain(connection: 1)], isAsked: true),
         Returned(phase: .failed(.unknownHostKey(.golden)), away: .seconds(3600), effects: [], isAsked: false),
-        Returned(phase: .failed(.otherHostKey(shown: .golden, kept: .golden)), away: .seconds(3600), effects: [], isAsked: false),
+        Returned(phase: .failed(.otherHostKey(shown: .golden, kept: .golden)), away: .seconds(1), effects: [.askAgain(connection: 1)], isAsked: true),
         Returned(phase: .failed(.notSSH), away: .seconds(3600), effects: [], isAsked: false),
         Returned(phase: .failed(.nothingInCommon), away: .seconds(3600), effects: [], isAsked: false),
         Returned(phase: .failed(.noAnswer), away: .seconds(1), effects: [], isAsked: true),

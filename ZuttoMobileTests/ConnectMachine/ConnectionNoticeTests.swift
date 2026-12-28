@@ -40,10 +40,10 @@ struct ConnectionNoticeTests {
         #expect(!Trouble(.hostKeyUnknown).offersEditing)
     }
 
-    /// The question about a host key is answered on a screen of its own. What is offered where
-    /// the machine shows another key than before is not said here.
+    /// The question about a host key is answered on a screen of its own. Another key than
+    /// before may be another machine's, and the right one is back later.
     @Test func everyTroubleOnTheMachineOrTheWayToItCanBeTriedAgain() {
-        for kind in Trouble.Kind.allCases where ![.hostKeyUnknown, .hostKeyChanged, .thisAppTooOld].contains(kind) {
+        for kind in Trouble.Kind.allCases where ![.hostKeyUnknown, .thisAppTooOld].contains(kind) {
             #expect(Trouble(kind).offersTryAgain, "\(kind)")
         }
     }

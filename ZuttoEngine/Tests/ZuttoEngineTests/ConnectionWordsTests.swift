@@ -65,9 +65,12 @@ nonisolated struct ConnectionWordsTests {
         #expect(waiting == [.noSSHInCommon, .hostKeyUnknown, .hostKeyChanged, .loginRefused, .phoneKeyUnusable])
         #expect(ConnectionPhase.withoutKey.waitsForThePerson)
 
-        // And of those, what a return to the app asks again: a key that did not sign and a login the machine
-        // refused, and nothing that leaving the app cannot have mended.
-        #expect(Self.rows.map(\.trouble).filter(\.isAskedAgainAtAReturn) == [.loginRefused, .keyCannotSign])
+        // And of those, what a return to the app asks again: a key that did not sign, a login the machine
+        // refused, and another machine at the address, and nothing that leaving the app cannot have mended.
+        let again = Self.rows.map(\.trouble).filter(\.isAskedAgainAtAReturn)
+
+        #expect(Set(again.compactMap { Trouble(of: $0)?.kind }) == [.hostKeyChanged, .loginRefused, .phoneKeyUnusable])
+        #expect(Self.rows.map(\.trouble).filter(\.isAskedAgainOnAnotherNetwork).compactMap { Trouble(of: $0)?.kind } == [.hostKeyChanged])
         #expect(!ConnectionPhase.heldBack.waitsForThePerson)
         #expect(!ConnectionPhase.unproven.waitsForThePerson && !ConnectionPhase.resting.waitsForThePerson && !ConnectionPhase.idle.waitsForThePerson)
     }

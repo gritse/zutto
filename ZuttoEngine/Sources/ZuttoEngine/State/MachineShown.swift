@@ -93,7 +93,7 @@ nonisolated extension MachineShown {
             hostKeyQuestion = HostKeyQuestion(machine: record.id, showing: shown)
         }
 
-        if case .failed(.otherHostKey(let shown, _)) = phase {
+        if case .otherHostKey(let shown, _) = connection?.otherHostKey {
             changedHostKey = HostKey(line: shown.line)
         }
     }

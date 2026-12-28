@@ -7,9 +7,14 @@ import ZuttoEngine
 
 extension Trouble {
     /// Whether trying again can help: not while a host key waits for the person's word,
-    /// and not where this app is too old.
+    /// and not where this app is too old. Another host key may have been another machine's,
+    /// at the same address of another network.
     var offersTryAgain: Bool {
-        switch remedy {
+        if kind == .hostKeyChanged {
+            return true
+        }
+
+        return switch remedy {
         case .tryAgain, .openSettings, .editMachine, .showPhoneKey, .updateThere: true
         default: false
         }

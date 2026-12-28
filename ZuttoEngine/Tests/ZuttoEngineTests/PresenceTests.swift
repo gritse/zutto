@@ -669,12 +669,57 @@ struct PresenceTests {
         #expect(bench.ssh.asked.count == 3)
     }
 
+    /// Another machine answered at the address, as in another Wi-Fi. Each return and each change
+    /// of the network asks whether the right one is back, with the trusted key alone, and what is
+    /// said of the other one stays until the right one answers.
+    @Test func theRightMachineIsTakenAgainAfterAnotherOneAnsweredAtItsAddress() async throws {
+        let (store, machine) = try await listed()
+        let shown = SSHHostKey.fresh()
+        let other = SSHTrouble.otherHostKey(shown: shown, kept: .golden)
+        let standing = Standing.troubled(try #require(Trouble(of: other)))
+        let asked = bench.ssh.asked.last
+
+        bench.ssh.answer(.trouble(other))
+        #expect(await eventually { machine.standing == standing })
+
+        // By time alone nothing asks.
+        bench.timing.elapse(.seconds(3600))
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(bench.ssh.asked.count == 1)
+
+        for again in 2...5 {
+            if again.isMultiple(of: 2) {
+                bench.network.change()
+            } else {
+                leaveAndReturn(store, after: .seconds(1))
+            }
+
+            #expect(await eventually { bench.ssh.held == 1 }, "try \(again)")
+            #expect(bench.ssh.asked.count == again)
+            #expect(bench.ssh.asked.last == asked)
+            #expect(machine.standing == standing)
+            #expect(machine.changedHostKey == HostKey(line: shown.line))
+
+            guard again < 5 else {
+                break
+            }
+
+            bench.ssh.answer(.trouble(other))
+            #expect(await eventually { bench.ssh.held == 0 && store.state.connections.records[machine.id]?.phase == .failed(other) })
+            #expect(machine.standing == standing)
+        }
+
+        bench.ssh.answer(.loggedIn)
+
+        #expect(await eventually { machine.standing == .connected })
+        #expect(machine.changedHostKey == nil)
+    }
+
     /// What leaving the app cannot have mended is never asked again by a return, by
-    /// a change of the network or by time: a host key, and a server this app cannot
-    /// speak with.
+    /// a change of the network or by time: a host key that nobody trusted yet, and a server this
+    /// app cannot speak with.
     @Test(arguments: [
         SSHTrouble.unknownHostKey(.golden),
-        .otherHostKey(shown: .fresh(), kept: .golden),
         .notSSH,
         .nothingInCommon,
     ])

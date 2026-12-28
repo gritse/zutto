@@ -70,10 +70,18 @@ nonisolated extension Standing {
 nonisolated extension Trouble {
     /// What a machine's connection says is wrong, or `nil` while nothing is: a try
     /// that is under way, a link, and a link let go of for want of a rider are no
-    /// trouble.
+    /// trouble. Only another machine's host key stays said through a try that the
+    /// engine began itself (`ConnectionRecord.otherHostKey`).
     init?(ofConnection connection: ConnectionRecord, isTriedAgain: Bool) {
         switch connection.phase {
-        case .idle, .trying, .open, .doubted, .resting:
+        case .trying:
+            guard let trouble = connection.otherHostKey else {
+                return nil
+            }
+
+            self.init(of: trouble, isTriedAgain: isTriedAgain)
+
+        case .idle, .open, .doubted, .resting:
             return nil
 
         // The machine was reached before, and does not answer now.

@@ -21,6 +21,12 @@ final class TroubleUITests: XCTestCase {
         app.buttons["Remove Machine…"].awaited()
         XCTAssertFalse(app.buttons["Trust and Log In"].exists)
 
+        // It may have been another machine at the same address: asked again, and still no Trust.
+        app.buttons["Try Again"].awaited().tap()
+        app.buttons["Remove Machine…"].awaited()
+        app.staticTexts["Not Connected"].awaited()
+        XCTAssertFalse(app.buttons["Trust and Log In"].exists)
+
         app.buttons["Remove Machine…"].tap()
         app.staticTexts["Remove “Workshop”?"].awaited()
         app.buttons["Remove"].firstMatch.tap()

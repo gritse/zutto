@@ -100,6 +100,22 @@ nonisolated extension ConnectionRecord {
         phase == .heldBack || (heldBackUntil != nil && waitsFor == nil && !phase.hasLink && phase != .trying)
     }
 
+    /// The trouble of another host key than the kept one, also while the engine asks by itself
+    /// whether the right machine is back: it stays said until that one answers.
+    var otherHostKey: SSHTrouble? {
+        let trouble: SSHTrouble? = switch phase {
+        case .failed(let trouble): trouble
+        case .trying: waitsFor
+        default: nil
+        }
+
+        if case .otherHostKey = trouble {
+            return trouble
+        }
+
+        return nil
+    }
+
     /// Whether the machine is held back at this moment. Without a moment, as where a
     /// machine is asked because the person changed something, nothing is held back.
     func isHeldBack(at now: ContinuousClock.Instant?) -> Bool {
