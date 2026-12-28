@@ -220,12 +220,29 @@ final class MessageSender {
     /// The attach of a message's tab that takes input, at once or within the limit; `nil`: none
     /// did, or the message was stopped.
     private func attachTakingInput(for message: Message) async -> Int? {
-        if let attach = tabs.attachTakingInput(in: message.tab) {
-            return attach
+        let end = timing.now + Self.inputLimit
+
+        while !Task.isCancelled {
+            if let attach = tabs.attachTakingInput(in: message.tab) {
+                return attach
+            }
+
+            let left = end - timing.now
+
+            guard left > .zero else {
+                return nil
+            }
+
+            await inputTaker(for: message, within: left)
         }
 
-        let limit = Task { [timing] in
-            if (try? await timing.sleep(for: Self.inputLimit)) != nil {
+        return nil
+    }
+
+    /// Waits until the message's tab takes input, the time is over or the message is stopped.
+    private func inputTaker(for message: Message, within limit: Duration) async {
+        let waitingEnds = Task { [timing] in
+            if (try? await timing.sleep(for: limit)) != nil {
                 goOn(message.id)
             }
         }
@@ -244,9 +261,7 @@ final class MessageSender {
             }
         }
 
-        limit.cancel()
-
-        return Task.isCancelled ? nil : tabs.attachTakingInput(in: message.tab)
+        waitingEnds.cancel()
     }
 
     /// Another attach takes input, or none.
