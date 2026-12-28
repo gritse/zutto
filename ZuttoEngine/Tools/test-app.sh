@@ -183,7 +183,8 @@ done
 [ -e "$own/net/state" ] || fail "the network does not run: $(cat "$build/live-network.log")"
 [ -e "$own/other-net/state" ] || fail "the other computer's network does not run: $(cat "$build/live-other-network.log")"
 
-runtime=$(xcrun simctl list runtimes | awk '/^iOS (2[7-9]|[3-9][0-9])/ { id = $NF } END { print id }')
+# Not one that is a single phone's, as "iOS-27-2-iPhone19-4" is: no other can be made with it.
+runtime=$(xcrun simctl list runtimes | awk '/^iOS (2[7-9]|[3-9][0-9])/ && $NF ~ /\.iOS-[0-9-]+$/ { id = $NF } END { print id }')
 device=$(xcrun simctl create "Zutto's live tests" "$phone" "$runtime") ||
     fail "no Simulator was made: is '$phone' a model that xcrun simctl list devicetypes names?"
 xcrun simctl bootstatus "$device" -b > /dev/null
