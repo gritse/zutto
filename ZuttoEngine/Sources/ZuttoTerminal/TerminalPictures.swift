@@ -72,6 +72,22 @@ public final class TerminalPictures {
         hold(read, of: tab)
     }
 
+    /// Lets go of the pictures in memory, where they are kept on disk too: for an app that is left.
+    public func letGoOfMemory() {
+        if files != nil {
+            pictures = [:]
+        }
+    }
+
+    /// Reads what was let go of from disk again.
+    public func loadAgain() async {
+        for tab in order where pictures[tab] == nil {
+            if let read = await files?.read(tab), pictures[tab] == nil, order.contains(tab) {
+                pictures[tab] = read
+            }
+        }
+    }
+
     /// Removes the pictures of tabs and machines that are gone. A machine whose list is not known, or only from
     /// before, keeps all of its.
     public func tidy(for machines: [Machine]) async {

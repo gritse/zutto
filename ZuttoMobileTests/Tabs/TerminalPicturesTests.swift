@@ -60,6 +60,25 @@ final class TerminalPicturesTests {
         #expect(pictures[many[1]] == nil)
     }
 
+    @Test func picturesAreOnDiskAloneWhileTheAppIsAway() async throws {
+        let tab = try tabs[0]
+        let pictures = TerminalPictures(folder: folder)
+
+        await pictures.keep(Self.picture, of: tab).value
+        pictures.letGoOfMemory()
+        #expect(pictures[tab] == nil)
+
+        await pictures.loadAgain()
+        #expect(pictures[tab] != nil)
+
+        // Those that are nowhere else stay.
+        let kept = TerminalPictures()
+
+        kept.keep(Self.picture, of: tab)
+        kept.letGoOfMemory()
+        #expect(kept[tab] != nil)
+    }
+
     /// A row or a column of pixels that the terminal covered in part was a grey line in the
     /// picture.
     @Test(arguments: [CGSize(width: 402, height: 463.4), CGSize(width: 402.3, height: 700)])

@@ -41,6 +41,7 @@ struct RootScreen: View {
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
             await pictures.tidy(in: store)
         }
+        .modifier(PicturesWhileAway(pictures: pictures))
         .modifier(NewMachineOffer {
             if sheet == nil {
                 add()
