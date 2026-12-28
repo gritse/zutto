@@ -196,7 +196,7 @@ struct TerminalScreen: View {
             return
         }
 
-        withAnimation(.smooth(duration: 0.35)) {
+        EndingAnimation()(.smooth(duration: 0.35), limit: .milliseconds(700)) {
             isShrunk = true
         } completion: {
             pager.tabs.finishOpening()
@@ -204,7 +204,7 @@ struct TerminalScreen: View {
     }
 
     private func grow() {
-        withAnimation(.smooth(duration: 0.35)) {
+        EndingAnimation()(.smooth(duration: 0.35), limit: .milliseconds(700)) {
             isShrunk = false
         } completion: {
             pager.tabs.finishLeaving()

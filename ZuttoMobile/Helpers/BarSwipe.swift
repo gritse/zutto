@@ -30,6 +30,11 @@ struct BarSwipe: UIViewControllerRepresentable {
 
         if swipe.isEnabled != isEnabled {
             swipe.isEnabled = isEnabled
+
+            // Once SwiftUI is through with its update, which nothing may change the screen in.
+            if !isEnabled {
+                Task { swipe.cutOff() }
+            }
         }
     }
 
@@ -57,6 +62,7 @@ struct BarSwipe: UIViewControllerRepresentable {
             super.viewDidDisappear(animated)
 
             leaveBar()
+            swipe.cutOff()
         }
 
         func leaveBar() {

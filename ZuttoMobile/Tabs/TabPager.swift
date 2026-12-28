@@ -43,8 +43,11 @@ final class TabPager {
     /// Whether the neighbour is on its way without the finger.
     private(set) var isTurning = false
 
-    init(_ tab: WorkspaceTab.ID) {
+    @ObservationIgnored private let animate: EndingAnimation
+
+    init(_ tab: WorkspaceTab.ID, animate: EndingAnimation = EndingAnimation()) {
         tabs = OpenTabs(tab)
+        self.animate = animate
     }
 
     /// The part of the way that is done, from -1, the next tab is there, to 1, the one
@@ -134,7 +137,7 @@ final class TabPager {
 
         animation = settling
 
-        withAnimation(settling) {
+        animate(settling, limit: .milliseconds(500)) {
             offset = end
         } completion: {
             done()

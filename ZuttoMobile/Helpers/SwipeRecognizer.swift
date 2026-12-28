@@ -19,6 +19,9 @@ final class SwipeRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDelegate
     /// Where a finger has to begin, in the window; `nil`: anywhere on the view.
     var area: CGRect?
 
+    /// Whether it was said that the finger moves, and not yet that it is over.
+    private var isUnderWay = false
+
     init() {
         super.init(target: nil, action: nil)
 
@@ -27,13 +30,35 @@ final class SwipeRecognizer: UIPanGestureRecognizer, UIGestureRecognizerDelegate
     }
 
     func report() {
+        report(state)
+    }
+
+    func report(_ state: State) {
         let distance = translation(in: view).x
 
         switch state {
-        case .began, .changed: moved(distance)
-        case .ended: ended(distance, velocity(in: view).x)
-        case .cancelled, .failed: ended(0, 0)
-        default: break
+        case .began, .changed:
+            isUnderWay = true
+            moved(distance)
+
+        case .ended:
+            isUnderWay = false
+            ended(distance, velocity(in: view).x)
+
+        case .cancelled, .failed:
+            cutOff()
+
+        default:
+            break
+        }
+    }
+
+    /// Ends the swipe that is under way, if one is, for whoever takes the recognizer away from it: it is not relied on
+    /// that UIKit says so.
+    func cutOff() {
+        if isUnderWay {
+            isUnderWay = false
+            ended(0, 0)
         }
     }
 

@@ -105,6 +105,52 @@ struct TabSwipeTests {
         #expect(pager.distance(ofWidth: 400) == -416)
     }
 
+    /// SwiftUI once never said that the terminal had come: the page stayed out of its place, and no swipe did anything.
+    @Test func aTurnEndsWithoutTheEndOfItsAnimation() async {
+        var ends: [() -> Void] = []
+        let pager = TabPager(tabs[0], animate: EndingAnimation { _, change, end in
+            change()
+            ends.append(end)
+        })
+
+        pager.width = 400
+        pager.move(to: -200, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -200, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.isTurning)
+        #expect(await eventually { !pager.isTurning })
+        #expect(pager.tabs.shown == tabs[1])
+        #expect(pager.offset == 0 && pager.neighbour == nil && !pager.isMoving)
+
+        // The end that comes late is not that of the next turn.
+        pager.move(to: -200, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -200, speed: 0, makeTab: { nil }, leaving: {})
+        ends[0]()
+
+        #expect(pager.isTurning)
+        #expect(pager.tabs.shown == tabs[1])
+
+        ends[1]()
+        #expect(pager.tabs.shown == tabs[2])
+        #expect(pager.turns == 2)
+
+        // Nor is the one that was waited for in vain.
+        try? await Task.sleep(for: .milliseconds(700))
+        #expect(pager.turns == 2)
+    }
+
+    @Test func theWayBackEndsWithoutTheEndOfItsAnimation() async {
+        let pager = TabPager(tabs[0], animate: EndingAnimation { _, change, _ in change() })
+
+        pager.width = 400
+        pager.move(to: -20, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -20, speed: 0, makeTab: { nil }, leaving: {})
+
+        #expect(pager.isMoving)
+        #expect(await eventually { !pager.isMoving && pager.neighbour == nil })
+        #expect(pager.tabs.shown == tabs[0])
+    }
+
     @Test(arguments: [
         (distance: -150.0, speed: 0.0, turns: true),
         (distance: 150.0, speed: 0.0, turns: true),
