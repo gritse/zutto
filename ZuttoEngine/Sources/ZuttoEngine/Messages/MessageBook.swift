@@ -50,6 +50,17 @@ nonisolated struct MessageBook: Equatable, Sendable {
         awaitingFiles.contains(tab)
     }
 
+    /// Whether something the person has for a tab was not sent, or may not have arrived, or is on its way: also a
+    /// file that is not ready, and what waits for the field meanwhile.
+    func hasUnsent(in tab: WorkspaceTab.ID) -> Bool {
+        tabsWithUnsent.contains(tab)
+    }
+
+    /// The tabs of which that is so.
+    var tabsWithUnsent: Set<WorkspaceTab.ID> {
+        awaitingFiles.union(messages.filter { $0.state != .sent && !$0.isEmpty }.map(\.tab))
+    }
+
     subscript(id: Message.ID) -> Message? {
         messages.first { $0.id == id }
     }

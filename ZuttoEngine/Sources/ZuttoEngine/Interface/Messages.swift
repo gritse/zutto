@@ -64,14 +64,14 @@ public final class Messages {
         book.inField(of: tab)
     }
 
-    /// Whether a tab's field has something that was not sent, or is still on its way.
+    /// Whether something for a tab was not sent, or is still on its way: it goes when the tab is closed.
     func isUnsent(in tab: WorkspaceTab.ID) -> Bool {
-        inField(of: tab)?.isEmpty == false
+        book.hasUnsent(in: tab)
     }
 
     /// Whether a message to one of a machine's tabs was not sent: it goes when the machine is removed.
     public func hasUnsent(on machine: Machine.ID) -> Bool {
-        book.messages.contains { $0.tab.machine == machine && isUnsent(in: $0.tab) }
+        book.tabsWithUnsent.contains { $0.machine == machine }
     }
 
     /// Puts a text and files into a tab's field, in the place of what is there. A file that is not among them any

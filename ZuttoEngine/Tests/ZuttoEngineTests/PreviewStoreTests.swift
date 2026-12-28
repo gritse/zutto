@@ -205,6 +205,30 @@ struct PreviewStoreTests {
         #expect(!store.messages.hasUnsent(on: shell.id.machine))
     }
 
+    /// A photo that is being made ready stands in the field and is in no message yet, and a message in doubt waits
+    /// for it: either was gone without a word.
+    @Test
+    func closingAsksAboutAFileThatIsNotReadyAndAboutWhatWaitsForIt() throws {
+        let shell = try #require(try storefront.tabs.last)
+
+        store.messages.awaitFiles(true, in: shell.id)
+        #expect(store.messages.inField(of: shell.id) == nil)
+        #expect(store.closingQuestion(for: shell.id)?.hasUnsentMessage == true)
+        #expect(store.messages.hasUnsent(on: shell.id.machine))
+
+        store.messages.doubted([store.messages.handOver("make", in: shell.id)])
+        #expect(store.closingQuestion(for: shell.id)?.hasUnsentMessage == true)
+
+        // It counts by itself, too.
+        store.messages.awaitFiles(false, in: shell.id)
+        #expect(store.closingQuestion(for: shell.id)?.hasUnsentMessage == true)
+        #expect(store.messages.hasUnsent(on: shell.id.machine))
+
+        let other = try #require(try storefront.tabs.first)
+
+        #expect(store.closingQuestion(for: other.id)?.hasUnsentMessage == false)
+    }
+
     @Test
     func anEndedTabIsStartedAgain() async throws {
         let machine = try workshop
