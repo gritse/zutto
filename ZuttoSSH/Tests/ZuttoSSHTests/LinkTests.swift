@@ -29,6 +29,24 @@ struct LinkTests {
         await server.stop()
     }
 
+    /// The machine's refusal of the question is its reply. Two at once each have their own, beside
+    /// a proof nobody holds the reply of.
+    @Test func aMachineAnswersBehindWhatItWasSent() async throws {
+        let (server, link) = try await connect()
+
+        async let first = link.answers(within: .seconds(2))
+        async let proof = link.proves(within: .seconds(2))
+        async let second = link.answers(within: .seconds(2))
+
+        #expect(await [first, proof, second] == [true, true, true])
+        #expect(server.programs == 0)
+
+        link.close()
+        #expect(await link.answers(within: .seconds(1)) == false)
+
+        await server.stop()
+    }
+
     @Test func closedHereItsProgramsWereClosedHereAndTheMachineSeesItGo() async throws {
         let (server, link) = try await connect()
         let program = try await link.run("echo", within: .seconds(2))

@@ -309,7 +309,9 @@ final class RealAgent {
 
     /// Adds the server as a Linux machine, puts the phone's key there and trusts the
     /// host key it shows. What its agent says then is the test's to wait for.
-    func add() async throws {
+    ///
+    /// - Parameter network: What stands before the server, if anything does.
+    func add(behind network: TestNetwork? = nil) async throws {
         guard case .ready(let line) = store.phoneKey else {
             throw TestSSHD.Failure(what: "the store has no key: \(store.phoneKey)")
         }
@@ -320,7 +322,7 @@ final class RealAgent {
 
         draft.name = "A Linux machine"
         draft.host = "127.0.0.1"
-        draft.port = String(sshd.port)
+        draft.port = String(network?.port ?? sshd.port)
         draft.user = sshd.user
         draft.system = .linux
 
@@ -401,8 +403,8 @@ final class RealAgent {
     }
 
     /// Adds the machine and waits until it is connected to the agent.
-    func connect() async throws {
-        try await add()
+    func connect(behind network: TestNetwork? = nil) async throws {
+        try await add(behind: network)
 
         #expect(await eventually { machine.standing == .connected })
     }

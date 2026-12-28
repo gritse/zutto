@@ -71,7 +71,8 @@ extension PhoneConnection {
         doubt(link: holding?.number)
     }
 
-    /// Whether the machine answers on a link, behind what was sent on it. Nothing follows
+    /// Whether the machine answers on a link, behind what was sent on it: its own reply, and not
+    /// what a program prints meanwhile (`SSHLink.answers`). Nothing follows
     /// from it here: whoever asks doubts the link itself when it does not.
     ///
     /// - Parameter number: The link that is meant: `false` for one that is not the one
@@ -81,7 +82,7 @@ extension PhoneConnection {
             return false
         }
 
-        return await holding.link.proves(within: limit)
+        return await holding.link.answers(within: limit)
     }
 
     /// Whether a link stands proven, for one who doubted it and waits to hear what

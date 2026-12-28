@@ -119,6 +119,14 @@ final class LiveLink: SSHLink {
     }
 
     func proves(within limit: Duration) async -> Bool {
+        await proof(within: limit, isReplyOnly: false)
+    }
+
+    func answers(within limit: Duration) async -> Bool {
+        await proof(within: limit, isReplyOnly: true)
+    }
+
+    private func proof(within limit: Duration, isReplyOnly: Bool) async -> Bool {
         let answer = channel.eventLoop.flatSubmit { [channel] in
             guard let front = try? channel.pipeline.syncOperations.context(handlerType: LinkFront.self) else {
                 return channel.eventLoop.makeSucceededFuture(false)
@@ -128,7 +136,7 @@ final class LiveLink: SSHLink {
                 return channel.eventLoop.makeSucceededFuture(false)
             }
 
-            return handler.proof(within: limit, context: front)
+            return handler.proof(within: limit, isReplyOnly: isReplyOnly, context: front)
         }
 
         return (try? await answer.get()) ?? false

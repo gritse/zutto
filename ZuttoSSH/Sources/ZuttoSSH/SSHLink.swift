@@ -40,6 +40,13 @@ public protocol SSHLink: AnyObject, Sendable {
     /// by that. It opens no channel, ends nothing and changes nothing on the machine.
     func proves(within limit: Duration) async -> Bool
 
+    /// Whether the machine has read everything that was sent on the connection until now:
+    /// asks it something behind that, and takes only its reply, within the limit. What a
+    /// program prints meanwhile is no reply, as `proves` takes it for one. So whoever sends
+    /// a lot can wait until the last of it is through, before what others send waits behind
+    /// the next. It opens no channel, ends nothing and changes nothing on the machine.
+    func answers(within limit: Duration) async -> Bool
+
     /// Ends the connection and every program on it, at once and in order. What
     /// programs were sent and has not left yet is lost: whoever wants it to arrive
     /// waits for `drained()` of each first. What has left, the system still delivers,

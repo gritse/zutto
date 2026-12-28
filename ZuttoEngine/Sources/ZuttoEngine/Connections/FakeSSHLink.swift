@@ -44,6 +44,9 @@ nonisolated final class FakeSSHLink: SSHLink {
 
         /// The limit of each proof that was asked, in order, and those not answered yet.
         var proofs: [Duration] = []
+
+        /// How often it was asked for a reply of its own.
+        var asked = 0
         var proving: [CheckedContinuation<Bool, Never>] = []
 
         /// What the proofs asked next answer, before any is held.
@@ -351,6 +354,18 @@ nonisolated final class FakeSSHLink: SSHLink {
         case .trouble(let trouble):
             throw trouble
         }
+    }
+
+    /// Answered as a proof is, and counted apart from those.
+    func answers(within limit: Duration) async -> Bool {
+        play.withLock { $0.asked += 1 }
+
+        return await proves(within: limit)
+    }
+
+    /// How often it was asked for a reply of its own (`answers`).
+    var asked: Int {
+        play.withLock { $0.asked }
     }
 
     func proves(within limit: Duration) async -> Bool {

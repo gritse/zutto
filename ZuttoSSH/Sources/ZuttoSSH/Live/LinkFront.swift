@@ -46,7 +46,16 @@ final class LinkFront: ChannelDuplexHandler {
     /// end waits for.
     private var resetting: NWConnection?
     private var nextProof = 0
-    private var proofs: [Int: (promise: EventLoopPromise<Bool>, limit: Scheduled<Void>)] = [:]
+    private var proofs: [Int: Proof] = [:]
+
+    /// Something the machine was asked, and whoever waits to hear that it answered.
+    private struct Proof {
+        let promise: EventLoopPromise<Bool>
+        let limit: Scheduled<Void>
+
+        /// Whether any byte from the machine is an answer, or its reply alone.
+        let takesAnyByte: Bool
+    }
 
     init(attempt: LoginAttempt, fate: LinkFate, telling: AsyncStream<SSHLinkEvent>.Continuation) {
         self.attempt = attempt
@@ -65,7 +74,7 @@ final class LinkFront: ChannelDuplexHandler {
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         if unwrapInboundIn(data).readableBytes > 0 {
-            answerProofs(true)
+            answerProofs(true) { $0.takesAnyByte }
         }
 
         context.fireChannelRead(data)
@@ -135,11 +144,12 @@ final class LinkFront: ChannelDuplexHandler {
         }
     }
 
-    /// Whether anything arrives from the machine within the limit, from now on. It is
-    /// asked something it has to answer: to cancel a forwarding it never had, which
-    /// takes no channel and which the SSH handler holds back by itself while keys are
-    /// exchanged.
-    func proof(within limit: Duration, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
+    /// Whether anything arrives from the machine within the limit, from now on, or, with
+    /// `isReplyOnly`, its reply to what it is asked here, which it makes only once it read
+    /// everything before the question. It is asked something it has to answer: to cancel a
+    /// forwarding it never had, which takes no channel and which the SSH handler holds back
+    /// by itself while keys are exchanged. A machine refuses that, which is its reply.
+    func proof(within limit: Duration, isReplyOnly: Bool = false, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
         guard !isOver, let ssh = try? context.pipeline.syncOperations.handler(type: NIOSSHHandler.self) else {
             return context.eventLoop.makeSucceededFuture(false)
         }
@@ -148,19 +158,41 @@ final class LinkFront: ChannelDuplexHandler {
         let promise = context.eventLoop.makePromise(of: Bool.self)
 
         let tooLate = context.eventLoop.assumeIsolated().scheduleTask(in: TimeAmount(limit)) {
-            guard let proof = self.proofs.removeValue(forKey: id) else {
-                return
-            }
-
-            proof.promise.succeed(false)
+            self.answer(id, false)
         }
 
         nextProof += 1
-        proofs[id] = (promise, tooLate)
+        proofs[id] = Proof(promise: promise, limit: tooLate, takesAnyByte: !isReplyOnly)
 
-        ssh.sendTCPForwardingRequest(.cancel(host: Self.noForwarding.host, port: Self.noForwarding.port), promise: nil)
+        let reply = context.eventLoop.makePromise(of: GlobalRequest.TCPForwardingResponse?.self)
+
+        // The library hands each question its own reply, in the order they were asked, also
+        // beside questions nobody waits for.
+        reply.futureResult.assumeIsolated().whenComplete { result in
+            self.answer(id, Self.isReply(result))
+        }
+
+        ssh.sendTCPForwardingRequest(.cancel(host: Self.noForwarding.host, port: Self.noForwarding.port), promise: reply)
 
         return promise.futureResult
+    }
+
+    /// Whether the machine said something to the question: that it refuses it is a failure to
+    /// the library. Any other failure is that the question or the connection went.
+    private static func isReply(_ result: Result<GlobalRequest.TCPForwardingResponse?, any Error>) -> Bool {
+        switch result {
+        case .success: true
+        case .failure(let error): (error as? NIOSSHError)?.type == .globalRequestRefused
+        }
+    }
+
+    private func answer(_ id: Int, _ answer: Bool) {
+        guard let proof = proofs.removeValue(forKey: id) else {
+            return
+        }
+
+        proof.limit.cancel()
+        proof.promise.succeed(answer)
     }
 
     /// Gives the connection up: the system sends no more of it (`LinkWire.abort`).
@@ -232,18 +264,13 @@ final class LinkFront: ChannelDuplexHandler {
         LinkWire.abort(channel)
     }
 
-    private func answerProofs(_ answer: Bool) {
+    private func answerProofs(_ answer: Bool, where isMeant: (Proof) -> Bool = { _ in true }) {
         guard !proofs.isEmpty else {
             return
         }
 
-        let waiting = proofs.values
-
-        proofs = [:]
-
-        for proof in waiting {
-            proof.limit.cancel()
-            proof.promise.succeed(answer)
+        for (id, proof) in proofs where isMeant(proof) {
+            self.answer(id, answer)
         }
     }
 }
