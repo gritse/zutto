@@ -213,7 +213,7 @@ struct TerminalScreen: View {
 
     /// What went wrong is said by the failure's own notice.
     private func makeTab() {
-        if let current = store.tab(tabs.chosen), let new = store.newTab(beside: current) {
+        if tabs.canMakeTab, let current = store.tab(tabs.chosen), let new = store.newTab(beside: current) {
             pager.tabs.leaveCards(for: new)
         }
     }

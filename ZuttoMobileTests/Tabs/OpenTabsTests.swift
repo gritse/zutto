@@ -33,6 +33,20 @@ struct OpenTabsTests {
         #expect(tabs.phase == .page)
     }
 
+    /// Two quick taps on + made two tabs, each with a shell on the machine.
+    @Test func onlyOneTabIsMadeBeforeTheCardsAreLeft() {
+        var tabs = OpenTabs(one)
+
+        #expect(!tabs.canMakeTab)
+        tabs.openCards()
+        #expect(!tabs.canMakeTab)
+        tabs.finishOpening()
+        #expect(tabs.canMakeTab)
+
+        tabs.leaveCards(for: two)
+        #expect(!tabs.canMakeTab)
+    }
+
     @Test func tabAfterAClosedOneTakesItsPlace() {
         var tabs = Self.cards(from: two)
 

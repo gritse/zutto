@@ -57,6 +57,11 @@ struct OpenTabs: Equatable {
         }
     }
 
+    /// Whether a new tab can be made from the cards: not once they are left, as by the tap before.
+    var canMakeTab: Bool {
+        phase == .cards
+    }
+
     /// Leaves the cards for a tab; `nil`: for the one the way back leads to.
     mutating func leaveCards(for tab: WorkspaceTab.ID? = nil) {
         guard phase == .cards else {
