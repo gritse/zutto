@@ -7,7 +7,7 @@ import SwiftUI
 import ZuttoEngine
 
 /// The list's buttons: its menu at the top right, its filter at the bottom left, and what can
-/// be added at the bottom right.
+/// be added at the bottom right, or beside the filter where the system has that corner.
 struct MachineListToolbar: ToolbarContent {
     let machines: [Machine]
     @Binding var filter: NewsFilter
@@ -28,10 +28,14 @@ struct MachineListToolbar: ToolbarContent {
             NewsFilterButton(filter: $filter)
         }
 
-        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarSpacer(WindowCorner.isTaken ? .fixed : .flexible, placement: .bottomBar)
 
         ToolbarItem(placement: .bottomBar) {
             AddMenu(machines: machines, makeWorkspace: makeWorkspace, makeFolder: makeFolder)
+        }
+
+        if WindowCorner.isTaken {
+            ToolbarSpacer(.flexible, placement: .bottomBar)
         }
     }
 }

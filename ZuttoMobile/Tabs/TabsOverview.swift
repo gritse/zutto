@@ -59,7 +59,7 @@ struct TabsOverview: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            HStack {
+            HStack(spacing: 16) {
                 Button { makeTab() } label: {
                     Image(systemName: "plus")
                         .font(.title3.weight(.medium))
@@ -71,9 +71,15 @@ struct TabsOverview: View {
                 .accessibilityLabel(Text("New Tab"))
                 .disabled(!canMakeTabs)
 
-                Spacer()
+                if !WindowCorner.isTaken {
+                    Spacer()
+                }
 
                 FinishModeButton { finish() }
+
+                if WindowCorner.isTaken {
+                    Spacer()
+                }
             }
             .padding(.horizontal, 24)
         }
