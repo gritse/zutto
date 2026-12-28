@@ -53,6 +53,16 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// there, open a link and mark text, they go on doing.
     var tapBringsKeyboard: () -> Bool = { true }
 
+    /// Whether it was taken out of its surface and is there only until the keyboard has gone from it
+    /// (`SurfaceController.unhost`): unseen, and nobody any more for whoever asks who has the keyboard.
+    var isOnItsWayOut = false {
+        didSet {
+            // Not hidden: UIKit gives the keyboard to another view when the one that has it is.
+            alpha = isOnItsWayOut ? 0 : 1
+            accessibilityElementsHidden = isOnItsWayOut
+        }
+    }
+
     /// Whether text is marked here without a keyboard. The system shows its menu, and asks what
     /// can be copied, only where the first responder is, and a first responder brings a
     /// keyboard: so the view is one with an empty keyboard then. It counts as having none,

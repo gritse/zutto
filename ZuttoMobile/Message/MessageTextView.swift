@@ -7,7 +7,7 @@ import UIKit
 
 /// The text view of the field for a message: plain text in the body's font, without room
 /// around it, that scrolls once it has more lines than the field shows.
-final class MessageTextView: UITextView, UITextViewDelegate {
+class MessageTextView: UITextView, UITextViewDelegate {
     /// How many lines the field grows to.
     static let lineLimit = 5
 
@@ -185,7 +185,6 @@ final class MessageTextView: UITextView, UITextViewDelegate {
             return
         }
 
-        // The keyboard looks the same for both, so that nothing of it changes in that moment.
         for view in [self, standIn] {
             view.autocorrectionType = correction
             view.autocapitalizationType = isProse ? .sentences : .none
@@ -194,8 +193,16 @@ final class MessageTextView: UITextView, UITextViewDelegate {
             view.smartInsertDeleteType = isProse ? .default : .no
         }
 
-        if isFirstResponder {
-            reloadInputViews()
+        guard isFirstResponder else {
+            return
+        }
+
+        // Not at once: this is called in the middle of SwiftUI's update, as a program that takes messages starts or
+        // ends. The keyboard's row of words may come or go with it, and SwiftUI draws the screen again for that.
+        Task {
+            if isFirstResponder {
+                reloadInputViews()
+            }
         }
     }
 }

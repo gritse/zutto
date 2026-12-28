@@ -21,9 +21,13 @@ final class MessageFieldHandle {
     func holds(_ view: MessageTextView) {
         self.view = view
 
+        // Not at once: SwiftUI puts the view into the window in the middle of an update, and draws the same screen
+        // as the keyboard moves. An update within an update may come to no end.
         view.onWindow = { [weak self] in
-            if self?.wantsKeyboard == true {
-                self?.takeKeyboard()
+            Task {
+                if self?.wantsKeyboard == true {
+                    self?.takeKeyboard()
+                }
             }
         }
     }

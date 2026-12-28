@@ -129,7 +129,8 @@ extension SurfaceController {
             return
         }
 
-        if let other = terminal.window?.firstResponderInside, other !== terminal {
+        // The view of the tab that was shown before is nobody, for the moment it still has the keyboard.
+        if let other = terminal.window?.firstResponderInside, other !== terminal, (other as? PhoneTerminalView)?.isOnItsWayOut != true {
             terminal.onFocus(false)
 
             return

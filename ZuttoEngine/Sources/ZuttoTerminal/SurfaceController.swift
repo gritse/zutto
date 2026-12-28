@@ -126,9 +126,10 @@ final class SurfaceController: UIViewController {
     }
 
     /// The terminal's views in the surface. One while nothing changes; asked of the
-    /// view itself, as a view that moved to another surface is no longer here.
+    /// view itself, as a view that moved to another surface is no longer here. One that
+    /// is on its way out (`unhost`) is none any more: nobody takes the keyboard over from it.
     var hosted: [PhoneTerminalView] {
-        viewIfLoaded?.subviews.compactMap { $0 as? PhoneTerminalView } ?? []
+        viewIfLoaded?.subviews.compactMap { $0 as? PhoneTerminalView }.filter { !$0.isOnItsWayOut } ?? []
     }
 
     var isDark: Bool {
@@ -355,9 +356,26 @@ final class SurfaceController: UIViewController {
         others.forEach { $0.removeFromSuperview() }
     }
 
-    /// Takes a terminal's view out of the surface, if it is in it.
+    /// Takes a terminal's view out of the surface, if it is in it. One that has the keyboard is unseen at
+    /// once and goes a moment later: this is called in the middle of SwiftUI's update of the screen
+    /// (`updateUIViewController`), and UIKit has SwiftUI draw the same screen as the keyboard moves. An
+    /// update within an update came to no end with some screens, and the app stood still.
     func unhost(_ old: PhoneTerminalView) {
-        if old.superview === viewIfLoaded {
+        guard old.superview === viewIfLoaded else {
+            return
+        }
+
+        guard old.isFirstResponder else {
+            old.removeFromSuperview()
+
+            return
+        }
+
+        old.isOnItsWayOut = true
+
+        Task {
+            // A field that came with the other tab has the keyboard by then, mostly, and it stays up.
+            await Task.yield()
             old.removeFromSuperview()
         }
     }
