@@ -8,8 +8,17 @@ import ZuttoEngine
 
 /// The notice over a terminal, with its button.
 struct TerminalNoticeView: View {
+    /// The room between the notice and what is around it.
+    static let margin = CGSize(width: 24, height: 8)
+
     let notice: TerminalNotice
     let terminal: TabTerminal
+
+    /// Hears how high the button is.
+    var measured: (CGFloat) -> Void = { _ in }
+
+    /// The parts that `NoticeLayout` had no room for.
+    @State private var unseen: Set<NoticeLayout.Part> = []
 
     var body: some View {
         NoticeLayout {
@@ -22,32 +31,53 @@ struct TerminalNoticeView: View {
                 Text(notice.title)
                     .font(.headline)
             }
-            .noticePart(.title)
+            .modifier(words(.title))
 
             if let text = notice.text {
                 Text(text)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .noticePart(.text)
+                    .modifier(words(.text))
             }
 
-            button
-                .noticePart(.button)
+            if let action = notice.action {
+                NoticeButton(action: action, terminal: terminal, unseen: unseenWords)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured($0) }
+                    .noticePart(.button)
+            }
         }
-        .buttonStyle(.glassProminent)
         .multilineTextAlignment(.center)
         .glassEffect(in: .rect(cornerRadius: 28, style: .continuous))
-        .padding(.horizontal, 24)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Self.margin.width)
+        .padding(.vertical, Self.margin.height)
     }
 
-    @ViewBuilder private var button: some View {
-        switch notice.action {
-        case .tryAgain: Button("Try Again") { terminal.tryAgain() }
-        case .showHere: Button("Show It Here") { terminal.showHere() }
-        case .startAgain: Button("Start Again") { terminal.startAgain() }
-        case nil: EmptyView()
+    private var unseenWords: [LocalizedStringResource] {
+        [unseen.contains(.title) ? notice.title : nil, unseen.contains(.text) ? notice.text : nil].compactMap(\.self)
+    }
+
+    private func words(_ part: NoticeLayout.Part) -> NoticeWords {
+        NoticeWords(part: part, isUnseen: unseen.contains(part)) { isUnseen in
+            if isUnseen {
+                unseen.insert(part)
+            } else {
+                unseen.remove(part)
+            }
         }
+    }
+}
+
+/// Words of a notice, which are put far outside the screen where there is no room for them.
+private struct NoticeWords: ViewModifier {
+    let part: NoticeLayout.Part
+    let isUnseen: Bool
+    let changed: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(isUnseen)
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minX < NoticeLayout.outside / 2 } action: { changed($0) }
+            .noticePart(part)
     }
 }
 

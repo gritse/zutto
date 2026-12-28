@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// Lays a notice out in the room there is: as it is meant to be where it fits, and else with less of it, so that its
-/// button is whole in any case. VoiceOver reads all of it all the same.
+/// button is whole in any case.
 nonisolated struct NoticeLayout: Layout {
     enum Part: Hashable {
         case title, text, button
@@ -55,6 +55,14 @@ nonisolated struct NoticeLayout: Layout {
         }
     }
 
+    /// Where the parts are put that there is no room for.
+    static let outside: CGFloat = -10_000
+
+    /// How high a notice is that is nothing but its button.
+    static func height(ofButton button: CGFloat) -> CGFloat {
+        button + 2 * close.margin
+    }
+
     /// How wide a notice is at most, and one with its button beside the text.
     private static let width: CGFloat = 360
     private static let widthBeside: CGFloat = 560
@@ -78,8 +86,7 @@ nonisolated struct NoticeLayout: Layout {
             if let place = plan.places[subview[PartKey.self]] {
                 subview.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
             } else {
-                // Not seen, and still read.
-                subview.place(at: CGPoint(x: -10_000, y: 0), proposal: .zero)
+                subview.place(at: CGPoint(x: Self.outside, y: 0), proposal: .zero)
             }
         }
     }

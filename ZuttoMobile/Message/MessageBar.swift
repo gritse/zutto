@@ -12,6 +12,8 @@ import ZuttoEngine
 /// no prose.
 struct MessageBar: View {
     @Environment(ZuttoStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var height
 
     let terminal: TabTerminal
     let drafts: MessageDrafts
@@ -20,6 +22,10 @@ struct MessageBar: View {
     /// would lie over the cards.
     let isLeaving: Bool
 
+    /// The notice over the terminal, where the field leaves not even its button room: that takes Send's place, as
+    /// nothing can be sent then.
+    let notice: TerminalNotice?
+
     @State private var field: MessageFieldHandle
 
     @State private var isAdding = false
@@ -27,10 +33,17 @@ struct MessageBar: View {
     /// Whether the keyboard was up when the sheet came. After it the field has it.
     @State private var hadKeyboard = false
 
-    init(terminal: TabTerminal, drafts: MessageDrafts, isLeaving: Bool = false, field: MessageFieldHandle = MessageFieldHandle()) {
+    init(
+        terminal: TabTerminal,
+        drafts: MessageDrafts,
+        isLeaving: Bool = false,
+        notice: TerminalNotice? = nil,
+        field: MessageFieldHandle = MessageFieldHandle()
+    ) {
         self.terminal = terminal
         self.drafts = drafts
         self.isLeaving = isLeaving
+        self.notice = notice
         _field = State(initialValue: field)
     }
 
@@ -74,6 +87,13 @@ struct MessageBar: View {
                 }
 
                 line
+
+                if hasLineForNotice {
+                    noticeButton
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                }
             }
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
         }
@@ -113,13 +133,31 @@ struct MessageBar: View {
             MessageLine(text: text, isProse: isProse, isDemo: store.isDemo, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
                 .padding(.vertical, 11)
 
-            SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
-                send()
-            } stop: {
-                if drafts.stop(terminal) {
-                    KeyFeedback.play()
+            if notice?.action == nil {
+                SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
+                    send()
+                } stop: {
+                    if drafts.stop(terminal) {
+                        KeyFeedback.play()
+                    }
                 }
+            } else if !hasLineForNotice {
+                noticeButton
+                    .fixedSize()
+                    .frame(minHeight: 44)
+                    .padding(.trailing, 6)
             }
+        }
+    }
+
+    /// With the largest text an upright iPhone has no room for the words beside the message.
+    private var hasLineForNotice: Bool {
+        notice?.action != nil && typeSize.isAccessibilitySize && height != .compact
+    }
+
+    @ViewBuilder private var noticeButton: some View {
+        if let notice, let action = notice.action {
+            NoticeButton(action: action, terminal: terminal, unseen: [notice.title, notice.text].compactMap(\.self))
         }
     }
 

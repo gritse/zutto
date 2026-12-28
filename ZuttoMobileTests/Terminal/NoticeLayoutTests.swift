@@ -45,4 +45,19 @@ struct NoticeLayoutTests {
         #expect(NoticePlace.middle(of: 200, in: 600, covered: 200) == 300)
         #expect(NoticePlace.middle(of: 200, in: 600, covered: 260) == 240)
     }
+
+    /// A button of 34 needs 24 of its notice and 16 around that.
+    @Test func theFieldTakesTheButtonOnlyWhereItHasNoRoom() {
+        #expect(!NoticePlace.isFull(for: 34, in: 200, covered: 126))
+        #expect(NoticePlace.isFull(for: 34, in: 200, covered: 127))
+        #expect(NoticePlace.isFull(for: 34, in: 200, covered: 260))
+        // Nothing is measured yet.
+        #expect(!NoticePlace.isFull(for: 0, in: 200, covered: 260))
+        #expect(!NoticePlace.isFull(for: 34, in: 0, covered: 0))
+    }
+
+    @Test func whatIsNotSeenIsReadBeforeTheButton() {
+        #expect(NoticeButton.spoken(["Ended", "The shell ended."], before: "Start Again") == "Ended, The shell ended., Start Again")
+        #expect(NoticeButton.spoken([], before: "Start Again") == "Start Again")
+    }
 }

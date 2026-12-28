@@ -31,6 +31,9 @@ struct TerminalPage: View {
     /// How high the field for a message is, which grows over the terminal.
     @State private var fieldHeight: CGFloat = 0
 
+    @State private var screenHeight: CGFloat = 0
+    @State private var noticeButtonHeight: CGFloat = 0
+
     /// What the field and the row of keys leave free at the bottom, on an iPad.
     @State private var corner = WindowCorner.Room()
 
@@ -46,7 +49,7 @@ struct TerminalPage: View {
                 Color.clear
                     .frame(height: KeyRow.height)
                     .overlay(alignment: .bottom) {
-                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving)
+                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving, notice: isNoticeInField ? notice : nil)
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)
@@ -91,6 +94,7 @@ struct TerminalPage: View {
 
     private var screen: some View {
         let notice = notice
+        let isInField = isNoticeInField
 
         return TerminalSurface(terminal, style: style, pictures: pictures, onTextSize: onTextSize)
             .overlay {
@@ -99,11 +103,16 @@ struct TerminalPage: View {
                 }
             }
             .opacity(notice == nil ? 1 : 0.3)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { screenHeight = $0 }
             .overlay {
                 if let notice {
-                    NoticePlace(covered: drafts[terminal.id].isOpen ? max(fieldHeight - KeyRow.height, 0) : 0) {
-                        TerminalNoticeView(notice: notice, terminal: terminal)
+                    NoticePlace(covered: covered) {
+                        TerminalNoticeView(notice: notice, terminal: terminal) { noticeButtonHeight = $0 }
                     }
+                    // It stays, unseen, as its button says when there is room for it again.
+                    .opacity(isInField ? 0 : 1)
+                    .allowsHitTesting(!isInField)
+                    .accessibilityHidden(isInField)
                 }
             }
             .overlay(alignment: .top) {
@@ -111,6 +120,16 @@ struct TerminalPage: View {
                     KeysInDoubtNote { terminal.doubtfulInput = nil }
                 }
             }
+    }
+
+    /// How much of the terminal the field for a message lies over.
+    private var covered: CGFloat {
+        drafts[terminal.id].isOpen ? max(fieldHeight - KeyRow.height, 0) : 0
+    }
+
+    private var isNoticeInField: Bool {
+        drafts[terminal.id].isOpen && notice?.action != nil
+            && NoticePlace.isFull(for: noticeButtonHeight, in: screenHeight, covered: covered)
     }
 
     private var notice: TerminalNotice? {
