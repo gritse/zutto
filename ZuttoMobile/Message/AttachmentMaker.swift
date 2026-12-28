@@ -431,16 +431,17 @@ nonisolated enum AttachmentMaker {
 
         // Nothing is drawn in some of them, as in those with more light than a JPEG has: then in the
         // colours of an iPhone's screen.
-        let spaces = [image.cgImage?.colorSpace, CGColorSpace(name: CGColorSpace.displayP3)].compactMap(\.self)
+        let spaces = [image.cgImage?.colorSpace, CGColorSpace(name: CGColorSpace.displayP3)]
+        var made: CGContext?
 
-        let context = spaces.lazy.compactMap { colors in
-            CGContext(
+        for case let colors? in spaces where made == nil {
+            made = CGContext(
                 data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
                 space: colors, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             )
-        }.first
+        }
 
-        guard let context else {
+        guard let context = made else {
             return nil
         }
 
