@@ -119,8 +119,8 @@ struct FailureAlert: ViewModifier {
 ```
 
 4. **What a drag needs.** A `List` that changes under a drag, as when another Zutto moves a tab meanwhile, loses the drag, and on iOS 27.3 it can end the app. So put `.holdingLists(of: store)` beside every `reorderContainer`: copy `View+HoldingLists.swift` from the test app, which tells the engine at every update of a drag to hold what comes, goes and moves. Names, signals and a clock in a row (`Text(…, style: .relative)`) go on changing, which harms no drag. **Give each workspace a section with nothing in it but its tabs**, as `WorkspaceSection` does: with another row among them a drop lands in a wrong place. One gap is left: a tab that another Zutto opens above a lifted one, before the finger moves, can send a drop at the end to the top, and the person moves it again.
-5. **What is in doubt.** What covers a terminal is one value, `cover`; under any cover, and for up to 3 s while a connection proves itself, `takesInput` is false and what is typed is refused, counted in `refusedInputs` and never sent later. Disable a button by it, never a text field, which would lose the keyboard in the middle of a sentence. What was typed just before a connection went may not have arrived: `doubtfulInput` then has the message, up to seven seconds after the screen was closed, for you to put back.
-6. **Files with a message.** `terminal.send(text, with: files)` takes `MessageAttachment`s, files on the phone, and returns at once. `terminal.sending` says where it is: `.uploading`, with `progress` for a ring, `.pasting`, then `.sent` or `.failed`, whose `explanation` is a sentence. Keep the text and the files until it is `.sent`, then set `sending = nil`. `stopSending()` stops it while the files are on their way. The tab has to stay open until then.
+5. **What is in doubt.** What covers a terminal is one value, `cover`; under any cover, and for up to 3 s while a connection proves itself, `takesInput` is false and what is typed is refused, counted in `refusedInputs` and never sent later. Disable a button by it, never a text field, which would lose the keyboard in the middle of a sentence. What was sent just before a connection went may not have arrived: `messageInDoubt` then has the message, up to seven seconds after the screen was closed, for you to put back, and `doubtfulInput` says so of keys.
+6. **A message with files.** `store.messages` has what is written in each tab: `write(_:with:in:)` puts a text and `MessageAttachment`s, files on the phone, into a tab's field, `inField(of:)` shows it, and `terminal.sendMessage()` sends it. One with files stays there, `.sending`, until it was pasted; one that is not sent is `.written` again. That goes on by itself, whatever is on screen: **a screen shows what these say and never moves them on.** `terminal.sending` says where it is: `.uploading`, with `progress` for a ring, `.pasting`, then `.sent` or `.failed`, whose `explanation` is a sentence; set it `nil` once that was read. `stopSending()` stops it while the files are on their way. The tab has to stay open until then. One that may not have arrived is in its field again by itself, with its files, as soon as nothing else is there: `mayHaveArrived` says so.
 
 <!-- sample: terminal -->
 ```swift
@@ -150,11 +150,11 @@ struct TerminalScreen: View {
                     Button("Send", action: send).disabled(!terminal.takesInput)
                 }
             }
-            .onChange(of: terminal.doubtfulInput, initial: true) { _, doubt in
+            .onChange(of: terminal.messageInDoubt, initial: true) { _, doubt in
                 // Never over what the person has written since.
-                if case .message(let text) = doubt, message.isEmpty {
-                    message = text
-                    terminal.doubtfulInput = nil
+                if let doubt, message.isEmpty {
+                    message = doubt.text
+                    terminal.messageInDoubt = nil
                 }
             }
     }

@@ -779,8 +779,6 @@ struct StoreTabTests {
 
         // What was in doubt stays until the screen dealt with it, and no other value is taken.
         #expect(terminal.doubtfulInput == .keys)
-        terminal.doubtfulInput = .message("made up")
-        #expect(terminal.doubtfulInput == .keys)
         terminal.doubtfulInput = nil
         #expect(terminal.doubtfulInput == nil)
     }
@@ -1210,19 +1208,21 @@ struct StoreTabTests {
         #expect(store.disagreements.isEmpty)
     }
 
-    /// A message counts as arrived once the session prints something after it.
+    /// A message counts as arrived once the session prints something a while after it, and each
+    /// by itself.
     @Test func aMessageIsInDoubtUntilTheSessionPrintsAfterIt() async throws {
         let (_, _, terminal, _) = try await opened()
         let (shell, client) = try attach(1)
 
         #expect(terminal.send("the first"))
+        bench.timing.elapse(TabTimes().answer)
         try prints(1)
         #expect(terminal.send("the second"))
 
         client.lose(.connectionLost)
         shell.onLost()
 
-        #expect(terminal.doubtfulInput == .message("the second"))
+        #expect(terminal.messageInDoubt?.text == "the second")
         #expect(client.written == "the first<enter>the second<enter>")
     }
 
@@ -1240,6 +1240,25 @@ struct StoreTabTests {
         shell.onLost()
 
         #expect(terminal.doubtfulInput == nil)
+        #expect(terminal.messageInDoubt == nil)
+    }
+
+    /// Two that are sent quickly, and nothing is printed behind either: once only the
+    /// second was told.
+    @Test func bothOfTwoMessagesThatWereSentQuicklyAreInDoubt() async throws {
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.send("the first"))
+        #expect(terminal.send("the second"))
+
+        client.lose(.connectionLost)
+        shell.onLost()
+
+        #expect(terminal.messageInDoubt?.text == "the first")
+
+        terminal.messageInDoubt = nil
+        #expect(terminal.messageInDoubt?.text == "the second")
     }
 
     /// How long a link that stopped carrying takes to be found out follows the
@@ -1286,7 +1305,8 @@ struct StoreTabTests {
         client.lose(.connectionLost)
         shell.onLost()
 
-        #expect(terminal.doubtfulInput == (isAnswered ? .keys : .message("deploy")))
+        #expect(terminal.doubtfulInput == (isAnswered ? .keys : nil))
+        #expect(terminal.messageInDoubt?.text == (isAnswered ? nil : "deploy"))
         #expect(client.written == "deploy<enter><up>")
     }
 
@@ -1305,7 +1325,7 @@ struct StoreTabTests {
         client.lose(loss)
         shell.onLost()
 
-        #expect(terminal.doubtfulInput == (loss == .connectionLost ? .message("deploy") : nil))
+        #expect(terminal.messageInDoubt?.text == (loss == .connectionLost ? "deploy" : nil))
     }
 
     /// The same when the app is left right behind such a print: the machine is
@@ -1324,7 +1344,7 @@ struct StoreTabTests {
 
         #expect(await eventually { bench.tabClients.forgotten == [1] })
         #expect(await eventually { store.state.tab.asked.isEmpty })
-        #expect(terminal.doubtfulInput == (endsInOrder ? nil : .message("deploy")))
+        #expect(terminal.messageInDoubt?.text == (endsInOrder ? nil : "deploy"))
     }
 
     /// An app that is left gives its time back only behind the machine's answer, so
@@ -1400,31 +1420,28 @@ struct StoreTabTests {
         #expect(terminal.send("deploy"))
         client.lose(.connectionLost)
         shell.onLost()
-        #expect(terminal.doubtfulInput == .message("deploy"))
+        #expect(terminal.messageInDoubt?.text == "deploy")
 
         terminal.disappeared(from: 1)
         #expect(await eventually { store.state.tab.open == nil })
-        #expect(terminal.doubtfulInput == .message("deploy"))
+        #expect(terminal.messageInDoubt?.text == "deploy")
 
         // Another tab is opened meanwhile, and says nothing of it.
         let other = store.terminal(for: tabs[1])
 
         other.appeared(in: 2, shownBy: bench.terminals)
-        #expect(other.doubtfulInput == nil)
+        #expect(other.messageInDoubt == nil)
         other.disappeared(from: 2)
         #expect(await eventually { store.state.tab.open == nil })
 
         terminal.appeared(in: 1, shownBy: bench.terminals)
-        #expect(terminal.doubtfulInput == .message("deploy"))
+        #expect(terminal.messageInDoubt?.text == "deploy")
 
         // A screen that kept nothing gets it with a fresh object too.
-        let told = store.state.tab.doubts.mapValues { $0.input }
+        #expect(store.messages.inDoubt(in: tabs[0])?.text == "deploy")
 
-        #expect(told == [tabs[0]: .message("deploy")])
-
-        terminal.doubtfulInput = nil
-        #expect(terminal.doubtfulInput == nil)
-        #expect(store.state.tab.doubts.isEmpty)
+        terminal.messageInDoubt = nil
+        #expect(terminal.messageInDoubt == nil)
     }
 
     /// A message is sent and its screen is closed at once, and the machine does not
@@ -1439,20 +1456,19 @@ struct StoreTabTests {
         terminal.disappeared(from: 1)
 
         #expect(await eventually { bench.tabClients.forgotten == [1] })
-        #expect(await eventually { terminal.doubtfulInput == .message("deploy") })
+        #expect(await eventually { terminal.messageInDoubt?.text == "deploy" })
         #expect(store.state.tab.open == nil)
 
         terminal.appeared(in: 1, shownBy: bench.terminals)
 
-        #expect(terminal.doubtfulInput == .message("deploy"))
+        #expect(terminal.messageInDoubt?.text == "deploy")
     }
 
     /// A message is sent and its screen closed at once, and the machine takes
     /// seconds to say how that attach ended. The tab is opened again meanwhile, a
     /// second message is sent through its new attach, and that connection goes.
-    /// Whichever is known first, the second message is never replaced by the first,
-    /// and the first is not lost: both are told as one text, in the order they
-    /// were sent.
+    /// Whichever is known first, neither takes the other's place: each comes back by
+    /// itself, the one that was sent first before the other once both are known.
     @Test(arguments: [true, false])
     func theMessagesOfATabsTwoAttachesAreBothTold(theEarlierIsHeardFirst: Bool) async throws {
         let (store, _, terminal, _) = try await opened()
@@ -1476,23 +1492,26 @@ struct StoreTabTests {
 
         if theEarlierIsHeardFirst {
             bench.tabClients.answer(false)
-            #expect(await eventually { terminal.doubtfulInput == .message("m1") })
+            #expect(await eventually { terminal.messageInDoubt?.text == "m1" })
         }
 
         client.lose(.connectionLost)
         shell.onLost()
 
         if !theEarlierIsHeardFirst {
-            #expect(terminal.doubtfulInput == .message("m2"))
+            #expect(terminal.messageInDoubt?.text == "m2")
 
             bench.tabClients.answer(false)
         }
 
-        #expect(await eventually { terminal.doubtfulInput == .message("m1\nm2") })
-        #expect(store.state.tab.asked.isEmpty)
+        #expect(await eventually { store.state.tab.asked.isEmpty })
+        #expect(terminal.messageInDoubt?.text == "m1")
 
-        terminal.doubtfulInput = nil
-        #expect(store.state.tab.doubts.isEmpty)
+        terminal.messageInDoubt = nil
+        #expect(terminal.messageInDoubt?.text == "m2")
+
+        terminal.messageInDoubt = nil
+        #expect(terminal.messageInDoubt == nil)
     }
 
     /// What is in doubt of a tab that is gone is forgotten.
@@ -1505,7 +1524,7 @@ struct StoreTabTests {
         shell.onLost()
         terminal.disappeared(from: 1)
         #expect(await eventually { store.state.tab.open == nil })
-        #expect(store.state.tab.doubts.count == 1)
+        #expect(terminal.messageInDoubt != nil)
 
         let closed = Self.catalog.sessions[0]
 
@@ -1513,8 +1532,7 @@ struct StoreTabTests {
         agent.agent.catalog?.revision = 8
         agent.agent.happen(.session(CatalogEvent.sessionClosedWord, closed, revision: 8))
 
-        #expect(await eventually { store.state.tab.doubts.isEmpty })
-        #expect(terminal.doubtfulInput == nil)
+        #expect(await eventually { terminal.messageInDoubt == nil })
     }
 
     /// The machine goes silent while somebody types: what is typed until the doubt

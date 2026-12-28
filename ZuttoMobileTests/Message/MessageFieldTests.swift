@@ -43,12 +43,17 @@ struct MessageFieldTests {
     /// Four lines.
     private static let dictated = String(repeating: "word after word ", count: 8)
 
-    private let terminal = TabTerminal.preview()
-    private let drafts = MessageDrafts()
+    private let terminal: TabTerminal
+    private let drafts: MessageDrafts
     private let field = MessageFieldHandle()
 
+    init() {
+        terminal = .preview()
+        drafts = .of(terminal)
+    }
+
     private func open() async throws -> (HostedScreen, MessageTextView) {
-        drafts[terminal.id].open()
+        drafts.open(terminal.id)
 
         let screen = try HostedScreen(Bar(terminal: terminal, drafts: drafts, field: field).environment(ZuttoStore.preview()))
 
@@ -148,14 +153,14 @@ struct MessageFieldTests {
 
         view.insertText("run")
         view.textStorage.append(NSAttributedString(string: " it"))
-        drafts[terminal.id].note = .tooMany
+        drafts.attach("a.png", to: terminal.id)
 
-        // The sentence over the field: it was drawn.
+        // Its square is over the field: that was drawn.
         try await Task.sleep(for: .milliseconds(500))
 
         #expect(view.text == "run it")
 
-        drafts[terminal.id].write("another")
+        drafts.write("another", in: terminal.id)
 
         #expect(await eventually { view.text == "another" })
     }
@@ -193,12 +198,12 @@ struct MessageFieldTests {
 
         defer { screen.close() }
 
-        let id = UUID()
-        let file = MessageAttachment(id: id, file: URL(filePath: "/a.png"), name: "a.png")
-
         view.insertText("look")
-        drafts[terminal.id].attach(DraftAttachment(id: id, state: .ready(file)))
-        drafts[terminal.id].begin()
+        drafts.attach("a.png", to: terminal.id)
+
+        let message = try #require(drafts[terminal.id].message)
+
+        drafts.messages.begin(message.id, in: terminal.id)
 
         #expect(await eventually { view.textColor == .secondaryLabel })
 
@@ -209,7 +214,7 @@ struct MessageFieldTests {
         #expect(view.text == "look")
         #expect(view.isFirstResponder)
 
-        drafts[terminal.id].sent()
+        drafts.messages.follow(message.id, of: terminal.id, .sent(pressedReturn: true))
 
         #expect(await eventually { view.text.isEmpty })
 

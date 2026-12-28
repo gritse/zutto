@@ -16,7 +16,7 @@ import UIKit
 struct CoveredTerminalTests {
     private func page(of terminal: TabTerminal) throws -> HostedScreen {
         try HostedScreen(
-            TerminalPage(terminal: terminal, style: .standard, pictures: TerminalPictures(), drafts: MessageDrafts(), isLeaving: false)
+            TerminalPage(terminal: terminal, style: .standard, pictures: TerminalPictures(), drafts: .of(terminal), isLeaving: false)
                 .environment(ZuttoStore.preview())
         )
     }

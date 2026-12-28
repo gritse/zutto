@@ -11,10 +11,10 @@ import ZuttoEngine
 @MainActor
 struct MessageDraftsTests {
     @Test func aMessageThatIsTakenLeavesTheField() {
-        let drafts = MessageDrafts()
         let terminal = TabTerminal.preview()
+        let drafts = MessageDrafts.of(terminal)
 
-        drafts[terminal.id].write("run the tests")
+        drafts.write("run the tests", in: terminal.id)
 
         #expect(drafts.send(to: terminal))
         #expect(drafts[terminal.id].text.isEmpty)
@@ -22,10 +22,10 @@ struct MessageDraftsTests {
 
     @Test(arguments: [TerminalCover.reconnecting(nil), .reconnecting(Trouble(.noAnswer)), .shownElsewhere])
     func aMessageThatIsRefusedStaysInTheField(cover: TerminalCover) {
-        let drafts = MessageDrafts()
         let terminal = TabTerminal.preview(cover: cover)
+        let drafts = MessageDrafts.of(terminal)
 
-        drafts[terminal.id].write("run the tests")
+        drafts.write("run the tests", in: terminal.id)
 
         #expect(!drafts.send(to: terminal))
         #expect(drafts[terminal.id].text == "run the tests")

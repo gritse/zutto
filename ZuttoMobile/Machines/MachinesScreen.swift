@@ -13,6 +13,7 @@ import ZuttoTerminal
 struct MachinesScreen: View {
     @Environment(ZuttoStore.self) private var store
     @Environment(TerminalPictures.self) private var pictures
+    @Environment(MessageDrafts.self) private var drafts
 
     let open: (Machine) -> Void
     let edit: (Machine) -> Void
@@ -20,9 +21,6 @@ struct MachinesScreen: View {
 
     /// The tab whose terminal is open.
     @State private var path: [WorkspaceTab.ID] = []
-
-    /// The messages that are written in the tabs and not sent yet.
-    @State private var drafts = MessageDrafts()
 
     /// Whether only the tabs are shown that want something of the person, and which others.
     @State private var filter = NewsFilter()
@@ -182,13 +180,19 @@ struct MachinesScreen: View {
 }
 
 #Preview {
+    let store = ZuttoStore.preview()
+
     MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
-        .environment(ZuttoStore.preview())
+        .environment(store)
         .environment(TerminalPictures())
+        .environment(MessageDrafts(store.messages))
 }
 
 #Preview("Machines in trouble") {
+    let store = ZuttoStore.preview(.troubles)
+
     MachinesScreen(open: { _ in }, edit: { _ in }, add: {})
-        .environment(ZuttoStore.preview(.troubles))
+        .environment(store)
         .environment(TerminalPictures())
+        .environment(MessageDrafts(store.messages))
 }

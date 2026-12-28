@@ -11,7 +11,7 @@ import Testing
 /// When the field for a message goes, and when it gets the keyboard.
 @MainActor
 struct KeyboardPlaceTests {
-    private let drafts = MessageDrafts()
+    private let drafts = MessageDrafts(Messages { _ in })
     private let one = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "one")
     private let two = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "two")
 
@@ -22,10 +22,20 @@ struct KeyboardPlaceTests {
         )
     }
 
+    /// The message in a tab's field is sent, and fails.
+    private func fail(_ tab: WorkspaceTab.ID) {
+        guard let message = drafts.messages.inField(of: tab) else {
+            return
+        }
+
+        drafts.messages.begin(message.id, in: tab)
+        drafts.messages.follow(message.id, of: tab, .failed(SendingFailure(.lost)))
+    }
+
     @Test func aTapOnTheTerminalClosesTheField() {
-        drafts[one].open()
-        drafts[one].gotKeyboard()
-        drafts[one].write("run")
+        drafts.open(one)
+        drafts.gotKeyboard(one)
+        drafts.write("run", in: one)
         terminalHasKeyboard(of: one, afterATap: true)
 
         #expect(!drafts[one].isOpen)
@@ -35,9 +45,9 @@ struct KeyboardPlaceTests {
     /// After a sheet, once the app was left, or as the tab is opened again and its terminal is
     /// painted: nobody tapped it, and the person has yet to read what the field says.
     @Test func theFieldStaysWhenTheTerminalHasItsKeyboardBack() {
-        let took = drafts[one].takeBack(.message("run the tests"))
+        drafts.doubt("run the tests", in: one)
 
-        #expect(took)
+        #expect(drafts[one].isOpen)
 
         terminalHasKeyboard(of: one, afterATap: false)
 
@@ -49,18 +59,24 @@ struct KeyboardPlaceTests {
         #expect(!drafts[one].isOpen)
     }
 
+    /// A tap closes that field too, and what was said is still said in it.
     @Test func aMessageThatWasNotSentStaysInSightToo() {
-        drafts[two].write("look")
-        drafts[two].wasNotSent("Not sent: the connection was lost.")
+        drafts.write("look", in: two)
+        fail(two)
         terminalHasKeyboard(of: two, afterATap: false)
 
         #expect(drafts[two].isOpen)
+
+        terminalHasKeyboard(of: two, afterATap: true)
+
+        #expect(!drafts[two].isOpen)
+        #expect(drafts[two].note == .notSent(SendingFailure(.lost).explanation))
     }
 
     @Test func theKeyboardBroughtAlongByASwipeIsForTheOpenField() {
-        drafts[two].open()
-        drafts[two].gotKeyboard()
-        drafts[two].write("run")
+        drafts.open(two)
+        drafts.gotKeyboard(two)
+        drafts.write("run", in: two)
         drafts.keyboardMoved(from: KeyboardPlace(tab: one, isInTerminal: true), to: KeyboardPlace(tab: two, isInTerminal: false))
 
         #expect(drafts[two].wantsKeyboard)
@@ -77,8 +93,8 @@ struct KeyboardPlaceTests {
         #expect(!drafts[two].isOpen)
         #expect(!drafts[two].wantsKeyboard)
 
-        drafts[one].open()
-        drafts[one].gotKeyboard()
+        drafts.open(one)
+        drafts.gotKeyboard(one)
         drafts.keyboardMoved(from: KeyboardPlace(tab: two, isInTerminal: false), to: KeyboardPlace(tab: one, isInTerminal: false))
 
         #expect(!drafts[one].wantsKeyboard)

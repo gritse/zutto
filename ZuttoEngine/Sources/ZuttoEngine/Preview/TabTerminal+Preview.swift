@@ -27,13 +27,15 @@ extension TabTerminal {
     ///     meanwhile is refused, as `takesInput` then says.
     ///   - holdsControl: Whether `ctrl` is held for the next key.
     ///   - doubtfulInput: What was typed before and may not have arrived.
+    ///   - messageInDoubt: A message that was sent before and may not have arrived.
     public static func preview(
         _ screen: PreviewScreen = .claudeCode,
         cover: TerminalCover? = nil,
         hasPicture: Bool = true,
         isConnectionInDoubt: Bool = false,
         holdsControl: Bool = false,
-        doubtfulInput: DoubtfulInput? = nil
+        doubtfulInput: DoubtfulInput? = nil,
+        messageInDoubt: String? = nil
     ) -> TabTerminal {
         #if DEBUG
         let terminal = PlayedWorld.terminal(
@@ -41,7 +43,8 @@ extension TabTerminal {
             cover: cover,
             hasPicture: hasPicture,
             isConnectionInDoubt: isConnectionInDoubt,
-            doubtfulInput: doubtfulInput
+            doubtfulInput: doubtfulInput,
+            messageInDoubt: messageInDoubt
         )
         #else
         let store = ZuttoStore.preview([])

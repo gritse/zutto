@@ -56,19 +56,28 @@ struct RootScreen: View {
 }
 
 #Preview("No machine") {
+    let store = ZuttoStore.preview(.firstLaunch)
+
     RootScreen()
-        .environment(ZuttoStore.preview(.firstLaunch))
+        .environment(store)
         .environment(TerminalPictures())
+        .environment(MessageDrafts(store.messages))
 }
 
 #Preview("A list that cannot be read") {
+    let store = ZuttoStore.preview(.unreadableList)
+
     RootScreen()
-        .environment(ZuttoStore.preview(.unreadableList))
+        .environment(store)
         .environment(TerminalPictures())
+        .environment(MessageDrafts(store.messages))
 }
 
 #Preview("Machines") {
+    let store = ZuttoStore.preview()
+
     RootScreen()
-        .environment(ZuttoStore.preview())
+        .environment(store)
         .environment(TerminalPictures())
+        .environment(MessageDrafts(store.messages))
 }

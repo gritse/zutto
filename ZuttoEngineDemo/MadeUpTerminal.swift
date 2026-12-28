@@ -41,7 +41,7 @@ enum MadeUpTerminal: String, CaseIterable, Identifiable {
         case .failed: .preview(cover: .failed(TerminalFailure(.noAnswer)), hasPicture: false)
         case .gone: .preview(cover: .gone)
         case .connectionInDoubt: .preview(isConnectionInDoubt: true)
-        case .inputInDoubt: .preview(doubtfulInput: .message("run the tests again and tell me what fails"))
+        case .inputInDoubt: .preview(messageInDoubt: "run the tests again and tell me what fails")
         case .controlHeld: .preview(.shell, holdsControl: true)
         }
     }

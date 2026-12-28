@@ -54,11 +54,8 @@ public final class ZuttoStore {
     /// What `failedChanges` says.
     var failed: FailedChanges?
 
-    /// What `TabTerminal.sending` says, of each tab.
-    var sendings: [WorkspaceTab.ID: MessageSending] = [:]
-
-    /// Whom to tell when the message of a tab is over.
-    @ObservationIgnored var sendingEnds: [WorkspaceTab.ID: (MessageSending?) -> Void] = [:]
+    /// The messages that are written in the tabs, and those that were sent and are not known to have arrived.
+    public let messages: Messages
 
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
@@ -170,6 +167,7 @@ public final class ZuttoStore {
 
         sender = MessageSender(connections: connections, tabs: tabs, timing: services.timing)
 
+        messages = Messages(makeID: services.makeID, removeFile: services.removeFile)
         build = services.build
         isMadeUp = services.isMadeUp
         makeID = services.makeID
@@ -198,12 +196,20 @@ public final class ZuttoStore {
             self?.showing.terminals[id]
         }
 
-        sender.onChange = { [weak self] tab, sending in
-            self?.sendings[tab] = sending
+        tabs.onDoubted = { [messages] in
+            messages.doubted($0)
+        }
 
-            if sending?.isUnderWay != true {
-                self?.sendingEnds.removeValue(forKey: tab)?(sending)
-            }
+        tabs.onSettled = { [messages] in
+            messages.settled($0)
+        }
+
+        sender.onBegin = { [messages] message in
+            messages.begin(message.id, in: message.tab)
+        }
+
+        sender.onChange = { [messages] message, sending in
+            messages.follow(message.id, of: message.tab, sending)
         }
 
         sender.runsClaudeCode = { [weak self] id in
@@ -362,6 +368,8 @@ public final class ZuttoStore {
 
             showing.show(state, in: self)
         } while !waiting.isEmpty
+
+        messages.forget { state.isKnownToBeGone($0) }
 
         if refreshing.isAnyoneWaiting, !(state.isThere && isConnecting) {
             refreshing.letGo()

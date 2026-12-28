@@ -3,6 +3,7 @@
 //  ZuttoEngineTests
 //
 
+import Foundation
 import Testing
 @testable import ZuttoClient
 @testable import ZuttoEngine
@@ -22,6 +23,9 @@ struct TabSessionTests {
     private let client = FakeTabClient()
     private let session: TabSession
 
+    /// The message `send("deploy")` sends.
+    private let deploy = UUID()
+
     init() {
         session = TabSession(attach: 1, client: client, times: TabTimes(), proof: .seconds(3), now: { [clock] in clock.now })
         session.takesInput = true
@@ -35,7 +39,7 @@ struct TabSessionTests {
     ///
     /// - Parameter time: How long the handing over takes before the paste is written.
     private func send(_ text: String, taking time: Duration = .zero) {
-        session.sending(text) {
+        session.sending(deploy) {
             clock.now += time
             session.write(Array(text.utf8)[...])
             session.write([13])
@@ -138,7 +142,7 @@ struct TabSessionTests {
         send("deploy", taking: .milliseconds(1))
 
         #expect(client.written == "deploy\r")
-        #expect(session.unconfirmed == .message("deploy"))
+        #expect(session.unconfirmed == .messages([deploy]))
 
         clock.now += .milliseconds(2999)
         session.giveBack(1)
@@ -155,7 +159,7 @@ struct TabSessionTests {
 
         // The session printed after the message and not after the key.
         #expect(session.unconfirmed == .keys)
-        #expect(session.unsettled == .message("deploy"))
+        #expect(session.unsettled == .messages([deploy]))
 
         // Once the message is settled, keys alone are.
         clock.now += .seconds(3)
@@ -182,7 +186,7 @@ struct TabSessionTests {
             clock.now += .milliseconds(100)
             session.giveBack(1)
 
-            #expect(session.unsettled == .message("deploy"))
+            #expect(session.unsettled == .messages([deploy]))
         }
 
         for _ in 0..<30 {
@@ -206,8 +210,8 @@ struct TabSessionTests {
             type("x")
         }
 
-        #expect(session.unsettled == .message("deploy"))
-        #expect(session.unconfirmed == .message("deploy"))
+        #expect(session.unsettled == .messages([deploy]))
+        #expect(session.unconfirmed == .messages([deploy]))
     }
 
     /// And a message that only a print right after it followed is in doubt until a
@@ -223,7 +227,7 @@ struct TabSessionTests {
             type("x")
         }
 
-        #expect(session.unsettled == .message("deploy"))
+        #expect(session.unsettled == .messages([deploy]))
 
         clock.now += .seconds(1)
 
@@ -232,10 +236,53 @@ struct TabSessionTests {
 
     @Test func whatWasToldIsInDoubtNoMore() {
         type("yes\n")
-        session.confirm()
+        #expect(session.end(bySessionsWord: false) == .keys)
 
         #expect(session.unconfirmed == nil)
         #expect(session.unsettled == nil)
+    }
+
+    /// Each message has a moment of its own, and is told or settled by itself.
+    @Test func everyMessageThatNothingAnsweredIsInDoubtAndTheOthersArrived() {
+        let ids = [UUID(), UUID(), UUID()]
+        var settled: [Message.ID] = []
+
+        session.onSettled = { settled += $0 }
+
+        func send(_ id: Message.ID) {
+            session.sending(id) { type("m") }
+        }
+
+        send(ids[0])
+        clock.now += TabTimes().answer
+        session.giveBack(1)
+
+        #expect(settled == [ids[0]])
+
+        send(ids[1])
+        clock.now += .milliseconds(100)
+        session.giveBack(1)
+        send(ids[2])
+
+        #expect(session.unsettled == .messages([ids[1], ids[2]]))
+        #expect(session.unconfirmed == .messages([ids[2]]))
+
+        // The session spoke last: what it printed after arrived.
+        #expect(session.end(bySessionsWord: true) == .messages([ids[2]]))
+        #expect(settled == [ids[0], ids[1]])
+        #expect(session.unsettled == nil)
+    }
+
+    /// A message of several parts is one, and its last part counts.
+    @Test func thePartsOfAMessageAreOne() {
+        let id = UUID()
+
+        session.sending(id) { type("/a.png") }
+        clock.now += TabTimes().answer
+        session.sending(id) { type(" look") }
+        session.giveBack(1)
+
+        #expect(session.unsettled == .messages([id]))
     }
 
     /// Refused, nothing was typed.

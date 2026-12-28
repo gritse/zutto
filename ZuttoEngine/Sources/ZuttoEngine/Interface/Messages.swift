@@ -1,0 +1,146 @@
+//
+//  Messages.swift
+//  ZuttoEngine
+//
+
+public import Foundation
+public import Observation
+
+/// The messages the person writes in the tabs, until each is known to have arrived. A screen shows what is in a tab's
+/// field and writes into it; what becomes of a message that was sent the engine finds out by itself, whether or not
+/// anything of it is on screen.
+///
+/// As all that is typed, none of it goes through the store's state.
+@MainActor @Observable
+public final class Messages {
+    private var book = MessageBook()
+
+    /// Where the message of a tab is, or what became of the last one that had files.
+    private var sendings: [WorkspaceTab.ID: MessageSending] = [:]
+
+    @ObservationIgnored private let makeID: () -> UUID
+    @ObservationIgnored private let removeFile: (MessageAttachment) -> Void
+
+    /// - Parameter removeFile: Removes a file no message has any more.
+    init(makeID: @escaping () -> UUID = UUID.init, removeFile: @escaping (MessageAttachment) -> Void) {
+        self.makeID = makeID
+        self.removeFile = removeFile
+    }
+
+    // MARK: The field
+
+    /// What is in a tab's field: `nil` when that is empty. While it is `.sending` it stays as it is.
+    public func inField(of tab: WorkspaceTab.ID) -> Message? {
+        book.inField(of: tab)
+    }
+
+    /// Puts a text and files into a tab's field, in the place of what is there. A file that is not among them any
+    /// more is removed. Nothing happens while the message in the field is on its way.
+    public func write(_ text: String, with files: [MessageAttachment], in tab: WorkspaceTab.ID) {
+        if book.inField(of: tab)?.state != .sending {
+            take(.write(text, files: files, in: tab))
+        }
+    }
+
+    /// Files are being made ready for a tab's field, or none any more. Meanwhile it is not empty: no message comes back
+    /// into it.
+    public func awaitFiles(_ awaits: Bool, in tab: WorkspaceTab.ID) {
+        take(.awaitFiles(awaits, in: tab))
+    }
+
+    // MARK: In doubt
+
+    /// The oldest message of a tab that may not have arrived and is not back in its field. It is never sent again by
+    /// itself.
+    ///
+    /// It was sent right before the connection went, or right before its tab's screen was closed: then it is known a few
+    /// seconds later, and only when it stays so, as the machine is asked how its side ended. One that was written in the
+    /// tab's field goes back there by itself as soon as nothing is in it (`Message.mayHaveArrived`). One that a screen
+    /// sent from a field of its own (`TabTerminal.send(_:)`) stays here until it was put away, or its tab is gone.
+    public func inDoubt(in tab: WorkspaceTab.ID) -> Message? {
+        book.first(.inDoubt, in: tab)
+    }
+
+    /// A message in doubt is not wanted back, or a screen has it.
+    public func putAway(_ id: Message.ID) {
+        take(.drop(id))
+    }
+
+    // MARK: Sending
+
+    /// Where a tab's message with files is on its way, or what became of the last one; `nil` when there is none, or
+    /// it was stopped or put away.
+    public func sending(in tab: WorkspaceTab.ID) -> MessageSending? {
+        sendings[tab]
+    }
+
+    /// What became of a tab's last message with files was dealt with.
+    public func putAwayOutcome(in tab: WorkspaceTab.ID) {
+        if sendings[tab]?.isUnderWay == false {
+            sendings[tab] = nil
+        }
+    }
+
+    /// Where a message is on its way; `nil`: it was stopped. The message goes with it.
+    func follow(_ id: Message.ID, of tab: WorkspaceTab.ID, _ sending: MessageSending?) {
+        switch sending {
+        case .uploading, .pasting: break
+        case .sent: take(.sent(id))
+        case .failed, nil: take(.notSent(id))
+        }
+
+        sendings[tab] = sending
+    }
+
+    /// The message in a tab's field is on its way.
+    func begin(_ id: Message.ID, in tab: WorkspaceTab.ID) {
+        sendings[tab] = nil
+        take(.send(id))
+    }
+
+    /// Notes a text that was in no field as sent.
+    func handOver(_ text: String, in tab: WorkspaceTab.ID) -> Message.ID {
+        take(.handOver(text, in: tab))
+
+        return book.messages.last?.id ?? makeID()
+    }
+
+    func sent(_ id: Message.ID) {
+        take(.sent(id))
+    }
+
+    func doubted(_ ids: [Message.ID]) {
+        take(.doubted(ids))
+    }
+
+    func settled(_ ids: [Message.ID]) {
+        take(.settled(ids))
+    }
+
+    /// Forgets the messages of tabs that are gone.
+    func forget(where isGone: (WorkspaceTab.ID) -> Bool) {
+        let gone = Set(book.messages.map(\.tab)).union(sendings.keys).filter(isGone)
+
+        guard !gone.isEmpty else {
+            return
+        }
+
+        take(.forget(gone))
+
+        for tab in gone {
+            sendings[tab] = nil
+        }
+    }
+
+    private func take(_ event: MessageEvent) {
+        var next = book
+        let unwanted = next.take(event, newID: makeID)
+
+        // Nobody is told of what changes nothing.
+        if next != book {
+            book = next
+        }
+
+        unwanted.forEach(removeFile)
+    }
+}

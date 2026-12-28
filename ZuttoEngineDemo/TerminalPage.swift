@@ -41,6 +41,7 @@ struct TerminalPage: View {
                 takesInput: terminal.takesInput,
                 refusedInputs: terminal.refusedInputs,
                 doubtfulInput: terminal.doubtfulInput,
+                messageInDoubt: terminal.messageInDoubt?.text,
                 grid: terminal.grid,
                 isFocused: terminal.isFocused
             )
@@ -50,7 +51,9 @@ struct TerminalPage: View {
                 case .tryAgain: terminal.tryAgain()
                 case .showHere: terminal.showHere()
                 case .startAgain: terminal.startAgain()
-                case .dealWithDoubt: terminal.doubtfulInput = nil
+                case .dealWithDoubt:
+                    terminal.doubtfulInput = nil
+                    terminal.messageInDoubt = nil
                 }
             }
 

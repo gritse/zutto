@@ -60,6 +60,12 @@ nonisolated extension MobileState {
         return facts
     }
 
+    /// Whether a tab is gone for good, and with it what is kept of it: not while the list
+    /// of machines cannot be read, when none is listed.
+    func isKnownToBeGone(_ tab: WorkspaceTab.ID) -> Bool {
+        machines.unreadable.isEmpty && facts(of: tab).isGone
+    }
+
     /// What the outcomes the person saw of a machine's programs are kept under: its
     /// catalog's id, so that a machine listed under two names has them once, and the
     /// machine's own id while its agent said no catalog or none with an id.

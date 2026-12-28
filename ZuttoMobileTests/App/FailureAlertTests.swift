@@ -81,6 +81,7 @@ struct FailureAlertTests {
         RootScreen(sheet: sheet)
             .environment(store)
             .environment(TerminalPictures())
+            .environment(MessageDrafts(store.messages))
     }
 
     private func asking(_ prompts: WorkspacePrompts) -> some View {

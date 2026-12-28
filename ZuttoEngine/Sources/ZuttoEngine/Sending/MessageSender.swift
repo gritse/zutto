@@ -18,8 +18,11 @@ internal import ZuttoProtocol
 /// As what is typed, none of it goes through the state. What becomes of a message is told
 /// as a value (`onChange`), at most one message for a tab at a time.
 final class MessageSender {
-    /// Receives where the message of a tab is, or `nil` for one that was stopped.
-    var onChange: (WorkspaceTab.ID, MessageSending?) -> Void = { _, _ in }
+    /// Receives where a message is, or `nil` for one that was stopped.
+    var onChange: (Message, MessageSending?) -> Void = { _, _ in }
+
+    /// Called when a message sets out.
+    var onBegin: (Message) -> Void = { _ in }
 
     /// Whether Claude Code runs in a tab, as its machine says it.
     var runsClaudeCode: (WorkspaceTab.ID) -> Bool = { _ in false }
@@ -31,7 +34,7 @@ final class MessageSender {
     static let pause = Duration.milliseconds(300)
 
     private struct Sending {
-        let number: Int
+        let message: Message
         let task: Task<Void, Never>
         var isPasting = false
     }
@@ -41,7 +44,6 @@ final class MessageSender {
     private let timing: any RetryTiming
 
     private var sendings: [WorkspaceTab.ID: Sending] = [:]
-    private var count = 0
 
     init(connections: PhoneConnections, tabs: TabHandler, timing: any RetryTiming) {
         self.connections = connections
@@ -50,31 +52,33 @@ final class MessageSender {
     }
 
     /// - Returns: Whether it is on its way: not while another one of its tab is.
-    func send(_ text: String, with files: [MessageAttachment], to tab: WorkspaceTab.ID) -> Bool {
-        guard sendings[tab] == nil else {
+    func send(_ message: Message) -> Bool {
+        guard sendings[message.tab] == nil else {
             return false
         }
 
-        count += 1
-
-        let number = count
-
-        onChange(tab, .uploading(file: 0, of: files.count, part: 0))
+        onBegin(message)
+        onChange(message, .uploading(file: 0, of: message.files.count, part: 0))
 
         let task = Task {
-            let end = await run(text, with: files, to: tab, number: number)
+            let end = await run(message)
 
-            guard sendings[tab]?.number == number else {
+            guard isOnItsWay(message) else {
                 return
             }
 
-            sendings[tab] = nil
-            onChange(tab, end)
+            sendings[message.tab] = nil
+            onChange(message, end)
         }
 
-        sendings[tab] = Sending(number: number, task: task)
+        sendings[message.tab] = Sending(message: message, task: task)
 
         return true
+    }
+
+    /// Whether this very message is the one that its tab is sent.
+    private func isOnItsWay(_ message: Message) -> Bool {
+        sendings[message.tab]?.message.id == message.id
     }
 
     /// Stops the message of a tab while its files are on their way.
@@ -85,7 +89,7 @@ final class MessageSender {
 
         sendings[tab] = nil
         sending.task.cancel()
-        onChange(tab, nil)
+        onChange(sending.message, nil)
     }
 
     /// Ends everything, as the store goes.
@@ -98,7 +102,10 @@ final class MessageSender {
     }
 
     /// One message, to its end.
-    private func run(_ text: String, with files: [MessageAttachment], to tab: WorkspaceTab.ID, number: Int) async -> MessageSending {
+    private func run(_ message: Message) async -> MessageSending {
+        let tab = message.tab
+        let files = message.files
+
         guard let way = connections.asker(for: tab.machine) else {
             return .failed(SendingFailure(.notConnected))
         }
@@ -108,8 +115,8 @@ final class MessageSender {
 
         for (index, file) in files.enumerated() {
             let result = await upload.keep(file) { part in
-                if sendings[tab]?.number == number {
-                    onChange(tab, .uploading(file: index, of: files.count, part: part))
+                if isOnItsWay(message) {
+                    onChange(message, .uploading(file: index, of: files.count, part: part))
                 }
             }
 
@@ -131,13 +138,13 @@ final class MessageSender {
         }
 
         sendings[tab]?.isPasting = true
-        onChange(tab, .pasting)
+        onChange(message, .pasting)
 
         let isClaudeCode = runsClaudeCode(tab)
-        let parts = Self.parts(of: text, with: kept.map { ($0.path, $0.file.isPicture) }, forClaudeCode: isClaudeCode)
+        let parts = Self.parts(of: message.text, with: kept.map { ($0.path, $0.file.isPicture) }, forClaudeCode: isClaudeCode)
 
         for (index, part) in parts.enumerated() {
-            guard paste(part, of: text, in: tab) else {
+            guard paste(part, of: message) else {
                 guard index > 0 else {
                     upload.remove(kept.map(\.path))
 
@@ -163,7 +170,7 @@ final class MessageSender {
         }
 
         let isPressed = tabs.send(to: tab) { session, shell in
-            session.sending(text) {
+            session.sending(message.id) {
                 shell.press(.enter, with: [])
             }
         }
@@ -171,11 +178,11 @@ final class MessageSender {
         return isPressed ? .sent(pressedReturn: true) : .failed(SendingFailure(.cutShort))
     }
 
-    private func paste(_ part: String, of text: String, in tab: WorkspaceTab.ID) -> Bool {
-        tabs.send(to: tab) { session, shell in
-            tabs.terminal(tab)?.heldModifiers = []
+    private func paste(_ part: String, of message: Message) -> Bool {
+        tabs.send(to: message.tab) { session, shell in
+            tabs.terminal(message.tab)?.heldModifiers = []
 
-            session.sending(text) {
+            session.sending(message.id) {
                 shell.paste(part)
             }
         }

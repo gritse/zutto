@@ -142,20 +142,4 @@ nonisolated extension TabState {
 
         return effects
     }
-
-    /// Keeps what an attach says may not have arrived in its tab, beside what
-    /// another attach of the tab said: the two come in either order, as the machine
-    /// is asked for several seconds how an attach ended that was let go of, and the
-    /// tab may be open again and typed into meanwhile.
-    mutating func doubt(_ input: DoubtfulInput?, ofAttach attach: Int, in id: WorkspaceTab.ID) {
-        guard let input else {
-            return
-        }
-
-        if doubts[id] == nil {
-            doubts[id] = TabDoubt(input, ofAttach: attach)
-        } else {
-            doubts[id]?.add(input, ofAttach: attach)
-        }
-    }
 }

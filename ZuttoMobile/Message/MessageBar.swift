@@ -38,10 +38,6 @@ struct MessageBar: View {
         drafts[terminal.id]
     }
 
-    private var isSending: Bool {
-        terminal.sending?.isUnderWay == true
-    }
-
     /// The place of the file that is on its way.
     private var onItsWay: Int? {
         if case .uploading(let file, _, _) = terminal.sending {
@@ -62,7 +58,7 @@ struct MessageBar: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if !draft.attachments.isEmpty {
-                    AttachmentStrip(attachments: draft.attachments, onItsWay: onItsWay, isSending: isSending) { id in
+                    AttachmentStrip(attachments: draft.attachments, onItsWay: onItsWay, isSending: draft.isLocked) { id in
                         drafts.remove(id, from: terminal.id)
                     }
                 }
@@ -110,7 +106,7 @@ struct MessageBar: View {
                 Image(systemName: "plus")
             }
             .buttonStyle(RowKeyStyle())
-            .disabled(isSending || draft.room <= 0)
+            .disabled(draft.isLocked || draft.room <= 0)
             .accessibilityLabel(Text("Add to Message"))
 
             MessageLine(text: text, isProse: isProse, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
@@ -130,14 +126,14 @@ struct MessageBar: View {
         Binding {
             draft.text
         } set: {
-            drafts[terminal.id].write($0)
+            drafts.write($0, in: terminal.id)
         }
     }
 
     /// The terminal has no more claim to the keyboard: it would come back to it after a sheet,
     /// as if the person had tapped there.
     private func gotKeyboard() {
-        drafts[terminal.id].gotKeyboard()
+        drafts.gotKeyboard(terminal.id)
         terminal.isFocused = false
     }
 
@@ -155,7 +151,7 @@ struct MessageBar: View {
     /// The keyboard goes from the field to the terminal, and what was written stays.
     private func showKeys() {
         KeyFeedback.play()
-        drafts[terminal.id].close()
+        drafts.close(terminal.id)
         terminal.isFocused = true
     }
 
@@ -167,8 +163,8 @@ struct MessageBar: View {
 }
 
 #Preview {
-    @Previewable @State var drafts = MessageDrafts()
+    let store = ZuttoStore.preview()
 
-    MessageBar(terminal: .preview(), drafts: drafts)
-        .environment(ZuttoStore.preview())
+    MessageBar(terminal: store.terminal(for: store.tabsWithNews[0].id), drafts: MessageDrafts(store.messages))
+        .environment(store)
 }

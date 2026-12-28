@@ -27,6 +27,9 @@ nonisolated enum AttachmentMaker {
         case tooLarge
     }
 
+    /// The longer side of a small picture, in pixels.
+    private static let previewSize = 400
+
     /// The kinds of picture that are sent as they are.
     private static let kept: [UTType] = [.png, .jpeg, .gif, .webP]
 
@@ -57,6 +60,16 @@ nonisolated enum AttachmentMaker {
         case .file(let url):
             return try made(of: read(url), name: url.lastPathComponent, id: id)
         }
+    }
+
+    /// A small picture of one that was made before; `nil` for a file that is none.
+    @concurrent
+    static func preview(of attachment: MessageAttachment) async -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(attachment.file as CFURL, nil) else {
+            return nil
+        }
+
+        return image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
     }
 
     static func remove(_ attachment: MessageAttachment) {
@@ -110,7 +123,7 @@ nonisolated enum AttachmentMaker {
 
         return Made(
             attachment: try written(bytes, name: "\(title.isEmpty ? "Picture" : title).\(suffix)", id: id),
-            preview: image(from: source, longest: 400).map { UIImage(cgImage: $0) }
+            preview: image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
         )
     }
 

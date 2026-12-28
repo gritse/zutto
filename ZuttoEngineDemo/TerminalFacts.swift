@@ -17,6 +17,7 @@ struct TerminalFacts: View {
     let takesInput: Bool
     let refusedInputs: Int
     let doubtfulInput: DoubtfulInput?
+    let messageInDoubt: String?
     let grid: TerminalGrid?
     let isFocused: Bool
 
@@ -47,10 +48,10 @@ struct TerminalFacts: View {
     }
 
     private var doubtWords: String {
-        switch doubtfulInput {
-        case nil: "none"
-        case .keys: "keys"
-        case .message(let text): "message of \(text.count)"
+        switch (messageInDoubt, doubtfulInput) {
+        case (let text?, _): "message of \(text.count)"
+        case (nil, .keys): "keys"
+        case (nil, nil): "none"
         }
     }
 }
@@ -62,6 +63,7 @@ struct TerminalFacts: View {
         takesInput: false,
         refusedInputs: 3,
         doubtfulInput: .keys,
+        messageInDoubt: nil,
         grid: TerminalGrid(columns: 53, rows: 26),
         isFocused: true
     )

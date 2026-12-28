@@ -65,14 +65,14 @@ struct ManySendingsTests {
         let store = ZuttoStore.preview()
         let tab = try #require(store.machines.first?.workspaces?.flatMap(\.tabs).first { $0.runsClaudeCode == runsClaudeCode && $0.takesChanges })
         let terminal = store.terminal(for: tab.id)
-        let drafts = MessageDrafts()
+        let drafts = MessageDrafts(store.messages)
         let screen = Screen()
         let hosted = try HostedScreen(Shown(screen: screen, terminal: terminal, drafts: drafts).environment(store))
 
         defer { hosted.close() }
 
         #expect(await eventually { terminal.takesInput })
-        drafts[tab.id].open()
+        drafts.open(tab.id)
 
         for round in 0..<20 {
             // Each fifth has a file that cannot be read any more.
@@ -83,8 +83,7 @@ struct ManySendingsTests {
                 try Data(repeating: 7, count: 200_000).write(to: file)
             }
 
-            drafts[tab.id].write("look \(round)")
-            drafts[tab.id].attach(DraftAttachment(id: UUID(), state: .ready(MessageAttachment(file: file, name: "\(round).png"))))
+            store.messages.write("look \(round)", with: [MessageAttachment(file: file, name: "\(round).png")], in: tab.id)
 
             #expect(drafts.send(to: terminal))
             #expect(drafts[tab.id].isLocked)
@@ -94,11 +93,11 @@ struct ManySendingsTests {
 
             let isSent = drafts[tab.id].isEmpty
 
-// The page of a shell may go a moment too late to stop it.
+            // The page of a shell may go a moment too late to stop it.
             if place != .list || isSent {
                 #expect(isSent == !fails, "\(round): \(drafts[tab.id].note.map { String(localized: $0.text) } ?? "-")")
             }
-            #expect(terminal.sending == nil)
+            #expect(terminal.sending?.isUnderWay != true)
 
             screen.place = .page
             #expect(await eventually { terminal.takesInput })
@@ -106,8 +105,8 @@ struct ManySendingsTests {
             // What was not sent is in the field, with why, and is given up here.
             if !isSent {
                 #expect(drafts[tab.id].note?.isWarning == true)
-                drafts[tab.id].attachments.forEach { drafts[tab.id].remove($0.id) }
-                drafts[tab.id].write("")
+                drafts[tab.id].attachments.forEach { drafts.remove($0.id, from: tab.id) }
+                drafts.write("", in: tab.id)
             }
         }
     }

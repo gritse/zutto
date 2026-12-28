@@ -49,7 +49,8 @@ extension PlayedWorld {
         cover: TerminalCover?,
         hasPicture: Bool,
         isConnectionInDoubt: Bool,
-        doubtfulInput: DoubtfulInput?
+        doubtfulInput: DoubtfulInput?,
+        messageInDoubt: String?
     ) -> TabTerminal {
         var standing = Standing.connected
         var ended: WorkspaceTab.Ending?
@@ -125,6 +126,10 @@ extension PlayedWorld {
 
         if let doubtfulInput {
             store.send(.tab(.endAnswered(attach: 0, id, inDoubt: doubtfulInput)))
+        }
+
+        if let messageInDoubt {
+            store.messages.doubted([store.messages.handOver(messageInDoubt, in: id)])
         }
 
         return terminal

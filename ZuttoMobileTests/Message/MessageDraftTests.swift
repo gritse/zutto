@@ -8,42 +8,88 @@ import Testing
 @testable import ZuttoEngine
 @testable import ZuttoMobile
 
-/// What is written to a program and not sent yet.
+/// The field for a message in each tab, over the engine's messages.
 @MainActor
 struct MessageDraftTests {
-    @Test func whatIsWrittenStaysWhenTheFieldGoesAndGoesWhenItIsSent() {
-        var draft = MessageDraft()
+    private let terminal: TabTerminal
+    private let drafts: MessageDrafts
+    private let tab: WorkspaceTab.ID
 
-        draft.open()
-        draft.write("run the tests")
-        draft.close()
+    init() {
+        terminal = .preview()
+        drafts = .of(terminal)
+        tab = terminal.id
+    }
+
+    private var draft: MessageDraft {
+        drafts[tab]
+    }
+
+    /// Sends the message in the field, whose files then do what the test says.
+    private func begin() throws -> Message {
+        let message = try #require(draft.message)
+
+        drafts.messages.begin(message.id, in: tab)
+        drafts.messages.follow(message.id, of: tab, .uploading(file: 0, of: 1, part: 0))
+
+        return message
+    }
+
+    // MARK: Writing
+
+    @Test func whatIsWrittenStaysWhenTheFieldGoesAndGoesWhenItIsSent() {
+        drafts.open(tab)
+        drafts.write("run the tests", in: tab)
+        drafts.close(tab)
 
         #expect(!draft.isOpen)
         #expect(draft.text == "run the tests")
 
-        draft.open()
-        draft.sent()
+        drafts.open(tab)
+        #expect(drafts.send(to: terminal))
 
         // The next message is written in the same field.
         #expect(draft.isOpen)
-        #expect(draft.text.isEmpty)
+        #expect(draft.isEmpty)
+        #expect(!draft.canBeSent)
+        #expect(!drafts.send(to: terminal))
     }
 
     @Test func blanksAreNoMessage() {
-        var draft = MessageDraft()
+        drafts.write(" \n ", in: tab)
 
-        draft.write(" \n ")
-        #expect(draft.isBlank)
-
-        draft.write(" a ")
-        #expect(!draft.isBlank)
+        #expect(draft.text == " \n ")
+        #expect(draft.isEmpty)
+        #expect(!draft.canBeSent)
+        #expect(!drafts.send(to: terminal))
     }
 
-    @Test func messageThatMayNotHaveArrivedComesBackAndSaysSo() {
-        var draft = MessageDraft()
+    @Test func eachTabHasItsOwn() {
+        let other = WorkspaceTab.ID(machine: tab.machine, session: "other")
 
-        let took1 = draft.takeBack(.message("run the tests"))
-        #expect(took1)
+        drafts.write("to the first", in: tab)
+        drafts.open(tab)
+
+        #expect(drafts[other] == MessageDraft())
+    }
+
+    /// The fields are drawn anew by what they read: nobody is told of what stays.
+    @Test func whatIsWrittenAgainChangesNothing() {
+        drafts.write("run", in: tab)
+
+        let before = draft
+
+        drafts.write("run", in: tab)
+        drafts.gotKeyboard(tab)
+
+        #expect(draft == before)
+    }
+
+    // MARK: In doubt
+
+    @Test func messageThatMayNotHaveArrivedComesBackAndSaysSo() {
+        drafts.doubt("run the tests", in: tab)
+
         #expect(draft.text == "run the tests")
         #expect(draft.note == .mayNotHaveArrived)
         #expect(draft.isOpen)
@@ -51,183 +97,201 @@ struct MessageDraftTests {
         // The keyboard comes only on the person's word.
         #expect(!draft.wantsKeyboard)
 
-        draft.write(draft.text + " again")
+        drafts.write("run the tests again", in: tab)
         #expect(draft.note == nil)
     }
 
     @Test func nothingComesBackOverWhatWasWrittenSince() {
-        var draft = MessageDraft()
+        drafts.write("another", in: tab)
+        drafts.doubt("run the tests", in: tab)
 
-        draft.write("another")
-
-        let took2 = draft.takeBack(.message("run the tests"))
-        #expect(!took2)
         #expect(draft.text == "another")
 
-        draft.sent()
-        let took3 = draft.takeBack(.message("run the tests"))
-        #expect(took3)
+        #expect(drafts.send(to: terminal))
+
+        #expect(draft.text == "run the tests")
     }
 
-    @Test func keysInDoubtAreNoMessage() {
-        var draft = MessageDraft()
+    /// Nothing of the tab is on screen, and each comes as soon as there is room for it.
+    @Test func messagesComeBackOneAfterTheOther() {
+        drafts.write("another", in: tab)
+        drafts.doubt("the first", in: tab)
+        drafts.doubt("the second", in: tab)
 
-        let took4 = draft.takeBack(.keys)
-        #expect(!took4)
-        let took5 = draft.takeBack(nil)
-        #expect(!took5)
-        #expect(draft == MessageDraft())
+        #expect(draft.text == "another")
+        #expect(draft.note == nil)
+
+        drafts.write("", in: tab)
+        #expect(draft.text == "the first")
+        #expect(draft.note == .mayNotHaveArrived)
+
+        drafts.write("", in: tab)
+        #expect(draft.text == "the second")
     }
 
-    /// A file that is ready, by its name.
-    private func file(_ name: String) -> DraftAttachment {
-        let id = UUID()
+    /// The person closes the field over it: it is there the next time, and what was said of it.
+    @Test func aMessageThatCameBackDoesNotHoldTheFieldOpen() {
+        drafts.doubt("run the tests", in: tab)
+        #expect(draft.isOpen)
 
-        return DraftAttachment(id: id, name: name, state: .ready(MessageAttachment(id: id, file: URL(filePath: "/" + name), name: name)))
+        drafts.close(tab)
+        #expect(!draft.isOpen)
+
+        drafts.open(tab)
+        #expect(draft.text == "run the tests")
+        #expect(draft.note == .mayNotHaveArrived)
     }
 
-    @Test func aMessageWithFilesStaysUntilItWasSent() {
-        var draft = MessageDraft()
-        let picture = file("a.png")
+    /// It was pasted into a shell, which was said, and then the connection went.
+    @Test func whatWasPastedAndMayNotHaveArrivedSaysOnlyThat() throws {
+        drafts.write("ls", in: tab)
+        drafts.attach("a.png", to: tab)
 
-        draft.write("look")
-        draft.attach(DraftAttachment(id: picture.id))
+        let message = try begin()
 
-        // Not before the picture is ready.
-        #expect(!draft.canBeSent)
+        drafts.messages.follow(message.id, of: tab, .sent(pressedReturn: false))
+        #expect(draft.note == .pastedWithoutReturn)
 
-        let isWanted = draft.prepared(picture)
-        #expect(isWanted)
-        #expect(draft.canBeSent)
+        drafts.messages.doubted([message.id])
 
-        draft.begin()
-        #expect(draft.text == "look")
-        #expect(draft.attachments == [picture])
+        #expect(draft.text == "ls")
+        #expect(draft.note == .mayNotHaveArrived)
+    }
 
-        draft.sent()
+    /// A photo that is being made ready is a message that is written.
+    @Test func nothingComesBackBesideAFileThatIsMadeReady() async throws {
+        drafts.write("run the tests", in: tab)
+
+        let sent = try #require(draft.message?.id)
+
+        #expect(drafts.send(to: terminal))
+        drafts.attach([.file(URL(filePath: "/nowhere/a.txt"))], to: tab)
+        drafts.messages.doubted([sent])
 
         #expect(draft.text.isEmpty)
-        #expect(draft.attachments.isEmpty)
+
+        // It cannot be read, and the field is empty again.
+        #expect(await eventually { draft.text == "run the tests" })
+        #expect(draft.preparing.isEmpty)
+    }
+
+    // MARK: Files
+
+    @Test func aMessageWithFilesStaysUntilItWasSent() throws {
+        drafts.write("look", in: tab)
+
+        let picture = drafts.attach("a.png", to: tab)
+
+        #expect(draft.canBeSent)
+
+        let message = try begin()
+
+        #expect(draft.text == "look")
+        #expect(draft.attachments.map(\.ready) == [picture])
+        #expect(draft.isLocked)
+        #expect(!draft.canBeSent)
+
+        drafts.messages.follow(message.id, of: tab, .sent(pressedReturn: true))
+
+        #expect(draft.isEmpty)
+        #expect(!draft.isLocked)
+        #expect(draft.note == nil)
     }
 
     /// Corrected while it went, it stayed in the field afterwards and looked as if it was not
     /// sent.
-    @Test func whatIsOnItsWayStaysAsItIs() {
-        var draft = MessageDraft()
+    @Test func whatIsOnItsWayStaysAsItIs() throws {
+        drafts.write("lok", in: tab)
 
-        draft.write("lok")
-        draft.attach(file("a.png"))
-        draft.begin()
+        let picture = drafts.attach("a.png", to: tab)
+        let message = try begin()
 
-        #expect(draft.isLocked)
-
-        draft.write("look")
+        drafts.write("look", in: tab)
+        drafts.remove(picture.id, from: tab)
+        drafts.attach([.file(URL(filePath: "/nowhere/b.txt"))], to: tab)
 
         #expect(draft.text == "lok")
-
-        draft.sent()
-
-        #expect(!draft.isLocked)
-        #expect(draft.text.isEmpty)
+        #expect(draft.attachments.count == 1)
 
         // One that was not sent can be corrected again.
-        draft.write("lok")
-        draft.attach(file("b.png"))
-        draft.begin()
-        draft.wasNotSent("Not sent: the connection was lost.")
-        draft.write("look")
+        drafts.messages.follow(message.id, of: tab, .failed(SendingFailure(.lost)))
+        drafts.write("look", in: tab)
 
         #expect(draft.text == "look")
+        #expect(draft.note == nil)
     }
 
-    @Test func theSecondOfTwoQuickTapsOnSendStopsNothing() {
-        var draft = MessageDraft()
-        let now = ContinuousClock.now
-
-        #expect(!draft.canBeStopped(at: now))
-
-        draft.write("look")
-        draft.attach(file("a.png"))
-        draft.begin(at: now)
-
-        #expect(!draft.canBeStopped(at: now + .milliseconds(200)))
-        #expect(draft.canBeStopped(at: now + .milliseconds(500)))
-
-        draft.wasNotSent()
-
-        #expect(!draft.canBeStopped(at: now + .seconds(1)))
-    }
-
-    @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() {
-        var draft = MessageDraft()
-
-        draft.write("look")
-        draft.attach(file("a.png"))
-        draft.begin()
-        draft.close()
-        draft.wasNotSent("Not sent: the connection was lost.")
+    @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() throws {
+        drafts.write("look", in: tab)
+        drafts.attach("a.png", to: tab)
+        drafts.messages.follow(try begin().id, of: tab, .failed(SendingFailure(.lost)))
 
         #expect(draft.text == "look")
         #expect(draft.attachments.count == 1)
-        #expect(draft.note == .notSent("Not sent: the connection was lost."))
+        #expect(draft.note == .notSent(SendingFailure(.lost).explanation))
         #expect(draft.isOpen)
         #expect(draft.canBeSent)
     }
 
-    @Test func aMessageThatMayNotHaveArrivedComesBackWithItsFiles() {
-        var draft = MessageDraft()
-        let picture = file("a.png")
+    @Test func whatWasPastedWithoutReturnIsSaidUntilTheNextIsWritten() throws {
+        drafts.write("ls", in: tab)
+        drafts.attach("a.png", to: tab)
+        drafts.messages.follow(try begin().id, of: tab, .sent(pressedReturn: false))
 
-        draft.write("look")
-        draft.attach(picture)
-        draft.begin()
-        draft.sent()
+        #expect(draft.note == .pastedWithoutReturn)
 
-        let took = draft.takeBack(.message("look"))
-        #expect(took)
-        #expect(draft.attachments == [picture])
+        drafts.write("p", in: tab)
 
-        // A later one, without files, comes back alone.
-        draft.begin()
-        draft.sent()
-        draft.write("and?")
-        draft.sent()
-
-        let tookTheNext = draft.takeBack(.message("and?"))
-        #expect(tookTheNext)
-        #expect(draft.attachments.isEmpty)
+        #expect(draft.note == nil)
     }
 
-    @Test func whatWasTakenOutWhileItWasMadeReadyStaysOut() {
-        var draft = MessageDraft()
-        let picture = file("a.png")
+    @Test func theSecondOfTwoQuickTapsOnSendStopsNothing() throws {
+        let now = ContinuousClock.now
+        var draft = draft
 
-        draft.attach(DraftAttachment(id: picture.id))
-        draft.remove(picture.id)
+        #expect(!draft.canBeStopped(at: now))
 
-        let isWanted = draft.prepared(picture)
-        #expect(!isWanted)
-        #expect(draft.isEmpty)
+        draft.message = Message(id: UUID(), tab: tab, text: "look", files: [], state: .sending)
+        draft.setOut = now
+
+        #expect(!draft.canBeStopped(at: now + .milliseconds(200)))
+        #expect(draft.canBeStopped(at: now + .milliseconds(500)))
+
+        draft.message = nil
+
+        #expect(!draft.canBeStopped(at: now + .seconds(1)))
+    }
+
+    @Test func whatWasTakenOutWhileItWasMadeReadyStaysOut() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let sources = ["a.txt", "b.txt"].map { folder.appending(path: $0) }
+
+        for source in sources {
+            try Data("text".utf8).write(to: source)
+        }
+
+        drafts.attach(sources.map(AttachmentSource.file), to: tab)
+
+        #expect(draft.attachments.count == 2)
+        #expect(!draft.canBeSent)
+
+        drafts.remove(try #require(draft.attachments.first?.id), from: tab)
+
+        #expect(await eventually { draft.preparing.isEmpty })
+        #expect(draft.attachments.map(\.name) == ["b.txt"])
+        #expect(draft.canBeSent)
     }
 
     @Test func aMessageTakesTenFilesAndSaysSo() {
-        let drafts = MessageDrafts()
-        let tab = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "one")
-
         drafts.attach((0..<12).map { AttachmentSource.file(URL(filePath: "/nowhere/\($0).txt")) }, to: tab)
 
-        #expect(drafts[tab].attachments.count == 10)
-        #expect(drafts[tab].room == 0)
-        #expect(drafts[tab].note == .tooMany)
-    }
-
-    @Test func eachTabHasItsOwn() {
-        let drafts = MessageDrafts()
-        let tabs = ["one", "two"].map { WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: $0) }
-
-        drafts[tabs[0]].write("to the first")
-
-        #expect(drafts[tabs[0]].text == "to the first")
-        #expect(drafts[tabs[1]].text.isEmpty)
+        #expect(draft.attachments.count == 10)
+        #expect(draft.room == 0)
+        #expect(draft.note == .tooMany)
     }
 }

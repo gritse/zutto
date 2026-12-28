@@ -119,7 +119,7 @@ nonisolated func tabReduce(
         }
 
         tab.open?.isSlow = false
-        tab.doubt(unconfirmed, ofAttach: attach, in: open.id)
+        tab.doubts[open.id] = unconfirmed ?? tab.doubts[open.id]
 
         return (tab.tell(facts(open.id)) { $0.lost(loss, onAnotherMachine: true, tries: TabTimes.tries) }, nil, nil)
 
@@ -147,7 +147,7 @@ nonisolated func tabReduce(
     // Whether or not the tab is still open: its surface may have gone meanwhile.
     case .endAnswered(let attach, let id, let input):
         tab.asked.remove(attach)
-        tab.doubt(input, ofAttach: attach, in: id)
+        tab.doubts[id] = input ?? tab.doubts[id]
 
         return ([], nil, nil)
 

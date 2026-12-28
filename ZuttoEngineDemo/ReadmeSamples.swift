@@ -130,11 +130,11 @@ struct TerminalScreen: View {
                     Button("Send", action: send).disabled(!terminal.takesInput)
                 }
             }
-            .onChange(of: terminal.doubtfulInput, initial: true) { _, doubt in
+            .onChange(of: terminal.messageInDoubt, initial: true) { _, doubt in
                 // Never over what the person has written since.
-                if case .message(let text) = doubt, message.isEmpty {
-                    message = text
-                    terminal.doubtfulInput = nil
+                if let doubt, message.isEmpty {
+                    message = doubt.text
+                    terminal.messageInDoubt = nil
                 }
             }
     }

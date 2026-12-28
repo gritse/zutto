@@ -74,14 +74,14 @@ struct PreviewTerminalTests {
 
     @Test
     func aTerminalIsMadeWithWhatWasTypedInDoubtAndWithControlHeld() async throws {
-        let doubtful = TabTerminal.preview(doubtfulInput: .message("run the tests"))
+        let doubtful = TabTerminal.preview(messageInDoubt: "run the tests")
 
-        #expect(doubtful.doubtfulInput == .message("run the tests"))
+        #expect(doubtful.messageInDoubt?.text == "run the tests")
         #expect(doubtful.cover == nil)
 
-        doubtful.doubtfulInput = nil
+        doubtful.messageInDoubt = nil
 
-        #expect(doubtful.doubtfulInput == nil)
+        #expect(doubtful.messageInDoubt == nil)
 
         let held = TabTerminal.preview(.shell, holdsControl: true)
 
@@ -108,14 +108,15 @@ struct PreviewTerminalTests {
     func aMessageWithAFileIsSentToAMadeUpMachine(bytes: Int) async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
 
-        try Data(repeating: 7, count: bytes).write(to: file)
-
         defer { try? FileManager.default.removeItem(at: file) }
 
         let terminal = TabTerminal.preview(.shell)
 
         for _ in 0..<20 {
-            #expect(terminal.send("look", with: [MessageAttachment(file: file, name: "a.png")]))
+            try Data(repeating: 7, count: bytes).write(to: file)
+            terminal.owner?.messages.write("look", with: [MessageAttachment(file: file, name: "a.png")], in: terminal.id)
+
+            #expect(terminal.sendMessage())
             #expect(await ZuttoEngineTests.eventually { terminal.sending?.isUnderWay == false })
             #expect(terminal.sending == .sent(pressedReturn: false))
         }

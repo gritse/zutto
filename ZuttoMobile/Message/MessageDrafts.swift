@@ -5,71 +5,60 @@
 
 import Foundation
 import Observation
+import UIKit
 import ZuttoEngine
 
-/// What is written in each tab and not sent yet, while the app runs, with the files that go
-/// with it.
+/// The fields for a message, one for each tab: what is written there is the engine's
+/// (`Messages`), which keeps it, sends it and knows what became of it; what is beside it on a
+/// screen is kept here while the app runs.
 @Observable
 final class MessageDrafts {
+    @ObservationIgnored let messages: Messages
+
     private var drafts: [WorkspaceTab.ID: MessageDraft] = [:]
 
     /// The files being made ready, one after the other: a large photo takes much memory.
     @ObservationIgnored private var making: Task<Void, Never>?
 
-    subscript(tab: WorkspaceTab.ID) -> MessageDraft {
+    init(_ messages: Messages) {
+        self.messages = messages
+    }
+
+    private(set) subscript(tab: WorkspaceTab.ID) -> MessageDraft {
         get {
-            drafts[tab] ?? MessageDraft()
+            var draft = drafts[tab] ?? MessageDraft()
+
+            draft.message = messages.inField(of: tab)
+            draft.sending = messages.sending(in: tab)
+
+            return draft
         }
 
         set {
-            drafts[tab] = newValue
-        }
-    }
+            var draft = newValue
 
-    /// Attaches what the person chose, as far as the message takes it.
-    func attach(_ sources: [AttachmentSource], to tab: WorkspaceTab.ID) {
-        let taken = sources.prefix(max(self[tab].room, 0)).map { (id: UUID(), source: $0) }
+            draft.message = nil
+            draft.sending = nil
 
-        for (id, source) in taken {
-            self[tab].attach(DraftAttachment(id: id, name: source.name))
-        }
-
-        if taken.count < sources.count {
-            self[tab].note = .tooMany
-        }
-
-        making = Task { [making] in
-            await making?.value
-
-            for (id, source) in taken {
-                await prepare(source, id: id, for: tab)
+            if draft != drafts[tab] {
+                drafts[tab] = draft
             }
         }
     }
 
-    private func prepare(_ source: AttachmentSource, id: UUID, for tab: WorkspaceTab.ID) async {
-        guard self[tab].attachments.contains(where: { $0.id == id }) else {
-            return
-        }
+    // MARK: The field
 
-        do {
-            let made = try await AttachmentMaker.make(source, id: id)
-            let attachment = DraftAttachment(id: id, name: source.name, state: .ready(made.attachment), preview: made.preview)
-
-            if !self[tab].prepared(attachment) {
-                AttachmentMaker.remove(made.attachment)
-            }
-        } catch {
-            self[tab].remove(id)
-            self[tab].note = error as? AttachmentMaker.Trouble == .tooLarge ? .tooLarge : .unreadable
-        }
+    func open(_ tab: WorkspaceTab.ID) {
+        self[tab].open()
     }
 
-    func remove(_ id: DraftAttachment.ID, from tab: WorkspaceTab.ID) {
-        let removed = self[tab].attachments.filter { $0.id == id }
+    func close(_ tab: WorkspaceTab.ID) {
+        self[tab].close()
+        messages.putAwayOutcome(in: tab)
+    }
 
-        self[tab].remove(id)
-        discard(removed)
+    func gotKeyboard(_ tab: WorkspaceTab.ID) {
+        self[tab].gotKeyboard()
     }
 
     /// The person tapped the terminal, to type there, or another tab is shown. That the terminal
@@ -81,9 +70,118 @@ final class MessageDrafts {
                 self[new.tab].broughtKeyboard()
             }
         } else if new.taps > old.taps {
-            self[new.tab].close()
+            close(new.tab)
         }
     }
+
+    /// The person writes. What is on its way stays as it is: what became of it is said of the
+    /// text that was sent.
+    func write(_ text: String, in tab: WorkspaceTab.ID) {
+        let draft = self[tab]
+
+        guard !draft.isLocked, draft.text != text else {
+            return
+        }
+
+        messages.write(text, with: draft.message?.files ?? [], in: tab)
+        say(nil, in: tab)
+    }
+
+    /// Says something of the message, in the place of what was said before.
+    private func say(_ note: MessageNote?, in tab: WorkspaceTab.ID) {
+        messages.putAwayOutcome(in: tab)
+        self[tab].said = note
+    }
+
+    // MARK: The files
+
+    /// Attaches what the person chose, as far as the message takes it.
+    func attach(_ sources: [AttachmentSource], to tab: WorkspaceTab.ID) {
+        let draft = self[tab]
+
+        guard !draft.isLocked else {
+            return
+        }
+
+        let taken = sources.prefix(max(draft.room, 0)).map { (id: UUID(), source: $0) }
+
+        self[tab].preparing += taken.map { DraftAttachment(id: $0.id, name: $0.source.name) }
+        messages.awaitFiles(!self[tab].preparing.isEmpty, in: tab)
+        say(taken.count < sources.count ? .tooMany : nil, in: tab)
+
+        making = Task { [making] in
+            await making?.value
+
+            for (id, source) in taken {
+                await prepare(source, id: id, for: tab)
+            }
+        }
+    }
+
+    private func prepare(_ source: AttachmentSource, id: UUID, for tab: WorkspaceTab.ID) async {
+        guard self[tab].preparing.contains(where: { $0.id == id }) else {
+            return
+        }
+
+        do {
+            prepared(try await AttachmentMaker.make(source, id: id), in: tab)
+        } catch {
+            isPrepared(id, in: tab)
+            say(error as? AttachmentMaker.Trouble == .tooLarge ? .tooLarge : .unreadable, in: tab)
+        }
+    }
+
+    /// One was made ready. It may have been taken out meanwhile.
+    func prepared(_ made: AttachmentMaker.Made, in tab: WorkspaceTab.ID) {
+        let draft = self[tab]
+
+        guard draft.preparing.contains(where: { $0.id == made.attachment.id }) else {
+            AttachmentMaker.remove(made.attachment)
+
+            return
+        }
+
+        messages.write(draft.text, with: (draft.message?.files ?? []) + [made.attachment], in: tab)
+        isPrepared(made.attachment.id, in: tab)
+        self[tab].previews[made.attachment.id] = made.preview
+    }
+
+    /// A file is in the message now, or never will be.
+    private func isPrepared(_ id: DraftAttachment.ID, in tab: WorkspaceTab.ID) {
+        self[tab].preparing.removeAll { $0.id == id }
+        messages.awaitFiles(!self[tab].preparing.isEmpty, in: tab)
+    }
+
+    func remove(_ id: DraftAttachment.ID, from tab: WorkspaceTab.ID) {
+        let draft = self[tab]
+
+        guard !draft.isLocked else {
+            return
+        }
+
+        self[tab].previews[id] = nil
+
+        if let message = draft.message {
+            messages.write(message.text, with: message.files.filter { $0.id != id }, in: tab)
+        }
+
+        isPrepared(id, in: tab)
+    }
+
+    /// Makes the small pictures again that a message has none of: it came back.
+    func loadPreviews(in tab: WorkspaceTab.ID) async {
+        let draft = self[tab]
+
+        for file in draft.message?.files ?? [] where file.isPicture && draft.previews[file.id] == nil {
+            let preview = await AttachmentMaker.preview(of: file)
+
+            if self[tab].message?.files.contains(file) == true {
+                self[tab].previews[file.id] = preview
+            }
+        }
+    }
+
+    // MARK: Sending
 
     /// Sends what stands in a tab's field at this moment, once what is being written there was
     /// ended. What is dictated behind it is the next message's.
@@ -93,7 +191,7 @@ final class MessageDrafts {
         var isSent = false
 
         field.settle { text in
-            self[terminal.id].write(text)
+            write(text, in: terminal.id)
             isSent = send(to: terminal)
 
             return self[terminal.id].text
@@ -106,49 +204,19 @@ final class MessageDrafts {
     ///
     /// - Returns: Whether it was sent, or is on its way.
     func send(to terminal: TabTerminal) -> Bool {
-        let draft = self[terminal.id]
-        let files = draft.attachments.compactMap(\.ready)
-
-        guard draft.canBeSent, !draft.isLocked else {
+        guard self[terminal.id].canBeSent, terminal.sendMessage() else {
             return false
         }
 
-        let isTaken = terminal.send(draft.text, with: files) { [weak self] end in
-            self?.ended(end, on: terminal)
-        }
+        self[terminal.id].said = nil
+        self[terminal.id].setOut = .now
 
-        guard isTaken else {
-            return false
-        }
-
-        if files.isEmpty {
-            sent(in: terminal.id)
-        } else {
-            self[terminal.id].begin()
+        // A message that comes back has them made again.
+        if self[terminal.id].message == nil {
+            self[terminal.id].previews = [:]
         }
 
         return true
-    }
-
-    /// A message with files is over. The engine says so itself, whatever is on screen: a
-    /// view that watched for it missed one now and then, and the field stayed locked.
-    private func ended(_ end: MessageSending?, on terminal: TabTerminal) {
-        switch end {
-        case .sent(let pressedReturn):
-            sent(in: terminal.id)
-
-            if !pressedReturn {
-                self[terminal.id].note = .pastedWithoutReturn
-            }
-
-        case .failed(let failure):
-            self[terminal.id].wasNotSent(failure.explanation)
-
-        case .uploading, .pasting, nil:
-            self[terminal.id].wasNotSent()
-        }
-
-        terminal.sending = nil
     }
 
     /// Stops a message whose files are on their way.
@@ -162,19 +230,5 @@ final class MessageDrafts {
         terminal.stopSending()
 
         return true
-    }
-
-    /// The files of the message before go only now: that one can no longer come back.
-    private func sent(in tab: WorkspaceTab.ID) {
-        let before = self[tab].last?.attachments ?? []
-
-        self[tab].sent()
-        discard(before)
-    }
-
-    private func discard(_ attachments: [DraftAttachment]) {
-        for attachment in attachments.compactMap(\.ready) {
-            AttachmentMaker.remove(attachment)
-        }
     }
 }

@@ -31,6 +31,12 @@ final class TabHandler {
     /// Receives what the attaches report.
     var onAction: (TabAction) -> Void = { _ in }
 
+    /// Receives the messages that may not have arrived, and those that did. They go to
+    /// where the messages are (`Messages`) and not through the state, as nothing typed
+    /// does; that keys are in doubt is an action.
+    var onDoubted: ([Message.ID]) -> Void = { _ in }
+    var onSettled: ([Message.ID]) -> Void = { _ in }
+
     /// The terminal's object of a tab, when anyone holds one: what is counted and
     /// measured outside the state is written into it.
     var terminal: (WorkspaceTab.ID) -> TabTerminal? = { _ in nil }

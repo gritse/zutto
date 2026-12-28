@@ -19,6 +19,7 @@ struct ZuttoMobileApp: App {
             RootScreen()
                 .environment(ZuttoStore.ofThisApp)
                 .environment(TerminalPictures.ofThisApp)
+                .environment(MessageDrafts.ofThisApp)
         }
     }
 }
@@ -27,6 +28,11 @@ extension TerminalPictures {
     /// The app's pictures of its terminals, kept between two runs; those of made-up
     /// machines are not.
     static let ofThisApp = TerminalPictures(folder: ZuttoStore.ofThisApp.isMadeUp ? nil : folder)
+}
+
+extension MessageDrafts {
+    /// The app's fields for a message: they are there whichever screen is.
+    static let ofThisApp = MessageDrafts(ZuttoStore.ofThisApp.messages)
 }
 
 extension ZuttoStore {

@@ -39,15 +39,16 @@ struct TerminalPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
             } else if terminal.isFocused {
-                KeyRow(terminal: terminal) { drafts[terminal.id].open() }
+                KeyRow(terminal: terminal) { drafts.open(terminal.id) }
             }
         }
         .onChange(of: KeyboardPlace(of: terminal)) { old, new in
             drafts.keyboardMoved(from: old, to: new)
         }
         .modifier(RefusalFeedback(terminal: terminal))
-        .onChange(of: terminal.doubtfulInput, initial: true) { takeBackMessage() }
-        .onChange(of: drafts[terminal.id].isEmpty) { takeBackMessage() }
+        .task(id: drafts[terminal.id].message?.files) {
+            await drafts.loadPreviews(in: terminal.id)
+        }
         .task(id: terminal.id) {
             await pictures.load(terminal.id)
         }
@@ -57,13 +58,6 @@ struct TerminalPage: View {
             if (try? await Task.sleep(for: .milliseconds(700))) != nil {
                 takesAWhile = true
             }
-        }
-    }
-
-    /// A message that may not have arrived comes back into the field, once that is empty.
-    private func takeBackMessage() {
-        if drafts[terminal.id].takeBack(terminal.doubtfulInput) {
-            terminal.doubtfulInput = nil
         }
     }
 
@@ -99,6 +93,14 @@ struct TerminalPage: View {
 }
 
 #Preview {
-    TerminalPage(terminal: .preview(), style: .standard, pictures: TerminalPictures(), drafts: MessageDrafts(), isLeaving: false)
-        .environment(ZuttoStore.preview())
+    let store = ZuttoStore.preview()
+
+    TerminalPage(
+        terminal: store.terminal(for: store.tabsWithNews[0].id),
+        style: .standard,
+        pictures: TerminalPictures(),
+        drafts: MessageDrafts(store.messages),
+        isLeaving: false
+    )
+    .environment(store)
 }

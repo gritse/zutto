@@ -29,6 +29,10 @@ extension TabHandler {
             self?.terminal(tab)?.refusedInputs += 1
         }
 
+        session.onSettled = { [weak self] in
+            self?.onSettled($0)
+        }
+
         shell.onPainted = { [weak self] in
             self?.onAction(.painted(attach: number))
         }
@@ -41,10 +45,9 @@ extension TabHandler {
             // A session that spoke last settles what it printed after. A connection
             // that went without its word settles nothing that was typed a moment
             // before, whatever was printed since.
-            let unconfirmed = loss.isTheSessionsWord ? session.unconfirmed : session.unsettled
+            let unsettled = session.end(bySessionsWord: loss.isTheSessionsWord)
 
-            session.confirm()
-            onAction(.lost(attach: number, loss, unconfirmed: unconfirmed))
+            onAction(.lost(attach: number, loss, unconfirmed: doubt(unsettled)))
         }
 
         shell.onShellEnded = { [weak self] in
@@ -89,10 +92,9 @@ extension TabHandler {
             return
         }
 
-        let unsettled = attach.session.unsettled
+        let unsettled = attach.session.end(bySessionsWord: false)
 
         attach.isLetGo = true
-        attach.session.confirm()
         attach.shell.letGo()
         attaches[number] = attach
 
@@ -116,7 +118,11 @@ extension TabHandler {
                     return
                 }
 
-                onAction(.endAnswered(attach: number, tab, inDoubt: isInOrder ? nil : unsettled))
+                if isInOrder {
+                    onSettled(unsettled.messages)
+                }
+
+                onAction(.endAnswered(attach: number, tab, inDoubt: isInOrder ? nil : doubt(unsettled)))
             }
 
             onAction(.endAsked(attach: number))
@@ -128,6 +134,24 @@ extension TabHandler {
             attach.shell.discard()
             attaches[number] = nil
         }
+    }
+
+    /// Tells of the messages that may not have arrived, before the state hears of the
+    /// attach: an app that was left is halted right behind that.
+    ///
+    /// - Returns: What the state is told.
+    private func doubt(_ unsettled: Unsettled?) -> DoubtfulInput? {
+        guard let unsettled else {
+            return nil
+        }
+
+        guard unsettled == .keys else {
+            onDoubted(unsettled.messages)
+
+            return nil
+        }
+
+        return .keys
     }
 
     /// The view an attach painted is the picture from now on, in the surface when

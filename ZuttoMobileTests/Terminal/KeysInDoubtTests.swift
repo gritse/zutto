@@ -20,7 +20,7 @@ struct KeysInDoubtTests {
 
     /// It is put back into its field, which says so itself.
     @Test func aMessageIsNotKeys() {
-        #expect(!TabTerminal.preview(doubtfulInput: .message("run the tests")).saysKeysAreInDoubt)
+        #expect(!TabTerminal.preview(messageInDoubt: "run the tests").saysKeysAreInDoubt)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -28,7 +28,7 @@ struct KeysInDoubtTests {
         let terminal = TabTerminal.preview(doubtfulInput: .keys)
 
         let screen = try HostedScreen(
-            TerminalPage(terminal: terminal, style: .standard, pictures: TerminalPictures(), drafts: MessageDrafts(), isLeaving: false)
+            TerminalPage(terminal: terminal, style: .standard, pictures: TerminalPictures(), drafts: .of(terminal), isLeaving: false)
                 .environment(ZuttoStore.preview())
         )
 

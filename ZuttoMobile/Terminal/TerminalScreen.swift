@@ -224,7 +224,7 @@ struct TerminalScreen: View {
     let store = ZuttoStore.preview()
 
     NavigationStack {
-        TerminalScreen(id: store.tabsWithNews[0].id, pictures: TerminalPictures(), drafts: MessageDrafts())
+        TerminalScreen(id: store.tabsWithNews[0].id, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages))
     }
     .environment(store)
 }

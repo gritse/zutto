@@ -24,8 +24,8 @@ package import ZuttoProtocol
 ///
 /// It also keeps when a message was sent and when a key was last typed, each with
 /// whether the session printed after it: what may not have arrived when the
-/// connection goes (`unsettled`). The two are settled apart, each by its own
-/// moment, so that keys typed on and on do not keep an old message in doubt.
+/// connection goes (`unsettled`). Each is settled by its own moment, so that keys
+/// typed on and on do not keep an old message in doubt.
 package final class TabSession: ShellRelaying {
     /// The number of its attach.
     let number: Int
@@ -51,9 +51,12 @@ package final class TabSession: ShellRelaying {
     private let foundOutTime: Duration
     private let now: () -> ContinuousClock.Instant
 
-    /// The message that was sent last, and the key that was typed last, each while
-    /// it is not settled by a print that came a while after it.
-    private var message: (text: String, typed: Typed)?
+    /// Called with the messages that arrived: the session printed a while after them.
+    var onSettled: ([Message.ID]) -> Void = { _ in }
+
+    /// The messages that were sent, in order, and the key that was typed last, each
+    /// while it is not settled by a print that came a while after it.
+    private var messages: [(id: Message.ID, typed: Typed)] = []
     private var keys: Typed?
 
     /// Whether a message is being handed over: what is written meanwhile is the
@@ -79,16 +82,8 @@ package final class TabSession: ShellRelaying {
     }
 
     /// What was sent and not followed by anything the session printed.
-    var unconfirmed: DoubtfulInput? {
-        if let message, !message.typed.hasPrintedSince {
-            return .message(message.text)
-        }
-
-        if let keys, !keys.hasPrintedSince {
-            return .keys
-        }
-
-        return nil
+    var unconfirmed: Unsettled? {
+        unsettled { !$0.hasPrintedSince }
     }
 
     /// What may not have arrived when the tab's connection ends without the machine's
@@ -101,20 +96,38 @@ package final class TabSession: ShellRelaying {
     /// A message is told only while it is unsettled itself, by its own moment, and
     /// keys otherwise: a message that was answered long ago does not go back into
     /// the box for the keys that came after it.
-    var unsettled: DoubtfulInput? {
-        if let message, isUnsettled(message.typed) {
-            return .message(message.text)
-        }
-
-        if let keys, isUnsettled(keys) {
-            return .keys
-        }
-
-        return nil
+    var unsettled: Unsettled? {
+        unsettled { !$0.hasPrintedSince || now() - $0.at < foundOutTime }
     }
 
-    private func isUnsettled(_ typed: Typed) -> Bool {
-        !typed.hasPrintedSince || now() - typed.at < foundOutTime
+    private func unsettled(_ isUnsettled: (Typed) -> Bool) -> Unsettled? {
+        let ids = messages.filter { isUnsettled($0.typed) }.map(\.id)
+
+        guard ids.isEmpty else {
+            return .messages(ids)
+        }
+
+        return keys.map(isUnsettled) == true ? .keys : nil
+    }
+
+    /// The connection is over, and what was typed is settled as far as it ever will
+    /// be here: the messages that are not in doubt arrived.
+    ///
+    /// - Parameter isTheSessionsWord: Whether the session spoke last, and so what it
+    ///   printed after counts, however soon that was.
+    /// - Returns: What is in doubt. It is told once.
+    func end(bySessionsWord isTheSessionsWord: Bool) -> Unsettled? {
+        let unsettled = isTheSessionsWord ? unconfirmed : unsettled
+        let arrived = messages.map(\.id).filter { !(unsettled?.messages.contains($0) ?? false) }
+
+        messages = []
+        keys = nil
+
+        if !arrived.isEmpty {
+            onSettled(arrived)
+        }
+
+        return unsettled
     }
 
     /// The session printed: what was typed at least `TabTimes.answer` before is
@@ -156,10 +169,12 @@ package final class TabSession: ShellRelaying {
         client.write(bytes)
     }
 
-    /// Hands a message over: what the view writes meanwhile is the message, with its
-    /// Return, and it is what is in doubt until the session's answer settles it.
-    func sending(_ text: String, _ handOver: () -> Void) {
-        message = (text, Typed(at: now()))
+    /// Hands a message over, or a part of one: what the view writes meanwhile is the
+    /// message, with its Return, and it is what is in doubt until the session's answer
+    /// settles it. Its last part counts its time anew.
+    func sending(_ id: Message.ID, _ handOver: () -> Void) {
+        messages.removeAll { $0.id == id }
+        messages.append((id, Typed(at: now())))
         isHandingOverAMessage = true
         handOver()
         isHandingOverAMessage = false
@@ -243,8 +258,14 @@ package final class TabSession: ShellRelaying {
     /// The session printed, and the view showed it. What was typed a while before
     /// arrived; what was typed a moment before may not be what it answers.
     package func giveBack(_ bytes: Int) {
-        if let sent = message {
-            message = printed(after: sent.typed).map { (text: sent.text, typed: $0) }
+        let sent = messages
+
+        messages = sent.compactMap { message in
+            printed(after: message.typed).map { (message.id, $0) }
+        }
+
+        if messages.count < sent.count {
+            onSettled(sent.map(\.id).filter { id in !messages.contains { $0.id == id } })
         }
 
         keys = keys.flatMap(printed(after:))
@@ -257,11 +278,5 @@ package final class TabSession: ShellRelaying {
     package func close() {
         takesInput = false
         client.close()
-    }
-
-    /// What was in doubt was told, or arrived after all.
-    func confirm() {
-        message = nil
-        keys = nil
     }
 }

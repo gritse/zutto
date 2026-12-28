@@ -54,6 +54,9 @@ struct EngineServices {
     /// keychain is asked, as of a keychain that is played; `nil` for the phone's own.
     var signer: SSHSigner?
 
+    /// Removes a file of a message that nothing needs any more.
+    var removeFile: (MessageAttachment) -> Void = { try? FileManager.default.removeItem(at: $0.file) }
+
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 

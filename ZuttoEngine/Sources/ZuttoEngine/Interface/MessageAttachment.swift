@@ -6,7 +6,7 @@
 public import Foundation
 internal import ZuttoClient
 
-/// A file that goes with a message (`TabTerminal.send(_:with:)`): a picture for the program to look at, or any
+/// A file that goes with a message (`Message.files`): a picture for the program to look at, or any
 /// other file for it to open.
 public nonisolated struct MessageAttachment: Identifiable, Hashable, Sendable {
     public let id: UUID

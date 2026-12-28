@@ -42,9 +42,10 @@ public final class TabTerminal: Identifiable {
     /// no such size.
     public internal(set) var grid: TerminalGrid?
 
-    /// What was typed or sent just before the connection went, and may not have arrived. Set, it means that the
-    /// session printed nothing between that write and the loss, or that the app was left or the screen closed right
-    /// after it and the machine did not say that its side ended the ordinary way. `nil` proves nothing: what was
+    /// Keys that were typed just before the connection went, and may not have arrived; a message that may not have
+    /// is told by itself (`Messages.inDoubt(in:)`), and in place of the keys that were typed beside it. Set, it means
+    /// that the session printed nothing between that key and the loss, or that the app was left or the screen closed
+    /// right after it and the machine did not say that its side ended the ordinary way. `nil` proves nothing: what was
     /// typed may be lost all the same, as when the session printed something else in between.
     ///
     /// After a screen that was closed it is set a few seconds later, not at once, and only when it stays so: the
@@ -52,10 +53,6 @@ public final class TabTerminal: Identifiable {
     /// that proves itself is asked once more, seven seconds at the most. A machine that only stood still for a
     /// moment puts nothing in doubt. While the connection proves itself the tab takes no input, and that is all a
     /// screen shows of it. Once set, it is not taken back by the engine.
-    ///
-    /// So it can be set, or change from one message to that message and another before it, while the tab is open
-    /// again and the person types: a screen that puts a message back into its box must not put it over what the
-    /// person has written there since.
     ///
     /// It stays while the tab's screen is closed, and is here again when the screen is opened anew, until it is set
     /// `nil` or the tab is gone. Set `nil` once it was dealt with; no other value can be set.
@@ -174,36 +171,91 @@ public final class TabTerminal: Identifiable {
         } ?? false
     }
 
-    /// Sends a longer text as one paste, then Return by itself. `true`: it was handed over, and the box can be
-    /// cleared. `false`: refused, nothing was sent. Should the connection go before the session prints anything
-    /// after it, `doubtfulInput` has the text; it is never sent again by itself. Modifiers that are held are let go
-    /// and not applied: they are for a key, and the message's Return is none the person pressed.
+    /// Sends a longer text as one paste, then Return by itself, for a screen with a field of its own. `true`: it was
+    /// handed over, and the field can be cleared. `false`: refused, nothing was sent. Should the connection go before
+    /// the session prints anything after it, `Messages.inDoubt(in:)` has it; it is never sent again by itself.
+    /// Modifiers that are held are let go and not applied: they are for a key, and the message's Return is none the
+    /// person pressed.
     @discardableResult
     public func send(_ message: String, pressingReturn: Bool = true) -> Bool {
         guard !message.isEmpty || pressingReturn else {
             return true
         }
 
-        return store?.tabs.send(to: id) { session, shell in
+        // Return alone is a key.
+        guard !message.isEmpty else {
             heldModifiers = []
 
-            // Return alone is a key.
-            guard !message.isEmpty else {
-                shell.press(.enter, with: [])
+            return press(.enter)
+        }
 
-                return
+        return handOver(message, pressingReturn: pressingReturn) { $0.handOver(message, in: id) }
+    }
+
+    /// Sends the message in the tab's field (`Messages.inField(of:)`), and takes it from there. One with files stays in
+    /// the field until they are on the tab's machine and it was pasted, which `sending` says and which goes on by
+    /// itself, whatever is on screen.
+    ///
+    /// `false`: refused, and the message stays as it is: there is none, it is on its way already, or the tab takes no
+    /// input.
+    ///
+    /// The files go over the connection there is, and are kept there for a day in a folder only the account can read. Then
+    /// Claude Code is pasted the path of each picture, one after the other with a moment between them, as it makes a
+    /// picture of a path that is a paste of its own; then the paths of the other files with the text; and then Return. Any
+    /// other program is pasted all of it at once, without Return.
+    ///
+    /// The tab has to stay open until it was pasted: one that was left meanwhile fails, and what the machine had of its
+    /// files already is removed there.
+    @discardableResult
+    public func sendMessage() -> Bool {
+        guard let owner, let message = owner.messages.inField(of: id), message.state == .written, !message.isEmpty else {
+            return false
+        }
+
+        guard !message.files.isEmpty else {
+            let isSent = handOver(message.text, pressingReturn: true) { messages in
+                messages.begin(message.id, in: id)
+
+                return message.id
             }
+
+            if isSent {
+                owner.messages.sent(message.id)
+            }
+
+            return isSent
+        }
+
+        guard takesInput else {
+            refusedInputs += 1
+
+            return false
+        }
+
+        return owner.sender.send(message)
+    }
+
+    /// Pastes a text into the session as a message.
+    ///
+    /// - Parameter note: Notes it among the messages, once it is known that the tab takes it, and says its id.
+    private func handOver(_ text: String, pressingReturn: Bool, noting note: (Messages) -> Message.ID) -> Bool {
+        guard let store else {
+            return false
+        }
+
+        return store.tabs.send(to: id) { session, shell in
+            heldModifiers = []
 
             // The Return of a message is the message's, and no key of its own: it
             // has no moment apart from the message's.
-            session.sending(message) {
-                shell.paste(message)
+            session.sending(note(store.messages)) {
+                shell.paste(text)
 
                 if pressingReturn {
                     shell.press(.enter, with: [])
                 }
             }
-        } ?? false
+        }
     }
 
     /// Attaches again now: a tab that could not attach or opens slowly connects anew, and one whose machine is not

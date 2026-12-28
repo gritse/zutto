@@ -10,6 +10,16 @@ import Testing
 @testable import ZuttoProtocol
 import ZuttoSSH
 
+extension TabTerminal {
+    /// Writes a message with files into the tab's field and sends it, as a screen does.
+    @discardableResult
+    fileprivate func send(_ text: String, with files: [MessageAttachment]) -> Bool {
+        owner?.messages.write(text, with: files, in: id)
+
+        return sendMessage()
+    }
+}
+
 /// Messages with files, through the store as a screen sends them: the files go to a
 /// played machine, whose program the test plays, and what is pasted is what the
 /// terminal's library was asked.
@@ -253,30 +263,160 @@ final class StoreSendingTests {
         #expect(programs("rm -f -- '").isEmpty)
     }
 
-    /// Told once, by the engine itself, however it ends.
-    @Test func whoeverSentAMessageIsToldWhenItIsOver() async throws {
+    // MARK: What becomes of the message itself
+
+    /// The message in the tab's field, by its state and its files' names.
+    private func field(of terminal: TabTerminal) -> (state: Message.State, text: String, files: [String])? {
+        store?.messages.inField(of: terminal.id).map { ($0.state, $0.text, $0.files.map(\.name)) }
+    }
+
+    private func isThere(_ file: MessageAttachment) -> Bool {
+        FileManager.default.fileExists(atPath: file.file.path)
+    }
+
+    /// In a shell the paste and the end come in one turn. Nothing of the tab is on screen that
+    /// could move the message on, and it leaves the field all the same.
+    @Test(arguments: [true, false])
+    func aMessageLeavesItsFieldWhenItWasSentWhateverIsOnScreen(runsClaudeCode: Bool) async throws {
+        let terminal = try await opened(runsClaudeCode: runsClaudeCode)
+        let picture = try file("a.png")
+
+        #expect(terminal.send("look", with: [picture]))
+        #expect(field(of: terminal)?.state == .sending)
+
+        // It is on its way: neither changed nor sent again.
+        store?.messages.write("other", with: [], in: terminal.id)
+        #expect(field(of: terminal)?.text == "look")
+        #expect(!terminal.sendMessage())
+
+        try await keeps(1, as: "/run/a.png")
+
+        if runsClaudeCode {
+            #expect(await eventually { typed.count == 1 })
+            await pauses()
+            #expect(await eventually { typed.count == 2 })
+            await pauses()
+        }
+
+        #expect(await eventually { terminal.sending == .sent(pressedReturn: runsClaudeCode) })
+        #expect(field(of: terminal) == nil)
+        #expect(!terminal.sendMessage())
+
+        // Its file is kept until the session answered, as it may come back.
+        #expect(isThere(picture))
+
+        bench.timing.elapse(TabTimes().answer)
+        try shell().session.giveBack(1)
+
+        #expect(!isThere(picture))
+    }
+
+    /// The same message, stopped, then cut off, then left, and then sent: each time it is in the
+    /// field again and can be sent, and at last it is gone from there.
+    @Test func aMessageThatWasStoppedCutAndLeftIsSentAtLast() async throws {
         let terminal = try await opened(runsClaudeCode: false)
-        var ends: [MessageSending?] = []
+        let picture = try file("a.png")
 
-        #expect(terminal.send("look", with: [try file("a.png")]) { ends.append($0) })
+        #expect(terminal.send("look", with: [picture]))
         #expect(await eventually { programs("zutto-image").count == 1 })
-
-        // One that is refused tells nothing, and leaves the first one's to it.
-        #expect(!terminal.send("more", with: [try file("b.png")]) { _ in ends.append(.pasting) })
-
         terminal.stopSending()
-        #expect(ends == [nil])
 
-        #expect(terminal.send("look", with: [try file("c.png")]) { ends.append($0) })
+        #expect(terminal.sending == nil)
+        #expect(field(of: terminal)?.state == .written)
         try #require(bench.ssh.links.last).prove(true)
-        try await keeps(2, as: "/run/c.png")
-        #expect(await eventually { ends.count == 2 })
 
-        let gone = MessageAttachment(file: folder.appending(path: "gone.png"), name: "gone.png")
+        // The machine does not keep it.
+        #expect(terminal.sendMessage())
+        try await hears(2) { $0.end(.exited(74)) }
+        #expect(await eventually { terminal.sending?.isUnderWay == false })
+        #expect(field(of: terminal)?.state == .written)
 
-        #expect(terminal.send("look", with: [gone]) { ends.append($0) })
-        #expect(await eventually { ends.count == 3 })
-        #expect(ends == [nil, .sent(pressedReturn: false), .failed(SendingFailure(.unreadable))])
+        // The tab's screen is closed meanwhile.
+        #expect(terminal.sendMessage())
+        #expect(await eventually { programs("zutto-image").count == 3 })
+        terminal.disappeared(from: 1)
+        try await keeps(3, as: "/run/a.png")
+        #expect(await eventually { terminal.sending == .failed(SendingFailure(.tabNotOpen)) })
+        #expect(field(of: terminal)?.state == .written)
+        #expect(field(of: terminal)?.files == ["a.png"])
+
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+        try shell().onPainted()
+        #expect(terminal.takesInput)
+
+        #expect(terminal.sendMessage())
+        #expect(terminal.sending?.isUnderWay == true)
+        try await keeps(4, as: "/run/a.png")
+
+        #expect(await eventually { terminal.sending == .sent(pressedReturn: false) })
+        #expect(field(of: terminal) == nil)
+        #expect(typed == [.paste("/run/a.png look")])
+    }
+
+    /// The connection goes after a part of it was pasted. The person corrects it and sends it
+    /// again, and only then is the end of the first try told: nothing comes back.
+    @Test func aMessageThatWasCutShortDoesNotComeBackOnceItWasSentAgain() async throws {
+        let terminal = try await opened()
+
+        bench.tabClients.holdsItsAnswers = true
+
+        terminal.send("lok", with: [try file("a.png")])
+        try await keeps(1, as: "/run/a.png")
+        #expect(await eventually { typed.count == 1 })
+
+        terminal.disappeared(from: 1)
+        #expect(await eventually { bench.tabClients.awaited == 1 })
+        await pauses()
+        #expect(await eventually { terminal.sending == .failed(SendingFailure(.cutShort)) })
+
+        terminal.appeared(in: 1, shownBy: bench.terminals)
+        try shell().onPainted()
+        store?.messages.write("look", with: [], in: terminal.id)
+        #expect(terminal.sendMessage())
+        #expect(field(of: terminal) == nil)
+
+        // The machine says at last that it cannot tell how the first attach ended.
+        bench.tabClients.answer(false)
+        #expect(await eventually { store?.state.tab.asked.isEmpty == true })
+
+        #expect(terminal.messageInDoubt == nil)
+        #expect(field(of: terminal) == nil)
+    }
+
+    /// Another message was sent since: once that took the files of the first one along.
+    @Test func aMessageInDoubtComesBackWithItsFilesAlsoWhenAnotherWasSentSince() async throws {
+        let terminal = try await opened(runsClaudeCode: false)
+        let picture = try file("a.png")
+
+        terminal.send("look", with: [picture])
+        try await keeps(1, as: "/run/a.png")
+        #expect(await eventually { terminal.sending == .sent(pressedReturn: false) })
+
+        #expect(terminal.send("and then?"))
+
+        let shell = try shell()
+
+        try #require(bench.tabClients.clients[shell.session.number]).lose(.connectionLost)
+        shell.onLost()
+
+        #expect(field(of: terminal)?.text == "look")
+        #expect(field(of: terminal)?.files == ["a.png"])
+        #expect(field(of: terminal)?.state == .written)
+        #expect(store?.messages.inField(of: terminal.id)?.mayHaveArrived == true)
+        #expect(isThere(picture))
+        #expect(terminal.messageInDoubt?.text == "and then?")
+    }
+
+    @Test func whatIsWrittenInATabGoesWithIt() async throws {
+        let terminal = try await opened()
+        let store = try #require(store)
+        let picture = try file("a.png")
+
+        store.messages.write("look", with: [picture], in: terminal.id)
+        store.remove(terminal.id.machine)
+
+        #expect(store.messages.inField(of: terminal.id) == nil)
+        #expect(!isThere(picture))
     }
 
     @Test func aFileThatIsGoneOrTooLargeIsSaid() async throws {
