@@ -27,7 +27,7 @@ struct MachineFieldsSection: View {
                 .submitLabel(.next)
                 .onSubmit { focus = .name }
 
-            MachineFieldRow(title: "Port", prompt: Text(verbatim: "22"), text: $draft.port, problem: shownProblem(of: .port))
+            MachineFieldRow(title: "Port", prompt: Text(verbatim: "22"), text: $draft.port, problem: shownProblem(of: .port), isTypedOver: focus == .port)
                 .focused($focus, equals: .port)
                 .keyboardType(.numberPad)
         }

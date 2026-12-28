@@ -34,6 +34,20 @@ final class WelcomeUITests: XCTestCase {
         app.buttons["Add a Machine"].awaited()
     }
 
+    func testThePortIsTypedOver() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.buttons["Add a Machine"].awaited().tap()
+
+        let port = app.textFields["Port"].awaited()
+
+        XCTAssertEqual(port.value as? String, "22")
+        port.tap()
+        sleep(1)
+        port.typeText("2222")
+        XCTAssertEqual(port.value as? String, "2222")
+    }
+
     func testAListThatCannotBeReadSaysSoAndIsBegunAnewAfterAQuestion() {
         let app = XCUIApplication.launched(on: "unreadableList")
 
