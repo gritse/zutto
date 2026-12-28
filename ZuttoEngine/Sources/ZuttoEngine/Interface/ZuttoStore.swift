@@ -238,7 +238,7 @@ public final class ZuttoStore {
         }
 
         sender.runsClaudeCode = { [weak self] id in
-            self?.showing.listedTabs[id]?.runsClaudeCode == true
+            self?.reachesClaudeCode(in: id) == true
         }
 
         whatIsKept.hostKey = { [weak self] place in
@@ -279,6 +279,12 @@ public final class ZuttoStore {
 
         send(.launched)
         unfinished.read()
+    }
+
+    /// Whether what is typed into a tab reaches Claude Code: it runs there by its own word, and its machine does not
+    /// see the shell at its prompt.
+    func reachesClaudeCode(in tab: WorkspaceTab.ID) -> Bool {
+        showing.listedTabs[tab]?.runsClaudeCode == true && !state.isShellInFront(of: tab)
     }
 
     /// Goes on with what the last run left. What is there already was written since, and stays.

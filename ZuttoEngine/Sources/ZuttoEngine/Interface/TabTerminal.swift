@@ -204,6 +204,10 @@ public final class TabTerminal: Identifiable {
     /// picture of a path that is a paste of its own; then the paths of the other files with the text; and then Return. Any
     /// other program is pasted all of it at once, without Return.
     ///
+    /// One without files is pasted with its Return, but for a tab whose machine sees the shell at its prompt while
+    /// Claude Code, which was killed, still counts as running there: that has no Return either, and
+    /// `Messages.outcome(in:)` says so.
+    ///
     /// The tab has to stay open until it was pasted: one that was left meanwhile fails, and what the machine had of its
     /// files already is removed there.
     @discardableResult
@@ -213,14 +217,21 @@ public final class TabTerminal: Identifiable {
         }
 
         guard !message.files.isEmpty else {
-            let isSent = handOver(message.text, pressingReturn: true) { messages in
+            // A tab that still shows itself as Claude Code, which is gone, gets words that were meant
+            // for it: its shell would run them. In any other shell the Return is meant.
+            let wasForClaudeCode = owner.showing.listedTabs[id]?.runsClaudeCode == true
+            let pressesReturn = !wasForClaudeCode || owner.reachesClaudeCode(in: id)
+
+            let isSent = handOver(message.text, pressingReturn: pressesReturn) { messages in
                 messages.begin(message.id, in: id)
 
                 return message.id
             }
 
-            if isSent {
+            if isSent, pressesReturn {
                 owner.messages.sent(message.id)
+            } else if isSent {
+                owner.messages.follow(message.id, of: id, .sent(pressedReturn: false))
             }
 
             return isSent

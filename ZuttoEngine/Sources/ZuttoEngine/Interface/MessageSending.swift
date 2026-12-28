@@ -13,7 +13,7 @@ public nonisolated enum MessageSending: Hashable, Sendable {
     /// most, and cannot be stopped any more.
     case pasting
 
-    /// It was handed over. Without the Return in a tab where no Claude Code runs: what a Return does there nobody
+    /// It was handed over. Without the Return in a tab where no Claude Code runs, or not any more: what a Return does there nobody
     /// knows, and it is left to the person.
     case sent(pressedReturn: Bool)
 

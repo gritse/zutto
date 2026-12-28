@@ -107,7 +107,8 @@ public final class Messages {
     }
 
     /// What became of a tab's last message with files, `.sent` or `.failed`, until it was put away or the next one is
-    /// sent. A screen that reads this alone is not drawn anew with each step of an upload.
+    /// sent; of one without files only that its Return was left to the person. A screen that reads this alone is not
+    /// drawn anew with each step of an upload.
     public func outcome(in tab: WorkspaceTab.ID) -> MessageSending? {
         outcomes[tab]
     }

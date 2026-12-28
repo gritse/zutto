@@ -3,6 +3,7 @@
 //  ZuttoEngine
 //
 
+internal import Foundation
 internal import ZuttoClient
 internal import ZuttoProtocol
 
@@ -107,6 +108,24 @@ nonisolated extension MobileState {
 
         return catalog
     }
+
+    /// Whether a tab's shell is what reads there now, as its machine saw it from outside: it has the
+    /// terminal, and it is a shell. A program that was killed leaves behind what it reported of itself, and
+    /// this is what says that it is gone.
+    ///
+    /// A program that a shell was replaced with (`exec claude`) has the terminal as the shell had it, so the
+    /// program's name is asked as well. `false` where the machine did not look or could not tell.
+    func isShellInFront(of tab: WorkspaceTab.ID) -> Bool {
+        guard let facts = catalog?.machines[tab.machine.catalog]?.facts[tab.id.inCatalog], facts.atPrompt == true,
+              let program = facts.executable else {
+            return false
+        }
+
+        return Self.shells.contains((program as NSString).lastPathComponent)
+    }
+
+    /// The names shells have, `busybox` being the one of small Linux systems.
+    private static let shells: Set = ["ash", "bash", "busybox", "csh", "dash", "elvish", "fish", "ksh", "mksh", "nu", "pwsh", "sh", "tcsh", "xonsh", "zsh"]
 
     /// The attach that takes what is typed now, or `nil` while none does.
     var inputTaker: Int? {

@@ -362,6 +362,100 @@ final class StoreSendingTests {
         #expect(field(of: terminal)?.text == "rm -r build")
     }
 
+    /// What the machine sees in front of the tab, with Claude Code's status as it was.
+    private func sees(_ facts: CatalogFacts, in terminal: TabTerminal) async throws {
+        let store = try #require(store)
+
+        bench.agents[Self.host].agent.happen(.facts([Self.session: facts]))
+        #expect(await eventually { store.state.catalog?.machines[terminal.id.machine.catalog]?.facts[Self.session] == facts })
+        #expect(store.tab(terminal.id)?.runsClaudeCode == true)
+    }
+
+    private static let shellInFront = CatalogFacts(executable: "/bin/zsh", pid: 1, atPrompt: true)
+
+    /// A program that is killed says nothing any more, so its status stays, and only what the
+    /// machine sees in front says that the shell has the tab back.
+    @Test(arguments: [1, 2])
+    func nothingMoreIsTypedOnceClaudeCodeWasKilled(afterParts count: Int) async throws {
+        let terminal = try await opened()
+
+        try await sees(CatalogFacts(executable: "/opt/claude", pid: 2, atPrompt: false), in: terminal)
+        terminal.send("rm -r build", with: [try file("a.png")])
+        try await keeps(1, as: "/run/a.png")
+        #expect(await eventually { typed.count == 1 })
+
+        if count == 2 {
+            await pauses()
+            #expect(await eventually { typed.count == 2 })
+        }
+
+        try await sees(Self.shellInFront, in: terminal)
+        await pauses()
+
+        #expect(await eventually { terminal.sending == .failed(SendingFailure(.cutShort)) })
+        #expect(typed.count == count)
+        #expect(!typed.contains(.press(.enter, [])))
+        #expect(field(of: terminal)?.text == "rm -r build")
+    }
+
+    /// Killed while its files go, it is a shell's message: pasted whole, and without Return.
+    @Test func whatIsSentToAShellClaudeCodeWasKilledInHasNoReturn() async throws {
+        let terminal = try await opened()
+
+        terminal.send("rm -r build", with: [try file("a.png")])
+        #expect(await eventually { programs("zutto-image").count == 1 })
+        try await sees(Self.shellInFront, in: terminal)
+        try await keeps(1, as: "/run/a.png")
+
+        #expect(await eventually { terminal.sending == .sent(pressedReturn: false) })
+        #expect(typed == [.paste("/run/a.png rm -r build")])
+    }
+
+    @Test func aMessageWithoutFilesHasNoReturnThereEither() async throws {
+        let terminal = try await opened()
+
+        try await sees(Self.shellInFront, in: terminal)
+        #expect(terminal.send("rm -r build", with: []))
+
+        #expect(typed == [.paste("rm -r build")])
+        #expect(terminal.sending == .sent(pressedReturn: false))
+        #expect(field(of: terminal) == nil)
+    }
+
+    /// Where the machine did not look, could not tell, or sees Claude Code, also in the shell's
+    /// place (`exec claude`), nothing changes.
+    @Test(arguments: [
+        CatalogFacts(),
+        CatalogFacts(directory: "/home/kim"),
+        CatalogFacts(pid: 1, atPrompt: true),
+        CatalogFacts(executable: "/opt/claude", pid: 2, atPrompt: false),
+        CatalogFacts(executable: "/home/kim/.local/share/claude/versions/2.1.0", pid: 1, atPrompt: true),
+    ])
+    func claudeCodeGetsItsReturnWhateverElseTheMachineSays(facts: CatalogFacts) async throws {
+        let terminal = try await opened()
+
+        if facts != CatalogFacts() {
+            try await sees(facts, in: terminal)
+        }
+
+        #expect(terminal.send("look", with: []))
+        #expect(typed == [.paste("look"), .press(.enter, [])])
+        #expect(terminal.sending == nil)
+    }
+
+    /// In a tab that shows itself as a shell the Return is meant, for a command.
+    @Test func aCommandForAShellHasItsReturn() async throws {
+        let terminal = try await opened(runsClaudeCode: false)
+        let store = try #require(store)
+
+        bench.agents[Self.host].agent.happen(.facts([Self.session: Self.shellInFront]))
+        #expect(await eventually { store.tab(terminal.id)?.running == .prompt })
+
+        #expect(terminal.send("make", with: []))
+        #expect(typed == [.paste("make"), .press(.enter, [])])
+        #expect(terminal.sending == nil)
+    }
+
     // MARK: What becomes of the message itself
 
     /// The message in the tab's field, by its state and its files' names.
