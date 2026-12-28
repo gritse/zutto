@@ -113,6 +113,24 @@ final class KeptFolderTests {
         #expect(names == ["unfinished.json"])
     }
 
+    /// As when the app ended between writing the one and removing the other: the one that was
+    /// written last counts, and is not behind.
+    @Test func ofBothNamesTheOneThatWasWrittenAnewCounts() throws {
+        try kept.writeUnfinished(Data("old".utf8))
+        try kept.markUnfinishedBehind()
+        try Data("new".utf8).write(to: kept.folder.appending(path: "unfinished.json"))
+
+        #expect(names == ["unfinished-behind.json", "unfinished.json"])
+        #expect(!kept.isUnfinishedBehind)
+        #expect(try kept.readUnfinished() == Data("new".utf8))
+
+        // Behind once more, it takes the place of the old one.
+        try kept.markUnfinishedBehind()
+
+        #expect(names == ["unfinished-behind.json"])
+        #expect(try kept.readUnfinished() == Data("new".utf8))
+    }
+
     /// Nothing else says whose the files are, so whoever tidies would delete them.
     @Test func whatWasNotFinishedIsSetAsideWithTheMessagesFiles() throws {
         try kept.setUnfinishedAside()
