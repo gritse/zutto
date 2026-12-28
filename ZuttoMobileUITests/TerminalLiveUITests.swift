@@ -6,7 +6,7 @@
 import XCTest
 
 /// A tab's terminal on a real shell: what the row of keys sends, and what happens to a tab
-/// that another Zutto shows or closes, or whose shell ends. They run with
+/// that another Zutto shows or closes, or whose shell or session ends. They run with
 /// `ZuttoEngine/Tools/test-app.sh` alone, and are skipped otherwise.
 @MainActor
 final class TerminalLiveUITests: XCTestCase {
@@ -85,5 +85,74 @@ final class TerminalLiveUITests: XCTestCase {
 
         app.textViews["Terminal"].awaitGone(within: 20)
         app.row(TestMachine.name).awaited()
+    }
+
+    /// As when the machine restarted: what ran is gone, and the tab stays, with its name.
+    func testATabWhoseSessionWasLostSaysSoAndIsStartedAgain() throws {
+        let machine = try XCTUnwrap(machine)
+        let app = try XCUIApplication.launched(on: machine)
+        let tab = machine.newName("lost")
+        let shell = machine.newName("shell")
+
+        app.openNewTerminal(on: machine)
+        app.renameOpenTab(tab)
+        loseTheSession(in: app)
+
+        // It takes nothing, and is as it was after the person left it and came back: nothing is
+        // started by itself.
+        let attaches = machine.attaches
+
+        XCTAssertFalse(app.enabledButton("Escape").exists)
+        app.navigationBars.buttons["BackButton"].tap()
+        app.row(tab).awaited().tap()
+        app.staticTexts["Ended"].awaited()
+        XCTAssertEqual(machine.attaches, attaches)
+
+        // Another shell, in the same tab.
+        app.buttons["Start Again"].tap()
+        app.awaitInput(on: machine, after: attaches)
+        XCTAssertFalse(app.staticTexts["Ended"].exists)
+        app.navigationBars[tab].awaited()
+        app.typeText("echo ${word:-new} > \(shell)\n")
+        machine.waitUntil("another shell runs") { machine.read(shell) == "new\n" }
+    }
+
+    func testStartingAgainOnAMachineThatIsAwaySaysSoAndGoesOnceItIsBack() throws {
+        let machine = try XCTUnwrap(machine)
+        let app = try XCUIApplication.launched(on: machine)
+        let tab = machine.newName("lost")
+
+        app.openNewTerminal(on: machine)
+        app.renameOpenTab(tab)
+        loseTheSession(in: app)
+
+        machine.network("refuse")
+        machine.network("cut")
+        app.buttons["Start Again"].tap()
+
+        let notice = app.alerts["Not Done"].awaited(within: 40)
+
+        XCTAssertTrue(notice.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "“\(tab)” was not started again.")).firstMatch.exists)
+        notice.buttons["OK"].tap()
+        app.staticTexts["Ended"].awaited()
+
+        let attaches = machine.attaches
+
+        machine.network("pass")
+        app.navigationBars.buttons["BackButton"].tap()
+        app.row(TestMachine.name).awaited()
+        app.awaitConnected()
+        app.row(tab).awaited().tap()
+        app.buttons["Start Again"].awaited().tap()
+        app.awaitInput(on: machine, after: attaches)
+        app.proveTyping(on: machine, as: "again")
+    }
+
+    /// Has the process end that has the open tab's session, which is the shell's parent.
+    private func loseTheSession(in app: XCUIApplication) {
+        app.typeText("word=old\n")
+        app.typeText("kill -9 $PPID\n")
+        app.staticTexts["Ended"].awaited(within: 30)
+        app.staticTexts["This tab's session was lost: its machine restarted, or its process was ended."].awaited()
     }
 }
