@@ -17,9 +17,12 @@ struct AttachmentChoice {
         max(room - ticked.count, 0)
     }
 
-    /// Everything that was chosen, the ticked photos first. More than there is room for stays in
-    /// it, for the message to say so.
+    /// Everything that was chosen, the ticked photos first, each once: all photos show the ticked
+    /// ones too, and know nothing of it. More than there is room for stays in it, for the message to
+    /// say so.
     func adding(_ others: [AttachmentSource]) -> [AttachmentSource] {
-        ticked + others
+        let photos = Set(ticked.compactMap(\.photo))
+
+        return ticked + others.filter { $0.photo.map(photos.contains) != true }
     }
 }

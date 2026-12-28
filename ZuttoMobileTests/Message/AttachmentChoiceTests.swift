@@ -4,6 +4,8 @@
 //
 
 import Foundation
+import PhotosUI
+import SwiftUI
 import Testing
 @testable import ZuttoMobile
 
@@ -19,6 +21,13 @@ struct AttachmentChoiceTests {
 
         #expect(choice.adding(sources("c")).map(\.name) == ["a", "b", "c"])
         #expect(choice.adding([]).map(\.name) == ["a", "b"])
+    }
+
+    @Test func aPhotoThatIsTickedAndChosenAgainIsThereOnce() {
+        let photos = ["1", "2", "3"].map { AttachmentSource.library(PhotosPickerItem(itemIdentifier: $0)) }
+        let choice = AttachmentChoice(room: 5, ticked: Array(photos[..<2]))
+
+        #expect(choice.adding([photos[1], photos[2]]).map(\.photo) == ["1", "2", "3"])
     }
 
     @Test func theTickedOnesTakeRoom() {

@@ -13,6 +13,14 @@ enum AttachmentSource: Sendable {
     case file(URL)
     case camera(UIImage)
 
+    /// Which photo of the library it is; `nil` for anything else.
+    var photo: String? {
+        switch self {
+        case .library(let item): item.itemIdentifier
+        case .file, .camera: nil
+        }
+    }
+
     /// What it is called while it is being read.
     var name: String {
         switch self {

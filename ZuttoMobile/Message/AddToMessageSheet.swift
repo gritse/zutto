@@ -66,7 +66,8 @@ struct AddToMessageSheet: View {
             maxSelectionCount: max(choice.roomBeside, 1),
             selectionBehavior: .ordered,
             matching: .images,
-            preferredItemEncoding: .compatible
+            preferredItemEncoding: .compatible,
+            photoLibrary: .shared()
         )
         .onChange(of: fromLibrary) {
             if !fromLibrary.isEmpty {
@@ -97,7 +98,8 @@ struct AddToMessageSheet: View {
             maxSelectionCount: room,
             selectionBehavior: .continuousAndOrdered,
             matching: .images,
-            preferredItemEncoding: .compatible
+            preferredItemEncoding: .compatible,
+            photoLibrary: .shared()
         ) {
             Text("Photos")
         }
