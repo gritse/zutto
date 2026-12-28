@@ -343,6 +343,22 @@ struct MessageDraftTests {
         let count = Mutex(0)
     }
 
+    /// It was one photo without a word, which is taken out: nothing is left that was not sent.
+    @Test func whatWasNotSentIsSaidOfNoOtherMessage() throws {
+        let picture = drafts.attach("a.png", to: tab)
+
+        drafts.messages.follow(try begin().id, of: tab, .failed(SendingFailure(.lost)))
+        #expect(draft.note?.isWarning == true)
+
+        drafts.remove(try #require(draft.attachments.first).id, from: tab)
+
+        #expect(draft.note == nil)
+        #expect(!draft.attachments.contains { $0.id == picture.id })
+
+        drafts.doubt("run the tests", in: tab)
+        #expect(draft.note == .mayNotHaveArrived)
+    }
+
     @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() throws {
         drafts.write("look", in: tab)
         drafts.attach("a.png", to: tab)

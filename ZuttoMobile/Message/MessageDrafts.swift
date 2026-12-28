@@ -164,6 +164,9 @@ final class MessageDrafts {
 
         self[tab].previews[id] = nil
 
+        // What was said was said of the message with this file.
+        say(nil, in: tab)
+
         if let message = draft.message {
             messages.write(message.text, with: message.files.filter { $0.id != id }, in: tab)
         }
