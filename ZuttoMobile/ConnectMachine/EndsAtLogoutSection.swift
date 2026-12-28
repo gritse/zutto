@@ -8,7 +8,7 @@ import SwiftUI
 /// Said of a machine that ends everything the person runs when they log out, which
 /// this app does each time it is left.
 struct EndsAtLogoutSection: View {
-    static let title: LocalizedStringResource = "Programs may end when you leave Zutto"
+    static let title: LocalizedStringResource = "Leaving Zutto may end programs"
     static let explanation: LocalizedStringResource = "This machine ends them when you log out."
 
     var body: some View {

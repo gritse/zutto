@@ -50,10 +50,10 @@ final class TroubleUITests: XCTestCase {
         let app = XCUIApplication.launched(on: "troubles")
 
         app.row("noAnswer").awaited()
-        app.reach(app.buttons["Programs may end when you leave Zutto"]).tap()
+        app.reach(app.buttons["Leaving Zutto may end programs"]).tap()
         app.navigationBars["endsAtLogout"].awaited()
         app.staticTexts["Connected"].awaited()
-        app.staticTexts["Programs may end when you leave Zutto, This machine ends them when you log out."].awaited()
+        app.staticTexts["Leaving Zutto may end programs, This machine ends them when you log out."].awaited()
         app.links["Keep Them Running"].awaited()
     }
 
