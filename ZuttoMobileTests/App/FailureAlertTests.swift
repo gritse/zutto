@@ -35,6 +35,47 @@ struct FailureAlertTests {
         #expect(await eventually { screen.presented is UIAlertController })
     }
 
+    /// Each fails while the one before is said. The third is the first that is said by a notice that
+    /// was up before.
+    @Test func eachOfFourInARowIsSaid() async throws {
+        let screen = try HostedScreen(root())
+
+        defer { screen.close() }
+
+        try await fail()
+
+        var last: UIViewController?
+
+        for number in 1...4 {
+            #expect(await eventually { screen.presented is UIAlertController && screen.presented !== last && screen.presented?.isBeingPresented == false }, "notice \(number)")
+
+            let notice = try #require(screen.presented as? UIAlertController)
+            let said = store.failedChanges
+
+            if number < 4 {
+                try await fail()
+                #expect(store.failedChanges == said)
+            }
+
+            try tapOK(of: notice)
+            last = notice
+        }
+
+        #expect(await eventually { screen.presented == nil })
+        #expect(store.failedChanges == nil)
+    }
+
+    /// Does what a tap on the notice's button does.
+    private func tapOK(of notice: UIAlertController) throws {
+        typealias Answer = @convention(block) (UIAlertAction) -> Void
+
+        let button = try #require(notice.actions.first)
+        let answer = try #require(button.value(forKey: "handler"))
+
+        notice.dismiss(animated: true)
+        unsafeBitCast(answer as AnyObject, to: Answer.self)(button)
+    }
+
     @Test func aMachineThatIsTypedStaysAndTheNoticeComesAfterIt() async throws {
         try await staysOpen(HostedScreen(root(sheet: .add(.newMachine))))
     }
