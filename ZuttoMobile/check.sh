@@ -1045,7 +1045,7 @@ xcode() {
 # What a built app says of itself, compared with the project and the checkout.
 check_built() {
     local built=$1 identifier=$2
-    local said file
+    local said encryption file
 
     [ -d "$built" ] ||
         fail "the build left no app at $built"
@@ -1075,9 +1075,9 @@ check_built() {
     plutil -lint -s "$built/PrivacyInfo.xcprivacy" > /dev/null 2>&1 ||
         fail "$built has no privacy manifest at its top, or one that cannot be read"
 
-    said=$(/usr/libexec/PlistBuddy -c "Print ITSAppUsesNonExemptEncryption" "$built/Info.plist" 2> /dev/null || true)
-    [ "$said" = false ] ||
-        fail "$built says '$said' of its encryption, and not that it uses only what is exempt"
+    encryption=$(/usr/libexec/PlistBuddy -c "Print ITSAppUsesNonExemptEncryption" "$built/Info.plist" 2> /dev/null || true)
+    [ "$encryption" = false ] ||
+        fail "$built says '$encryption' of its encryption, and not that it uses only what is exempt"
 
     echo "check.sh: $(basename "$(dirname "$built")") is $identifier, $version ($build_number), from ${said:-no checkout}"
 }
