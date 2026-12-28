@@ -79,9 +79,9 @@ public final class TerminalPictures {
         }
     }
 
-    /// Reads what was let go of from disk again.
+    /// Reads what was let go of from disk again, first what was asked for last: those are in sight.
     public func loadAgain() async {
-        for tab in order where pictures[tab] == nil {
+        for tab in order.reversed() where pictures[tab] == nil {
             if let read = await files?.read(tab), pictures[tab] == nil, order.contains(tab) {
                 pictures[tab] = read
             }
