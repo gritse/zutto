@@ -68,13 +68,7 @@ final class ConnectionLiveUITests: XCTestCase {
         app.proveTyping(on: machine, as: "typed")
 
         // The machine keeps the name, by which the list has it.
-        app.chooseFromMenu("Rename")
-
-        let alert = app.alerts["Rename Tab"].awaited()
-
-        alert.textFields.firstMatch.typeText(name)
-        alert.buttons["Rename"].tap()
-        app.navigationBars[name].awaited()
+        app.renameOpenTab(name)
 
         // Back to the list, and in again: the same shell.
         let attaches = machine.attaches

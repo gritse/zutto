@@ -24,6 +24,9 @@ struct TestMachine {
     /// The host key's fingerprint, as the server's script printed it.
     let fingerprint: String
 
+    /// How many bytes each of the pictures has that are the newest photos in the Simulator.
+    let bytesOfAPicture: Int
+
     private let keys: URL
     private let folder: URL
     private let network: URL
@@ -42,6 +45,7 @@ struct TestMachine {
               let folder = environment["ZUTTO_UI_FOLDER"],
               let asked = environment["ZUTTO_SSHD_ASKED"],
               let network = environment["ZUTTO_LIVE_NETWORK"],
+              let picture = environment["ZUTTO_LIVE_PICTURE"].flatMap(Int.init),
               let device = environment["ZUTTO_LIVE_DEVICE"]
         else {
             throw XCTSkip("no machine was started for this test: run it with ZuttoEngine/Tools/test-app.sh")
@@ -61,6 +65,7 @@ struct TestMachine {
         self.port = port
         self.user = user
         self.fingerprint = fingerprint
+        self.bytesOfAPicture = picture
         self.keys = URL(filePath: keys)
         self.folder = URL(filePath: folder)
         self.network = URL(filePath: network)
@@ -155,6 +160,14 @@ struct TestMachine {
     /// What a shell wrote into a file of the tests' folder, in which it starts.
     func read(_ name: String) -> String? {
         try? String(contentsOf: folder.appending(path: name), encoding: .utf8)
+    }
+
+    /// How many bytes each file of a message has that is on the machine, whole or in part.
+    var filesOfMessages: [Int] {
+        let folder = keys.deletingLastPathComponent().appending(path: "home/zutto-images", directoryHint: .isDirectory)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+
+        return files.compactMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize }
     }
 
     /// How often the app connected to a tab's session.

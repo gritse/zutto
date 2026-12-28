@@ -12,7 +12,8 @@
 # for this Mac, as Xcode's target of that name is. In the folder:
 #
 #   sshd/      the sshd's own folder, with authorized_keys, and asked and answered,
-#              the agent's
+#              the agent's; and home/zutto-images, the files of the messages the
+#              phone sent
 #   ui/        what the tests read and write, their ZUTTO_UI_FOLDER. A session's shell
 #              starts there, so what a test has it write lands there. `attaches` has a
 #              line for each connection the phone made to a session, the session's
@@ -114,6 +115,11 @@ mkfifo "$folder/sshd-in" "$folder/agent-in"
 sshd=$!
 exec 7> "$folder/sshd-in"
 said "$folder/sshd-said" listening
+
+# A file of a message is kept in the machine's folder for temporary files. The Mac's sshd
+# names the account's own to every login, whatever SetEnv says; zsh, a Mac's shell, reads
+# this file before it runs a line. So the files are in the server's folder and go with it.
+echo "export TMPDIR=$folder/sshd/home" > "$folder/sshd/home/.zshenv"
 
 "$tools/test-agent.sh" "$folder/sshd" "$folder/zutto-session" "$folder/shell.sh" < "$folder/agent-in" > "$folder/agent-said" 2>&1 &
 agent=$!

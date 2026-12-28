@@ -128,6 +128,48 @@ extension XCUIApplication {
         buttons.matching(NSPredicate(format: "label == %@ AND isEnabled == true", label)).firstMatch
     }
 
+    /// Gives the open tab a name, by which the list has it.
+    @MainActor
+    func renameOpenTab(_ name: String) {
+        chooseFromMenu("Rename")
+
+        let alert = alerts["Rename Tab"].awaited()
+
+        alert.textFields.firstMatch.typeText(name)
+        alert.buttons["Rename"].tap()
+        navigationBars[name].awaited()
+
+        // The keyboard is the terminal's again.
+        enabledButton("Escape").awaited()
+    }
+
+    /// Attaches the newest photos to the message whose field is open.
+    @MainActor
+    func attachPictures(_ count: Int) {
+        buttons["Add to Message"].awaited().tap()
+        buttons["Photo Library"].awaited().tap()
+
+        let photos = images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'"))
+
+        photos.firstMatch.awaited(within: 30)
+
+        for number in 0..<count {
+            photos.element(boundBy: number).tap()
+        }
+
+        navigationBars["Photos"].buttons["Add"].awaited().tap()
+        awaitPicturesInTheMessage(count)
+    }
+
+    /// Waits until the field for a message has so many squares of pictures.
+    @MainActor
+    func awaitPicturesInTheMessage(_ count: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let squares = descendants(matching: .any).matching(NSPredicate(format: "label == 'Picture' OR label BEGINSWITH 'Picture.'"))
+        let arrival = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == \(count)"), object: squares)
+
+        XCTAssertEqual(XCTWaiter.wait(for: [arrival], timeout: 30), .completed, "\(squares.count) pictures, not \(count)", file: file, line: line)
+    }
+
     /// Waits until the terminal says that its machine is not there.
     @MainActor
     func awaitCovered(within seconds: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {

@@ -10,12 +10,12 @@
 # one. An argument such as -only-testing:ZuttoMobileUITests/ConnectionLiveUITests/<test>
 # takes the place of all of them.
 #
-# It touches nothing of anybody's. It makes a Simulator, with no machine and no key in it,
-# and deletes it at the end; the tests refuse to run in any other. The app has one machine
-# there, the network of test-network.py on 127.0.0.1, which leads to test-terminal.sh's
-# sshd: its home folder is empty but for the way to an agent on a socket and with a catalog
-# of the tests' own. So whichever Zuttos the build of the app reaches, a Debug Zutto's or
-# the person's, it finds that agent and no other.
+# It touches nothing of anybody's. It makes a Simulator, with no machine and no key in it and
+# ten pictures of noise to send, and deletes it at the end; the tests refuse to run in any
+# other. The app has one machine there, the network of test-network.py on 127.0.0.1, which
+# leads to test-terminal.sh's sshd: its home folder is empty but for the way to an agent on
+# a socket and with a catalog of the tests' own. So whichever Zuttos the build of the app
+# reaches, a Debug Zutto's or the person's, it finds that agent and no other.
 #
 # ZUTTO_ENGINE_AGENT names a zutto-session built for this Mac, as for check.sh; without it
 # the script builds one. ZUTTO_IOS_BUILD is the folder to build in, .build/ZuttoMobile in
@@ -175,6 +175,34 @@ device=$(xcrun simctl create "Zutto's live tests" "$phone" "$runtime") ||
     fail "no Simulator was made: is '$phone' a model that xcrun simctl list devicetypes names?"
 xcrun simctl bootstatus "$device" -b > /dev/null
 
+# Ten pictures to send, the newest photos the Simulator has: noise, which nothing makes
+# smaller, so that each takes a while over a slow network.
+python3 - "$own/pictures" <<'PICTURES' || fail "the pictures were not made"
+import os
+import struct
+import sys
+import zlib
+
+side = 500
+
+
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+os.mkdir(sys.argv[1])
+
+for number in range(10):
+    rows = b"".join(b"\0" + os.urandom(side * 3) for _ in range(side))
+
+    with open(os.path.join(sys.argv[1], f"{number}.png"), "wb") as file:
+        file.write(b"\x89PNG\r\n\x1a\n")
+        file.write(chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)))
+        file.write(chunk(b"IDAT", zlib.compress(rows, 0)))
+        file.write(chunk(b"IEND", b""))
+PICTURES
+xcrun simctl addmedia "$device" "$own"/pictures/*.png || fail "the pictures were not put into the Simulator"
+
 # Plays the person who copied the app's key and pastes it on the machine: a test asks for it
 # with a file, as it may not read what another app copied.
 #
@@ -210,6 +238,7 @@ done < "$own/terminal"
 export TEST_RUNNER_ZUTTO_LIVE_PORT=$port
 export TEST_RUNNER_ZUTTO_LIVE_NETWORK=$own/net
 export TEST_RUNNER_ZUTTO_LIVE_DEVICE=$device
+export TEST_RUNNER_ZUTTO_LIVE_PICTURE=$(($(wc -c < "$own/pictures/0.png")))
 
 echo "== The app's tests over a real connection, on an $phone"
 
