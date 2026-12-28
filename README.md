@@ -34,7 +34,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-dark.png">
-  <img alt="A Zutto window. The sidebar lists fifteen Claude Code sessions under three machines: This Mac, Studio Mac and build-server. A coloured dot on each says whether it is working, waiting for an answer or done." src="assets/screenshot-light.png">
+  <img alt="A Zutto window. The sidebar lists workspaces in folders under two machines, This Mac and build-server: most run Claude Code, others lazygit, a dev server and psql, two of them with an icon and colour of their own. A coloured dot on each Claude Code session says whether it is working, waiting for an answer or done. The tab in front is split: Claude Code explains a function on the left, vim shows the file on the right, above a passing test run." src="assets/screenshot-light.png">
 </picture>
 
 <p align="center">
