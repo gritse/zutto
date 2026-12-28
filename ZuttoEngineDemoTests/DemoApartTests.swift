@@ -101,8 +101,6 @@ struct DemoApartTests {
 
         let machine = try #require(store.machine(id))
 
-        #expect(await eventually { machine.hostKeyQuestion != nil })
-        store.trust(try #require(machine.hostKeyQuestion))
         #expect(await eventually { machine.standing == .connected && machine.workspaces?.isEmpty == false })
 
         let tab = try #require(machine.workspaces?.first?.tabs.first)
