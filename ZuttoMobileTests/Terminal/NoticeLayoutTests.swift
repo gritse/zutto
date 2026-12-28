@@ -70,6 +70,12 @@ struct NoticeLayoutTests {
         #expect(!NoticePlace.hasRoom(for: 36.4, in: 44, covered: 150))
     }
 
+    @Test func theTitleStandsBetweenTheBarsButtonsAndTheField() {
+        // 10 to the buttons and 20 to the terminal's top, 30 to the field.
+        #expect(NoticePlace.titleTop(for: 30, in: 84, covered: 4) == 20)
+        #expect(NoticePlace.titleTop(for: 36.4, in: 44, covered: 4) == 0)
+    }
+
     @Test func whatIsNotSeenIsReadBeforeTheButton() {
         #expect(NoticeButton.spoken(["Ended", "The shell ended."], before: "Start Again") == "Ended, The shell ended., Start Again")
         #expect(NoticeButton.spoken([], before: "Start Again") == "Start Again")

@@ -29,6 +29,14 @@ nonisolated struct NoticePlace: Layout {
         part <= height - covered
     }
 
+    /// How far a notice's title is from the terminal's top, to stand in the middle between the bar's buttons and the
+    /// field: the terminal begins a little below the buttons.
+    static func titleTop(for title: CGFloat, in height: CGFloat, covered: CGFloat) -> CGFloat {
+        max((height - covered - belowBar - title) / 2, 0)
+    }
+
+    private static let belowBar: CGFloat = 10
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }

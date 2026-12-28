@@ -116,14 +116,13 @@ struct TerminalPage: View {
                     .accessibilityHidden(isInField)
                 }
             }
-            .overlay {
+            .overlay(alignment: .top) {
                 if let notice, isInField {
-                    NoticePlace(covered: covered) {
-                        NoticeTitle(notice: notice)
-                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeTitleHeight = $0 }
-                    }
-                    .opacity(NoticePlace.hasRoom(for: noticeTitleHeight, in: screenHeight, covered: covered) ? 1 : 0)
-                    .allowsHitTesting(false)
+                    NoticeTitle(notice: notice)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeTitleHeight = $0 }
+                        .padding(.top, NoticePlace.titleTop(for: noticeTitleHeight, in: screenHeight, covered: covered))
+                        .opacity(NoticePlace.hasRoom(for: noticeTitleHeight, in: screenHeight, covered: covered) ? 1 : 0)
+                        .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .top) {
