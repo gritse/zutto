@@ -274,7 +274,7 @@ final class PlayedWorld {
                 let heard = program.heard()
 
                 // What keeps a file ends once it has it, a moment after the last piece.
-                if line.hasPrefix("sh -c ") {
+                if line.hasPrefix("sh -c " + FileStaging.script.shellQuoted) {
                     program.willSayItsEnd()
                 }
 
