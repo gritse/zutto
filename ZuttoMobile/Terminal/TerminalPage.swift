@@ -31,10 +31,14 @@ struct TerminalPage: View {
     /// same page: a mere "yes" was still there for that one's first moment.
     @State private var slowTab: WorkspaceTab.ID?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// How high the field for a message is, which grows over the terminal.
     @State private var fieldHeight: CGFloat = 0
 
     @State private var screenSize = CGSize.zero
+
+    /// How high the parts of the notice were when it was there last.
     @State private var noticeHeights: [NoticeLayout.Part: CGFloat] = [:]
     @State private var noticeTitleSize = CGSize.zero
 
@@ -77,6 +81,10 @@ struct TerminalPage: View {
                 }
             }
         }
+        .onChange(of: typeSize) {
+            // What is not there is not measured: it comes back for that.
+            noticeHeights = [:]
+        }
         .onChange(of: KeyboardPlace(of: terminal)) { old, new in
             drafts.keyboardMoved(from: old, to: new)
         }
@@ -109,14 +117,11 @@ struct TerminalPage: View {
             .opacity(notice == nil ? 1 : 0.3)
             .onGeometryChange(for: CGSize.self, of: \.size) { screenSize = $0 }
             .overlay {
-                if let notice {
+                // Out of the way it is not there at all: faded out, its button was still there for VoiceOver.
+                if let notice, !isInStrip {
                     NoticePlace(covered: covered) {
                         TerminalNoticeView(notice: notice, terminal: terminal) { noticeHeights[$0] = $1 }
                     }
-                    // It stays, unseen, as its last part says when there is room for it again.
-                    .opacity(isInStrip ? 0 : 1)
-                    .allowsHitTesting(!isInStrip)
-                    .accessibilityHidden(isInStrip)
                 }
             }
             .overlay(alignment: .top) {

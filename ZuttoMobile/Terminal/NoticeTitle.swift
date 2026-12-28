@@ -22,14 +22,15 @@ struct NoticeTitle: View {
                 .font(.headline)
                 .lineLimit(1)
         }
+        // Inside the glass, as what is hidden around it is not.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: NoticeButton.spoken([notice.text].compactMap(\.self), after: notice.title)))
+        .accessibilityHidden(notice.action != nil)
         .padding(.horizontal, 14)
         // Turned, with the keyboard up, the strip is 40 high.
         .padding(.vertical, 4)
         .glassEffect(in: .capsule)
         .padding(.vertical, 2)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: NoticeButton.spoken([notice.text].compactMap(\.self), after: notice.title)))
-        .accessibilityHidden(notice.action != nil)
     }
 }
 
