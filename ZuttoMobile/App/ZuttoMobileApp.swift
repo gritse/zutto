@@ -20,6 +20,9 @@ struct ZuttoMobileApp: App {
                 .environment(ZuttoStore.ofThisApp)
                 .environment(TerminalPictures.ofThisApp)
                 .environment(MessageDrafts.ofThisApp)
+                .task {
+                    await AwakeWhileSending.follow(ZuttoStore.ofThisApp.messages)
+                }
         }
     }
 }

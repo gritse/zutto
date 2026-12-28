@@ -17,7 +17,19 @@ public final class Messages {
 
     /// Where the message of a tab is that is on its way. It changes many times in a second, so whoever reads the
     /// messages or an outcome is not told of it.
-    private var underWay: [WorkspaceTab.ID: MessageSending] = [:]
+    private var underWay: [WorkspaceTab.ID: MessageSending] = [:] {
+        didSet {
+            let sends = !underWay.isEmpty
+
+            if sends != isSending {
+                isSending = sends
+            }
+        }
+    }
+
+    /// Whether a message with files is on its way, in any tab, until each was pasted, failed or was stopped: for a
+    /// screen that is not to go dark meanwhile, as a phone that locks itself lets go of the connection.
+    public private(set) var isSending = false
 
     /// What became of the last message of a tab that had files.
     private var outcomes: [WorkspaceTab.ID: MessageSending] = [:]
