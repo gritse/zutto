@@ -48,6 +48,9 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
     /// The everyday list with two changes that failed, to be put away.
     case failedChange
 
+    /// The everyday list, on machines that refuse every change.
+    case refusing
+
     /// The list of machines cannot be read: nothing is shown until the person starts over.
     case unreadableList
 

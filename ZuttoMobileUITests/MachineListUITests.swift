@@ -43,6 +43,29 @@ final class MachineListUITests: XCTestCase {
         app.row("Storefront").awaited()
     }
 
+    /// Each puts another list in the place of this one, which began anew behind it.
+    func testWhatIsCollapsedStaysSoBehindTheFilterAndEditing() {
+        let app = XCUIApplication.launched()
+
+        app.row("Clients").awaited().tap()
+        app.row("Payments API").awaitGone()
+
+        app.buttons["Filter"].tap()
+        app.staticTexts["Needs You"].awaited()
+        app.buttons["Filter"].tap()
+        app.row("Storefront").awaited()
+        XCTAssertFalse(app.row("Payments API").exists)
+
+        app.chooseFromMenu("Edit")
+        app.buttons["Edit Storefront"].awaited()
+        app.buttons["Done"].tap()
+        app.row("Storefront").awaited()
+        XCTAssertFalse(app.row("Payments API").exists)
+
+        app.row("Clients").tap()
+        app.row("Payments API").awaited()
+    }
+
     func testTheFilterShowsWhatNeedsThePerson() {
         let app = XCUIApplication.launched(on: "needsYou")
 

@@ -132,6 +132,17 @@ struct TabCard: View {
             swiped = -width * 1.5
         } completion: {
             close(question)
+
+            // The tab went, or its machine refused and it is still there, or there again. The card that
+            // was moved out of the way comes back with it, and not before the list has let go of one that
+            // went.
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+
+                withAnimation(.snappy) {
+                    swiped = 0
+                }
+            }
         }
     }
 

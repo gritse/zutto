@@ -20,11 +20,13 @@ struct MachineSection: View {
     let open: () -> Void
     let openTab: (WorkspaceTab.ID) -> Void
 
-    @State private var isExpanded = true
+    @Environment(\.collapsedItems) private var collapsed
 
     var body: some View {
+        let isExpanded = collapsed.isExpanded(machine.id.rawValue)
+
         Section {
-            if isExpanded {
+            if isExpanded.wrappedValue {
                 if let items = machine.items {
                     ForEach(items) { item in
                         ListItemRow(item: item, openTab: openTab)
@@ -40,7 +42,7 @@ struct MachineSection: View {
                 }
             }
         } header: {
-            MachineSectionHeader(machine: machine, isExpanded: $isExpanded) { open() }
+            MachineSectionHeader(machine: machine, isExpanded: isExpanded) { open() }
         }
     }
 

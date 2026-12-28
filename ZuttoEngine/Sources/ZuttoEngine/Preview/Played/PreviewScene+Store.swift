@@ -54,6 +54,13 @@ extension PreviewScene {
         case .failedChange:
             return Self.storeWithFailedChanges()
 
+        case .refusing:
+            let store = ZuttoStore.preview(Self.everydayMachines)
+
+            store.played?.refusesEverything = "the catalog cannot be written"
+
+            return store
+
         case .unreadableList:
             return .preview(Self.everydayMachines, storage: .unreadable(isFromANewerApp: false))
 

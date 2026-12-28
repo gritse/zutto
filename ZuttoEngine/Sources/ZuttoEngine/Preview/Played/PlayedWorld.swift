@@ -37,6 +37,9 @@ final class PlayedWorld {
     /// What the next change is refused with, by whichever machine is asked first.
     var refusal: String?
 
+    /// What every change is refused with, where that is so.
+    var refusesEverything: String?
+
     /// Counted up whenever a played machine heard or said something, or the store
     /// took an action: a world in which it stands still is settled.
     private(set) var activity = 0
@@ -273,7 +276,7 @@ final class PlayedWorld {
                 self?.refusal = nil
             }
 
-            return self?.refusal
+            return self?.refusal ?? self?.refusesEverything
         }
 
         let host = machine.host

@@ -99,6 +99,26 @@ final class TerminalUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["zsh"].exists)
     }
 
+    /// The card was moved out of sight, and an empty place was left.
+    func testACardWhoseMachineRefusesToCloseItComesBack() {
+        let app = XCUIApplication.launched(on: "refusing")
+
+        app.openTab("zsh", of: "Storefront")
+        app.buttons["Tabs"].awaited().tap()
+
+        let close = app.buttons["Close zsh"].awaited()
+        let place = close.frame
+
+        app.card("zsh").awaited().swipeLeft()
+        app.alerts["Not Done"].awaited().buttons.firstMatch.tap()
+
+        let isBack = expectation(for: NSPredicate { _, _ in
+            MainActor.assumeIsolated { app.buttons["Close zsh"].frame == place && app.buttons["Close zsh"].isHittable }
+        }, evaluatedWith: nil)
+
+        wait(for: [isBack], timeout: 10)
+    }
+
     func testACardIsClosedByASwipe() {
         let app = XCUIApplication.launched()
 

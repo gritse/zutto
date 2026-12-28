@@ -26,6 +26,12 @@ struct MachinesScreen: View {
     /// The tab that is shown, for the next run (`TerminalScreen` says it, too).
     @SceneStorage(OpenTab.key) private var openTab = ""
 
+    /// What is collapsed, which outlasts the list: editing and the filter put others in its place.
+    @State private var collapsed = CollapsedItems()
+
+    /// The same for the next run.
+    @SceneStorage(CollapsedItems.key) private var keptCollapsed = CollapsedItems()
+
     /// Whether only the tabs are shown that want something of the person, and which others.
     @State private var filter = NewsFilter()
 
@@ -71,6 +77,7 @@ struct MachinesScreen: View {
                         }
                     }
                     .environment(\.editMode, $editMode)
+                    .environment(\.collapsedItems, $collapsed)
                 }
             }
             .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
@@ -106,7 +113,18 @@ struct MachinesScreen: View {
         .renameAlert(title: "New Folder", name: "", prompt: ZuttoStore.newFolderName, button: "Create", isPresented: $isNamingFolder) { name in
             makeFolder(named: name)
         }
-        .onAppear { openLastTab() }
+        .onAppear {
+            if store.keepsUnfinished {
+                collapsed = keptCollapsed
+            }
+
+            openLastTab()
+        }
+        .onChange(of: collapsed) {
+            if store.keepsUnfinished {
+                keptCollapsed = collapsed
+            }
+        }
         .onChange(of: path.isEmpty) {
             if path.isEmpty {
                 openTab = ""

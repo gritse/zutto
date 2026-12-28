@@ -31,7 +31,7 @@ struct PreviewSceneTests {
     /// The scenes are all here: a scene that is added has a test, or this fails.
     @Test
     func everySceneHasItsTest() {
-        #expect(PreviewScene.allCases.count == 18)
+        #expect(PreviewScene.allCases.count == 19)
     }
 
     @Test
@@ -215,6 +215,22 @@ struct PreviewSceneTests {
 
         #expect(store.storage == .ready)
         #expect(store.machines.isEmpty)
+    }
+
+    @Test
+    func refusingRefusesEveryChange() async throws {
+        let store = ZuttoStore.preview(.refusing)
+        let workspace = try #require(store.machines.first?.workspaces?.first)
+
+        for _ in 1...2 {
+            let tab = try #require(workspace.tabs.last)
+
+            store.close(try #require(store.closingQuestion(for: tab.id)))
+            #expect(await eventually { store.failedChanges != nil })
+            #expect(store.failedChanges?.changes.map(\.what) == [.close])
+            #expect(workspace.tabs.last?.id == tab.id)
+            store.failedChanges = nil
+        }
     }
 
     @Test

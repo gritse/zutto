@@ -40,6 +40,18 @@ final class RelaunchUITests: XCTestCase {
         XCTAssertTrue((app.textViews["Message"].awaited().value as? String)?.lowercased().contains("run the tests") == true)
     }
 
+    func testWhatWasCollapsedIsCollapsedAgain() {
+        let app = XCUIApplication.launched(keeping: UUID().uuidString)
+
+        app.row("Clients").awaited().tap()
+        app.row("Payments API").awaitGone()
+
+        app.launchAgain()
+
+        app.row("Clients").awaited()
+        XCTAssertFalse(app.row("Payments API").exists)
+    }
+
     func testTheFormOfANewMachineIsThereAgainUntilItIsCancelled() {
         let app = XCUIApplication.launched(keeping: UUID().uuidString)
 

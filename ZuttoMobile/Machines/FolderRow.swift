@@ -11,14 +11,13 @@ import ZuttoEngine
 /// what is in it.
 struct FolderRow: View {
     @Environment(\.editMode) private var editMode
+    @Environment(\.collapsedItems) private var collapsed
 
     let folder: WorkspaceFolder
     let openTab: (WorkspaceTab.ID) -> Void
 
-    @State private var isExpanded = true
-
     var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
+        DisclosureGroup(isExpanded: isExpanded) {
             ForEach(folder.items) { item in
                 ListItemRow(item: item, openTab: openTab)
             }
@@ -39,15 +38,19 @@ struct FolderRow: View {
         ListRowLabel(
             title: folder.name,
             icon: .folder,
-            signal: isExpanded ? nil : folder.signal
+            signal: isExpanded.wrappedValue ? nil : folder.signal
         )
         .contentShape(.rect)
     }
 
     private func toggle() {
         withAnimation {
-            isExpanded.toggle()
+            isExpanded.wrappedValue.toggle()
         }
+    }
+
+    private var isExpanded: Binding<Bool> {
+        collapsed.isExpanded(folder.id.rawValue)
     }
 }
 
