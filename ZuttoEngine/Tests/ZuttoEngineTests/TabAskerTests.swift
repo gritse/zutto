@@ -308,6 +308,32 @@ struct TabAskerTests {
         #expect(played.asked == [SSHLimits().closing, Self.ending])
     }
 
+    // MARK: What a tab's client says
+
+    /// Each attach's `hello` names the phone, keeps another Zutto's window unless the
+    /// person takes the tab back, and says how many bytes of the tab's pictures the phone
+    /// takes: 2 MiB, which is below what the Mac app takes. Nothing is run for a session
+    /// whose socket is not known.
+    @Test(arguments: [false, true])
+    func theHelloOfAnAttachSaysHowManyBytesOfPicturesThePhoneTakes(takingBack: Bool) throws {
+        let clients = PhoneTabClients(connections: bench.connections, build: .debug, hello: .seconds(15))
+
+        let attach = TabAttach(
+            number: 1,
+            tab: WorkspaceTab.ID(machine: ConnectionBench.machine, session: "00000000-0000-4000-8000-0000000000A1"),
+            socket: nil,
+            system: .linux,
+            zutto: "this phone",
+            takingBack: takingBack,
+            surface: 1
+        )
+
+        let client = try #require(clients.client(for: attach) as? SessionClient)
+
+        #expect(client.hello == WireHello.current.naming(zutto: "this phone", keepingOthers: !takingBack).taking(pictureBytes: 2 << 20))
+        #expect(PhoneTabClients.pictureBytes < WireHello.mostPictureBytes)
+    }
+
     // MARK: An attach that never ran
 
     @Test func anAttachWhoseProgramNeverRanIsInDoubt() async {

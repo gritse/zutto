@@ -11,6 +11,11 @@ internal import ZuttoProtocol
 /// protocol to the tab's holder through it. Each has a way to the machine of its own
 /// (`TabAsker`), which is asked how its program ended when the attach was closed.
 final class PhoneTabClients: TabClientMaking {
+    /// How many bytes of a tab's pictures the phone takes after each paint: 2 MiB, less
+    /// than the Mac, as each return to a tab attaches anew and has them sent again, also
+    /// over a mobile network.
+    static let pictureBytes = 2 << 20
+
     private let connections: PhoneConnections
     private let build: SessionBuild
     private let hello: Duration
@@ -50,6 +55,7 @@ final class PhoneTabClients: TabClientMaking {
             of: build,
             zutto: attach.zutto,
             takingBack: attach.takingBack,
+            pictureBytes: Self.pictureBytes,
             helloTimeout: hello
         )
     }
