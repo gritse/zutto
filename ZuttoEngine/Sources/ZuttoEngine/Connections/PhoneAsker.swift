@@ -93,6 +93,11 @@ final class PhoneAsker: MachineConnection {
         connection.doubt(link: link)
     }
 
+    /// When anything arrived last on the link this one rides, or `nil` once that is gone.
+    var heard: ContinuousClock.Instant? {
+        connection.heard(onLink: link)
+    }
+
     /// Whether the machine answers on the link this one rides, behind everything that was
     /// sent on it: for one who sends much, and hands on no more than the machine keeps up
     /// with. Unlike a doubt it ends nothing. It is given up after a silence, or at the limit

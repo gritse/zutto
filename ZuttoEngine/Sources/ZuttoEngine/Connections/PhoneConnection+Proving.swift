@@ -71,6 +71,15 @@ extension PhoneConnection {
         doubt(link: holding?.number)
     }
 
+    /// When anything arrived last on a link, or `nil` for one that is not the one there now.
+    func heard(onLink number: Int?) -> ContinuousClock.Instant? {
+        guard let number, let holding, holding.number == number else {
+            return nil
+        }
+
+        return holding.link.heard
+    }
+
     /// Whether the machine answers on a link, behind what was sent on it: its own reply, and not
     /// what a program prints meanwhile (`SSHLink.answers`). Nothing follows
     /// from it here: whoever asks doubts the link itself when it does not.

@@ -79,6 +79,7 @@ final class LinkFront: ChannelDuplexHandler {
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         if unwrapInboundIn(data).readableBytes > 0 {
+            fate.hears()
             answerProofs(true) { $0.takesAnyByte }
 
             for id in proofs.keys {

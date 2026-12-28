@@ -28,29 +28,6 @@ struct RealUploadTests {
 
         """
 
-    /// Connects, and opens the one tab there is.
-    private func tab(
-        on made: RealAgent,
-        behind network: TestNetwork,
-        in terminals: HeadlessTerminals
-    ) async throws -> (terminal: TabTerminal, other: RemoteAgentChannel) {
-        try await made.connect(behind: network)
-
-        let other = try await made.anotherZutto().channel
-        let workspace = UUID().uuidString
-
-        other.send(.create(id: 1, CatalogWorkspace(id: workspace, number: 1, name: "Work")))
-        other.send(.create(id: 2, session: UUID().uuidString, in: workspace, name: "shell"))
-        #expect(await made.eventually { made.machine.workspaces?.first?.tabs.count == 1 })
-
-        let terminal = made.store.terminal(for: try #require(made.machine.workspaces?.first?.tabs.first).id)
-
-        terminal.appeared(in: 1, shownBy: terminals)
-        #expect(await made.eventually { terminal.takesInput && terminals.newest?.printed.contains("ready> ") == true })
-
-        return (terminal, other)
-    }
-
     /// The keys wait behind the file on the one connection. Each piece of it is waited for, and
     /// what the program prints is no word of the piece: taken for one, the pieces grew and piled
     /// up, and a key took many seconds.
@@ -61,7 +38,7 @@ struct RealUploadTests {
         let made = try await RealAgent(sessions: Self.shell)
         let network = try TestNetwork(before: made.sshd)
         let terminals = HeadlessTerminals()
-        let (terminal, other) = try await tab(on: made, behind: network, in: terminals)
+        let (terminal, other) = try await made.tab(behind: network, in: terminals)
         let tab = terminal.id
 
         func printed() -> String {
@@ -123,7 +100,7 @@ struct RealUploadTests {
         let made = try await RealAgent(sessions: Self.shell)
         let network = try TestNetwork(before: made.sshd)
         let terminals = HeadlessTerminals()
-        let (terminal, other) = try await tab(on: made, behind: network, in: terminals)
+        let (terminal, other) = try await made.tab(behind: network, in: terminals)
         let asker = try #require(made.store.connections.asker(for: terminal.id.machine))
 
         #expect(await asker.whenOpen() == nil)

@@ -11,10 +11,11 @@ internal import ZuttoProtocol
 /// connection, on a way to the machine of its own (`PhoneAsker`). One is made for
 /// each handler of a machine's catalog, and goes with it.
 ///
-/// It adds one thing. The shared library has one word for a connection that could not
+/// It adds two things. The shared library has one word for a connection that could not
 /// be made, a machine not reached. When the channel was answered so at once for no
 /// trouble of the machine's (`StandBy`), it remembers that, and whoever hears the
-/// handler say that the machine was not reached asks here first (`takeStandBy`).
+/// handler say that the machine was not reached asks here first (`takeStandBy`). And it
+/// says when the machine was heard last, by anything on its link (`heard`).
 final class PhoneAgentChannel: AgentConnecting {
     private let asker: PhoneAsker
     private let channel: RemoteAgentChannel
@@ -65,6 +66,12 @@ final class PhoneAgentChannel: AgentConnecting {
 
     func giveUp() {
         channel.giveUp()
+    }
+
+    /// The machine's link carries its open terminal too, whose output the agent's answers
+    /// wait behind.
+    var heard: ContinuousClock.Instant? {
+        asker.heard
     }
 
     /// Why the last try to connect was told to stand by, once: `nil` when it failed

@@ -31,6 +31,10 @@ final class LiveLink: SSHLink {
         close()
     }
 
+    var heard: ContinuousClock.Instant {
+        fate.heard
+    }
+
     /// Connects, checks the machine's host key and logs in.
     static func open(to server: SSHServer, as signer: SSHSigner, limits: SSHLimits) async throws(SSHTrouble) -> LiveLink {
         let loop = NIOTSEventLoopGroup.singleton.next()

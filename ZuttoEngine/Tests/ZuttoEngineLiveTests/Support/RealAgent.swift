@@ -409,6 +409,28 @@ final class RealAgent {
         #expect(await eventually { machine.standing == .connected })
     }
 
+    /// Connects, and opens a tab with the shell of this test's sessions, which says `ready> `.
+    func tab(
+        behind network: TestNetwork,
+        in terminals: HeadlessTerminals
+    ) async throws -> (terminal: TabTerminal, other: RemoteAgentChannel) {
+        try await connect(behind: network)
+
+        let other = try await anotherZutto().channel
+        let workspace = UUID().uuidString
+
+        other.send(.create(id: 1, CatalogWorkspace(id: workspace, number: 1, name: "Work")))
+        other.send(.create(id: 2, session: UUID().uuidString, in: workspace, name: "shell"))
+        #expect(await eventually { machine.workspaces?.first?.tabs.count == 1 })
+
+        let terminal = store.terminal(for: try #require(machine.workspaces?.first?.tabs.first).id)
+
+        terminal.appeared(in: 1, shownBy: terminals)
+        #expect(await eventually { terminal.takesInput && terminals.newest?.printed.contains("ready> ") == true })
+
+        return (terminal, other)
+    }
+
     /// The words that reach the machine's agent, as the engine runs them.
     private var words: AgentCommand {
         .connect(on: .linux, of: .tests)

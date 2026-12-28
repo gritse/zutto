@@ -47,6 +47,9 @@ public final class FakeAgentChannel: AgentConnecting {
     /// whose network went.
     var answersPings = true
 
+    /// When anything arrived last over what the connection rides, for a channel that can tell.
+    public var heard: ContinuousClock.Instant?
+
     /// Whether a subscriber that comes back with a revision of this catalog is told
     /// the events it missed, as an agent does that still has them, in place of a
     /// snapshot. Without every one of them it is a snapshot all the same, as after a

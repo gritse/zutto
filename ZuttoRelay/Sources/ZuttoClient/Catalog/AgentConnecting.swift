@@ -30,9 +30,18 @@ public protocol AgentConnecting: AnyObject {
     /// Ends the open connection because a request or a `ping` went unanswered on it:
     /// what it rode may be gone.
     func giveUp()
+
+    /// When anything arrived last over what the connection rides, also for others that
+    /// ride it, or `nil` from a channel that cannot tell. An answer that waits behind a
+    /// terminal's output on a slow line is late, and its agent is still there.
+    var heard: ContinuousClock.Instant? { get }
 }
 
 extension AgentConnecting {
+    public var heard: ContinuousClock.Instant? {
+        nil
+    }
+
     public func giveUp() {
         disconnect()
     }

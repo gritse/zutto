@@ -30,6 +30,10 @@ extension CatalogHandler {
         /// one request at a time.
         var pingAnswer: Duration
 
+        /// How long an answer may take at the longest while other things arrive over what the
+        /// connection rides (`AgentConnecting.heard`): it comes behind them.
+        var longestAnswer: Duration
+
         /// How long a connection has to stay before it counts as a good one, which
         /// lets the next one that ends be tried again at once (`stayedConnected`).
         var healthy: Duration
@@ -42,6 +46,7 @@ extension CatalogHandler {
             reconnects: Reconnecting = .always,
             heartbeat: Duration? = nil,
             pingAnswer: Duration = .seconds(10),
+            longestAnswer: Duration = .seconds(60),
             healthy: Duration = .seconds(60)
         ) {
             self.pause = pause
@@ -50,6 +55,7 @@ extension CatalogHandler {
             self.reconnects = reconnects
             self.heartbeat = heartbeat
             self.pingAnswer = pingAnswer
+            self.longestAnswer = longestAnswer
             self.healthy = healthy
         }
 

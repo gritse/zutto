@@ -19,6 +19,11 @@ public protocol SSHLink: AnyObject, Sendable {
     /// it. What happened before it was read is kept for it.
     var events: AsyncStream<SSHLinkEvent> { get }
 
+    /// When any byte arrived from the machine last, whatever it was for. An answer waits
+    /// behind what programs printed before it, for a long time on a slow line: while this
+    /// moves on, one that is late says nothing against the connection.
+    var heard: ContinuousClock.Instant { get }
+
     /// Runs a command there, without a terminal, and answers once the machine said
     /// that it runs.
     ///

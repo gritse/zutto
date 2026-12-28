@@ -118,6 +118,14 @@ extension CatalogHandler {
         }
     }
 
+    /// Whether what was sent then has waited too long for its answer: nothing has arrived for as
+    /// long as the answer may take, or it waited for `times.longestAnswer` whatever arrived.
+    private func isLate(_ sent: ContinuousClock.Instant, _ limit: Duration, at now: ContinuousClock.Instant) -> Bool {
+        let quietSince = max(sent, agent.heard ?? sent)
+
+        return quietSince + limit < now || sent + max(times.longestAnswer, limit) < now
+    }
+
     /// Ends the connection once a request was sent longer ago than an answer takes,
     /// or a `ping` longer ago than its answer takes, and sends a `ping` when the agent
     /// said nothing for `times.heartbeat` and nothing asked is on its way: a request
@@ -131,8 +139,8 @@ extension CatalogHandler {
             }
 
             let now = timing.now
-            let isRequestLate = sentAt.values.min().map { $0 + times.answer < now } ?? false
-            let isPingLate = pingSentAt.map { $0 + times.pingAnswer < now } ?? false
+            let isRequestLate = sentAt.values.min().map { isLate($0, times.answer, at: now) } ?? false
+            let isPingLate = pingSentAt.map { isLate($0, times.pingAnswer, at: now) } ?? false
 
             if isRequestLate || isPingLate {
                 gaveUp = true

@@ -104,6 +104,20 @@ struct LinkTests {
         await server.stop()
     }
 
+    /// Whatever arrives says that the connection lives, and nothing else does.
+    @Test func itSaysWhenTheMachineWasHeardLast() async throws {
+        let (server, link) = try await connect()
+        let before = link.heard
+
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(link.heard == before)
+
+        #expect(await link.proves(within: .seconds(2)))
+        #expect(link.heard > before)
+
+        await server.stop()
+    }
+
     @Test func aConnectionNobodyHoldsAnyMoreIsClosed() async throws {
         let key = SSHSigner.fresh()
         let server = try await TestServer(login: .takes([key.publicKey]))

@@ -52,6 +52,9 @@ nonisolated final class FakeSSHLink: SSHLink {
         /// What the proofs asked next answer, before any is held.
         var proofAnswers: [Bool] = []
 
+        /// When the machine was heard last, as the test says it.
+        var heard: ContinuousClock.Instant?
+
         /// What every proof answers that no other answer waits for, or `nil` for
         /// proofs that are held until one is given.
         var standingProof: Bool?
@@ -76,8 +79,19 @@ nonisolated final class FakeSSHLink: SSHLink {
     private let telling: AsyncStream<SSHLinkEvent>.Continuation
     private let play = Mutex(Play())
 
+    private let made = ContinuousClock.now
+
     init() {
         (events, telling) = AsyncStream.makeStream(of: SSHLinkEvent.self)
+    }
+
+    var heard: ContinuousClock.Instant {
+        play.withLock { $0.heard } ?? made
+    }
+
+    /// Something arrives from the machine at this moment of the test's time.
+    func hears(at moment: ContinuousClock.Instant) {
+        play.withLock { $0.heard = moment }
     }
 
     /// Whether it was ended here, in order or given up.

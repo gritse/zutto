@@ -160,6 +160,38 @@ struct RemoteCatalogHandlerTests {
         #expect(agent.sent == [.ping(id: CatalogHandler.pingID)])
     }
 
+    /// The answer waits behind a terminal's output on a slow line: while that arrives, the
+    /// connection lives. Once nothing does, it is given up as ever, and after a minute
+    /// whatever arrives, as the agent may be silent beside a terminal that is not.
+    @Test(arguments: [true, false])
+    func aLateAnswerGivesNothingUpWhileOtherThingsArrive(fallsSilent: Bool) async {
+        let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
+        let run = Run(agent)
+
+        agent.answersPings = false
+        run.handler.execute(.connect(Self.machine))
+        await waitUntil(timeout: .seconds(30)) { run.connections == 1 }
+
+        await run.pass(.seconds(6))
+        await waitUntil(timeout: .seconds(30)) { run.pings == 1 }
+
+        for _ in 0..<9 {
+            agent.heard = run.timing.now + .seconds(6)
+            await run.pass(.seconds(6))
+            await waitUntil(timeout: .seconds(30)) { run.timing.waiting == 2 }
+            #expect(run.handler.isConnecting)
+        }
+
+        if !fallsSilent {
+            agent.heard = run.timing.now + .seconds(11)
+        }
+
+        await run.pass(.seconds(11))
+        await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
+
+        #expect(run.unreachable == [.noReply])
+    }
+
     /// A `ping` behind a `create` would wait for it: none goes while a request is on
     /// its way, which has a limit of its own.
     @Test func noPingGoesWhileARequestIsOnItsWay() async {

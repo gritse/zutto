@@ -7,16 +7,26 @@ internal import Synchronization
 
 /// What is known of a connection's end, for the connection and every program on it:
 /// whether it was closed here, in order or given up, the first thing that went wrong,
-/// and, once it is over, why.
+/// and, once it is over, why. And, while it lasts, when the machine was heard last.
 final class LinkFate: Sendable {
     private struct Known {
         var isClosedHere = false
         var isGivenUp = false
         var fault: String?
         var end: SSHLinkEnd?
+        var heard = ContinuousClock.now
     }
 
     private let known = Mutex(Known())
+
+    /// When any byte arrived from the machine last.
+    var heard: ContinuousClock.Instant {
+        known.withLock { $0.heard }
+    }
+
+    func hears() {
+        known.withLock { $0.heard = .now }
+    }
 
     /// Why it is over, once it is.
     var end: SSHLinkEnd? {

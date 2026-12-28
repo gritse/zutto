@@ -522,6 +522,44 @@ struct StoreAgentTests {
         #expect(store.machines == [machine])
     }
 
+    // MARK: An answer that waits behind a terminal's output
+
+    /// On a slow line the agent's answer comes behind what a program prints, long after it was
+    /// asked for. While anything arrives the machine stays connected, also with a link that the
+    /// agent's follower did not hear from; once nothing does, it is not connected as ever.
+    @Test func aLateAnswerIsNoLostConnectionWhileTheMachineIsHeard() async throws {
+        let (store, machine) = try await loggedIn()
+
+        #expect(await eventually { machine.standing == .connected })
+
+        let link = try #require(bench.ssh.links.last)
+        let pings = { agent.asked.count { $0.ask == CatalogRequest.pingWord } }
+
+        agent.agent.answersPings = false
+        #expect(await eventually { bench.timing.waiting > 0 })
+        bench.timing.elapse(.seconds(6))
+        #expect(await eventually { pings() == 1 })
+
+        for _ in 0..<12 {
+            link.hears(at: bench.timing.now + .seconds(4))
+            bench.timing.elapse(.seconds(4))
+            try await Task.sleep(for: .milliseconds(20))
+
+            #expect(machine.standing == .connected)
+            #expect(link.proofs.isEmpty)
+        }
+
+        // Silence: the connection to the agent is given up, and the link has to prove itself.
+        for _ in 0..<5 {
+            bench.timing.elapse(.seconds(3))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(await eventually { machine.standing != .connected })
+        #expect(await eventually { !link.proofs.isEmpty })
+        #expect(store.machines == [machine])
+    }
+
     // MARK: Trying again
 
     /// A refresh tries every machine and returns once each has answered or failed.
