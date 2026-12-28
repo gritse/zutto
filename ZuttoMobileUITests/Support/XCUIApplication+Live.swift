@@ -72,6 +72,37 @@ extension XCUIApplication {
         buttons["Done"].tap()
     }
 
+    /// Edits the machine's address in its form, from the list, and trusts the host key that is
+    /// asked about there: the one of the address before is forgotten, so also on the way back.
+    @MainActor
+    func edit(_ field: String, from old: String, to new: String, whichShows fingerprint: String) {
+        chooseFromMenu("Edit")
+        buttons["Edit \(TestMachine.name)"].awaited().tap()
+        navigationBars["Edit Machine"].awaited()
+        XCTAssertEqual(textFields[field].value as? String, old)
+        write(new, into: textFields[field], over: old)
+        buttons["Save"].tap()
+
+        staticTexts["Is This Your Machine?"].awaited(within: 30)
+        staticTexts[fingerprint].awaited()
+        buttons["Trust and Log In"].tap()
+
+        staticTexts["Connected"].awaited(within: 30)
+        navigationBars[TestMachine.name].buttons["Close"].tap()
+        buttons["Done"].awaited().tap()
+        awaitConnected()
+    }
+
+    /// Takes the machine out of the list, from the list.
+    @MainActor
+    func removeMachine() {
+        chooseFromMenu("Edit")
+        buttons["Remove \(TestMachine.name)"].awaited().tap()
+        staticTexts["Remove “\(TestMachine.name)”?"].awaited()
+        buttons["Remove"].firstMatch.tap()
+        buttons["Add a Machine"].awaited()
+    }
+
     /// Waits until the list says nothing of the machine's connection, neither that it is
     /// under way nor that it failed. Looked for as one, as one may take another's place.
     @MainActor

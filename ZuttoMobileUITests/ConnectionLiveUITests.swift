@@ -37,13 +37,8 @@ final class ConnectionLiveUITests: XCTestCase {
         let machine = try XCTUnwrap(machine)
         let app = try XCUIApplication.launched(on: machine)
 
-        app.chooseFromMenu("Edit")
-        app.buttons["Remove \(TestMachine.name)"].awaited().tap()
-        app.staticTexts["Remove “\(TestMachine.name)”?"].awaited()
-        app.buttons["Remove"].firstMatch.tap()
-
-        // The app is as it was before its first machine, and keeps no connection to it.
-        app.buttons["Add a Machine"].awaited()
+        // The app is as it was before its first machine then, and keeps no connection to it.
+        app.removeMachine()
         machine.waitUntil("the connection went with the machine") { machine.connectionsOpen == 0 }
 
         // Its host key went too: it is asked for anew.

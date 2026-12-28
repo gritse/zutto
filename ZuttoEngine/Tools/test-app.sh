@@ -15,7 +15,9 @@
 # other. The app has one machine there, the network of test-network.py on 127.0.0.1, which
 # leads to test-terminal.sh's sshd: its home folder is empty but for the way to an agent on
 # a socket and with a catalog of the tests' own. So whichever Zuttos the build of the app
-# reaches, a Debug Zutto's or the person's, it finds that agent and no other.
+# reaches, a Debug Zutto's or the person's, it finds that agent and no other. For a machine
+# that is edited to another address there is another computer beside it, made in the same way,
+# with a network, a host key and a catalog of its own.
 #
 # ZUTTO_ENGINE_AGENT names a zutto-session built for this Mac, as for check.sh; without it
 # the script builds one. ZUTTO_IOS_BUILD is the folder to build in, .build/ZuttoMobile in
@@ -77,6 +79,8 @@ own=$(mktemp -d /tmp/zutto-l-XXXXXX) || exit 73
 device=
 terminal=
 network=
+other_terminal=
+other_network=
 paster=
 run=
 
@@ -97,8 +101,10 @@ end() {
     trap '' EXIT HUP INT TERM
     end_run
     kill $paster 2> /dev/null
-    [ -z "$network" ] || { kill $network && wait $network; } 2> /dev/null
-    [ -z "$terminal" ] || { kill $terminal && wait $terminal; } 2> /dev/null
+
+    for each in $network $other_network $terminal $other_terminal; do
+        { kill "$each" && wait "$each"; } 2> /dev/null
+    done
 
     if [ -n "$device" ]; then
         xcrun simctl shutdown "$device" 2> /dev/null
@@ -127,19 +133,18 @@ fi
 
 [ -x "$agent" ] || fail "$agent is no zutto-session"
 
-# Two ports that nothing listens on now.
+# Four ports that nothing listens on now.
 ports=$(python3 -c '
 import socket
 
-taken = [socket.socket() for _ in range(2)]
+taken = [socket.socket() for _ in range(4)]
 
 for each in taken:
     each.bind(("127.0.0.1", 0))
 
 print(*[each.getsockname()[1] for each in taken])
 ')
-sshd_port=${ports% *}
-port=${ports#* }
+read -r sshd_port port other_sshd_port other_port <<< "$ports"
 
 # Waits until a file has a line that begins with a word.
 said() {
@@ -160,15 +165,23 @@ exec 7<> "$own/terminal-in" 8<> "$own/network-in"
 terminal=$!
 said "$own/terminal" ready
 
+"$tools/test-terminal.sh" "$own/o" "$other_sshd_port" "$agent" < "$own/terminal-in" > "$own/other-terminal" 2>&1 7>&- 8>&- &
+other_terminal=$!
+said "$own/other-terminal" ready
+
 "$tools/test-network.py" "$own/net" "$port" "$sshd_port" < "$own/network-in" > "$build/live-network.log" 2>&1 7>&- 8>&- &
 network=$!
 
+"$tools/test-network.py" "$own/other-net" "$other_port" "$other_sshd_port" < "$own/network-in" > "$build/live-other-network.log" 2>&1 7>&- 8>&- &
+other_network=$!
+
 for _ in $(seq 1 100); do
-    [ -e "$own/net/state" ] && break
+    [ -e "$own/net/state" ] && [ -e "$own/other-net/state" ] && break
     sleep 0.1
 done
 
 [ -e "$own/net/state" ] || fail "the network does not run: $(cat "$build/live-network.log")"
+[ -e "$own/other-net/state" ] || fail "the other computer's network does not run: $(cat "$build/live-other-network.log")"
 
 runtime=$(xcrun simctl list runtimes | awk '/^iOS (2[7-9]|[3-9][0-9])/ { id = $NF } END { print id }')
 device=$(xcrun simctl create "Zutto's live tests" "$phone" "$runtime") ||
@@ -235,8 +248,16 @@ while IFS= read -r line; do
     esac
 done < "$own/terminal"
 
+while IFS= read -r line; do
+    case $line in
+    TEST_RUNNER_ZUTTO_*=*) export "TEST_RUNNER_ZUTTO_OTHER_${line#TEST_RUNNER_ZUTTO_}" ;;
+    esac
+done < "$own/other-terminal"
+
 export TEST_RUNNER_ZUTTO_LIVE_PORT=$port
 export TEST_RUNNER_ZUTTO_LIVE_NETWORK=$own/net
+export TEST_RUNNER_ZUTTO_OTHER_LIVE_PORT=$other_port
+export TEST_RUNNER_ZUTTO_OTHER_LIVE_NETWORK=$own/other-net
 export TEST_RUNNER_ZUTTO_LIVE_DEVICE=$device
 export TEST_RUNNER_ZUTTO_LIVE_PICTURE=$(($(wc -c < "$own/pictures/0.png")))
 

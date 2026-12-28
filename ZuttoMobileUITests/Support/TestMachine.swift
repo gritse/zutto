@@ -12,8 +12,17 @@ import XCTest
 ///
 /// The Simulator's programs read and write the Mac's files, so a test sees there what
 /// arrived.
+///
+/// There are two such computers. The app has the first; the other one is for a machine that
+/// is edited to its address.
 @MainActor
 struct TestMachine {
+    /// Each by what the names of its values begin with.
+    enum Computer: String {
+        case first = "ZUTTO_"
+        case other = "ZUTTO_OTHER_"
+    }
+
     /// What it is called in the app.
     static let name = "Test Machine"
 
@@ -35,16 +44,17 @@ struct TestMachine {
     private let asked: URL
 
     /// - Throws: A skip where the script did not start the tests.
-    init() throws {
+    init(_ computer: Computer = .first) throws {
         let environment = ProcessInfo.processInfo.environment
+        let begin = computer.rawValue
 
-        guard let port = environment["ZUTTO_LIVE_PORT"],
-              let user = environment["ZUTTO_SSHD_USER"],
-              let fingerprint = environment["ZUTTO_SSHD_FINGERPRINT"],
-              let keys = environment["ZUTTO_SSHD_KEYS"],
-              let folder = environment["ZUTTO_UI_FOLDER"],
-              let asked = environment["ZUTTO_SSHD_ASKED"],
-              let network = environment["ZUTTO_LIVE_NETWORK"],
+        guard let port = environment[begin + "LIVE_PORT"],
+              let user = environment[begin + "SSHD_USER"],
+              let fingerprint = environment[begin + "SSHD_FINGERPRINT"],
+              let keys = environment[begin + "SSHD_KEYS"],
+              let folder = environment[begin + "UI_FOLDER"],
+              let asked = environment[begin + "SSHD_ASKED"],
+              let network = environment[begin + "LIVE_NETWORK"],
               let picture = environment["ZUTTO_LIVE_PICTURE"].flatMap(Int.init),
               let device = environment["ZUTTO_LIVE_DEVICE"]
         else {
@@ -148,6 +158,11 @@ struct TestMachine {
         try text.write(to: keys, atomically: false, encoding: .utf8)
     }
 
+    /// Lets in whom another computer lets in.
+    func takeKeys(of other: TestMachine) throws {
+        try take(keys: String(contentsOf: other.keys, encoding: .utf8))
+    }
+
     /// Puts the key that was copied in the app on the machine, as a person pastes it there.
     func pasteCopiedKey(file: StaticString = #filePath, line: UInt = #line) throws {
         try "".write(to: folder.appending(path: "copied"), atomically: true, encoding: .utf8)
@@ -228,6 +243,11 @@ struct TestMachine {
 
         try file.seekToEnd()
         try file.write(contentsOf: Data((request + "\n").utf8))
+    }
+
+    /// Has a workspace that runs nothing.
+    func makeWorkspace(_ name: String) throws {
+        try ask(#"{"ask":"create","id":1,"workspace":"\#(UUID().uuidString)","number":1,"name":"\#(name)"}"#)
     }
 
     /// What the agent has now.
