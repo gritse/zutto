@@ -103,8 +103,8 @@ struct MessageBar: View {
                 field.takeKeyboard()
             }
         }
-        .onChange(of: notice?.action) {
-            sendPlace.change()
+        .onChange(of: SendPlace.Look(action: notice?.action, takesInput: terminal.takesInput)) { old, new in
+            sendPlace.change(from: old, to: new)
         }
         .onChange(of: isLeaving) {
             field.keepKeyboardAway(isLeaving)

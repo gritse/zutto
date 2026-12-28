@@ -397,7 +397,8 @@ final class TerminalUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Send"].wait(for: \.isEnabled, toEqual: true, timeout: 10))
         XCTAssertEqual(message.value as? String, "run the tests")
 
-        // Send is what it was, once the finger had the time to see it.
+        // Send is what it was, once the finger had the time to see it: half a second after it can be used.
+        sleep(1)
         app.buttons["Send"].tap()
         XCTAssertTrue(app.buttons["Send"].wait(for: \.isEnabled, toEqual: false, timeout: 10))
         XCTAssertNotEqual(message.value as? String, "run the tests")
