@@ -83,7 +83,14 @@ final class MessageDrafts {
         }
 
         messages.write(text, with: draft.message?.files ?? [], in: tab)
-        self[tab].isWrittenIn()
+
+        // What the field tells of as it goes, a last correction, does not bring it back.
+        if draft.isOpen {
+            self[tab].isWrittenIn()
+        } else {
+            self[tab].closeOverMessage()
+        }
+
         say(nil, in: tab)
     }
 

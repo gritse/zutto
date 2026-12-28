@@ -76,6 +76,8 @@ struct MessageDraftTests {
 
     /// The fields are drawn anew by what they read: nobody is told of what stays.
     @Test func whatIsWrittenAgainChangesNothing() {
+        drafts.open(tab)
+        drafts.gotKeyboard(tab)
         drafts.write("run", in: tab)
 
         let before = draft
@@ -84,6 +86,25 @@ struct MessageDraftTests {
         drafts.gotKeyboard(tab)
 
         #expect(draft == before)
+    }
+
+    /// The text view tells its last correction as it gives the keyboard up, behind the close.
+    @Test func aCorrectionThatComesBehindTheClosingOpensNoField() {
+        drafts.open(tab)
+        drafts.write("Teh", in: tab)
+        drafts.close(tab)
+        drafts.write("The", in: tab)
+
+        #expect(!draft.isOpen)
+        #expect(draft.text == "The")
+    }
+
+    @Test func aFirstWordThatComesBehindTheClosingOpensNoField() {
+        drafts.open(tab)
+        drafts.close(tab)
+        drafts.write("The", in: tab)
+
+        #expect(!draft.isOpen)
     }
 
     // MARK: In doubt
