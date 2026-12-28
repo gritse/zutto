@@ -466,6 +466,9 @@ $files"
     found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played/PreviewScene+Store.swift" || true)
     refuse "the scenes of $engine's previews are inside #if DEBUG" "$found"
 
+    found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played/PlayedScreen.swift" "$engine/Sources/$engine/Preview/Played/RecordedProgram.swift" || true)
+    refuse "the recorded screens of $engine's previews, one of which looks like Claude Code's, are inside #if DEBUG" "$found"
+
     found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|URLSession|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -v 'FakeSSHConnector()' || true)
     refuse "$engine's Preview names nothing of the phone's own: what it plays reaches neither the keychain nor a network" "$found"
 
@@ -1015,6 +1018,15 @@ check_what_is_in_it() {
     # swift-crypto hands on the system's own, and brings a library for other systems.
     ! grep -qiE 'boringssl|CCrypto' "$symbols" ||
         fail "$built has cryptography that is not the system's: its answer on encryption (ITSAppUsesNonExemptEncryption) rests on having none"
+
+    # The previews' recorded screen of Claude Code is for whoever draws the app, and no part of it.
+    # Looked for in the program itself: `strings` leaves out a text that begins with another letter
+    # than those of ASCII, as this one does.
+    LC_ALL=C grep -qa 'not part of the demo' "$built/ZuttoMobile" ||
+        fail "the texts of $built/ZuttoMobile cannot be read: they do not have the demo's"
+
+    ! LC_ALL=C grep -qa 'Welcome to Claude Code' "$built/ZuttoMobile" ||
+        fail "$built has the previews' recorded screen of Claude Code in it"
 
     for entry in $absent; do
         case $entry in

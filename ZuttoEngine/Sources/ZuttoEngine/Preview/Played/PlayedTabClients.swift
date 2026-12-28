@@ -19,8 +19,8 @@ final class PlayedTabClients: TabClientMaking {
     /// opened again shows what it showed.
     var programs: [WorkspaceTab.ID: any PlayedProgram] = [:]
 
-    /// Makes what runs in a tab that has nothing yet, as a new one; `nil`: a recorded screen
-    /// does, new for each attach.
+    /// Makes what runs in a tab that has nothing yet, as a new one; `nil`: a preview's recorded
+    /// screen does, new for each attach.
     var makeProgram: (WorkspaceTab.ID) -> (any PlayedProgram)? = { _ in nil }
 
     /// The tabs another Zutto shows: their sessions refuse an attach that does not
@@ -55,13 +55,18 @@ final class PlayedTabClients: TabClientMaking {
             return program
         }
 
-        guard let program = makeProgram(tab) else {
-            return RecordedProgram(screens[tab] ?? .shell)
+        if let program = makeProgram(tab) {
+            programs[tab] = program
+
+            return program
         }
 
-        programs[tab] = program
-
-        return program
+        // Only previews have tabs that nothing was given to run in, and a Release build has none of them.
+        #if DEBUG
+        return RecordedProgram(screens[tab] ?? .shell)
+        #else
+        return DemoShell(at: DemoShell.Place(machine: "", user: "", home: "/", directory: "/"), rows: [])
+        #endif
     }
 
     func client(for attach: TabAttach) -> any ShellRelaying {
