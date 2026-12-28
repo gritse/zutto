@@ -14,13 +14,17 @@ extension XCUIApplication {
     /// - Parameter name: What was not finished is kept under this name, for `launchAgain`: on
     ///   the machines of every day, whatever scene is given.
     @MainActor
-    static func launched(on scene: String = "everyday", keeping name: String? = nil) -> XCUIApplication {
+    static func launched(on scene: String = "everyday", textSize: String? = nil, keeping name: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
 
         app.launchArguments = ["-preview", scene, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 
         if let name {
             app.launchArguments += ["-keeping", name]
+        }
+
+        if let textSize {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize]
         }
 
         app.launch()
@@ -61,6 +65,62 @@ extension XCUIApplication {
         textFields["User"].tap()
         textFields["User"].typeText("kim")
         navigationBars["New Machine"].buttons["Add"].tap()
+    }
+
+    /// Types a name into an alert's field, in place of the one that is there, and answers it.
+    @MainActor
+    func answer(_ title: String, with text: String, over old: String, by button: String) {
+        let alert = alerts[title].awaited()
+        let field = alert.textFields.firstMatch
+
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+        XCTAssertEqual(field.value as? String, text)
+        alert.buttons[button].tap()
+    }
+
+    /// Swipes a row to the left, and hands back one of its buttons.
+    @MainActor
+    func swipeOpen(_ name: String, to button: String) -> XCUIElement {
+        row(name).awaited().swipeLeft()
+
+        return buttons[button].firstMatch.awaited()
+    }
+
+    /// Leaves a question unanswered, as a tap beside it does.
+    @MainActor
+    func cancelQuestion() {
+        let cancel = buttons["Cancel"].firstMatch
+
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        }
+    }
+
+    /// Closes a menu that is open, by a tap beside it.
+    @MainActor
+    func closeMenu(with item: String) {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.95)).tap()
+        buttons[item].awaitGone()
+    }
+
+    /// Something that has to be there to be tapped, at once or after the screen was scrolled.
+    @MainActor @discardableResult
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        _ = element.waitForExistence(timeout: 5)
+
+        for _ in 0..<8 where !(element.exists && element.isHittable) {
+            swipeUp(velocity: .slow)
+        }
+
+        for _ in 0..<12 where !(element.exists && element.isHittable) {
+            swipeDown(velocity: .slow)
+        }
+
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) cannot be tapped", file: file, line: line)
+
+        return element
     }
 
     /// The title of an open tab, which is said behind its icon.
