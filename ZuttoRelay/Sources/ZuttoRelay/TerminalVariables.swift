@@ -26,4 +26,12 @@ public nonisolated enum TerminalVariables {
             "TERM_PROGRAM_VERSION": version,
         ]
     }
+
+    /// The variables a shell gets only when its environment does not have them yet, by
+    /// name: a value that is there is the person's own and stays, an empty one too.
+    ///
+    /// `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` has Claude Code show images as pictures. It
+    /// goes by the terminal's name to tell whether the terminal draws them, and does
+    /// not know Zutto's.
+    public static let unlessSet = ["CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"]
 }

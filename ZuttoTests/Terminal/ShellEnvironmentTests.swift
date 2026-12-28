@@ -56,6 +56,18 @@ struct ShellEnvironmentTests {
         #expect(variables["TERM"] == "xterm-256color")
     }
 
+    @Test func claudeCodeIsToldToShowImages() {
+        #expect(variables(from: [:])["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] == "1")
+    }
+
+    /// A value of the person's own is not replaced, whatever it is.
+    @Test(arguments: ["0", "", "1"])
+    func inheritedChoiceOfImagesIsKept(value: String) {
+        let name = "CLAUDE_CODE_FORCE_TERMINAL_IMAGES"
+
+        #expect(variables(from: [name: value])[name] == value)
+    }
+
     @Test func vteVersionIsRemoved() {
         #expect(variables(from: ["VTE_VERSION": "7003"])["VTE_VERSION"] == nil)
     }

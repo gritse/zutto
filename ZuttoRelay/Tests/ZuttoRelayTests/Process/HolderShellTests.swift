@@ -62,6 +62,7 @@ struct HolderShellTests {
         #expect(start.name == "-zsh")
         #expect(start.directory == "/")
         #expect(start.environment == [
+            "CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1",
             "COLORTERM=truecolor",
             "HOME=/Users/me",
             "LANG=en_US.UTF-8",
@@ -74,6 +75,20 @@ struct HolderShellTests {
             "TERM_PROGRAM_VERSION=0.6",
             "USER=me",
         ])
+    }
+
+    /// Claude Code is told to show images on a machine reached through `ssh` too, and
+    /// a value the machine has of its own is not replaced, whatever it is.
+    @Test(arguments: [(nil, "1"), ("0", "0"), ("", ""), ("1", "1")] as [(String?, String)])
+    func aMachinesOwnChoiceOfImagesIsKept(own: String?, expected: String) async {
+        let name = "CLAUDE_CODE_FORCE_TERMINAL_IMAGES"
+        var machine = HostMachine.sample
+
+        machine.environment[name] = own
+
+        let start = await HolderShell().start(on: machine, version: "0.6")
+
+        #expect(start.environment?.filter { $0.hasPrefix(name + "=") } == [name + "=" + expected])
     }
 
     /// Started through `ssh`, the agent's socket is that connection's, as the rest of

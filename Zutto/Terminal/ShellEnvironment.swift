@@ -41,6 +41,7 @@ nonisolated enum ShellEnvironment {
 
         variables["SHELL"] = shell
         variables.merge(terminalVariables(version: version)) { _, ofTheTerminal in ofTheTerminal }
+        variables.merge(TerminalVariables.unlessSet) { own, _ in own }
 
         let fallbacks = [
             "LOGNAME": account.name,

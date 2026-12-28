@@ -176,6 +176,7 @@ public nonisolated struct HolderShell: Equatable, Sendable {
 
         variables["SHELL"] = shell
         variables.merge(TerminalVariables.entries(version: version)) { _, ofTheTerminal in ofTheTerminal }
+        variables.merge(TerminalVariables.unlessSet) { own, _ in own }
 
         let fallbacks = [
             "HOME": machine.account?.home,
