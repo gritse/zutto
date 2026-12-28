@@ -20,10 +20,23 @@ extension XCUIApplication {
             try app.addFirst(machine)
         }
 
-        app.row(TestMachine.name).awaited()
-        app.awaitConnected()
+        app.awaitList()
 
         return app
+    }
+
+    /// Waits for the list with the machine connected. The tab that was shown when the app was
+    /// left, by this test or the one before, is opened again over it.
+    @MainActor
+    func awaitList() {
+        let back = navigationBars.buttons["BackButton"]
+
+        if back.waitForExistence(timeout: 3) {
+            back.tap()
+        }
+
+        row(TestMachine.name).awaited()
+        awaitConnected()
     }
 
     /// Adds the machine from the welcome screen, as a person does: its key goes to the
@@ -145,6 +158,9 @@ extension XCUIApplication {
         }
 
         field.typeText(text)
+
+        // A slow Mac shows the last letters a moment after they were typed.
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)], timeout: 5)
         XCTAssertEqual(field.value as? String, text)
     }
 
