@@ -21,6 +21,14 @@ extension ZuttoStore {
         PlayedWorld.store(PreviewMachine.demo, storage: .ready, hasUsableKey: true, adding: .asksForHostKey, isDemo: true)
     }
 
+    /// Removes the files of this demo's messages, as it is left. In any other store it does nothing: what the person
+    /// wrote and did not send has its files there.
+    public func removeFilesOfTheDemo() {
+        if isDemo {
+            try? FileManager.default.removeItem(at: messages.files.folder)
+        }
+    }
+
     /// Removes the files of the messages an earlier run's demo left. For the app's start, before there is a demo.
     public static func removeLeftoversOfDemos() {
         try? FileManager.default.removeItem(at: MessageFiles.madeUp)

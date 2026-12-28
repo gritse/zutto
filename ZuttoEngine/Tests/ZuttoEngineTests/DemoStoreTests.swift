@@ -154,8 +154,23 @@ struct DemoStoreTests {
         #expect(kept.file.path.hasPrefix(MessageFiles.madeUp.path))
         #expect(FileManager.default.fileExists(atPath: kept.file.path))
 
-        store.messages.files.removeAll()
+        store.removeFilesOfTheDemo()
         #expect(!FileManager.default.fileExists(atPath: kept.file.path))
+    }
+
+    /// A store of the person's has the files of what they did not send yet.
+    @Test func anyOtherStoreKeepsItsFiles() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        // In a folder as the phone's own, and a preview's.
+        for store in [ZuttoStore.preview(keepingUnfinishedIn: folder), .preview()] {
+            let kept = try store.messages.files.keep(Data("a picture".utf8), id: UUID(), name: "a.png")
+
+            store.removeFilesOfTheDemo()
+            #expect(FileManager.default.fileExists(atPath: kept.file.path))
+        }
     }
 
     @Test func aProgramIsEndedWithControlC() async throws {

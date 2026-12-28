@@ -56,10 +56,13 @@ final class ShownStore {
 
         demo = nil
         AttachmentMaker.removeCopies()
+        left.store.removeFilesOfTheDemo()
 
         return Task {
             await left.drafts.stop()
-            left.store.messages.files.removeAll()
+
+            // What was being written as the person left.
+            left.store.removeFilesOfTheDemo()
         }
     }
 }

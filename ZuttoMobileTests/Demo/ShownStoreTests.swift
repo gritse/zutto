@@ -62,6 +62,18 @@ struct ShownStoreTests {
         #expect(own.messages.inField(of: tab.id) == nil)
     }
 
+    /// At once, and not only when nothing is on its way any more.
+    @Test func theFilesOfTheDemoGoAsItIsLeft() throws {
+        shown.tryDemo()
+
+        let demo = shown.shown.store
+        let kept = try demo.messages.files.keep(Data("a picture".utf8), id: UUID(), name: "a.png")
+
+        #expect(FileManager.default.fileExists(atPath: kept.file.path))
+        shown.leaveDemo()
+        #expect(!FileManager.default.fileExists(atPath: kept.file.path))
+    }
+
     /// The person leaves while a photo is on its way from iCloud, and it comes afterwards: nothing of it stays.
     @Test func aPhotoThatComesOnceTheDemoWasLeftLeavesNoFile() async throws {
         let store = ZuttoStore.demo()

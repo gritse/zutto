@@ -14,11 +14,6 @@ public nonisolated struct MessageFiles: Sendable {
     /// by a run that did not make them.
     static let madeUp = FileManager.default.temporaryDirectory.appending(path: "Zutto Demo", directoryHint: .isDirectory)
 
-    /// Removes every file, with the folder: for a demo that is left.
-    public func removeAll() {
-        try? FileManager.default.removeItem(at: folder)
-    }
-
     /// Writes a file for a message that is being written.
     ///
     /// - Parameter name: What it is called (`MessageAttachment.name`).
