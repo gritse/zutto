@@ -62,6 +62,25 @@ struct TabSwipeTests {
         #expect(pager.tabs.shown == tabs[2])
     }
 
+    /// The page that went stayed where the finger had left it, or the gap beside it, while the title flew in.
+    @Test func aMadeTabIsDrawnBeforeItMoves() async {
+        let made = WorkspaceTab.ID(machine: tabs[0].machine, session: "made")
+        let pager = TabPager(tabs[2])
+
+        pager.width = 400
+        pager.move(to: -200, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -200, speed: 0, makeTab: { made }, leaving: {})
+
+        #expect(pager.neighbour == .tab(made))
+        #expect(pager.offset == -200)
+        #expect(pager.isTurning)
+
+        #expect(await eventually { !pager.isTurning })
+        #expect(pager.tabs.shown == made)
+        #expect(pager.offset == 0 && pager.neighbour == nil && !pager.isMoving)
+        #expect(pager.turns == 1)
+    }
+
     /// The icon of the tab that came once slid in a second time, when all was at rest.
     @Test func tabThatCameIsKnownByTheNumberItHadAsTheNeighbour() {
         let pager = TabPager(tabs[0])

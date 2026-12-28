@@ -102,9 +102,25 @@ final class TabPager {
         }
 
         leaving()
-        self.neighbour = .tab(next)
         isTurning = true
 
+        guard neighbour == .new else {
+            turn(to: next, distance: distance)
+
+            return
+        }
+
+        // What comes is drawn as the made tab first, and moves a frame later. With both in one update SwiftUI left a
+        // page standing where the finger had it, or the gap beside it, until the turn was over.
+        self.neighbour = .tab(next)
+
+        Task {
+            try? await Task.sleep(for: .milliseconds(20))
+            turn(to: next, distance: distance)
+        }
+    }
+
+    private func turn(to next: WorkspaceTab.ID, distance: CGFloat) {
         settle(at: distance < 0 ? -width - Self.gap : width + Self.gap) {
             self.tabs.show(next)
             self.turns += 1
