@@ -1,0 +1,35 @@
+//
+//  NoticePlace.swift
+//  Zutto
+//
+
+import SwiftUI
+
+/// Puts a notice into the middle of the terminal, and higher only where the field for a message would lie over it.
+nonisolated struct NoticePlace: Layout {
+    /// How much of the terminal the field covers at its bottom.
+    let covered: CGFloat
+
+    /// Where the middle of a notice is, from the terminal's top.
+    static func middle(of height: CGFloat, in whole: CGFloat, covered: CGFloat) -> CGFloat {
+        min(whole / 2, whole - covered - height / 2)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let room = ProposedViewSize(width: bounds.width, height: max(bounds.height - covered, 0))
+
+        for subview in subviews {
+            let height = subview.sizeThatFits(room).height
+
+            subview.place(
+                at: CGPoint(x: bounds.midX, y: bounds.minY + Self.middle(of: height, in: bounds.height, covered: covered)),
+                anchor: .center,
+                proposal: room
+            )
+        }
+    }
+}

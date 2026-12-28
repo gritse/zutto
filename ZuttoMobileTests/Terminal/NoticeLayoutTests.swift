@@ -1,0 +1,48 @@
+//
+//  NoticeLayoutTests.swift
+//  ZuttoMobileTests
+//
+
+import CoreGraphics
+import Testing
+@testable import ZuttoMobile
+
+/// How much of a notice is shown where a message in its field leaves little room: its button always is.
+@MainActor
+struct NoticeLayoutTests {
+    private static let heights = NoticeLayout.Heights(whole: 200, beside: 80, shortened: 160, tight: 130, titleAndButton: 100)
+
+    @Test(arguments: [
+        (1000.0, NoticeLayout.Arrangement.whole),
+        (200, .whole),
+        (199, .beside),
+        (80, .beside),
+        (79, .button),
+    ])
+    func theBestThatFitsIsTaken(room: Double, arrangement: NoticeLayout.Arrangement) {
+        #expect(NoticeLayout.arrangement(in: room, Self.heights) == arrangement)
+    }
+
+    /// With the largest text title and button have no room beside each other.
+    @Test(arguments: [
+        (200.0, NoticeLayout.Arrangement.whole),
+        (199, .shortened),
+        (159, .tight),
+        (129, .titleAndButton),
+        (99, .button),
+        (0, .button),
+    ])
+    func theTextGoesFirstWhereNothingFitsBesideIt(room: Double, arrangement: NoticeLayout.Arrangement) {
+        var heights = Self.heights
+
+        heights.beside = nil
+        #expect(NoticeLayout.arrangement(in: room, heights) == arrangement)
+    }
+
+    /// It stays in the middle as long as the field does not reach it.
+    @Test func aNoticeMovesOnlyOutOfTheFieldsWay() {
+        #expect(NoticePlace.middle(of: 200, in: 600, covered: 0) == 300)
+        #expect(NoticePlace.middle(of: 200, in: 600, covered: 200) == 300)
+        #expect(NoticePlace.middle(of: 200, in: 600, covered: 260) == 240)
+    }
+}

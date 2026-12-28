@@ -12,34 +12,42 @@ struct TerminalNoticeView: View {
     let terminal: TabTerminal
 
     var body: some View {
-        VStack(spacing: 16) {
-            if notice.isWaiting {
-                ProgressView()
-                    .controlSize(.large)
-            }
+        NoticeLayout {
+            VStack(spacing: 16) {
+                if notice.isWaiting {
+                    ProgressView()
+                        .controlSize(.large)
+                }
 
-            Text(notice.title)
-                .font(.headline)
+                Text(notice.title)
+                    .font(.headline)
+            }
+            .noticePart(.title)
 
             if let text = notice.text {
                 Text(text)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .noticePart(.text)
             }
 
-            switch notice.action {
-            case .tryAgain: Button("Try Again") { terminal.tryAgain() }
-            case .showHere: Button("Show It Here") { terminal.showHere() }
-            case .startAgain: Button("Start Again") { terminal.startAgain() }
-            case nil: EmptyView()
-            }
+            button
+                .noticePart(.button)
         }
         .buttonStyle(.glassProminent)
         .multilineTextAlignment(.center)
-        .padding(24)
-        .frame(maxWidth: 360)
         .glassEffect(in: .rect(cornerRadius: 28, style: .continuous))
-        .padding(24)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var button: some View {
+        switch notice.action {
+        case .tryAgain: Button("Try Again") { terminal.tryAgain() }
+        case .showHere: Button("Show It Here") { terminal.showHere() }
+        case .startAgain: Button("Start Again") { terminal.startAgain() }
+        case nil: EmptyView()
+        }
     }
 }
 

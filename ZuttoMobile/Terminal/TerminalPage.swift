@@ -28,6 +28,9 @@ struct TerminalPage: View {
     /// same page: a mere "yes" was still there for that one's first moment.
     @State private var slowTab: WorkspaceTab.ID?
 
+    /// How high the field for a message is, which grows over the terminal.
+    @State private var fieldHeight: CGFloat = 0
+
     /// What the field and the row of keys leave free at the bottom, on an iPad.
     @State private var corner = WindowCorner.Room()
 
@@ -47,6 +50,7 @@ struct TerminalPage: View {
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldHeight = $0 }
                             .padding(.trailing, corner.beside)
                     }
             } else if terminal.isFocused {
@@ -97,7 +101,9 @@ struct TerminalPage: View {
             .opacity(notice == nil ? 1 : 0.3)
             .overlay {
                 if let notice {
-                    TerminalNoticeView(notice: notice, terminal: terminal)
+                    NoticePlace(covered: drafts[terminal.id].isOpen ? max(fieldHeight - KeyRow.height, 0) : 0) {
+                        TerminalNoticeView(notice: notice, terminal: terminal)
+                    }
                 }
             }
             .overlay(alignment: .top) {
