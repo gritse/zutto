@@ -23,7 +23,12 @@ struct TerminalPage: View {
 
     @State private var takesAWhile = false
 
+    /// What the field and the row of keys leave free at the bottom, on an iPad.
+    @State private var corner = WindowCorner.Room()
+
     var body: some View {
+        let hasBar = drafts[terminal.id].isOpen || terminal.isFocused
+
         VStack(spacing: 0) {
             screen
 
@@ -37,9 +42,23 @@ struct TerminalPage: View {
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.trailing, corner.beside)
                     }
             } else if terminal.isFocused {
                 KeyRow(terminal: terminal) { drafts.open(terminal.id) }
+                    .padding(.trailing, corner.beside)
+            }
+        }
+        .padding(.bottom, hasBar ? corner.below : 0)
+        // With the size, as the inset can stay the same when the iPad is turned.
+        .onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.bottom, $0.size.width, $0.size.height] } action: { place in
+            let room = WindowCorner.room(above: place[0], isTurned: WindowCorner.isTurned)
+
+            // With the keyboard that comes or goes. On an iPhone it is never another.
+            if room != corner {
+                withAnimation(.smooth(duration: 0.25)) {
+                    corner = room
+                }
             }
         }
         .onChange(of: KeyboardPlace(of: terminal)) { old, new in
