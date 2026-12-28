@@ -66,6 +66,7 @@ final class RemoteSessionLauncher: RemoteSessionLaunching {
             of: build,
             zutto: ThisZutto.id,
             takingBack: takingBack,
+            pictureBytes: WireHello.mostPictureBytes,
             helloTimeout: helloTimeout
         )
     }

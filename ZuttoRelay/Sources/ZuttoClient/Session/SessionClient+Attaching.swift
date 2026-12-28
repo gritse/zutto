@@ -41,6 +41,9 @@ extension SessionClient {
     ///     shows it, which only the person asks for. An attach an app makes by
     ///     itself says `false`: the session then refuses it as replaced, and the
     ///     other window stays.
+    ///   - pictureBytes: How many bytes of pictures the app takes after a paint
+    ///     (`WireHello.pictureBytes`), or `nil` for an app that says nothing of them
+    ///     and is sent none.
     ///   - helloTimeout: How long the session has to say `hello` once the program
     ///     runs. A link can be slow.
     public static func attached(
@@ -51,9 +54,13 @@ extension SessionClient {
         of build: SessionBuild,
         zutto: String,
         takingBack: Bool,
+        pictureBytes: Int? = nil,
         helloTimeout: Duration
     ) -> SessionClient {
-        let hello = WireHello.current.naming(zutto: zutto, keepingOthers: !takingBack)
+        var hello = WireHello.current.naming(zutto: zutto, keepingOthers: !takingBack)
+
+        hello.pictureBytes = pictureBytes
+
         let client = SessionClient(hello: hello, isOnThisMac: false)
 
         client.reconnectsWhenLost = true

@@ -22,11 +22,12 @@ nonisolated extension CatalogState {
 }
 
 nonisolated extension WireHello {
-    /// What a window of this run of the app says of itself.
-    static let thisZutto = current.naming(zutto: ThisZutto.id, keepingOthers: false)
+    /// What a window of this run of the app says of itself. It takes as many pictures
+    /// after a paint as a session sends.
+    static let thisZutto = current.naming(zutto: ThisZutto.id, keepingOthers: false).taking(pictureBytes: mostPictureBytes)
 
     /// What a window of this run says when it attaches a catalog's tab by itself: it
     /// takes the session from nobody else's window (`keepsOthers`). Only the person's
     /// Take Back says `thisZutto`.
-    static let thisZuttoKeepingOthers = current.naming(zutto: ThisZutto.id, keepingOthers: true)
+    static let thisZuttoKeepingOthers = current.naming(zutto: ThisZutto.id, keepingOthers: true).taking(pictureBytes: mostPictureBytes)
 }

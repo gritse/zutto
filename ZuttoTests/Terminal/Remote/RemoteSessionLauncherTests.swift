@@ -74,6 +74,7 @@ struct RemoteSessionLauncherTests {
 
         #expect(client.hello == (takingBack ? .thisZutto : .thisZuttoKeepingOthers))
         #expect(client.hello.zutto == ThisZutto.id)
+        #expect(client.hello.pictureBytes == 8 << 20)
         #expect(ssh.calls.isEmpty)
     }
 

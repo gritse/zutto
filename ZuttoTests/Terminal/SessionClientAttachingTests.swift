@@ -112,6 +112,24 @@ struct SessionClientAttachingTests {
         #expect(machine.calls.count == 2)
     }
 
+    /// An app that takes pictures says how many bytes of them; one that says nothing
+    /// is as one from before there were any (the test below).
+    @Test func anAttachSaysHowManyBytesOfPicturesItsAppTakes() {
+        let client = SessionClient.attached(
+            to: nil,
+            named: "a test's session",
+            on: .linux,
+            through: FakeMachineConnection(),
+            of: .tests,
+            zutto: Self.zutto,
+            takingBack: false,
+            pictureBytes: 2 << 20,
+            helloTimeout: .seconds(20)
+        )
+
+        #expect(client.hello == WireHello.current.naming(zutto: Self.zutto, keepingOthers: true).taking(pictureBytes: 2 << 20))
+    }
+
     /// The `hello` is made here, of what the app names itself and of whether it
     /// takes the session back: an attach keeps another Zutto's window unless it says
     /// that it takes the session from it.
@@ -134,6 +152,7 @@ struct SessionClientAttachingTests {
 
         #expect(hello.zutto == Self.zutto)
         #expect(hello.keepsOthers == (takingBack ? nil : true))
+        #expect(hello.pictureBytes == nil)
         #expect(hello == WireHello.current.naming(zutto: Self.zutto, keepingOthers: !takingBack))
 
         client.close()
