@@ -76,6 +76,14 @@ final class DemoUITests: XCTestCase {
         app.buttons["Done"].tap()
         app.staticTexts["No Machines"].awaited()
 
+        // And no word that nothing needs anybody.
+        app.buttons["Filter"].tap()
+        app.buttons["Filtered by"].awaited()
+        app.staticTexts["No Machines"].awaited()
+        XCTAssertFalse(app.staticTexts["Nothing Needs You"].exists)
+        app.buttons["Filter"].tap()
+        app.staticTexts["No Machines"].awaited()
+
         // Below the list, and in its middle.
         for add in [app.toolbars.buttons["Add Machine"], app.collectionViews.buttons["Add Machine"]] {
             add.awaited().tap()

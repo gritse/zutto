@@ -54,7 +54,7 @@ struct MachinesScreen: View {
                 if isEditing {
                     EditingList(isReached: { isReached($0) }, edit: edit, add: add)
                 } else if filter.isOn {
-                    NewsList(filter: filter) { path = [$0] }
+                    NewsList(filter: filter, openTab: { path = [$0] }, add: add)
                 } else {
                     List(selection: $selection[in: folders]) {
                         if store.isDemo {

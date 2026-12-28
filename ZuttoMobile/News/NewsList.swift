@@ -13,6 +13,7 @@ struct NewsList: View {
 
     let filter: NewsFilter
     let openTab: (WorkspaceTab.ID) -> Void
+    let add: () -> Void
 
     var body: some View {
         let sections = filter.sections(in: store)
@@ -24,6 +25,10 @@ struct NewsList: View {
 
             if store.storage == .notSaved {
                 NotSavedSection()
+            }
+
+            if store.isDemo, store.machines.isEmpty {
+                DemoIsEmptySection(add: add)
             }
 
             ForEach(sections) { section in
@@ -47,7 +52,8 @@ struct NewsList: View {
         }
         .animation(.default, value: sections.map { $0.tabs.map(\.id) })
         .overlay {
-            if sections.isEmpty {
+            // Without a machine nothing could need anybody.
+            if sections.isEmpty, !store.machines.isEmpty {
                 ContentUnavailableView {
                     Text(filter.added.isEmpty ? "Nothing Needs You" : "No Tabs")
                 } description: {
@@ -70,14 +76,14 @@ struct NewsList: View {
 
 #Preview {
     NavigationStack {
-        NewsList(filter: NewsFilter(isOn: true)) { _ in }
+        NewsList(filter: NewsFilter(isOn: true), openTab: { _ in }, add: {})
     }
     .environment(ZuttoStore.preview(.needsYou))
 }
 
 #Preview("Nothing") {
     NavigationStack {
-        NewsList(filter: NewsFilter(isOn: true)) { _ in }
+        NewsList(filter: NewsFilter(isOn: true), openTab: { _ in }, add: {})
     }
     .environment(ZuttoStore.preview(.quiet))
 }
