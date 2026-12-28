@@ -29,6 +29,7 @@
     "Not everything was closed." : {},
     "Not sent: a file could not be read." : {},
     "Not sent: a file is larger than 16 MB." : {},
+    "Not sent: Claude Code is not running in this tab any more." : {},
     "Not sent: the connection was lost." : {},
     "Not sent: the machine did not keep a file (“%@”)." : {
       "comment" : "The machine's own words are put in, in whatever language it has."

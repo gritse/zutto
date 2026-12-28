@@ -281,10 +281,9 @@ public final class ZuttoStore {
         unfinished.read()
     }
 
-    /// Whether what is typed into a tab reaches Claude Code: it runs there by its own word, and its machine does not
-    /// see the shell at its prompt.
+    /// Whether what is typed into a tab reaches Claude Code: it runs there by its own word, and was not killed.
     func reachesClaudeCode(in tab: WorkspaceTab.ID) -> Bool {
-        showing.listedTabs[tab]?.runsClaudeCode == true && !state.isShellInFront(of: tab)
+        showing.listedTabs[tab]?.runsClaudeCode == true && !state.isClaudeCodeGone(from: tab)
     }
 
     /// Goes on with what the last run left. What is there already was written since, and stays.

@@ -28,6 +28,10 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// of the machine.
     var directories: [Machine.ID: [String: String]] = [:]
 
+    /// The sessions in which a machine saw Claude Code in front, for as long as its status is there
+    /// (`isClaudeCodeGone`).
+    var fronted: [Machine.ID: Set<String>] = [:]
+
     /// What this phone keeps of each machine's list between two runs. It is shown only
     /// until the machine's agent told its list in this run.
     var savedLists: [Machine.ID: SavedList] = [:]

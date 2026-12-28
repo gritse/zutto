@@ -36,6 +36,10 @@ public nonisolated struct SendingFailure: Error, Hashable, Sendable {
         /// The files were there, and the tab was not open any more, or did not take what is typed.
         case tabNotOpen
 
+        /// The message was for Claude Code, which does not run in the tab any more: its shell would have got the
+        /// words. Nothing was pasted.
+        case claudeCodeGone
+
         /// The tab was let go of while the parts were being pasted: some of them stand in the program's input, and
         /// no Return was pressed.
         case cutShort
@@ -55,6 +59,7 @@ public nonisolated struct SendingFailure: Error, Hashable, Sendable {
         case .unreadable: .engine("Not sent: a file could not be read.")
         case .tooLarge: .engine("Not sent: a file is larger than 16 MB.")
         case .tabNotOpen: .engine("Not sent: the tab was closed or not connected.")
+        case .claudeCodeGone: .engine("Not sent: Claude Code is not running in this tab any more.")
         case .cutShort: .engine("Only a part of it was pasted. Look at the terminal before you send it again.")
         }
     }

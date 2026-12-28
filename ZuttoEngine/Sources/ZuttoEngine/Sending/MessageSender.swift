@@ -14,7 +14,8 @@ internal import ZuttoProtocol
 /// that: a Return that comes sooner sends the message without the picture. So it gets one
 /// after the other, then the words, and then Return, each a pause after the one before.
 /// Nobody looks whether each was taken: the person sees that in the conversation. Whether it
-/// still runs is asked again before each, as a shell that has the tab back would run the words.
+/// still runs is asked again before each, as a shell that has the tab back would run the words;
+/// where it ended before the first, nothing is pasted at all.
 ///
 /// A tab that takes no input for a moment, as while its connection proves itself, is waited for
 /// (`inputLimit`): the files are there, and would have to go once more.
@@ -120,6 +121,7 @@ final class MessageSender {
     private func run(_ message: Message) async -> MessageSending {
         let tab = message.tab
         let files = message.files
+        let isForClaudeCode = runsClaudeCode(tab)
 
         guard let way = connections.asker(for: tab.machine) else {
             return .failed(SendingFailure(.notConnected))
@@ -159,10 +161,18 @@ final class MessageSender {
             return .failed(SendingFailure(Task.isCancelled ? .lost : .tabNotOpen))
         }
 
+        let isClaudeCode = runsClaudeCode(tab)
+
+        // It ended while the files went. What was meant for it is none of its shell's.
+        guard isClaudeCode || !isForClaudeCode else {
+            upload.remove(kept.map(\.path))
+
+            return .failed(SendingFailure(.claudeCodeGone))
+        }
+
         sendings[tab]?.isPasting = true
         onChange(message, .pasting)
 
-        let isClaudeCode = runsClaudeCode(tab)
         let parts = Self.parts(of: message.text, with: kept.map { ($0.path, $0.file.isPicture) }, forClaudeCode: isClaudeCode)
 
         for (index, part) in parts.enumerated() {

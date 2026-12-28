@@ -109,23 +109,42 @@ nonisolated extension MobileState {
         return catalog
     }
 
-    /// Whether a tab's shell is what reads there now, as its machine saw it from outside: it has the
-    /// terminal, and it is a shell. A program that was killed leaves behind what it reported of itself, and
-    /// this is what says that it is gone.
+    /// Whether Claude Code is gone from a tab though its status is still there, as one that was killed leaves it: the
+    /// machine saw it in front of the tab, and now sees the tab's shell.
     ///
-    /// A program that a shell was replaced with (`exec claude`) has the terminal as the shell had it, so the
-    /// program's name is asked as well. `false` where the machine did not look or could not tell.
-    func isShellInFront(of tab: WorkspaceTab.ID) -> Bool {
-        guard let facts = catalog?.machines[tab.machine.catalog]?.facts[tab.id.inCatalog], facts.atPrompt == true,
+    /// That the shell is in front says nothing by itself: a shell without job control runs a program in its own
+    /// place there, as one started from the end of `.bashrc`, after `set +m` or by a script, and Claude Code lives
+    /// for as long as that is said. So only what was seen in front before counts as gone (`fronted`).
+    func isClaudeCodeGone(from tab: WorkspaceTab.ID) -> Bool {
+        guard fronted[tab.machine]?.contains(tab.id.inCatalog) == true,
+              let facts = catalog?.machines[tab.machine.catalog]?.facts[tab.id.inCatalog], facts.atPrompt == true,
               let program = facts.executable else {
             return false
         }
 
+        // `exec claude` has the terminal as the shell had it.
         return Self.shells.contains((program as NSString).lastPathComponent)
     }
 
-    /// The names shells have, `busybox` being the one of small Linux systems.
-    private static let shells: Set = ["ash", "bash", "busybox", "csh", "dash", "elvish", "fish", "ksh", "mksh", "nu", "pwsh", "sh", "tcsh", "xonsh", "zsh"]
+    /// The names of the shells that give a program a place of its own in front, `busybox` being the one of small
+    /// Linux systems.
+    private static let shells: Set = ["ash", "bash", "busybox", "csh", "dash", "fish", "ksh", "mksh", "nu", "sh", "tcsh", "xonsh", "zsh"]
+
+    /// Notes in which of a machine's sessions Claude Code was seen in front, now that its agent told something, and
+    /// forgets those whose program no longer says that it is Claude Code.
+    mutating func noteWhatIsInFront(on machine: CatalogMachine) {
+        guard let id = Machine.ID(machine), let known = catalog?.machines[machine] else {
+            return
+        }
+
+        let sessions = known.statuses.filter { ProgramStatus(ListShown.bounded($0.value))?.reportsAsClaudeCode == true }.map(\.key)
+        let before = fronted[id] ?? []
+        let now = Set(sessions.filter { before.contains($0) || known.facts[$0]?.atPrompt == false })
+
+        if now != before {
+            fronted[id] = now.isEmpty ? nil : now
+        }
+    }
 
     /// The attach that takes what is typed now, or `nil` while none does.
     var inputTaker: Int? {

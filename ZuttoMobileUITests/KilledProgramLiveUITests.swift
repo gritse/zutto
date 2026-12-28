@@ -12,7 +12,7 @@ import XCTest
 final class KilledProgramLiveUITests: XCTestCase {
     private var machine: TestMachine?
 
-    private static let pasted = "Pasted. Press Return in the terminal to run it."
+    private static let gone = "Not sent: Claude Code is not running in this tab any more."
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -41,6 +41,10 @@ final class KilledProgramLiveUITests: XCTestCase {
         app.typeText("sh -c 'echo $$ > \(process); printf \"\\033]7501;state=idle:app=claude-code\\007\"; exec cat > /dev/null'\n")
         machine.waitUntil("the program runs") { machine.read(process)?.hasSuffix("\n") == true }
 
+        // The machine looks once a second what is in front of a tab: first at the program.
+        Thread.sleep(forTimeInterval: 3)
+
+        let before = machine.filesOfMessages.count
         let number = try XCTUnwrap(machine.read(process).flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) })
 
         app.buttons["Write a Message"].tap()
@@ -57,27 +61,26 @@ final class KilledProgramLiveUITests: XCTestCase {
 
         XCTAssertEqual(kill(number, SIGKILL), 0)
 
-        // The machine looks once a second what is in front of a tab.
         Thread.sleep(forTimeInterval: 3)
         machine.network("pass")
 
-        app.staticTexts[Self.pasted].awaited(within: 30)
-        XCTAssertNil(machine.read(first))
+        app.staticTexts[Self.gone].awaited(within: 30)
+        machine.waitUntil("the picture is gone from the machine") { machine.filesOfMessages.count == before }
+        XCTAssertTrue((message.value as? String)?.contains(first) == true)
+        app.awaitPicturesInTheMessage(1)
 
-        // Another one, without files, to the line that is there.
-        message.tap()
-        message.typeText("; touch \(second)")
-        app.enabledButton("Send").awaited(within: 30).tap()
-        app.staticTexts[Self.pasted].awaited(within: 30)
-
+        // Nor does it set out again.
+        app.enabledButton("Send").awaited().tap()
+        app.staticTexts[Self.gone].awaited()
         Thread.sleep(forTimeInterval: 2)
         XCTAssertNil(machine.read(first))
-        XCTAssertNil(machine.read(second))
+        XCTAssertEqual(machine.filesOfMessages.count, before)
 
-        // The person runs it.
+        // The shell has nothing of it in its line, and takes a command of the person's.
         app.textViews["Terminal"].tap()
         app.enabledButton("Escape").awaited()
-        app.typeText("\n")
-        machine.waitUntil("the shell ran the line") { machine.read(first) != nil && machine.read(second) != nil }
+        app.typeText("touch \(second)\n")
+        machine.waitUntil("the shell ran the command") { machine.read(second) != nil }
+        XCTAssertNil(machine.read(first))
     }
 }

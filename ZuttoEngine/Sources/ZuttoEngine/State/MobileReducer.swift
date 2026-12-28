@@ -154,10 +154,10 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         }
 
         // What an agent tells may say where its sessions' shells are, or that a session went.
-        var told: (machine: CatalogMachine, facts: [String: CatalogFacts]?, sessions: [CatalogSession]?)?
+        var told: (machine: CatalogMachine, facts: [String: CatalogFacts]?, sessions: [CatalogSession]?, statuses: [String: [CatalogProgramStatus]]?)?
 
         if case .told(let machine, _) = action {
-            told = (machine, catalog.machines[machine]?.facts, catalog.machines[machine]?.mirror?.sessions)
+            told = (machine, catalog.machines[machine]?.facts, catalog.machines[machine]?.mirror?.sessions, catalog.machines[machine]?.statuses)
         }
 
         // What the open tab's machine showed before, which says what was started
@@ -175,6 +175,10 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
         if let told, let now = catalog.machines[told.machine], now.facts != told.facts || now.mirror?.sessions != told.sessions {
             state.keepDirectories(of: told.machine)
+        }
+
+        if let told, let now = catalog.machines[told.machine], now.facts != told.facts || now.statuses != told.statuses {
+            state.noteWhatIsInFront(on: told.machine)
         }
 
         if changes.reported != nil || changes.changed != nil {
@@ -510,6 +514,7 @@ nonisolated extension MobileState {
 
         catalog?.machines[id.catalog] = nil
         directories[id] = nil
+        fronted[id] = nil
 
         // Nothing says any more what became of what was asked of it.
         changes.asked[id] = nil
