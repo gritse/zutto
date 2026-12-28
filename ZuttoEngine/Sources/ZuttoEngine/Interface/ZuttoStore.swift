@@ -369,7 +369,9 @@ public final class ZuttoStore {
             showing.show(state, in: self)
         } while !waiting.isEmpty
 
-        messages.forget { state.isKnownToBeGone($0) }
+        for gone in messages.forget(where: { state.isKnownToBeGone($0) }) {
+            sender.stop(gone)
+        }
 
         if refreshing.isAnyoneWaiting, !(state.isThere && isConnecting) {
             refreshing.letGo()

@@ -60,10 +60,18 @@ nonisolated extension MobileState {
         return facts
     }
 
-    /// Whether a tab is gone for good, and with it what is kept of it: not while the list
-    /// of machines cannot be read, when none is listed.
+    /// Whether a tab is gone for good, and with it what is kept of it. Not while the list of
+    /// machines cannot be read, when none is listed. And not while the machine itself still
+    /// lists it: one that the person closes is out of sight at once, and is back when the
+    /// machine refuses, or never hears of it.
     func isKnownToBeGone(_ tab: WorkspaceTab.ID) -> Bool {
-        machines.unreadable.isEmpty && facts(of: tab).isGone
+        guard machines.unreadable.isEmpty, facts(of: tab).isGone else {
+            return false
+        }
+
+        let told = catalog?.machines[tab.machine.catalog]?.mirror?.session(tab.id.inCatalog)
+
+        return machines.record(tab.machine) == nil || told?.workspace == nil
     }
 
     /// What the outcomes the person saw of a machine's programs are kept under: its

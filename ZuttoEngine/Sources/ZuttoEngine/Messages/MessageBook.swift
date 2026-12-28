@@ -89,7 +89,7 @@ nonisolated struct MessageBook: Equatable, Sendable {
             }
 
         case .notSent(let id):
-            change(id, in: .sending) { $0 = $0.writtenAgain(as: newID()) }
+            change(id, in: .sending) { $0 = $0.writtenAgain(as: newID(), mayHaveArrived: $0.mayHaveArrived) }
 
         case .doubted(let ids):
             for id in ids {
@@ -110,7 +110,11 @@ nonisolated struct MessageBook: Equatable, Sendable {
     /// message anybody misses.
     private mutating func giveBackWhatIsInDoubt(_ newID: () -> Message.ID) {
         for doubt in messages where doubt.state == .inDoubt && doubt.isFromTheField {
-            guard inField(of: doubt.tab)?.isEmpty != false, !awaitingFiles.contains(doubt.tab) else {
+            let isFieldTaken = messages.contains { message in
+                message.tab == doubt.tab && (message.state == .sending || message.state == .written && !message.isEmpty)
+            }
+
+            guard !isFieldTaken, !awaitingFiles.contains(doubt.tab) else {
                 continue
             }
 

@@ -419,6 +419,27 @@ final class StoreSendingTests {
         #expect(!isThere(picture))
     }
 
+    /// Nothing is said of it later, over a field that has no such message any more.
+    @Test func anUploadEndsWithItsTab() async throws {
+        let terminal = try await opened()
+        let store = try #require(store)
+        let picture = try file("a.png")
+
+        #expect(terminal.send("look", with: [picture]))
+        #expect(await eventually { programs("zutto-image").count == 1 })
+
+        // Another Zutto closes it.
+        bench.agents[Self.host].agent.happen(.snapshot(Catalog(id: "C0000000-0000-4000-8000-00000000000B", revision: 12)))
+
+        #expect(await eventually { store.messages.inField(of: terminal.id) == nil })
+        #expect(terminal.sending == nil)
+        #expect(!isThere(picture))
+
+        try #require(bench.ssh.links.last).prove(true)
+        #expect(await eventually { programs("zutto-image").allSatisfy(\.isClosed) })
+        #expect(terminal.sending == nil)
+    }
+
     @Test func aFileThatIsGoneOrTooLargeIsSaid() async throws {
         let terminal = try await opened()
         let gone = MessageAttachment(file: folder.appending(path: "gone.png"), name: "gone.png")

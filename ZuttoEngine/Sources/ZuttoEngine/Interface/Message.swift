@@ -20,7 +20,8 @@ public nonisolated struct Message: Identifiable, Hashable, Sendable {
 
     public internal(set) var state: State
 
-    /// Whether it was sent before, and may have arrived then: it is back in the field, and nobody has changed it since.
+    /// Whether it was sent before, and may have arrived then: it came back into the field, and nobody has changed it
+    /// since. Sent once more and stopped, it still may have.
     public internal(set) var mayHaveArrived = false
 
     /// Whether it was written in a tab's field, where it goes back to. One a screen sent from a field of its own is for
@@ -52,7 +53,7 @@ public nonisolated struct Message: Identifiable, Hashable, Sendable {
     }
 
     /// The same message to be written on, under another id.
-    func writtenAgain(as id: UUID, mayHaveArrived: Bool = false) -> Message {
+    func writtenAgain(as id: UUID, mayHaveArrived: Bool) -> Message {
         Message(id: id, tab: tab, text: text, files: files, state: .written, mayHaveArrived: mayHaveArrived)
     }
 }

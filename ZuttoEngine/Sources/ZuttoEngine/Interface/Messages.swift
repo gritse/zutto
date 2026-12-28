@@ -15,8 +15,12 @@ public import Observation
 public final class Messages {
     private var book = MessageBook()
 
-    /// Where the message of a tab is, or what became of the last one that had files.
-    private var sendings: [WorkspaceTab.ID: MessageSending] = [:]
+    /// Where the message of a tab is that is on its way. It changes many times in a second, so whoever reads the
+    /// messages or an outcome is not told of it.
+    private var underWay: [WorkspaceTab.ID: MessageSending] = [:]
+
+    /// What became of the last message of a tab that had files.
+    private var outcomes: [WorkspaceTab.ID: MessageSending] = [:]
 
     @ObservationIgnored private let makeID: () -> UUID
     @ObservationIgnored private let removeFile: (MessageAttachment) -> Void
@@ -71,30 +75,48 @@ public final class Messages {
     /// Where a tab's message with files is on its way, or what became of the last one; `nil` when there is none, or
     /// it was stopped or put away.
     public func sending(in tab: WorkspaceTab.ID) -> MessageSending? {
-        sendings[tab]
+        underWay[tab] ?? outcomes[tab]
+    }
+
+    /// What became of a tab's last message with files, `.sent` or `.failed`, until it was put away or the next one is
+    /// sent. A screen that reads this alone is not drawn anew with each step of an upload.
+    public func outcome(in tab: WorkspaceTab.ID) -> MessageSending? {
+        outcomes[tab]
     }
 
     /// What became of a tab's last message with files was dealt with.
     public func putAwayOutcome(in tab: WorkspaceTab.ID) {
-        if sendings[tab]?.isUnderWay == false {
-            sendings[tab] = nil
+        if outcomes[tab] != nil {
+            outcomes[tab] = nil
         }
     }
 
-    /// Where a message is on its way; `nil`: it was stopped. The message goes with it.
+    /// Where a message is on its way; `nil`: it was stopped. The message goes with it. Nothing is said of one that is
+    /// not on its way any more, as its tab is gone.
     func follow(_ id: Message.ID, of tab: WorkspaceTab.ID, _ sending: MessageSending?) {
-        switch sending {
-        case .uploading, .pasting: break
-        case .sent: take(.sent(id))
-        case .failed, nil: take(.notSent(id))
+        guard book[id]?.state == .sending else {
+            return
         }
 
-        sendings[tab] = sending
+        guard sending?.isUnderWay != true else {
+            underWay[tab] = sending
+
+            return
+        }
+
+        if case .sent = sending {
+            take(.sent(id))
+        } else {
+            take(.notSent(id))
+        }
+
+        underWay[tab] = nil
+        outcomes[tab] = sending
     }
 
     /// The message in a tab's field is on its way.
     func begin(_ id: Message.ID, in tab: WorkspaceTab.ID) {
-        sendings[tab] = nil
+        putAwayOutcome(in: tab)
         take(.send(id))
     }
 
@@ -118,18 +140,23 @@ public final class Messages {
     }
 
     /// Forgets the messages of tabs that are gone.
-    func forget(where isGone: (WorkspaceTab.ID) -> Bool) {
-        let gone = Set(book.messages.map(\.tab)).union(sendings.keys).filter(isGone)
+    ///
+    /// - Returns: Those tabs.
+    func forget(where isGone: (WorkspaceTab.ID) -> Bool) -> Set<WorkspaceTab.ID> {
+        let gone = Set(book.messages.map(\.tab)).union(outcomes.keys).filter(isGone)
 
         guard !gone.isEmpty else {
-            return
+            return []
         }
 
         take(.forget(gone))
 
         for tab in gone {
-            sendings[tab] = nil
+            underWay[tab] = nil
+            outcomes[tab] = nil
         }
+
+        return gone
     }
 
     private func take(_ event: MessageEvent) {

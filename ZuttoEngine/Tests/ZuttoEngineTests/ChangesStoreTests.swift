@@ -387,6 +387,31 @@ struct ChangesStoreTests {
         #expect(store.newTab(in: work.id) != nil)
     }
 
+    /// The tab is out of sight at the tap, and its message is not forgotten before the machine says
+    /// that the tab is gone.
+    @Test func aTabWhoseClosingWasGivenUpHasItsMessage() async throws {
+        let (store, machine) = try await connected()
+        let tab = Listing.tab(2)
+        let question = try #require(store.closingQuestion(for: tab))
+
+        store.messages.write("a long text", with: [], in: tab)
+        agent.answersChanges = false
+        store.close(question)
+
+        #expect(store.tab(tab) == nil)
+        #expect(await eventually { changes.count == 1 })
+
+        await leave(store)
+        #expect(store.tab(tab) != nil)
+
+        agent.answersChanges = true
+        await comeBack(to: store, machine)
+
+        #expect(await eventually { store.failedChanges != nil })
+        #expect(store.tab(tab) != nil)
+        #expect(store.messages.inField(of: tab)?.text == "a long text")
+    }
+
     // MARK: Refused
 
     /// The agent refuses: the list goes back, and the notice has the agent's words.

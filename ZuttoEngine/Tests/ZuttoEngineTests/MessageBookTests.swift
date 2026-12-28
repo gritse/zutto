@@ -219,6 +219,24 @@ nonisolated struct MessageBookTests {
         #expect(book[Self.next]?.text == "and then?")
     }
 
+    /// What is in the field is blank, and another one is written behind it.
+    @Test func aBlankBesideAWrittenOneTakesNothingAlong() {
+        var book = MessageBook()
+        let ids = (0..<5).map { _ in UUID() }
+
+        _ = book.take(.write("old", files: [], in: Self.tab)) { ids[0] }
+        _ = book.take(.send(ids[0])) { UUID() }
+        _ = book.take(.sent(ids[0])) { UUID() }
+        _ = book.take(.write("first", files: [], in: Self.tab)) { ids[1] }
+        _ = book.take(.send(ids[1])) { UUID() }
+        _ = book.take(.write("the next one", files: [], in: Self.tab)) { ids[2] }
+        _ = book.take(.doubted([ids[0]])) { UUID() }
+        _ = book.take(.notSent(ids[1])) { ids[3] }
+        _ = book.take(.write(" ", files: [], in: Self.tab)) { UUID() }
+
+        #expect(book.messages.contains { $0.text == "the next one" })
+    }
+
     @Test func eachTabHasItsOwn() {
         var book = Self.book(.written)
 
