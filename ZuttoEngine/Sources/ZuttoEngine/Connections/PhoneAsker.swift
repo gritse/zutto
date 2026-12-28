@@ -95,9 +95,10 @@ final class PhoneAsker: MachineConnection {
 
     /// Whether the machine answers on the link this one rides, behind everything that was
     /// sent on it: for one who sends much, and hands on no more than the machine keeps up
-    /// with. Unlike a doubt it ends nothing.
-    func answers(within limit: Duration) async -> Bool {
-        await connection.answers(onLink: link, within: limit)
+    /// with. Unlike a doubt it ends nothing. It is given up after a silence, or at the limit
+    /// (`SSHLink.answers`).
+    func answers(silence: Duration, within limit: Duration) async -> Bool {
+        await connection.answers(onLink: link, silence: silence, within: limit)
     }
 
     /// Whether the link this one rode stands proven, once the proof under way is

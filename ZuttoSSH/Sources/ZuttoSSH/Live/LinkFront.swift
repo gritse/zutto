@@ -51,10 +51,15 @@ final class LinkFront: ChannelDuplexHandler {
     /// Something the machine was asked, and whoever waits to hear that it answered.
     private struct Proof {
         let promise: EventLoopPromise<Bool>
-        let limit: Scheduled<Void>
 
         /// Whether any byte from the machine is an answer, or its reply alone.
         let takesAnyByte: Bool
+
+        /// When it is given up, unless something arrives before.
+        var limit: Scheduled<Void>?
+
+        /// Whether anything arrived since that was set.
+        var isHeard = false
     }
 
     init(attempt: LoginAttempt, fate: LinkFate, telling: AsyncStream<SSHLinkEvent>.Continuation) {
@@ -75,6 +80,10 @@ final class LinkFront: ChannelDuplexHandler {
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         if unwrapInboundIn(data).readableBytes > 0 {
             answerProofs(true) { $0.takesAnyByte }
+
+            for id in proofs.keys {
+                proofs[id]?.isHeard = true
+            }
         }
 
         context.fireChannelRead(data)
@@ -144,12 +153,21 @@ final class LinkFront: ChannelDuplexHandler {
         }
     }
 
-    /// Whether anything arrives from the machine within the limit, from now on, or, with
-    /// `isReplyOnly`, its reply to what it is asked here, which it makes only once it read
-    /// everything before the question. It is asked something it has to answer: to cancel a
-    /// forwarding it never had, which takes no channel and which the SSH handler holds back
-    /// by itself while keys are exchanged. A machine refuses that, which is its reply.
-    func proof(within limit: Duration, isReplyOnly: Bool = false, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
+    /// Whether anything arrives from the machine within the limit, from now on.
+    func proof(within limit: Duration, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
+        ask(takesAnyByte: true, silence: limit, until: .now() + TimeAmount(limit), context: context)
+    }
+
+    /// Whether the machine's own reply arrives, which it makes only once it read everything
+    /// before the question: as long as no silence is longer, and within the limit.
+    func reply(silence: Duration, within limit: Duration, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
+        ask(takesAnyByte: false, silence: silence, until: .now() + TimeAmount(limit), context: context)
+    }
+
+    /// Asks the machine something it has to answer: to cancel a forwarding it never had, which
+    /// takes no channel and which the SSH handler holds back by itself while keys are
+    /// exchanged. A machine refuses that, which is its reply.
+    private func ask(takesAnyByte: Bool, silence: Duration, until end: NIODeadline, context: ChannelHandlerContext) -> EventLoopFuture<Bool> {
         guard !isOver, let ssh = try? context.pipeline.syncOperations.handler(type: NIOSSHHandler.self) else {
             return context.eventLoop.makeSucceededFuture(false)
         }
@@ -157,12 +175,9 @@ final class LinkFront: ChannelDuplexHandler {
         let id = nextProof
         let promise = context.eventLoop.makePromise(of: Bool.self)
 
-        let tooLate = context.eventLoop.assumeIsolated().scheduleTask(in: TimeAmount(limit)) {
-            self.answer(id, false)
-        }
-
         nextProof += 1
-        proofs[id] = Proof(promise: promise, limit: tooLate, takesAnyByte: !isReplyOnly)
+        proofs[id] = Proof(promise: promise, takesAnyByte: takesAnyByte)
+        listen(for: id, silence: TimeAmount(silence), until: end, on: context.eventLoop)
 
         let reply = context.eventLoop.makePromise(of: GlobalRequest.TCPForwardingResponse?.self)
 
@@ -175,6 +190,22 @@ final class LinkFront: ChannelDuplexHandler {
         ssh.sendTCPForwardingRequest(.cancel(host: Self.noForwarding.host, port: Self.noForwarding.port), promise: reply)
 
         return promise.futureResult
+    }
+
+    /// Gives a question up after a silence, or at the end. Something that arrived meanwhile has
+    /// it listen on.
+    private func listen(for id: Int, silence: TimeAmount, until end: NIODeadline, on loop: any EventLoop) {
+        proofs[id]?.isHeard = false
+
+        proofs[id]?.limit = loop.assumeIsolated().scheduleTask(deadline: min(.now() + silence, end)) {
+            guard self.proofs[id]?.isHeard == true, NIODeadline.now() < end else {
+                self.answer(id, false)
+
+                return
+            }
+
+            self.listen(for: id, silence: silence, until: end, on: loop)
+        }
     }
 
     /// Whether the machine said something to the question: that it refuses it is a failure to
@@ -191,7 +222,7 @@ final class LinkFront: ChannelDuplexHandler {
             return
         }
 
-        proof.limit.cancel()
+        proof.limit?.cancel()
         proof.promise.succeed(answer)
     }
 

@@ -28,6 +28,29 @@ struct RealUploadTests {
 
         """
 
+    /// Connects, and opens the one tab there is.
+    private func tab(
+        on made: RealAgent,
+        behind network: TestNetwork,
+        in terminals: HeadlessTerminals
+    ) async throws -> (terminal: TabTerminal, other: RemoteAgentChannel) {
+        try await made.connect(behind: network)
+
+        let other = try await made.anotherZutto().channel
+        let workspace = UUID().uuidString
+
+        other.send(.create(id: 1, CatalogWorkspace(id: workspace, number: 1, name: "Work")))
+        other.send(.create(id: 2, session: UUID().uuidString, in: workspace, name: "shell"))
+        #expect(await made.eventually { made.machine.workspaces?.first?.tabs.count == 1 })
+
+        let terminal = made.store.terminal(for: try #require(made.machine.workspaces?.first?.tabs.first).id)
+
+        terminal.appeared(in: 1, shownBy: terminals)
+        #expect(await made.eventually { terminal.takesInput && terminals.newest?.printed.contains("ready> ") == true })
+
+        return (terminal, other)
+    }
+
     /// The keys wait behind the file on the one connection. Each piece of it is waited for, and
     /// what the program prints is no word of the piece: taken for one, the pieces grew and piled
     /// up, and a key took many seconds.
@@ -38,25 +61,12 @@ struct RealUploadTests {
         let made = try await RealAgent(sessions: Self.shell)
         let network = try TestNetwork(before: made.sshd)
         let terminals = HeadlessTerminals()
-
-        try await made.connect(behind: network)
-
-        let other = try await made.anotherZutto().channel
-        let workspace = UUID().uuidString
-
-        other.send(.create(id: 1, CatalogWorkspace(id: workspace, number: 1, name: "Work")))
-        other.send(.create(id: 2, session: UUID().uuidString, in: workspace, name: "shell"))
-        #expect(await made.eventually { made.machine.workspaces?.first?.tabs.count == 1 })
-
-        let tab = try #require(made.machine.workspaces?.first?.tabs.first).id
-        let terminal = made.store.terminal(for: tab)
+        let (terminal, other) = try await tab(on: made, behind: network, in: terminals)
+        let tab = terminal.id
 
         func printed() -> String {
             terminals.newest?.printed ?? ""
         }
-
-        terminal.appeared(in: 1, shownBy: terminals)
-        #expect(await made.eventually { terminal.takesInput && printed().contains("ready> ") })
 
         let bytes = Data((0..<800_000).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ $0 >> 8) })
         let picture = try made.store.messages.files.keep(bytes, id: UUID(), name: "photo.png")
@@ -102,6 +112,32 @@ struct RealUploadTests {
 
         #expect(try Data(contentsOf: file) == bytes)
         try? FileManager.default.removeItem(at: file)
+
+        other.disconnect()
+        await made.end()
+    }
+
+    /// The machine's answer behind a piece waits behind all that was printed before it, for
+    /// longer than a machine is silent that is gone. The connection lives, and so does the file.
+    @Test func aFileArrivesBesideAProgramThatPrintsWithoutEnd() async throws {
+        let made = try await RealAgent(sessions: Self.shell)
+        let network = try TestNetwork(before: made.sshd)
+        let terminals = HeadlessTerminals()
+        let (terminal, other) = try await tab(on: made, behind: network, in: terminals)
+        let asker = try #require(made.store.connections.asker(for: terminal.id.machine))
+
+        #expect(await asker.whenOpen() == nil)
+        try network.become("slow 20 25000")
+        #expect(terminal.send("yes"))
+        try await Task.sleep(for: .seconds(5))
+
+        let begin = ContinuousClock.now
+        let isAnswered = await asker.answers(silence: FileUpload.answerLimit, within: FileUpload.longestAnswer)
+
+        print("timing: an answer beside a program that prints without end took \(ContinuousClock.now - begin)")
+        #expect(isAnswered)
+
+        try network.become("pass")
 
         other.disconnect()
         await made.end()

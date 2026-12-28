@@ -14,9 +14,13 @@ final class FileUpload {
     private let way: PhoneAsker
     private let timing: any RetryTiming
 
-    /// How long the machine has to answer behind a piece, and to say where it kept a file
-    /// that was sent whole.
+    /// How long the machine may be silent before it is taken for gone, and how long it has to
+    /// say where it kept a file that was sent whole.
     static let answerLimit = Duration.seconds(15)
+
+    /// How long its answer behind a piece is waited for while other things arrive: it comes
+    /// behind what programs printed before it.
+    static let longestAnswer = Duration.seconds(60)
 
     init(way: PhoneAsker, timing: any RetryTiming) {
         self.way = way
@@ -116,7 +120,7 @@ final class FileUpload {
 
             await transport.drained()
 
-            guard await way.answers(within: Self.answerLimit) else {
+            guard await way.answers(silence: Self.answerLimit, within: Self.longestAnswer) else {
                 way.doubt()
 
                 return false

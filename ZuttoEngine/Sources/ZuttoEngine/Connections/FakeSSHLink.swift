@@ -357,10 +357,10 @@ nonisolated final class FakeSSHLink: SSHLink {
     }
 
     /// Answered as a proof is, and counted apart from those.
-    func answers(within limit: Duration) async -> Bool {
+    func answers(silence: Duration, within limit: Duration) async -> Bool {
         play.withLock { $0.asked += 1 }
 
-        return await proves(within: limit)
+        return await proves(within: silence)
     }
 
     /// How often it was asked for a reply of its own (`answers`).

@@ -34,15 +34,15 @@ struct LinkTests {
     @Test func aMachineAnswersBehindWhatItWasSent() async throws {
         let (server, link) = try await connect()
 
-        async let first = link.answers(within: .seconds(2))
+        async let first = link.answers(silence: .seconds(2), within: .seconds(4))
         async let proof = link.proves(within: .seconds(2))
-        async let second = link.answers(within: .seconds(2))
+        async let second = link.answers(silence: .seconds(2), within: .seconds(4))
 
         #expect(await [first, proof, second] == [true, true, true])
         #expect(server.programs == 0)
 
         link.close()
-        #expect(await link.answers(within: .seconds(1)) == false)
+        #expect(await link.answers(silence: .seconds(1), within: .seconds(2)) == false)
 
         await server.stop()
     }

@@ -77,12 +77,12 @@ extension PhoneConnection {
     ///
     /// - Parameter number: The link that is meant: `false` for one that is not the one
     ///   there now.
-    func answers(onLink number: Int?, within limit: Duration) async -> Bool {
+    func answers(onLink number: Int?, silence: Duration, within limit: Duration) async -> Bool {
         guard let number, let holding, holding.number == number else {
             return false
         }
 
-        return await holding.link.answers(within: limit)
+        return await holding.link.answers(silence: silence, within: limit)
     }
 
     /// Whether a link stands proven, for one who doubted it and waits to hear what
