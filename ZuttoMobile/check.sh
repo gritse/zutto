@@ -17,16 +17,17 @@
 #      versions and the least Linux agent it is compiled with, which decide whether it
 #      works with the Zutto on a machine.
 #
-#      The app's own folders, ZuttoMobile and ZuttoMobileTests, are their owner's, who
-#      writes the screens there, and of them only this is held: of Zutto's code the app
-#      and its tests import ZuttoEngine and ZuttoTerminal alone, and the app links
-#      nothing else of it; it names neither ZuttoRelay nor ZuttoAgent; it takes the
+#      Of the app's own folders, ZuttoMobile and its tests', this is held: of Zutto's
+#      code the app and its tests import ZuttoEngine and ZuttoTerminal alone, and the app
+#      links nothing else of it; it names neither ZuttoRelay nor ZuttoAgent; it prints
+#      nothing, keeps nothing in the user defaults, and touches neither the keychain nor
+#      the network, and files in one place alone; every package that is built into it has
+#      its license in it, and its privacy manifest is there; it takes the
 #      argument -preview, which starts it on made-up data, and only in a Debug build;
 #      its entry file makes a made-up store nowhere but there;
 #      the scheme's test action passes that argument, so that the tests the app hosts
 #      never run on the real store; and the target's identifiers, version, build
-#      number and schemes are as the project's rules say. What a screen keeps, prints
-#      or reads is not looked at.
+#      number, its answer on encryption and schemes are as the project's rules say.
 #   2. Builds ZuttoSSH for the Mac, a warning in it being an error, and runs all of its
 #      tests there: those against a server inside the test, and those against the
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
@@ -54,6 +55,8 @@
 #      keychain. Its UI tests are built and not run: they drive the app against an
 #      sshd somebody started for them.
 #   4. Compiles the app for an iPhone, Release and unsigned, and reads the same from it,
+#      that no cryptography but the system's is in it, which its answer on encryption
+#      rests on, and that the licenses in it are the packages' own and none is missing;
 #      and compiles the engine's test app for an iPhone.
 #
 # --text makes the first part alone. --simulator-if-any leaves the third part out
@@ -167,10 +170,8 @@ outside_debug() {
     done <<< "$2"
 }
 
-# The rules of the app's own folders that no build holds. The folders are their
-# owner's, who writes the screens there: only what has to stay true whatever is
-# written is held, the app's borders and how it is started for its tests. What a
-# screen keeps, prints or reads is the owner's to decide.
+# The rules of the app's own folders that no build holds: the app's borders, what is the
+# engine's to do and no screen's, and how the app is started for its tests.
 check_text() {
     local found entry
 
@@ -187,6 +188,22 @@ check_text() {
     # The session side and the agent's program do not build for iOS.
     found=$(found_in 'ZuttoRelay|ZuttoAgent' "$app" "$tests")
     refuse "the app names neither ZuttoRelay nor ZuttoAgent" "$found"
+
+    # What is printed ends in the system's log, where a screen's texts have no place.
+    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|dump|NSLog|os_log|Logger)\(' "$app")
+    refuse "the app writes no log and prints nothing" "$found"
+
+    # What the app keeps is the engine's to keep, which locks it with the phone and says when
+    # it cannot be read. SwiftUI keeps which screen is open (@SceneStorage).
+    found=$(found_in 'UserDefaults|@AppStorage' "$app")
+    refuse "the app keeps nothing in the user defaults: a new use needs a reason in PrivacyInfo.xcprivacy, too" "$found"
+
+    found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit)|URLSession|WKWebView' "$app")
+    refuse "the keychain and the network are $engine's, and no screen's" "$found"
+
+    # A picture or a file that is attached is copied and made smaller before the engine keeps it.
+    found=$(found_in 'FileManager|FileHandle|\.write\(to:' "$app" | grep -v "^$app/Message/AttachmentMaker.swift:" || true)
+    refuse "files are $engine's to keep; only Message/AttachmentMaker.swift makes copies of what is attached" "$found"
 
     # A UI test taps what it finds. It starts the app in one place, which passes
     # -preview, so that it never meets the machines of the person whose phone it is on.
@@ -225,6 +242,51 @@ check_text() {
 
     found=$(outside_debug '.preview(' "$entry")
     refuse "the app's entry file makes a made-up store only in a Debug build (#if DEBUG); a #Preview goes into its screen's own file" "$found"
+}
+
+# What is built into the app that others made, besides the packages, and the packages the
+# project resolves that are not built into it, each with a name its symbols have: SwiftTerm
+# takes some for Linux and Windows alone, and swift-crypto and swift-nio take the others for
+# what the app does not use. The part with Xcode looks whether that is so.
+licenses=$app/About/Licenses
+other_licenses='Claude logo'
+absent='h swift-argument-parser:ArgumentParser swift-asn1:SwiftASN1 swift-png:3PNG swift-system:SystemPackage'
+
+# Where a package's license is, by its identity, whatever case its name has; nothing without one.
+license_of() {
+    find "$licenses" -iname "license-$1.txt"
+}
+
+# Whoever is handed the app is owed the licenses of what is in it.
+check_licenses() {
+    local package file name
+
+    for package in $(pins "$engine/Package.resolved" | awk '{ print $1 }'); do
+        file=$(license_of "$package")
+
+        case " $absent " in
+        *" $package "* | *" $package:"*)
+            [ -z "$file" ] ||
+                fail "$file is the license of a package that check.sh takes for not built into the app (absent)"
+            ;;
+        *)
+            [ -n "$file" ] && [ -s "$file" ] ||
+                fail "the package $package has no license in the app: $licenses/license-$package.txt has its LICENSE and behind it its NOTICE, if it has one"
+            ;;
+        esac
+    done
+
+    while IFS= read -r file; do
+        name=$(basename "$file" .txt)
+        name=${name#license-}
+
+        [ "$name" = "$other_licenses" ] ||
+            pins "$engine/Package.resolved" | awk '{ print $1 }' | grep -qix -- "$name" ||
+            fail "$file is the license of nothing the app is built with"
+    done < <(find "$licenses" -type f)
+
+    [ -s "$app/PrivacyInfo.xcprivacy" ] ||
+        fail "$app has no PrivacyInfo.xcprivacy: App Store Connect refuses an app that uses certain interfaces and does not say why"
 }
 
 # The rules of the SSH package that no build holds, or that hold the build to them.
@@ -574,6 +636,10 @@ check_project() {
     *.debug.*) fail "the Release identifier of the ZuttoMobile target, '$release_identifier', has a part 'debug': a Release build would reach the debug agents" ;;
     esac
 
+    # Rests on what the part with Xcode looks for: no cryptography but the system's.
+    [ "$(setting ZuttoMobile INFOPLIST_KEY_ITSAppUsesNonExemptEncryption)" = NO ] ||
+        fail "the ZuttoMobile target does not say ITSAppUsesNonExemptEncryption = NO: App Store Connect asks at each upload"
+
     # Two apps with one identifier must never be offered on one system: the app is for
     # the iPhone, and for no Mac and no Vision Pro that would run an iPhone's app.
     for name in SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD SUPPORTS_MACCATALYST SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD; do
@@ -890,6 +956,7 @@ expected_commit() {
 }
 
 check_text
+check_licenses
 check_ssh_text
 check_engine_text
 check_project
@@ -904,6 +971,48 @@ fi
 
 [ "$(uname -s)" = Darwin ] ||
     fail "building the app needs a Mac with Xcode: check.sh --text makes the first part alone"
+
+# What is linked into the app for an iPhone, by the symbols of its program.
+check_what_is_in_it() {
+    local built=$1 symbols=$build/symbols.txt
+    local entry package file checkout name
+
+    nm -j "$built/ZuttoMobile" > "$symbols" 2> /dev/null && grep -q CryptoKit "$symbols" ||
+        fail "the symbols of $built/ZuttoMobile cannot be read"
+
+    # swift-crypto hands on the system's own, and brings a library for other systems.
+    ! grep -qiE 'boringssl|CCrypto' "$symbols" ||
+        fail "$built has cryptography that is not the system's: its answer on encryption (ITSAppUsesNonExemptEncryption) rests on having none"
+
+    for entry in $absent; do
+        case $entry in
+        *:*) ;;
+        *) continue ;;
+        esac
+
+        ! grep -q "${entry#*:}" "$symbols" ||
+            fail "${entry%%:*} is built into the app: its license belongs into $licenses, and it no longer into check.sh's list of what is absent"
+    done
+
+    # The packages' own words, as they are at the revisions that were built.
+    for package in $(pins "$engine/Package.resolved" | awk '{ print $1 }'); do
+        file=$(license_of "$package")
+        [ -n "$file" ] || continue
+
+        checkout=$(find "$build/SourcePackages/checkouts" -maxdepth 1 -iname "$package")
+        [ -n "$checkout" ] ||
+            fail "there is no checkout of $package in $build/SourcePackages"
+
+        # Each has two of the four.
+        { cat "$checkout"/LICENSE "$checkout"/LICENSE.txt "$checkout"/NOTICE "$checkout"/NOTICE.txt 2> /dev/null || true; } | cmp -s - "$file" ||
+            fail "$file is not what $checkout has as its LICENSE and NOTICE: put the two there, one behind the other"
+
+        [ -f "$built/$(basename "$file")" ] ||
+            fail "$built has no $(basename "$file")"
+    done
+
+    echo "check.sh: no cryptography but the system's is in it, and the license of every package that is"
+}
 
 sdk=$(xcrun --sdk iphoneos --show-sdk-version 2> /dev/null) ||
     fail "Xcode has no iOS SDK"
@@ -962,6 +1071,13 @@ check_built() {
         [ ! -e "$built/$file" ] ||
             fail "$built has $file in it: the ZuttoMobile folder's entry in project.xcproj excludes it from the target"
     done
+
+    plutil -lint -s "$built/PrivacyInfo.xcprivacy" > /dev/null 2>&1 ||
+        fail "$built has no privacy manifest at its top, or one that cannot be read"
+
+    said=$(/usr/libexec/PlistBuddy -c "Print ITSAppUsesNonExemptEncryption" "$built/Info.plist" 2> /dev/null || true)
+    [ "$said" = false ] ||
+        fail "$built says '$said' of its encryption, and not that it uses only what is exempt"
 
     echo "check.sh: $(basename "$(dirname "$built")") is $identifier, $version ($build_number), from ${said:-no checkout}"
 }
@@ -1226,6 +1342,8 @@ echo "== The app for an iPhone, Release, unsigned"
 xcode iphone build -scheme "ZuttoMobile (Release)" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 
 check_built "$build/Build/Products/Release-iphoneos/ZuttoMobile.app" "$release_identifier"
+
+check_what_is_in_it "$build/Build/Products/Release-iphoneos/ZuttoMobile.app"
 
 echo "== The engine's test app for an iPhone, Release, unsigned"
 
