@@ -318,12 +318,12 @@ struct SessionToolTests {
             strangersTransport.close()
 
             // The same through a tab's client: the session is lost to it as one of
-            // another version.
+            // an older version than the window's.
             let unfit = try connectWindow(on: started.socket, in: sandbox, hello: newer)
 
             await waitUntil(timeout: .seconds(20)) { unfit.seen.hasEnded }
 
-            #expect(unfit.client.loss == .otherVersion)
+            #expect(unfit.client.loss == .olderVersion)
 
             let second = try connectWindow(on: started.socket, in: sandbox)
 
