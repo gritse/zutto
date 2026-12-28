@@ -180,6 +180,31 @@ struct PreviewStoreTests {
         #expect(store.failedChanges == nil)
     }
 
+    /// A shell at its prompt closes without a word, but not with what was written for it.
+    @Test
+    func closingAsksAboutAMessageThatWasNotSent() async throws {
+        let storefront = try storefront
+        let shell = try #require(storefront.tabs.last)
+
+        #expect(store.closingQuestion(for: shell.id)?.needsAsking == false)
+
+        store.messages.write("  ", with: [], in: shell.id)
+        #expect(store.closingQuestion(for: shell.id)?.needsAsking == false)
+
+        store.messages.write("make", with: [], in: shell.id)
+
+        let question = try #require(store.closingQuestion(for: shell.id))
+
+        #expect(question.needsAsking && question.hasUnsentMessage && !question.endsPrograms)
+        #expect(store.closingQuestion(for: storefront.id)?.hasUnsentMessage == true)
+        #expect(store.messages.hasUnsent(on: shell.id.machine))
+        #expect(!store.messages.hasUnsent(on: store.machines[1].id))
+
+        store.messages.write("", with: [], in: shell.id)
+        #expect(store.closingQuestion(for: shell.id)?.needsAsking == false)
+        #expect(!store.messages.hasUnsent(on: shell.id.machine))
+    }
+
     @Test
     func anEndedTabIsStartedAgain() async throws {
         let machine = try workshop

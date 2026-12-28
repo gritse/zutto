@@ -78,8 +78,8 @@ struct TabCard: View {
         ))
         .confirmationDialog("Close “\(tab.label)”?", item: $closing, titleVisibility: .visible) { question in
             Button("Close", role: .destructive) { close(question) }
-        } message: { _ in
-            Text("This ends everything that runs there.")
+        } message: { question in
+            ClosingText.ofTab(question)
         }
     }
 

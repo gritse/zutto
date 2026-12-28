@@ -87,14 +87,16 @@ extension XCUIApplication {
     }
 
     /// Leaves a question unanswered, as a tap beside it does.
+    ///
+    /// - Parameter height: Where nothing of the question is, as a part of the screen's height.
     @MainActor
-    func cancelQuestion() {
+    func cancelQuestion(at height: CGFloat = 0.12) {
         let cancel = buttons["Cancel"].firstMatch
 
         if cancel.exists {
             cancel.tap()
         } else {
-            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).tap()
         }
     }
 

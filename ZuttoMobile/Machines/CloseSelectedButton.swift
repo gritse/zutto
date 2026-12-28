@@ -27,7 +27,7 @@ struct CloseSelectedButton: View {
             ) {
                 Button("Close", role: .destructive) { close() }
             } message: {
-                Text("This ends ^[\(questions.reduce(0) { $0 + $1.tabs.count }) tab](inflect: true) and everything that runs there.")
+                ClosingText.ofWorkspaces(questions)
             }
     }
 

@@ -133,6 +133,27 @@ final class TerminalUITests: XCTestCase {
         wait(for: [isBack], timeout: 10)
     }
 
+    /// A shell closes without a word, but not with what was written for it.
+    func testATabWithAMessageThatWasNotSentIsClosedAfterAQuestion() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("zsh", of: "Storefront")
+        app.textViews["Terminal"].awaited().tap()
+        app.buttons["Write a Message"].awaited().tap()
+        app.textViews["Message"].awaited().typeText("make")
+
+        app.chooseFromMenu("Close Tab")
+        app.staticTexts["The message you did not send goes too."].awaited()
+
+        // The question hangs below the menu.
+        app.cancelQuestion(at: 0.4)
+        XCTAssertEqual((app.textViews["Message"].awaited().value as? String)?.lowercased(), "make")
+
+        app.chooseFromMenu("Close Tab")
+        app.buttons["Close"].firstMatch.awaited().tap()
+        app.navigationBars["zsh"].awaitGone()
+    }
+
     func testACardIsClosedByASwipe() {
         let app = XCUIApplication.launched()
 

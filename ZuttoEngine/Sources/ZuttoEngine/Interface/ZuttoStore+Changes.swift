@@ -163,13 +163,25 @@ extension ZuttoStore {
     /// the workspace goes with it. `nil` when the tab is gone already. Ask it at the tap, not in a row's `body`: it
     /// is made anew from the machine's whole list each time, and tells nobody when what it says changes.
     public func closingQuestion(for tab: WorkspaceTab.ID) -> ClosingQuestion? {
-        state.closingQuestion(for: tab)
+        withMessages(state.closingQuestion(for: tab))
     }
 
     /// What closing a workspace would end, to ask the person: each of its tabs, and the workspace. `nil` when the
     /// workspace is gone already. Ask it at the tap, as a tab's.
     public func closingQuestion(for workspace: Workspace.ID) -> ClosingQuestion? {
-        state.closingQuestion(for: workspace)
+        withMessages(state.closingQuestion(for: workspace))
+    }
+
+    private func withMessages(_ question: ClosingQuestion?) -> ClosingQuestion? {
+        guard var question else {
+            return nil
+        }
+
+        for index in question.tabs.indices {
+            question.tabs[index].hasUnsentMessage = messages.isUnsent(in: question.tabs[index].id)
+        }
+
+        return question
     }
 
     /// Closes the tabs the question lists, whatever runs in them by now, and then the workspace it names if it

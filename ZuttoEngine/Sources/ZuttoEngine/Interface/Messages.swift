@@ -64,6 +64,16 @@ public final class Messages {
         book.inField(of: tab)
     }
 
+    /// Whether a tab's field has something that was not sent, or is still on its way.
+    func isUnsent(in tab: WorkspaceTab.ID) -> Bool {
+        inField(of: tab)?.isEmpty == false
+    }
+
+    /// Whether a message to one of a machine's tabs was not sent: it goes when the machine is removed.
+    public func hasUnsent(on machine: Machine.ID) -> Bool {
+        book.messages.contains { $0.tab.machine == machine && isUnsent(in: $0.tab) }
+    }
+
     /// Puts a text and files into a tab's field, in the place of what is there. A file that is not among them any
     /// more is removed. Nothing happens while the message in the field is on its way.
     public func write(_ text: String, with files: [MessageAttachment], in tab: WorkspaceTab.ID) {

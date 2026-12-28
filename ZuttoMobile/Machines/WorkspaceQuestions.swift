@@ -19,7 +19,7 @@ struct WorkspaceQuestions: ViewModifier {
             .confirmationDialog("Close “\(workspace.label)”?", item: $prompts.closing, titleVisibility: .visible) { question in
                 Button("Close", role: .destructive) { store.close(question) }
             } message: { question in
-                Text("This ends ^[\(question.tabs.count) tab](inflect: true) and everything that runs there.")
+                ClosingText.ofWorkspaces([question])
             }
             .renameAlert(title: "Rename Workspace", name: workspace.name ?? "", prompt: workspace.label, isPresented: $prompts.isRenaming) { name in
                 store.rename(workspace.id, to: name)

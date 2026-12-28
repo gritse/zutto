@@ -39,8 +39,8 @@ struct TabMenu: View {
         .disabled(!tab.takesChanges)
         .confirmationDialog("Close “\(tab.label)”?", item: $closing, titleVisibility: .visible) { question in
             Button("Close", role: .destructive) { store.close(question) }
-        } message: { _ in
-            Text("This ends everything that runs there.")
+        } message: { question in
+            ClosingText.ofTab(question)
         }
         .renameAlert(title: "Rename Tab", name: tab.name ?? "", prompt: tab.label, isPresented: $isRenaming) { name in
             store.rename(tab.id, to: name)

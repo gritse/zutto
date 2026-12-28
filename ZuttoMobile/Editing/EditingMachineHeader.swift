@@ -34,7 +34,7 @@ struct EditingMachineHeader: View {
             }
             .foregroundStyle(.red)
             .accessibilityLabel(Text("Remove \(machine.name)"))
-            .modifier(RemoveMachineQuestion(name: machine.name, isPresented: $isRemoving) {
+            .modifier(RemoveMachineQuestion(machine: machine, isPresented: $isRemoving) {
                 withAnimation {
                     store.remove(machine.id)
                 }

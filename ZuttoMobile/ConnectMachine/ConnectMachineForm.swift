@@ -38,7 +38,7 @@ struct ConnectMachineForm: View {
             if isSaved {
                 Section {
                     Button("Remove Machine…", role: .destructive) { isRemoving = true }
-                        .modifier(RemoveMachineQuestion(name: machine.name, isPresented: $isRemoving, remove: remove))
+                        .modifier(RemoveMachineQuestion(machine: machine, isPresented: $isRemoving, remove: remove))
                 }
             }
         }
