@@ -103,6 +103,21 @@ struct WireHelloTests {
         #expect(newer == WireHello(version: 2, minVersion: 1, features: ["images"], emulator: "SwiftTerm"))
     }
 
+    /// A window that names no number takes no pictures, as one from before there was
+    /// a number, and a session sends no more than its own most, whatever is named.
+    @Test(arguments: [
+        ("", 0),
+        (#","picture_bytes":0"#, 0),
+        (#","picture_bytes":-1"#, 0),
+        (#","picture_bytes":2097152"#, 2_097_152),
+        (#","picture_bytes":8388608"#, 8_388_608),
+        (#","picture_bytes":8388609"#, 8_388_608),
+        (#","picture_bytes":9223372036854775807"#, 8_388_608),
+    ])
+    func picturesAreTakenUpToTheMostASessionSends(field: String, expected: Int) throws {
+        #expect(try hello(#"{"version":1,"min_version":1"# + field + "}").takenPictureBytes == expected)
+    }
+
     @Test(arguments: [#"{"version":1}"#, #"{"min_version":1}"#, #"{"version":"1","min_version":1}"#])
     func helloWithoutBothVersionsIsRefused(json: String) {
         #expect(throws: DecodingError.self) {

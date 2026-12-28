@@ -48,8 +48,11 @@ struct WireExamplesTests {
 
     private static let helloKeepingOthers = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-2"],"keep_others":true,"min_version":1,"version":1,"zutto":"6B1F0C2D-0000-4000-8000-000000000001"},"type":"hello"}"#
 
+    private static let helloTakingPictures = #"{"hello":{"emulator":"SwiftTerm+6d86d9f71f35:","features":["paint-2"],"min_version":1,"picture_bytes":2097152,"version":1},"type":"hello"}"#
+
     private static let fromTheWindow: [(json: String, request: WindowRequest)] = [
         (hello, .hello(.sample)),
+        (helloTakingPictures, .hello(.sample.taking(pictureBytes: 2 << 20))),
         (helloKeepingOthers, .hello(.sample.naming(zutto: "6B1F0C2D-0000-4000-8000-000000000001", keepingOthers: true))),
         (
             #"{"start":{"directory":"/Users/me","environment":["TERM=xterm-256color","LANG=en_US.UTF-8"],"executable":"/bin/zsh","name":"-zsh"},"type":"start"}"#,
@@ -152,14 +155,14 @@ struct WireExamplesTests {
         #expect(SessionEvent.window(zutto).frames == [controlFrame(json)])
     }
 
-    /// A window that names no Zutto says neither key, as before; a `hello` with a key
-    /// a side does not know is read all the same, as an older session reads one that
-    /// keeps others' windows.
+    /// A window that names no Zutto and takes no pictures says none of these keys, as
+    /// before; a `hello` with a key a side does not know is read all the same, as an
+    /// older session reads one that keeps others' windows.
     @Test func helloWithoutAZuttoIsAsBeforeAndAnUnknownKeyIsSkipped() throws {
         let plain = String(decoding: WireJSON.encode(WireHello.current), as: UTF8.self)
         let newer = #"{"emulator":"","zutto":"H","keep_others":true,"min_version":1,"stays_put":2,"version":1}"#
 
-        #expect(!plain.contains("zutto") && !plain.contains("keep_others"))
+        #expect(!plain.contains("zutto") && !plain.contains("keep_others") && !plain.contains("picture_bytes"))
         #expect(try WireJSON.decode(WireHello.self, from: Array(newer.utf8)).keepsOthers == true)
     }
 

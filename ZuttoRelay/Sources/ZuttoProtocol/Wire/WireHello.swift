@@ -46,14 +46,34 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
     /// A session before this does not know it, and takes the window as before.
     public var keepsOthers: Bool?
 
+    /// How many bytes of pictures the window takes at most with a paint, as they are
+    /// sent: compressed, in base64 and with their escape sequences. The pictures a
+    /// program sent earlier are not in the paint itself; a session sends them after
+    /// it, the newest first, as far as this goes, and never more than
+    /// `mostPictureBytes` (`takenPictureBytes`). Absent, 0 or less means none, so that
+    /// a window from before this gets the paint it always got. An older session does
+    /// not know it, and sends none.
+    ///
+    /// A window that says a number accepts, for good: commands of the kitty graphics
+    /// protocol that store, place and delete pictures, with pixels as `f=32`, compressed
+    /// (`o=z`) or not, and placements for placeholder cells (`U=1`), all with `q=2`. They
+    /// come among the shell's output, as such (`RelayOutput.shellPrinted`), and the window
+    /// gives credit for them as for everything the shell printed: without that credit no
+    /// more of them come.
+    public var pictureBytes: Int?
+
     /// The longest `zutto` a session takes.
     public static let zuttoBytes = 96
+
+    /// The most bytes of pictures a session sends with a paint: 8 MiB.
+    public static let mostPictureBytes = 8 << 20
 
     private enum CodingKeys: String, CodingKey {
         case version
         case minVersion = "min_version"
         case features, emulator, zutto
         case keepsOthers = "keep_others"
+        case pictureBytes = "picture_bytes"
     }
 
     init(version: Int, minVersion: Int, features: [String], emulator: String) {
@@ -73,6 +93,7 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         emulator = try container.decodeIfPresent(String.self, forKey: .emulator) ?? ""
         zutto = try container.decodeIfPresent(String.self, forKey: .zutto)
         keepsOthers = try container.decodeIfPresent(Bool.self, forKey: .keepsOthers)
+        pictureBytes = try container.decodeIfPresent(Int.self, forKey: .pictureBytes)
     }
 
     /// The same, said by a window of this Zutto, which keeps the windows of others
@@ -95,6 +116,20 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         }
 
         return zutto
+    }
+
+    /// The same, said by a window that takes this many bytes of pictures with a paint.
+    public func taking(pictureBytes: Int) -> WireHello {
+        var hello = self
+
+        hello.pictureBytes = pictureBytes
+
+        return hello
+    }
+
+    /// How many bytes of pictures a session sends the window at most with a paint.
+    package var takenPictureBytes: Int {
+        min(max(pictureBytes ?? 0, 0), Self.mostPictureBytes)
     }
 
     /// What this build says of itself as a window.
