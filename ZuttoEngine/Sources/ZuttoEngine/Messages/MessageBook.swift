@@ -45,6 +45,11 @@ nonisolated struct MessageBook: Equatable, Sendable {
         messages.first { $0.tab == tab && $0.state == state }
     }
 
+    /// Whether files are being made ready for a tab's field.
+    func awaitsFiles(_ tab: WorkspaceTab.ID) -> Bool {
+        awaitingFiles.contains(tab)
+    }
+
     subscript(id: Message.ID) -> Message? {
         messages.first { $0.id == id }
     }

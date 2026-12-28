@@ -445,6 +445,27 @@ struct ChangesStoreTests {
         #expect(store.messages.inField(of: tab)?.text == "a long text")
     }
 
+    /// A photo comes from iCloud after another Zutto closed its tab: nobody sees that message, and nothing
+    /// is kept of it.
+    @Test func aFileThatIsReadyAfterItsTabWentIsNotKept() async throws {
+        let (store, _) = try await connected()
+        let tab = Listing.tab(2)
+
+        store.messages.awaitFiles(true, in: tab)
+        try await another(.close(id: 1, session: Self.session(2)))
+        #expect(await eventually { store.tab(tab) == nil })
+
+        // As `MessageDrafts.prepared` does it.
+        let file = try store.messages.files.keep(Data("photo".utf8), id: UUID(), name: "a.png")
+
+        store.messages.write("", with: [file], in: tab)
+        store.messages.awaitFiles(false, in: tab)
+        store.tryAgain(Listing.machine)
+
+        #expect(await eventually { store.messages.inField(of: tab) == nil })
+        #expect(!store.messages.files.has(file))
+    }
+
     // MARK: Refused
 
     /// The agent refuses: the list goes back, and the notice has the agent's words.

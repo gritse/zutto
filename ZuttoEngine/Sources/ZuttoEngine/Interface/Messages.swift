@@ -76,6 +76,7 @@ public final class Messages {
     /// Files are being made ready for a tab's field, or none any more. Meanwhile it is not empty: no message comes back
     /// into it.
     public func awaitFiles(_ awaits: Bool, in tab: WorkspaceTab.ID) {
+        noteCatalog(of: tab)
         take(.awaitFiles(awaits, in: tab))
     }
 
@@ -207,12 +208,19 @@ public final class Messages {
             return []
         }
 
+        // A file that is still being made ready makes a message of its own once it is, and goes as this
+        // one does: by the word of the same catalog.
+        let awaited = gone.filter(book.awaitsFiles)
+
         take(.forget(gone))
 
         for tab in gone {
             underWay[tab] = nil
             outcomes[tab] = nil
-            catalogs[tab] = nil
+
+            if !awaited.contains(tab) {
+                catalogs[tab] = nil
+            }
         }
 
         return gone
