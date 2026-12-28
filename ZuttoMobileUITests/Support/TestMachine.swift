@@ -178,8 +178,15 @@ struct TestMachine {
     }
 
     func closeLastSession() throws {
-        let session = try lastSession()
-        let request = #"{"ask":"close","id":1,"session":"\#(session)"}"# + "\n"
+        try ask(#"{"ask":"close","id":1,"session":"\#(lastSession())"}"#)
+    }
+
+    /// Asks the agent for something, as another Zutto does.
+    func ask(_ request: String) throws {
+        try Self.write(request, to: asked)
+    }
+
+    nonisolated private static func write(_ request: String, to asked: URL) throws {
         let file = try FileHandle(forWritingTo: asked)
 
         defer {
@@ -187,7 +194,96 @@ struct TestMachine {
         }
 
         try file.seekToEnd()
-        try file.write(contentsOf: Data(request.utf8))
+        try file.write(contentsOf: Data((request + "\n").utf8))
+    }
+
+    /// What the agent has now.
+    func catalog(file: StaticString = #filePath, line: UInt = #line) throws -> TestCatalog {
+        let number = Int.random(in: 1_000_000...9_999_999)
+        let answers = asked.deletingLastPathComponent().appending(path: "answered")
+        var answer: TestCatalog?
+
+        try ask(#"{"ask":"list","id":\#(number)}"#)
+
+        waitUntil("the agent says what it has", file: file, line: line) {
+            let lines = (try? String(contentsOf: answers, encoding: .utf8))?.split(whereSeparator: \.isNewline) ?? []
+
+            answer = lines.reversed().lazy
+                .filter { $0.contains("\"id\":\(number)") }
+                .compactMap { try? JSONDecoder().decode(TestCatalog.self, from: Data($0.utf8)) }
+                .first { $0.id == number }
+
+            return answer != nil
+        }
+
+        return try XCTUnwrap(answer)
+    }
+
+    /// Closes everything another test left, and makes workspaces of these names, which run
+    /// nothing, and then a folder with one in it.
+    ///
+    /// - Returns: The ids by name.
+    func makeList(_ names: [String], folder: String, with inner: String) throws -> [String: String] {
+        let old = try catalog().ids
+
+        for id in old.workspaces {
+            try ask(#"{"ask":"close","id":1,"workspace":"\#(id)"}"#)
+        }
+
+        for id in old.folders {
+            try ask(#"{"ask":"close","id":1,"folder":"\#(id)"}"#)
+        }
+
+        let ids = Dictionary(uniqueKeysWithValues: (names + [folder, inner]).map { ($0, UUID().uuidString) })
+
+        for (number, name) in names.enumerated() {
+            try ask(#"{"ask":"create","id":1,"workspace":"\#(ids[name]!)","number":\#(number + 1),"name":"\#(name)"}"#)
+        }
+
+        try ask(#"{"ask":"create","id":1,"folder":"\#(ids[folder]!)","name":"\#(folder)"}"#)
+        try ask(#"{"ask":"create","id":1,"workspace":"\#(ids[inner]!)","number":\#(names.count + 1),"name":"\#(inner)","folder":"\#(ids[folder]!)"}"#)
+
+        return ids
+    }
+
+    // MARK: Under a drag
+
+    /// Something that happens while a row is dragged, as a drag holds the test's thread.
+    enum Event: Sendable {
+        case network(String)
+        case ask(String)
+    }
+
+    /// Has things happen one after the other, each so many seconds after the one before.
+    ///
+    /// - Returns: What is signalled once the last did.
+    func later(_ events: [(after: TimeInterval, event: Event)]) -> DispatchSemaphore {
+        let done = DispatchSemaphore(value: 0)
+        let asked = asked
+        let word = network.appending(path: "do")
+
+        DispatchQueue.global().async {
+            for (seconds, event) in events {
+                Thread.sleep(forTimeInterval: seconds)
+
+                switch event {
+                case .network(let text):
+                    try? text.write(to: word, atomically: true, encoding: .utf8)
+
+                    // Done once the network took the file away.
+                    for _ in 0..<100 where FileManager.default.fileExists(atPath: word.path) {
+                        Thread.sleep(forTimeInterval: 0.02)
+                    }
+
+                case .ask(let request):
+                    try? Self.write(request, to: asked)
+                }
+            }
+
+            done.signal()
+        }
+
+        return done
     }
 
     // MARK: Waiting
