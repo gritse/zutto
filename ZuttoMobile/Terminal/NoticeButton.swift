@@ -9,18 +9,48 @@ import ZuttoEngine
 /// What can be done about a terminal that cannot be used now: in its notice, or in the field for a message where the
 /// notice has no room.
 struct NoticeButton: View {
+    enum Place {
+        case notice
+
+        /// Where Send is, or in a line of its own under the message.
+        case field, lineOfField
+    }
+
     let action: TerminalNotice.Action
     let terminal: TabTerminal
+    var place = Place.notice
 
     /// What the notice says and is not seen, for VoiceOver to read first.
     var unseen: [LocalizedStringResource] = []
 
     var body: some View {
-        Button(title) { act() }
-            .buttonStyle(.glassProminent)
+        button
             .accessibilityLabel(Text(verbatim: Self.spoken(unseen, before: title)))
             // Voice Control goes by the words that are seen.
             .accessibilityInputLabels([Text(title)])
+    }
+
+    @ViewBuilder private var button: some View {
+        switch place {
+        case .notice:
+            Button(title) { act() }
+                .buttonStyle(.glassProminent)
+
+        case .field, .lineOfField:
+            // The system's button is higher than Send, and would touch the field's edge.
+            Button { act() } label: {
+                Text(title)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: place == .lineOfField ? .infinity : nil, minHeight: SendButton.height)
+                    .glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
+                    .padding(SendButton.inset)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     static func spoken(_ unseen: [LocalizedStringResource], before title: LocalizedStringResource) -> String {

@@ -9,6 +9,10 @@ import ZuttoEngine
 /// Sends the message; while its files are on their way, a ring that fills, with what stops
 /// them.
 struct SendButton: View {
+    /// The room around it in the field, and how high another button is there with the same room in a field of one line.
+    static let inset: CGFloat = 6
+    static let height: CGFloat = 36
+
     let sending: MessageSending?
     let isEnabled: Bool
     let send: () -> Void

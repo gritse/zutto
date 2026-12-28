@@ -63,6 +63,13 @@ struct NoticeLayoutTests {
         #expect(!NoticePlace.isFull(for: 34, in: 0, covered: 0))
     }
 
+    /// Turned, with the keyboard up: a message of one line leaves 40, one with pictures nothing.
+    @Test func theTitleIsShownWhereTheStripUnderTheBarIsFree() {
+        #expect(NoticePlace.hasRoom(for: 38, in: 44, covered: 4))
+        #expect(!NoticePlace.hasRoom(for: 38, in: 44, covered: 7))
+        #expect(!NoticePlace.hasRoom(for: 38, in: 44, covered: 150))
+    }
+
     @Test func whatIsNotSeenIsReadBeforeTheButton() {
         #expect(NoticeButton.spoken(["Ended", "The shell ended."], before: "Start Again") == "Ended, The shell ended., Start Again")
         #expect(NoticeButton.spoken([], before: "Start Again") == "Start Again")

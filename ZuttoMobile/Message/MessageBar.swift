@@ -89,10 +89,7 @@ struct MessageBar: View {
                 line
 
                 if hasLineForNotice {
-                    noticeButton
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 10)
+                    noticeButton(in: .lineOfField)
                 }
             }
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
@@ -142,10 +139,8 @@ struct MessageBar: View {
                     }
                 }
             } else if !hasLineForNotice {
-                noticeButton
+                noticeButton(in: .field)
                     .fixedSize()
-                    .frame(minHeight: 44)
-                    .padding(.trailing, 6)
             }
         }
     }
@@ -155,9 +150,9 @@ struct MessageBar: View {
         notice?.action != nil && typeSize.isAccessibilitySize && height != .compact
     }
 
-    @ViewBuilder private var noticeButton: some View {
+    @ViewBuilder private func noticeButton(in place: NoticeButton.Place) -> some View {
         if let notice, let action = notice.action {
-            NoticeButton(action: action, terminal: terminal, unseen: [notice.title, notice.text].compactMap(\.self))
+            NoticeButton(action: action, terminal: terminal, place: place, unseen: [notice.title, notice.text].compactMap(\.self))
         }
     }
 

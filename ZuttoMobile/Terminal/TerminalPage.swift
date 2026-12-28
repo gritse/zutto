@@ -33,6 +33,7 @@ struct TerminalPage: View {
 
     @State private var screenHeight: CGFloat = 0
     @State private var noticeButtonHeight: CGFloat = 0
+    @State private var noticeTitleHeight: CGFloat = 0
 
     /// What the field and the row of keys leave free at the bottom, on an iPad.
     @State private var corner = WindowCorner.Room()
@@ -113,6 +114,16 @@ struct TerminalPage: View {
                     .opacity(isInField ? 0 : 1)
                     .allowsHitTesting(!isInField)
                     .accessibilityHidden(isInField)
+                }
+            }
+            .overlay {
+                if let notice, isInField {
+                    NoticePlace(covered: covered) {
+                        NoticeTitle(notice: notice)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeTitleHeight = $0 }
+                    }
+                    .opacity(NoticePlace.hasRoom(for: noticeTitleHeight, in: screenHeight, covered: covered) ? 1 : 0)
+                    .allowsHitTesting(false)
                 }
             }
             .overlay(alignment: .top) {

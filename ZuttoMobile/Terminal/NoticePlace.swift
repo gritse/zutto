@@ -21,7 +21,12 @@ nonisolated struct NoticePlace: Layout {
     ///   - button: The button's height, or 0 while it is not known.
     ///   - height: The terminal's.
     static func isFull(for button: CGFloat, in height: CGFloat, covered: CGFloat) -> Bool {
-        button > 0 && height > 0 && NoticeLayout.height(ofButton: button) + 2 * TerminalNoticeView.margin.height > height - covered
+        button > 0 && height > 0
+            && !hasRoom(for: NoticeLayout.height(ofButton: button) + 2 * TerminalNoticeView.margin.height, in: height, covered: covered)
+    }
+
+    static func hasRoom(for part: CGFloat, in height: CGFloat, covered: CGFloat) -> Bool {
+        part <= height - covered
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
