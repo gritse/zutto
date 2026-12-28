@@ -6,50 +6,260 @@
 import ImageIO
 import PhotosUI
 import SwiftUI
+import Synchronization
+import UIKit
 import UniformTypeIdentifiers
 import ZuttoEngine
 
-/// Makes of what the person chose what is sent, as a file of the app's own.
+/// Makes of what the person chose what is sent, as a file of the app's own, in two steps: it
+/// is brought here (`load`), which can take long, as from iCloud, and then made what is sent
+/// (`make`), which takes much memory for a large photo, so one at a time.
 ///
-/// A picture keeps its size and, wherever it can, its very bytes: what is sent is for the
+/// **A photo** keeps its size and, wherever it can, its very bytes: what is sent is for the
 /// program on the machine to scale. It is made a JPEG only when it is of a kind that programs
 /// do not take from a path, as a HEIC, when it lies on its side and only says how to turn it,
-/// which not every program heeds, and when it is too large otherwise. Where it was taken is
-/// left out. Any other file is sent as it is.
+/// which not every program heeds, and when it is too large otherwise. A JPEG that is too large
+/// is made in a lower quality, and then smaller. Where it was taken is left out.
+///
+/// **A file** is sent as it is, a picture too: whoever adds one as a file means that file. Only
+/// a HEIC and a picture that lies on its side are made what a photo is made.
 nonisolated enum AttachmentMaker {
     struct Made: Sendable {
         let attachment: MessageAttachment
         let preview: UIImage?
     }
 
+    /// What was brought here: a copy in the app's temporary folder, or what the camera took.
+    enum Loaded: Sendable {
+        case photo(URL)
+        case file(URL, name: String)
+        case image(UIImage)
+    }
+
     enum Trouble: Error {
         case unreadable
         case tooLarge
+
+        /// A picture that was added as a file, and would fit as a photo.
+        case pictureTooLarge
     }
 
     /// The longer side of a small picture, in pixels.
     private static let previewSize = 400
 
-    /// The kinds of picture that are sent as they are.
+    /// The kinds of picture that programs take from a path.
     private static let kept: [UTType] = [.png, .jpeg, .gif, .webP]
+
+    /// The kinds an iPhone's camera writes, which they do not.
+    private static let camera: [UTType] = [.heic, .heif]
+
+    // MARK: Bringing it here
+
+    /// Brings what was chosen here. Cancelled, it stops what the system still loads for it.
+    @concurrent
+    static func load(_ source: AttachmentSource) async throws -> Loaded {
+        switch source {
+        case .library(let item): .photo(try await copy(of: item))
+        case .camera(let image): .image(image)
+        case .file(let url): .file(try await copy(of: url), name: url.lastPathComponent)
+        }
+    }
+
+    /// Removes a copy that nothing is made of.
+    static func discard(_ loaded: Loaded) {
+        switch loaded {
+        case .photo(let copy), .file(let copy, _): try? FileManager.default.removeItem(at: copy)
+        case .image: break
+        }
+    }
+
+    /// Where the copies are until something was made of them. What an earlier run left there goes
+    /// the first time.
+    private static let folder: URL = {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
+
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+
+        return folder
+    }()
+
+    private static func copied(_ file: URL) throws -> URL {
+        let copy = folder.appending(path: UUID().uuidString)
+
+        try FileManager.default.copyItem(at: file, to: copy)
+
+        return copy
+    }
+
+    /// A photo as the system hands it out, never the whole of it in memory.
+    private struct PhotoFile: Transferable {
+        let copy: URL
+
+        static var transferRepresentation: some TransferRepresentation {
+            FileRepresentation(importedContentType: .image) { received in
+                PhotoFile(copy: try AttachmentMaker.copied(received.file))
+            }
+        }
+    }
+
+    private static func copy(of item: PhotosPickerItem) async throws -> URL {
+        let loading = Mutex<Progress?>(nil)
+
+        let photo = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { waiting in
+                let progress = item.loadTransferable(type: PhotoFile.self) { waiting.resume(with: $0) }
+
+                loading.withLock { $0 = progress }
+
+                if Task.isCancelled {
+                    progress.cancel()
+                }
+            }
+        } onCancel: {
+            loading.withLock { $0?.cancel() }
+        }
+
+        guard let photo else {
+            throw Trouble.unreadable
+        }
+
+        return photo.copy
+    }
+
+    /// A file of another app's or of iCloud's. The system blocks the thread that waits for it, so
+    /// that is none of those Swift's tasks run on.
+    private static func copy(of url: URL) async throws -> URL {
+        // It may be cancelled from any thread.
+        nonisolated(unsafe) let coordinator = NSFileCoordinator()
+
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { waiting in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    waiting.resume(with: Result { try copy(of: url, by: coordinator) })
+                }
+            }
+        } onCancel: {
+            coordinator.cancel()
+        }
+    }
+
+    private static func copy(of url: URL, by coordinator: NSFileCoordinator) throws -> URL {
+        let isScoped = url.startAccessingSecurityScopedResource()
+
+        defer {
+            if isScoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        var copy: URL?
+        var trouble: Trouble?
+
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: nil) { url in
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+
+            // A picture may be made smaller. Nothing else is even copied when it is too large, nor
+            // is what is far too large.
+            guard size <= MessageAttachment.byteLimit || (isPicture(url) && size <= MessageAttachment.byteLimit * 8) else {
+                trouble = .tooLarge
+
+                return
+            }
+
+            copy = try? copied(url)
+        }
+
+        guard let copy else {
+            throw trouble ?? .unreadable
+        }
+
+        return copy
+    }
+
+    /// Whether a file is a picture, by its first bytes.
+    private static func isPicture(_ url: URL) -> Bool {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(kind) != nil
+    }
+
+    /// The kind of picture something is; `nil` for what is none.
+    private static func kind(of source: CGImageSource) -> UTType? {
+        guard let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }), type.conforms(to: .image), CGImageSourceGetCount(source) > 0 else {
+            return nil
+        }
+
+        return type
+    }
+
+    // MARK: Making what is sent
 
     /// - Parameter files: Where it is written.
     @concurrent
-    static func make(_ source: AttachmentSource, id: UUID, in files: MessageFiles) async throws -> Made {
-        switch source {
-        case .library(let item):
-            guard let data = try await item.loadTransferable(type: Data.self) else {
-                throw Trouble.unreadable
+    static func make(_ loaded: Loaded, id: UUID, in files: MessageFiles) async throws -> Made {
+        defer {
+            discard(loaded)
+        }
+
+        switch loaded {
+        case .photo(let copy):
+            return try made(of: bytes(of: copy), name: "Picture", id: id, in: files)
+
+        case .file(let copy, let name):
+            return try made(of: bytes(of: copy), name: name, isFile: true, id: id, in: files)
+
+        case .image(let image):
+            return try made(of: image, id: id, in: files)
+        }
+    }
+
+    private static func bytes(of file: URL) throws -> Data {
+        do {
+            return try Data(contentsOf: file, options: .mappedIfSafe)
+        } catch {
+            throw Trouble.unreadable
+        }
+    }
+
+    /// - Parameters:
+    ///   - isFile: Whether the person added it as a file, and not as a photo.
+    ///   - limit: How many bytes it may have.
+    static func made(
+        of data: Data,
+        name: String,
+        isFile: Bool = false,
+        limit: Int = MessageAttachment.byteLimit,
+        id: UUID,
+        in files: MessageFiles
+    ) throws -> Made {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let type = kind(of: source) else {
+            guard data.count <= limit else {
+                throw Trouble.tooLarge
             }
 
-            return try made(of: data, name: "Picture", id: id, in: files)
-
-        case .camera(let data):
-            return try made(of: data, name: "Photo", id: id, in: files)
-
-        case .file(let url):
-            return try made(of: read(url), name: url.lastPathComponent, id: id, in: files)
+            return Made(attachment: try files.keep(data, id: id, name: name), preview: nil)
         }
+
+        let sent = try isFile ? file(data, of: type, from: source, limit: limit) : photo(data, of: type, from: source, limit: limit)
+        let title = (name as NSString).deletingPathExtension
+
+        return Made(
+            attachment: try files.keep(sent.bytes, id: id, name: sent.suffix.map { "\(title.isEmpty ? "Picture" : title).\($0)" } ?? name),
+            preview: image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
+        )
+    }
+
+    /// What the camera took, upright. It is encoded once, and away from the main thread.
+    static func made(of image: UIImage, limit: Int = MessageAttachment.byteLimit, id: UUID, in files: MessageFiles) throws -> Made {
+        let longest = Int(max(image.size.width, image.size.height) * image.scale)
+
+        guard longest > 0, let bytes = jpeg(longest: longest, limit: limit, { drawn(image, longest: $0) }) else {
+            throw Trouble.unreadable
+        }
+
+        return Made(
+            attachment: try files.keep(bytes, id: id, name: "Photo.jpg"),
+            preview: drawn(image, longest: min(longest, previewSize)).map { UIImage(cgImage: $0) }
+        )
     }
 
     /// A small picture of one that was made before; `nil` for a file that is none.
@@ -62,87 +272,50 @@ nonisolated enum AttachmentMaker {
         return image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
     }
 
-    /// A file of another app's or of iCloud's, which is brought here first.
-    private static func read(_ url: URL) throws -> Data {
-        let isScoped = url.startAccessingSecurityScopedResource()
+    /// The bytes a picture is sent as, and the extension that says what they are; none for a
+    /// file that keeps its name.
+    private typealias Sent = (bytes: Data, suffix: String?)
 
-        defer {
-            if isScoped {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
+    /// A picture that was added as a file: as it is, unless programs would not take it or would
+    /// show it on its side. One of several pages is never made one of them.
+    private static func file(_ data: Data, of type: UTType, from source: CGImageSource, limit: Int) throws -> Sent {
+        let liesOnItsSide = kept.contains { type.conforms(to: $0) } && CGImageSourceGetCount(source) == 1 && !isUpright(source)
 
-        var data: Data?
-        var trouble: Trouble?
-
-        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: nil) { url in
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-
-            // A picture may be smaller as a JPEG; what is far too large is not even read.
-            guard size <= MessageAttachment.byteLimit * 8 else {
-                trouble = .tooLarge
-
-                return
+        guard camera.contains(where: { type.conforms(to: $0) }) || liesOnItsSide else {
+            guard data.count <= limit else {
+                throw Trouble.pictureTooLarge
             }
 
-            data = try? Data(contentsOf: url)
+            return (data, nil)
         }
 
-        guard let data else {
-            throw trouble ?? .unreadable
-        }
-
-        return data
+        return try jpeg(from: source, limit: limit)
     }
 
-    static func made(of data: Data, name: String, id: UUID, in files: MessageFiles) throws -> Made {
-        guard
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }),
-            type.conforms(to: .image), CGImageSourceGetCount(source) > 0
-        else {
-            return Made(attachment: try written(data, name: name, id: id, in: files), preview: nil)
+    private static func photo(_ data: Data, of type: UTType, from source: CGImageSource, limit: Int) throws -> Sent {
+        guard let kind = kept.first(where: { type.conforms(to: $0) }), isUpright(source), data.count <= limit else {
+            return try jpeg(from: source, limit: limit)
         }
 
-        let (bytes, suffix) = try picture(data, of: type, from: source)
-        let title = (name as NSString).deletingPathExtension
+        let suffix = kind.preferredFilenameExtension ?? "jpg"
 
-        return Made(
-            attachment: try written(bytes, name: "\(title.isEmpty ? "Picture" : title).\(suffix)", id: id, in: files),
-            preview: image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
-        )
+        guard properties(of: source)[kCGImagePropertyGPSDictionary] != nil else {
+            return (data, suffix)
+        }
+
+        if let placeless = withoutPlace(source, type: type), placeless.count <= limit {
+            return (placeless, suffix)
+        }
+
+        return try jpeg(from: source, limit: limit)
     }
 
-    private static func written(_ data: Data, name: String, id: UUID, in files: MessageFiles) throws -> MessageAttachment {
-        guard data.count <= MessageAttachment.byteLimit else {
-            throw Trouble.tooLarge
-        }
-
-        return try files.keep(data, id: id, name: name)
+    private static func properties(of source: CGImageSource) -> [CFString: Any] {
+        CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
     }
 
-    /// The bytes a picture is sent as, and the extension that says what they are.
-    private static func picture(_ data: Data, of type: UTType, from source: CGImageSource) throws -> (Data, String) {
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
-        let isUpright = (properties[kCGImagePropertyOrientation] as? Int ?? 1) == 1
-
-        if let kept = kept.first(where: { type.conforms(to: $0) }), isUpright, data.count <= MessageAttachment.byteLimit {
-            let suffix = kept.preferredFilenameExtension ?? "jpg"
-
-            guard properties[kCGImagePropertyGPSDictionary] != nil else {
-                return (data, suffix)
-            }
-
-            if let placeless = withoutPlace(source, type: type) {
-                return (placeless, suffix)
-            }
-        }
-
-        guard let jpeg = jpeg(from: source, properties: properties) else {
-            throw Trouble.unreadable
-        }
-
-        return (jpeg, "jpg")
+    private static func isUpright(_ source: CGImageSource) -> Bool {
+        (properties(of: source)[kCGImagePropertyOrientation] as? Int ?? 1) == 1
     }
 
     /// The same picture, to the pixel, that does not say where it was taken.
@@ -162,22 +335,77 @@ nonisolated enum AttachmentMaker {
         return data as Data
     }
 
-    /// The picture upright and in its full size, as a JPEG that says nothing beside it.
-    private static func jpeg(from source: CGImageSource, properties: [CFString: Any]) -> Data? {
+    // MARK: A JPEG that fits
+
+    /// What is tried for a picture, in this order: its full size in a quality nobody tells from
+    /// the picture, then in lower ones, and only then smaller. The last fits whatever it shows.
+    private static let steps: [(size: Double, quality: Double)] = [
+        (1, 0.92), (1, 0.8), (1, 0.65), (0.75, 0.8), (0.5, 0.8), (0.35, 0.8), (0.25, 0.65), (0.1, 0.5),
+    ]
+
+    private static func jpeg(from source: CGImageSource, limit: Int) throws -> Sent {
+        let properties = properties(of: source)
         let longest = max(properties[kCGImagePropertyPixelWidth] as? Int ?? 0, properties[kCGImagePropertyPixelHeight] as? Int ?? 0)
+
+        guard longest > 0, let bytes = jpeg(longest: longest, limit: limit, { image(from: source, longest: $0) }) else {
+            throw Trouble.unreadable
+        }
+
+        return (bytes, "jpg")
+    }
+
+    /// The first of the steps that has no more bytes than the limit, as a JPEG that says nothing
+    /// beside the picture.
+    ///
+    /// - Parameter picture: The picture upright, with its longer side this long.
+    private static func jpeg(longest: Int, limit: Int, _ picture: (Int) -> CGImage?) -> Data? {
+        var drawn: (longest: Int, image: CGImage)?
+
+        for step in steps {
+            let size = max(Int(Double(longest) * step.size), 1)
+
+            if drawn?.longest != size {
+                // The one before goes first: a large photo takes much memory.
+                drawn = nil
+                drawn = picture(size).map { (size, $0) }
+            }
+
+            guard let image = drawn?.image, let data = jpeg(of: image, quality: step.quality) else {
+                return nil
+            }
+
+            if data.count <= limit {
+                return data
+            }
+        }
+
+        return nil
+    }
+
+    private static func jpeg(of image: CGImage, quality: Double) -> Data? {
         let data = NSMutableData()
 
-        guard
-            longest > 0,
-            let image = image(from: source, longest: longest),
-            let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
-        else {
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
             return nil
         }
 
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
 
         return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    private static func drawn(_ image: UIImage, longest: Int) -> CGImage? {
+        let scale = CGFloat(longest) / max(image.size.width, image.size.height)
+        let format = UIGraphicsImageRendererFormat()
+
+        format.scale = 1
+        format.opaque = true
+
+        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.cgImage
     }
 
     /// The picture upright, with its longer side at most this long.

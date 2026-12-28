@@ -16,7 +16,19 @@ enum MessageNote: Equatable {
 
     case tooMany
     case tooLarge
+
+    /// It was added as a file, which is sent as it is.
+    case pictureTooLarge
     case unreadable
+
+    /// Why a file is not in the message.
+    init(_ error: any Error) {
+        switch error as? AttachmentMaker.Trouble {
+        case .tooLarge: self = .tooLarge
+        case .pictureTooLarge: self = .pictureTooLarge
+        case .unreadable, nil: self = .unreadable
+        }
+    }
 
     var text: LocalizedStringResource {
         switch self {
@@ -25,6 +37,7 @@ enum MessageNote: Equatable {
         case .pastedWithoutReturn: "Pasted. Press Return in the terminal to run it."
         case .tooMany: "A message takes up to 10 files."
         case .tooLarge: "Files can have up to 16 MB."
+        case .pictureTooLarge: "Files can have up to 16 MB. A picture added from your photos is made smaller."
         case .unreadable: "A file could not be read."
         }
     }

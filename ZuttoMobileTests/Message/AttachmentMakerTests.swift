@@ -7,6 +7,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Testing
+import UIKit
 import UniformTypeIdentifiers
 @testable import ZuttoEngine
 @testable import ZuttoMobile
@@ -49,9 +50,16 @@ struct AttachmentMakerTests {
         return try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
     }
 
-    private func made(of data: Data, name: String = "Picture") throws -> (attachment: MessageAttachment, bytes: Data, preview: Bool) {
-        let made = try AttachmentMaker.made(of: data, name: name, id: UUID(), in: files)
+    private func made(
+        of data: Data,
+        name: String = "Picture",
+        isFile: Bool = false,
+        limit: Int = MessageAttachment.byteLimit
+    ) throws -> (attachment: MessageAttachment, bytes: Data, preview: Bool) {
+        try read(AttachmentMaker.made(of: data, name: name, isFile: isFile, limit: limit, id: UUID(), in: files))
+    }
 
+    private func read(_ made: AttachmentMaker.Made) throws -> (attachment: MessageAttachment, bytes: Data, preview: Bool) {
         defer {
             files.remove(made.attachment)
         }
@@ -70,8 +78,9 @@ struct AttachmentMakerTests {
         #expect(made.preview)
     }
 
-    @Test func aHEICIsMadeAJPEGOfTheSameSize() throws {
-        let made = try made(of: try picture(.heic, Self.place), name: "IMG_1.HEIC")
+    @Test(arguments: [true, false])
+    func aHEICIsMadeAJPEGOfTheSameSize(isFile: Bool) throws {
+        let made = try made(of: try picture(.heic, Self.place), name: "IMG_1.HEIC", isFile: isFile)
         let properties = try properties(of: made.bytes)
 
         #expect(made.attachment.name == "IMG_1.jpg")
@@ -101,8 +110,9 @@ struct AttachmentMakerTests {
     }
 
     /// A photo taken upright says only how to turn it, which not every program heeds.
-    @Test func aPictureThatLiesOnItsSideIsSentUpright() throws {
-        let made = try made(of: try picture(.jpeg, [kCGImagePropertyOrientation: 6]))
+    @Test(arguments: [true, false])
+    func aPictureThatLiesOnItsSideIsSentUpright(isFile: Bool) throws {
+        let made = try made(of: try picture(.jpeg, [kCGImagePropertyOrientation: 6]), isFile: isFile)
         let properties = try properties(of: made.bytes)
 
         #expect(properties[kCGImagePropertyPixelWidth] as? Int == 40)
@@ -122,7 +132,149 @@ struct AttachmentMakerTests {
 
     @Test func aFileOverTheLimitIsRefused() {
         #expect(throws: AttachmentMaker.Trouble.tooLarge) {
-            try AttachmentMaker.made(of: Data(count: MessageAttachment.byteLimit + 1), name: "large.bin", id: UUID(), in: files)
+            try AttachmentMaker.made(of: Data(count: MessageAttachment.byteLimit + 1), name: "large.bin", isFile: true, id: UUID(), in: files)
         }
+    }
+
+    // MARK: A picture that is added as a file
+
+    /// It was sent as a JPEG of its first page.
+    @Test func aScanOfSeveralPagesIsSentToTheByte() throws {
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.tiff.identifier as CFString, 3, nil))
+        let page = try #require(CGImageSourceCreateWithData(try picture(.png) as CFData, nil))
+
+        for _ in 0..<3 {
+            CGImageDestinationAddImageFromSource(destination, page, 0, nil)
+        }
+
+        #expect(CGImageDestinationFinalize(destination))
+
+        let made = try made(of: data as Data, name: "Scan.tiff", isFile: true)
+
+        #expect(made.bytes == data as Data)
+        #expect(made.attachment.name == "Scan.tiff")
+        #expect(made.preview)
+    }
+
+    @Test func aPictureThatIsAFileKeepsItsNameAndEverythingInIt() throws {
+        let data = try picture(.jpeg, Self.place)
+        let made = try made(of: data, name: "Plan of the house.jpeg", isFile: true)
+
+        #expect(made.bytes == data)
+        #expect(made.attachment.name == "Plan of the house.jpeg")
+        #expect(made.attachment.isPicture)
+    }
+
+    /// It is not made another one behind the person's back, and they are told of the way there is.
+    @Test func aPictureThatIsAFileAndTooLargeIsRefusedAsOne() throws {
+        let data = try noise(.png)
+
+        #expect(throws: AttachmentMaker.Trouble.pictureTooLarge) {
+            try AttachmentMaker.made(of: data, name: "screen.png", isFile: true, limit: data.count - 1, id: UUID(), in: files)
+        }
+
+        #expect(try made(of: data, name: "screen.png", isFile: true, limit: data.count).bytes == data)
+    }
+
+    // MARK: A photo that is too large
+
+    /// A picture nobody can make small: each point is another colour.
+    private func noise(_ type: UTType, width: Int = 600, height: Int = 400) throws -> Data {
+        var random = SystemRandomNumberGenerator()
+        var points = (0..<width * height).map { _ in UInt32.random(in: 0...UInt32.max, using: &random) }
+
+        let context = try #require(CGContext(
+            data: &points, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), [kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+
+        return data as Data
+    }
+
+    /// A lower quality first, in its full size, and only then smaller.
+    @Test func aPhotoThatDoesNotFitIsMadeToFit() throws {
+        let data = try noise(.png)
+
+        #expect(try made(of: data, limit: data.count).bytes == data)
+
+        let best = try made(of: data, limit: data.count - 1)
+        let width = try #require(try properties(of: best.bytes)[kCGImagePropertyPixelWidth] as? Int)
+
+        #expect(width == 600)
+        #expect(best.attachment.name == "Picture.jpg")
+
+        let lower = try made(of: data, limit: best.bytes.count - 1)
+
+        #expect(try properties(of: lower.bytes)[kCGImagePropertyPixelWidth] as? Int == 600)
+        #expect(lower.bytes.count < best.bytes.count)
+
+        let smaller = try made(of: data, limit: 30_000)
+        let size = try properties(of: smaller.bytes)
+
+        #expect(smaller.bytes.count <= 30_000)
+        #expect(try #require(size[kCGImagePropertyPixelWidth] as? Int) < 600)
+
+        // It has its shape.
+        let ratio = Double(try #require(size[kCGImagePropertyPixelWidth] as? Int)) / Double(try #require(size[kCGImagePropertyPixelHeight] as? Int))
+
+        #expect(abs(ratio - 1.5) < 0.05)
+    }
+
+    // MARK: The camera
+
+    /// The camera hands out what it saw and how to turn it.
+    @Test func whatTheCameraTookIsSentUpright() throws {
+        let source = try #require(CGImageSourceCreateWithData(try picture(.png) as CFData, nil))
+        let seen = UIImage(cgImage: try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)), scale: 1, orientation: .right)
+        let made = try read(AttachmentMaker.made(of: seen, id: UUID(), in: files))
+        let properties = try properties(of: made.bytes)
+
+        #expect(made.attachment.name == "Photo.jpg")
+        #expect(properties[kCGImagePropertyPixelWidth] as? Int == 40)
+        #expect(properties[kCGImagePropertyPixelHeight] as? Int == 60)
+        #expect((properties[kCGImagePropertyOrientation] as? Int ?? 1) == 1)
+        #expect(made.preview)
+    }
+
+    // MARK: Bringing it here
+
+    /// Refused by its size, before any of it is read or copied.
+    @Test func aLargeFileThatIsNoPictureIsNotBroughtHere() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let large = folder.appending(path: "disk.img")
+        let small = folder.appending(path: "notes.txt")
+
+        // Of a size alone: it takes no room.
+        FileManager.default.createFile(atPath: large.path, contents: nil)
+        try FileHandle(forWritingTo: large).truncate(atOffset: UInt64(MessageAttachment.byteLimit) + 1)
+        try Data("text".utf8).write(to: small)
+
+        await #expect(throws: AttachmentMaker.Trouble.tooLarge) {
+            try await AttachmentMaker.load(.file(large))
+        }
+
+        guard case .file(let copy, let name) = try await AttachmentMaker.load(.file(small)) else {
+            Issue.record("it was not brought here as a file")
+
+            return
+        }
+
+        #expect(name == "notes.txt")
+        #expect(try Data(contentsOf: copy) == Data("text".utf8))
+
+        AttachmentMaker.discard(.file(copy, name: name))
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
     }
 }

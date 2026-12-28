@@ -22,6 +22,9 @@ struct MessageDraft: Equatable {
     /// The files that are being made ready, and are not in the message yet.
     var preparing: [DraftAttachment] = []
 
+    /// The files that were attached here, in the order they were chosen: they are ready in another.
+    var order: [DraftAttachment.ID] = []
+
     /// Small pictures of the message's files.
     var previews: [DraftAttachment.ID: UIImage] = [:]
 
@@ -53,9 +56,14 @@ struct MessageDraft: Equatable {
     }
 
     var attachments: [DraftAttachment] {
-        (message?.files ?? []).map { file in
+        inOrder((message?.files ?? []).map { file in
             DraftAttachment(id: file.id, name: file.name, state: .ready(file), preview: previews[file.id])
-        } + preparing
+        } + preparing)
+    }
+
+    /// The same in the order they were chosen, behind those that were there before.
+    func inOrder<Item: Identifiable>(_ items: [Item]) -> [Item] where Item.ID == DraftAttachment.ID {
+        items.filter { !order.contains($0.id) } + order.compactMap { id in items.first { $0.id == id } }
     }
 
     var isEmpty: Bool {

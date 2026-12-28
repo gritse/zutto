@@ -12,8 +12,8 @@ struct CameraPicker: UIViewControllerRepresentable {
         UIImagePickerController.isSourceTypeAvailable(.camera)
     }
 
-    /// Called once, with the photo as a JPEG, or `nil` when none was taken.
-    let onDone: (Data?) -> Void
+    /// Called once, with the photo as the camera hands it out, or `nil` when none was taken.
+    let onDone: (UIImage?) -> Void
 
     func makeCoordinator() -> CameraPickerCoordinator {
         CameraPickerCoordinator(onDone: onDone)

@@ -475,6 +475,59 @@ struct MessageDraftTests {
         #expect(draft.canBeSent)
     }
 
+    /// A photo that never comes from iCloud: a file in another tab waited for it, too.
+    @Test(.timeLimit(.minutes(1)))
+    func aFileThatNeverComesHoldsUpNoOther() async throws {
+        let other = WorkspaceTab.ID(machine: tab.machine, session: "other")
+        let copies = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        var isCancelled = false
+
+        try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
+
+        defer { try? FileManager.default.removeItem(at: copies) }
+
+        let drafts = MessageDrafts(drafts.messages) { source in
+            guard source.name != "never.jpg" else {
+                try? await Task.sleep(for: .seconds(1000))
+                isCancelled = Task.isCancelled
+
+                throw CancellationError()
+            }
+
+            // The later one is here first.
+            if source.name == "1.txt" {
+                try await Task.sleep(for: .milliseconds(200))
+            }
+
+            let copy = copies.appending(path: UUID().uuidString)
+
+            try Data(source.name.utf8).write(to: copy)
+
+            return .file(copy, name: source.name)
+        }
+
+        func files(_ names: String...) -> [AttachmentSource] {
+            names.map { .file(URL(filePath: "/nowhere/" + $0)) }
+        }
+
+        drafts.attach(files("never.jpg", "1.txt", "2.txt"), to: tab)
+        drafts.attach(files("3.txt"), to: other)
+
+        #expect(await eventually { drafts[other].canBeSent })
+        #expect(await eventually { drafts[tab].preparing.count == 1 })
+
+        // In the order they were chosen, whichever was ready first.
+        #expect(drafts[tab].attachments.map(\.name) == ["never.jpg", "1.txt", "2.txt"])
+        #expect(drafts[tab].message?.files.map(\.name) == ["1.txt", "2.txt"])
+        #expect(!drafts[tab].canBeSent)
+
+        drafts.remove(try #require(drafts[tab].attachments.first).id, from: tab)
+
+        #expect(drafts[tab].canBeSent)
+        #expect(await eventually { isCancelled })
+        #expect(drafts[tab].note == nil)
+    }
+
     @Test func aMessageTakesTenFilesAndSaysSo() {
         drafts.attach((0..<12).map { AttachmentSource.file(URL(filePath: "/nowhere/\($0).txt")) }, to: tab)
 

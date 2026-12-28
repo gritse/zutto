@@ -17,11 +17,19 @@ final class MessageDrafts {
 
     private var drafts: [WorkspaceTab.ID: MessageDraft] = [:]
 
-    /// The files being made ready, one after the other: a large photo takes much memory.
+    /// The files being made ready, each by itself: one that never comes from iCloud holds up no
+    /// other.
+    @ObservationIgnored private var preparing: [DraftAttachment.ID: Task<Void, Never>] = [:]
+
+    /// What is made of them, one after the other: a large photo takes much memory.
     @ObservationIgnored private var making: Task<Void, Never>?
 
-    init(_ messages: Messages) {
+    @ObservationIgnored private let load: (AttachmentSource) async throws -> AttachmentMaker.Loaded
+
+    /// - Parameter load: Brings a file here.
+    init(_ messages: Messages, load: @escaping (AttachmentSource) async throws -> AttachmentMaker.Loaded = AttachmentMaker.load) {
         self.messages = messages
+        self.load = load
     }
 
     private(set) subscript(tab: WorkspaceTab.ID) -> MessageDraft {
@@ -115,30 +123,58 @@ final class MessageDrafts {
         let taken = sources.prefix(max(draft.room, 0)).map { (id: UUID(), source: $0) }
 
         self[tab].preparing += taken.map { DraftAttachment(id: $0.id, name: $0.source.name) }
+        self[tab].order += taken.map(\.id)
         messages.awaitFiles(!self[tab].preparing.isEmpty, in: tab)
         say(taken.count < sources.count ? .tooMany : nil, in: tab)
 
-        making = Task { [making] in
-            await making?.value
-
-            for (id, source) in taken {
+        for (id, source) in taken {
+            preparing[id] = Task {
                 await prepare(source, id: id, for: tab)
+                preparing[id] = nil
             }
         }
     }
 
     private func prepare(_ source: AttachmentSource, id: UUID, for tab: WorkspaceTab.ID) async {
-        guard self[tab].preparing.contains(where: { $0.id == id }) else {
-            return
-        }
-
         do {
-            prepared(try await AttachmentMaker.make(source, id: id, in: messages.files), in: tab)
+            let loaded = try await load(source)
+
+            guard isAwaited(id, in: tab) else {
+                AttachmentMaker.discard(loaded)
+
+                return
+            }
+
+            prepared(try await make(loaded, id: id), in: tab)
         } catch {
+            // Nobody misses one that was taken out meanwhile.
+            guard isAwaited(id, in: tab) else {
+                return
+            }
+
             // First, as a message may come back into the empty field then.
-            say(error as? AttachmentMaker.Trouble == .tooLarge ? .tooLarge : .unreadable, in: tab)
+            say(MessageNote(error), in: tab)
             isPrepared(id, in: tab)
         }
+    }
+
+    private func isAwaited(_ id: DraftAttachment.ID, in tab: WorkspaceTab.ID) -> Bool {
+        self[tab].preparing.contains { $0.id == id }
+    }
+
+    /// Makes what is sent of what was brought here, behind the ones before.
+    private func make(_ loaded: AttachmentMaker.Loaded, id: UUID) async throws -> AttachmentMaker.Made {
+        let own = Task { [making, files = messages.files] in
+            await making?.value
+
+            return try await AttachmentMaker.make(loaded, id: id, in: files)
+        }
+
+        making = Task {
+            _ = try? await own.value
+        }
+
+        return try await own.value
     }
 
     /// One was made ready. It may have been taken out meanwhile.
@@ -151,7 +187,7 @@ final class MessageDrafts {
             return
         }
 
-        messages.write(draft.text, with: (draft.message?.files ?? []) + [made.attachment], in: tab)
+        messages.write(draft.text, with: draft.inOrder((draft.message?.files ?? []) + [made.attachment]), in: tab)
 
         // A field the person closed meanwhile stays closed.
         if !draft.isOpen {
@@ -175,6 +211,7 @@ final class MessageDrafts {
             return
         }
 
+        preparing.removeValue(forKey: id)?.cancel()
         self[tab].previews[id] = nil
 
         // What was said was said of the message with this file.

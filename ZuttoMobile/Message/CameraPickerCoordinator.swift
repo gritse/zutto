@@ -7,14 +7,14 @@ import UIKit
 
 /// Hears what the system's camera says.
 final class CameraPickerCoordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-    private let onDone: (Data?) -> Void
+    private let onDone: (UIImage?) -> Void
 
-    init(onDone: @escaping (Data?) -> Void) {
+    init(onDone: @escaping (UIImage?) -> Void) {
         self.onDone = onDone
     }
 
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-        onDone((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.92))
+        onDone(info[.originalImage] as? UIImage)
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
