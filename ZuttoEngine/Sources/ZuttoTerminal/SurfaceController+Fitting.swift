@@ -39,12 +39,13 @@ extension SurfaceController {
     /// and the bars that move with it must not resize a program; or the phone is
     /// turned, which is one change and not each size on the way; or the keyboard
     /// is on its way to the terminal by the engine's own hand, and the surface is
-    /// as high as without it for a moment. A turn ends when UIKit says so, when the
-    /// surface did appear, or after `turnLimit`; the way out ends when the surface
-    /// is gone or did appear again; the keyboard's way when UIKit says that one is
-    /// shown, or after `keyboardLimit`.
+    /// as high as without it for a moment; or the person pinches the terminal. A
+    /// turn ends when UIKit says so, when the surface did appear, or after
+    /// `turnLimit`; the way out ends when the surface is gone or did appear again;
+    /// the keyboard's way when UIKit says that one is shown, or after
+    /// `keyboardLimit`; a pinch when the fingers are lifted.
     var holdsSizes: Bool {
-        isLeaving || isTurning || awaitsKeyboard
+        isLeaving || isTurning || awaitsKeyboard || pinch != nil
     }
 
     /// The size a fresh view is made in, and its session told before the paint: the

@@ -66,6 +66,19 @@ public final class ZuttoStore {
         }
     }
 
+    /// How large the text of every terminal is, in whole points, within `terminalTextSizes`. It is there again in the
+    /// next run.
+    public var terminalTextSize: Int {
+        get { look.textSize }
+        set { look.set(textSize: newValue) }
+    }
+
+    /// The sizes a terminal's text can have.
+    public nonisolated static let terminalTextSizes = LookFile.textSizes
+
+    /// The size it has until the person changes it.
+    public nonisolated static let standardTerminalTextSize = LookFile.standardTextSize
+
     /// Whether what the person did not finish, a message or a machine's form, is there again in the next run: not in
     /// a made-up store.
     public let keepsUnfinished: Bool
@@ -107,6 +120,9 @@ public final class ZuttoStore {
     @ObservationIgnored var played: PlayedWorld?
 
     @ObservationIgnored private let kept: KeptHandler
+
+    /// What keeps how the terminals look. It tells an observer itself.
+    @ObservationIgnored private let look: LookKeeper
 
     /// What keeps the machines' lists between two runs.
     @ObservationIgnored private let lists: ListKeeper
@@ -159,6 +175,7 @@ public final class ZuttoStore {
 
         self.kept = kept
         lists = ListKeeper(files: services.files)
+        look = LookKeeper(files: services.files)
         self.whatIsKept = whatIsKept
         timing = services.timing
         background = services.background
@@ -328,6 +345,7 @@ public final class ZuttoStore {
     /// so for the app's one store; an app never does.
     package func becameActive() {
         send(.becameActive(at: timing.now))
+        look.read()
         unfinished.read()
         unfinished.changed()
     }

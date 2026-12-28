@@ -45,6 +45,15 @@ public nonisolated struct TerminalStyle: Equatable, Sendable {
         )
     )
 
+    /// The same with text of another size, as `ZuttoStore.terminalTextSize` has it.
+    public func sized(_ size: Int) -> TerminalStyle {
+        var style = self
+
+        style.fontSize = CGFloat(size)
+
+        return style
+    }
+
     public init(fontName: String?, fontSize: CGFloat, light: Palette, dark: Palette) {
         self.fontName = fontName
         self.fontSize = fontSize

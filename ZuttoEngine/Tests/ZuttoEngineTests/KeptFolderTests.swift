@@ -46,6 +46,18 @@ final class KeptFolderTests {
         #expect(try kept.folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
     }
 
+    /// How the terminals look is in a file of its own, there once it was changed.
+    @Test func howTheTerminalsLookIsWrittenAndRead() throws {
+        #expect(try kept.readLook() == nil)
+
+        LookKeeper(files: kept).set(textSize: 17)
+
+        #expect(names == ["look.json"])
+        #expect(try kept.readLook() == Data("{\"format\":1,\"text_size\":17}\n".utf8))
+        #expect(LookKeeper(files: kept).textSize == 17)
+        #expect(try kept.folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+    }
+
     @Test func aWriteThatFailsLeavesTheFileAsItWas() throws {
         try kept.write(Data("kept".utf8), to: .machines)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: kept.folder.path)

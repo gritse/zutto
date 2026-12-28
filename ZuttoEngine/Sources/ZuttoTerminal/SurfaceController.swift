@@ -72,6 +72,20 @@ final class SurfaceController: UIViewController {
     /// What keeps the terminal's picture as the surface goes, if anything does.
     var pictures: TerminalPictures?
 
+    /// Told the size of the text that a pinch ended with; `nil`: nobody keeps one, and there is no pinch.
+    var onTextSize: ((Int) -> Void)?
+
+    /// The pinch that is under way (`SurfaceController+Pinching.swift`).
+    var pinch: TextPinch?
+
+    /// Whether the terminal is drawn larger from its end, and not from its top.
+    var pinchesFromTheEnd = false
+
+    /// What the pinch looked like at its end, over the terminal until that is drawn in its new font.
+    var endOfPinch: UIView?
+
+    let ticks = UISelectionFeedbackGenerator()
+
     /// How the app opens a link, as SwiftUI has it where the surface is.
     var openLink: (URL) -> Void = { _ in }
 
@@ -211,6 +225,7 @@ final class SurfaceController: UIViewController {
 
         view.backgroundColor = UIColor(isDark ? style.dark.background : style.light.background)
         view.clipsToBounds = true
+        addPinch()
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: SurfaceController, _: UITraitCollection) in
             self.restyle()
@@ -251,6 +266,9 @@ final class SurfaceController: UIViewController {
         guard isInSight else {
             return
         }
+
+        // One whose end UIKit never says must not keep the terminal from its size for good.
+        endPinch(taking: false)
 
         isInSight = false
         owesKeyboard = false

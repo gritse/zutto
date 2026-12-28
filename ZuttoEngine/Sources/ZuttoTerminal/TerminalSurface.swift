@@ -23,6 +23,7 @@ public import ZuttoEngine
 /// | Rotation, the keyboard coming and going | One change of size when the movement ends; until then the terminal keeps its size, its last rows in sight |
 /// | A frame of less than one row or two columns | No size is told: the session keeps the one it has |
 /// | The same surface is handed another `TabTerminal` | Lets the old one go, attaches the new |
+/// | A pinch, where `onTextSize` is given and nothing covers the terminal | The text is larger or smaller, and one change of size when the fingers are lifted |
 /// | Two surfaces for one tab | The one that came into sight last has the terminal; nothing is attached twice |
 /// | The app is left | The session is told that this screen lets go; the last picture stays, covered |
 ///
@@ -32,17 +33,24 @@ public struct TerminalSurface: UIViewControllerRepresentable {
     private let terminal: TabTerminal
     private let style: TerminalStyle
     private let pictures: TerminalPictures?
+    private let onTextSize: ((Int) -> Void)?
 
-    /// - Parameter pictures: Where the terminal's last picture is kept as the surface goes out of sight; `nil`:
-    ///   nowhere.
-    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard, pictures: TerminalPictures? = nil) {
+    /// - Parameters:
+    ///   - pictures: Where the terminal's last picture is kept as the surface goes out of sight; `nil`: nowhere.
+    ///   - onTextSize: Told the size the person gave the text with a pinch, within `ZuttoStore.terminalTextSizes`,
+    ///     to be handed back with the style; `nil`: a pinch does nothing. While the fingers move the terminal is
+    ///     only drawn in another size, and its program is told of one when they are lifted.
+    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard, pictures: TerminalPictures? = nil, onTextSize: ((Int) -> Void)? = nil) {
         self.terminal = terminal
         self.style = style
         self.pictures = pictures
+        self.onTextSize = onTextSize
     }
 
     public func makeUIViewController(context: Context) -> UIViewController {
         let controller = SurfaceController(terminal: terminal, style: style)
+
+        controller.onTextSize = onTextSize
 
         controller.openLink = { [openURL = context.environment.openURL] url in
             openURL(url)
@@ -63,6 +71,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
         }
 
         controller.pictures = pictures
+        controller.onTextSize = onTextSize
         controller.show(terminal, style: style)
     }
 }

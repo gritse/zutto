@@ -13,6 +13,12 @@ final class FakeKeptFiles: KeptFiling {
     /// What is kept of each machine's list.
     var lists: [Machine.ID: Data] = [:]
 
+    /// How the terminals look, as it is kept.
+    var look: Data?
+
+    /// Whether that is not handed out.
+    var isLookClosed = false
+
     /// What was set aside, in the order it was.
     private(set) var setAside: [(file: KeptFile, data: Data)] = []
 
@@ -47,6 +53,22 @@ final class FakeKeptFiles: KeptFiling {
 
         files[file] = data
         writes[file, default: 0] += 1
+    }
+
+    func readLook() throws -> Data? {
+        guard !isLookClosed else {
+            throw Failure()
+        }
+
+        return look
+    }
+
+    func writeLook(_ data: Data) throws {
+        guard !failsToWrite else {
+            throw Failure()
+        }
+
+        look = data
     }
 
     func setAside(_ file: KeptFile) throws {

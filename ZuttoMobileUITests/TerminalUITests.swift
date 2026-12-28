@@ -154,6 +154,29 @@ final class TerminalUITests: XCTestCase {
         app.navigationBars["zsh"].awaitGone()
     }
 
+    /// For all tabs, until the menu puts it back.
+    func testAPinchMakesTheTextLargerAndTheMenuPutsItBack() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("zsh", of: "Storefront")
+        app.textViews["Terminal"].awaited()
+        app.buttons["More"].awaited().tap()
+        app.buttons["Rename"].awaited()
+        XCTAssertFalse(app.buttons["Default Text Size"].exists)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)).tap()
+        app.buttons["Rename"].awaitGone()
+
+        app.textViews["Terminal"].pinch(withScale: 1.6, velocity: 1)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.openTab("claude", of: "Storefront")
+        app.chooseFromMenu("Default Text Size")
+
+        app.buttons["More"].awaited().tap()
+        app.buttons["Rename"].awaited()
+        XCTAssertFalse(app.buttons["Default Text Size"].exists)
+    }
+
     func testACardIsClosedByASwipe() {
         let app = XCUIApplication.launched()
 

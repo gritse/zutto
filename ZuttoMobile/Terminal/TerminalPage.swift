@@ -21,6 +21,9 @@ struct TerminalPage: View {
     /// Whether the page goes into a card, where there is no room to say anything.
     let isLeaving: Bool
 
+    /// Told the size a pinch gave the text; `nil`: it cannot be pinched now.
+    var onTextSize: ((Int) -> Void)?
+
     /// The tab that is being opened for a while already. By its id, as another tab takes its place in the
     /// same page: a mere "yes" was still there for that one's first moment.
     @State private var slowTab: WorkspaceTab.ID?
@@ -85,7 +88,7 @@ struct TerminalPage: View {
     private var screen: some View {
         let notice = notice
 
-        return TerminalSurface(terminal, style: style, pictures: pictures)
+        return TerminalSurface(terminal, style: style, pictures: pictures, onTextSize: onTextSize)
             .overlay {
                 if !terminal.hasPicture, let picture = pictures[terminal.id] {
                     TerminalPicture(picture: picture)

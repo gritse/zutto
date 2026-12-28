@@ -35,6 +35,16 @@ struct KeptFolder: KeptFiling {
         }
     }
 
+    func readLook() throws -> Data? {
+        try read(named: Self.lookName)
+    }
+
+    func writeLook(_ data: Data) throws {
+        try write(data, named: Self.lookName, options: .atomic)
+    }
+
+    private static let lookName = "look.json"
+
     private static func listName(of machine: Machine.ID) -> String {
         "list-\(machine.rawValue).json"
     }

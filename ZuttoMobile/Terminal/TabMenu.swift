@@ -32,6 +32,15 @@ struct TabMenu: View {
                 WorkspaceColorPicker(workspace: tab.workspace)
             }
 
+            // A pinch over the terminal changes it.
+            if store.terminalTextSize != ZuttoStore.standardTerminalTextSize {
+                Section {
+                    Button("Default Text Size", systemImage: "textformat.size") {
+                        store.terminalTextSize = ZuttoStore.standardTerminalTextSize
+                    }
+                }
+            }
+
             Section {
                 Button("Close Tab", systemImage: "xmark", role: .destructive) { close() }
             }

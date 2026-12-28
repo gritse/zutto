@@ -118,6 +118,9 @@ final class PlayedTabClient: ShellRelaying {
     private let continuation: AsyncStream<RelayOutput>.Continuation
     private let program: any PlayedProgram
     private var size = TerminalSize(cols: 80, rows: 24, cellWidth: 0, cellHeight: 0)
+
+    /// How often the session was told another size.
+    private(set) var resizes = 0
     private var isPainted = false
 
     init(running program: any PlayedProgram) {
@@ -157,6 +160,7 @@ final class PlayedTabClient: ShellRelaying {
         }
 
         self.size = size
+        resizes += 1
 
         draw()
     }

@@ -525,6 +525,7 @@ ZuttoEngine/
 - **What is kept keeps its meaning for good**, and changes only with a new number (`KeptFormat`). Each is one JSON object on one line, keys in order, a field that is not known skipped:
   - `machines.json`: `{"format":1,"machines":[{"host":…,"id":"<UUID>","kind":"linux","name":…,"port":22,"user":…}]}`, `kind` being `linux` or `mac`.
   - `known-hosts.json`: `{"format":1,"hosts":[{"host":…,"key":"ssh-ed25519 AAAA…","port":22}]}`.
+  - `look.json`: `{"format":1,"text_size":15}`, how large every terminal's text is, there once the person changed it. Nothing depends on it, so what cannot be read or written is told to nobody (`LookKeeper`).
   - `list-<the machine's id>.json`, one for each saved machine: `{"catalog":{…},"claude":["<session>"],"directories":{"<session>":…},"format":1,"titles":{"<session>":…}}`, the catalog as an agent writes its own. It is locked with the phone.
   - `unfinished.json`, with the messages' files in `Messages/` beside it, each named by its id: `{"format":1,"messages":[{"catalog":"<the catalog's id>","files":[{"id":"<UUID>","name":…}],"id":"<UUID>","machine":"<its id>","session":…,"state":"written","text":…}],"newMachine":{"host":…,"name":…,"port":"22","system":"mac","user":…}}`, `state` being `written`, `sending` or `inDoubt`, and a word that is not known read as `written`; `newMachine` only while its form is filled in. All of it is locked with the phone.
   - All are in `Application Support/Zutto/` of the app, a folder marked as out of backups.

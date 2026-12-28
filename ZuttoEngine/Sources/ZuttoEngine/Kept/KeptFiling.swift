@@ -28,4 +28,10 @@ protocol KeptFiling {
 
     /// Deletes a machine's list. One that is not there is no error.
     func removeList(of machine: Machine.ID) throws
+
+    /// The bytes of how the terminals look, or `nil` when nobody changed it.
+    func readLook() throws -> Data?
+
+    /// Writes how the terminals look whole, in place of what is there.
+    func writeLook(_ data: Data) throws
 }

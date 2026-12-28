@@ -17,7 +17,6 @@ struct TerminalScreen: View {
 
     private let pictures: TerminalPictures
     private let drafts: MessageDrafts
-    private let style = TerminalStyle.standard
 
     /// The tab that is shown, and the way to another.
     @State private var pager: TabPager
@@ -55,15 +54,22 @@ struct TerminalScreen: View {
                     .opacity(isShrunk ? 1 : 0)
             }
 
-            TerminalPage(terminal: terminal, style: style, pictures: pictures, drafts: drafts, isLeaving: tabs.phase == .opening || tabs.phase == .cards)
-                .modifier(PageFlight(
-                    isShrunk: isShrunk && !reducesMotion,
-                    card: tabs.phase == .cards ? nil : cards.frames[tabs.shown]
-                ))
-                .modifier(PagerOffset(pager: pager))
-                .opacity(tabs.phase == .cards || (reducesMotion && isShrunk) ? 0 : 1)
-                .allowsHitTesting(!tabs.showsCards)
-                .accessibilityHidden(tabs.showsCards)
+            TerminalPage(
+                terminal: terminal,
+                style: style,
+                pictures: pictures,
+                drafts: drafts,
+                isLeaving: tabs.phase == .opening || tabs.phase == .cards,
+                onTextSize: tabs.phase == .page ? { store.terminalTextSize = $0 } : nil
+            )
+            .modifier(PageFlight(
+                isShrunk: isShrunk && !reducesMotion,
+                card: tabs.phase == .cards ? nil : cards.frames[tabs.shown]
+            ))
+            .modifier(PagerOffset(pager: pager))
+            .opacity(tabs.phase == .cards || (reducesMotion && isShrunk) ? 0 : 1)
+            .allowsHitTesting(!tabs.showsCards)
+            .accessibilityHidden(tabs.showsCards)
 
             NeighbourPage(pager: pager, pictures: pictures)
         }
@@ -150,6 +156,10 @@ struct TerminalScreen: View {
 
     private var background: Color {
         (colorScheme == .dark ? style.dark : style.light).background
+    }
+
+    private var style: TerminalStyle {
+        .standard.sized(store.terminalTextSize)
     }
 
     private var title: String {
