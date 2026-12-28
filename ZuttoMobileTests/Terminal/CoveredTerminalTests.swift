@@ -21,12 +21,20 @@ struct CoveredTerminalTests {
         )
     }
 
-    /// What the library does once it knows that a touch is a tap: it asks for the keyboard in
-    /// the same turn.
-    private func tap(_ view: PhoneTerminalView) -> Bool {
-        _ = view.gestureRecognizerShouldBegin(UITapGestureRecognizer())
+    /// Has the library answer a tap, as UIKit does once it is known to be no double tap: with
+    /// its own recognizer, which has ended for that long.
+    private func tap(_ view: PhoneTerminalView) throws {
+        let recognizer = try #require(view.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }.first { $0.numberOfTapsRequired == 1 })
+        let answers = [NSSelectorFromString("singleTap:"), NSSelectorFromString("wasTapped")]
 
-        return view.becomeFirstResponder()
+        recognizer.setValue(UIGestureRecognizer.State.ended.rawValue, forKey: "state")
+
+        for answer in answers {
+            try #require(view.responds(to: answer))
+            view.perform(answer, with: recognizer)
+        }
+
+        recognizer.setValue(UIGestureRecognizer.State.possible.rawValue, forKey: "state")
     }
 
     /// Nothing can be typed there until the person did what the notice offers.
@@ -42,8 +50,11 @@ struct CoveredTerminalTests {
 
         let view = try #require(screen.view(PhoneTerminalView.self))
 
-        #expect(!tap(view))
+        try tap(view)
+
+        #expect(!view.isFirstResponder)
         #expect(!terminal.isFocused)
+        #expect(terminal.taps == 0)
 
         // Text is marked with the keyboard, by holding a word, also of a tab that ended.
         try await Task.sleep(for: .milliseconds(50))
@@ -58,8 +69,29 @@ struct CoveredTerminalTests {
         defer { screen.close() }
 
         #expect(await eventually { screen.view(PhoneTerminalView.self) != nil && terminal.takesInput })
-        #expect(tap(try #require(screen.view(PhoneTerminalView.self))))
+
+        try tap(try #require(screen.view(PhoneTerminalView.self)))
+
         #expect(terminal.isFocused)
+        #expect(await eventually { terminal.taps == 1 })
+    }
+
+    /// As after a sheet, or as its tab is opened again: a field that is open stays.
+    @Test func aKeyboardThatComesBackByItselfIsNoTap() async throws {
+        let terminal = TabTerminal.preview()
+        let screen = try page(of: terminal)
+
+        defer { screen.close() }
+
+        #expect(await eventually { screen.view(PhoneTerminalView.self) != nil && terminal.takesInput })
+
+        terminal.isFocused = true
+
+        #expect(await eventually { terminal.isFocused })
+
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(terminal.taps == 0)
     }
 
     /// Whoever taps while a tab is being opened wants to type there in a moment.

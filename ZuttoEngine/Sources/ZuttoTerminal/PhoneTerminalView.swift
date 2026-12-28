@@ -53,9 +53,14 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// there, open a link and mark text, they go on doing.
     var tapBringsKeyboard: () -> Bool = { true }
 
-    /// Whether the person tapped just now, and what the library does about it is being
-    /// done.
-    private var isBeingTapped = false
+    /// Called when the person tapped the terminal and it has the keyboard, to type there: it
+    /// took it for the tap, or had it.
+    var onTap: () -> Void = {}
+
+    /// The library's recognizer of a single tap.
+    private var singleTap: UITapGestureRecognizer? {
+        gestureRecognizers?.lazy.compactMap { $0 as? UITapGestureRecognizer }.first { $0.numberOfTapsRequired == 1 }
+    }
 
     /// Called with an `http` or `https` link the person tapped.
     var onLink: (URL) -> Void = { _ in }
@@ -108,6 +113,7 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
         accessibilityLabel = TabSession.label
 
         apply(style, isDark: isDark)
+        singleTap?.addTarget(self, action: #selector(wasTapped))
     }
 
     @available(*, unavailable)
@@ -311,22 +317,21 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
         onKey()
     }
 
-    /// The library takes the keyboard from inside its answer to a tap, which comes in the
-    /// same turn as this question.
-    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        if (recognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 1 {
-            isBeingTapped = true
-
-            Task {
-                isBeingTapped = false
+    /// The library may hear of the tap after this: who has the keyboard is asked a turn
+    /// later.
+    @objc private func wasTapped() {
+        Task {
+            if isFirstResponder {
+                onTap()
             }
         }
-
-        return super.gestureRecognizerShouldBegin(recognizer)
     }
 
+    /// The library takes the keyboard from inside its answer to a tap, for which alone the
+    /// recognizer has ended. It waits for a second tap before, so that a tap is known here
+    /// by nothing sooner.
     override func becomeFirstResponder() -> Bool {
-        guard isFirstResponder || !isBeingTapped || tapBringsKeyboard() else {
+        guard isFirstResponder || singleTap?.state != .ended || tapBringsKeyboard() else {
             return false
         }
 

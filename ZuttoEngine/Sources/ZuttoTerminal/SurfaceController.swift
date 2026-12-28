@@ -315,6 +315,10 @@ final class SurfaceController: UIViewController {
             self?.terminal.cover?.passesByItself ?? true
         }
 
+        fresh.onTap = { [weak self] in
+            self?.terminal.wasTapped()
+        }
+
         // Another font gives the view another grid in the frame it has, and the frame
         // for it another again: the session hears of the last, at once, as a style
         // is no movement.

@@ -32,6 +32,11 @@ public final class TabTerminal: Identifiable {
     /// `.sensoryFeedback`. What is refused is dropped, and never sent later.
     public internal(set) var refusedInputs = 0
 
+    /// Counts the taps with which the person went to the terminal to type there. `isFocused` turns true for more
+    /// than a tap, as when the terminal has its keyboard back after a sheet: a screen with a field of its own over the
+    /// terminal closes it for a tap alone.
+    public private(set) var taps = 0
+
     /// The columns and rows there are, or `nil` while no terminal is on screen. They follow the surface's size and
     /// the font. A surface that holds less than one row or two columns changes nothing here: the session is told
     /// no such size.
@@ -234,6 +239,11 @@ public final class TabTerminal: Identifiable {
         if changingTheWish {
             wantsFocus = focus
         }
+    }
+
+    /// The person tapped the terminal, which has the keyboard.
+    package func wasTapped() {
+        taps += 1
     }
 
     /// A key used the held modifiers up.
