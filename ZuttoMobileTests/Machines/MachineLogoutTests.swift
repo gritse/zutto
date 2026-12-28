@@ -3,6 +3,7 @@
 //  ZuttoMobileTests
 //
 
+import Foundation
 import Testing
 @testable import ZuttoEngine
 @testable import ZuttoMobile
@@ -18,5 +19,16 @@ struct MachineLogoutTests {
         ])
 
         #expect(store.machines.map(\.warnsOfLogout) == [true, false, false])
+    }
+
+    /// It said that what runs there is not touched, also where letting go of it may end that.
+    @Test(arguments: [false, true])
+    func removingAMachineSaysWhatMayEnd(hasUnsentMessage: Bool) {
+        let keeps = String(localized: ClosingText.ofMachine(hasUnsentMessage: hasUnsentMessage, endsAtLogout: false))
+        let ends = String(localized: ClosingText.ofMachine(hasUnsentMessage: hasUnsentMessage, endsAtLogout: true))
+
+        #expect(keeps.contains("is not touched") && !keeps.contains("may end"))
+        #expect(ends.contains("may end") && !ends.contains("is not touched"))
+        #expect([keeps, ends].allSatisfy { $0.contains("did not send") == hasUnsentMessage })
     }
 }

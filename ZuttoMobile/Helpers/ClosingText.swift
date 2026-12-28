@@ -25,9 +25,13 @@ enum ClosingText {
             : Text("This ends ^[\(count) tab](inflect: true) and everything that runs there.")
     }
 
-    static func ofMachine(hasUnsentMessage: Bool) -> Text {
-        hasUnsentMessage
-            ? Text("It goes from this iPhone only, with what you did not send to it. What runs on the machine is not touched.")
-            : Text("It goes from this iPhone only. What runs on the machine is not touched.")
+    /// - Parameter endsAtLogout: Whether the machine ends what runs there at logout, as letting go of it may be one.
+    static func ofMachine(hasUnsentMessage: Bool, endsAtLogout: Bool) -> LocalizedStringResource {
+        switch (hasUnsentMessage, endsAtLogout) {
+        case (false, false): "It goes from this iPhone only. What runs on the machine is not touched."
+        case (true, false): "It goes from this iPhone only, with what you did not send to it. What runs on the machine is not touched."
+        case (false, true): "It goes from this iPhone only. What runs on the machine may end, as it does when you log out there."
+        case (true, true): "It goes from this iPhone only, with what you did not send to it. What runs on the machine may end, as it does when you log out there."
+        }
     }
 }

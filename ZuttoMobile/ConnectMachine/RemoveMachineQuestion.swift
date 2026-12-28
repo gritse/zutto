@@ -19,7 +19,7 @@ struct RemoveMachineQuestion: ViewModifier {
             .confirmationDialog(Text("Remove “\(machine.name)”?"), isPresented: $isPresented, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { remove() }
             } message: {
-                ClosingText.ofMachine(hasUnsentMessage: store.messages.hasUnsent(on: machine.id))
+                Text(ClosingText.ofMachine(hasUnsentMessage: store.messages.hasUnsent(on: machine.id), endsAtLogout: machine.endsAtLogout))
             }
     }
 }
