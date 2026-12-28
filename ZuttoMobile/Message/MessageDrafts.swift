@@ -24,6 +24,8 @@ final class MessageDrafts {
     /// What is made of them, one after the other: a large photo takes much memory.
     @ObservationIgnored private var making: Task<Void, Never>?
 
+    @ObservationIgnored private var isStopped = false
+
     @ObservationIgnored private let load: (AttachmentSource) async throws -> AttachmentMaker.Loaded
 
     /// - Parameter load: Brings a file here.
@@ -159,7 +161,21 @@ final class MessageDrafts {
     }
 
     private func isAwaited(_ id: DraftAttachment.ID, in tab: WorkspaceTab.ID) -> Bool {
-        self[tab].preparing.contains { $0.id == id }
+        !isStopped && self[tab].preparing.contains { $0.id == id }
+    }
+
+    /// Makes nothing ready any more, for a demo that is left, and returns once nothing is: what the system still
+    /// loads then, or what is being made, comes into no message, and leaves no file.
+    func stop() async {
+        isStopped = true
+
+        let tasks = Array(preparing.values)
+
+        tasks.forEach { $0.cancel() }
+
+        for task in tasks {
+            await task.value
+        }
     }
 
     /// Makes what is sent of what was brought here, behind the ones before.
@@ -181,7 +197,7 @@ final class MessageDrafts {
     func prepared(_ made: AttachmentMaker.Made, in tab: WorkspaceTab.ID) {
         let draft = self[tab]
 
-        guard draft.preparing.contains(where: { $0.id == made.attachment.id }) else {
+        guard !isStopped, draft.preparing.contains(where: { $0.id == made.attachment.id }) else {
             messages.files.remove(made.attachment)
 
             return

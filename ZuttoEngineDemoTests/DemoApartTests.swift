@@ -30,7 +30,7 @@ struct DemoApartTests {
     private static func kept() async -> Kept {
         var kept = Kept()
 
-        for folder in [URL.applicationSupportDirectory, .cachesDirectory, .documentsDirectory] {
+        for folder in [URL.applicationSupportDirectory, .cachesDirectory, .documentsDirectory, .temporaryDirectory] {
             let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])
 
             while let file = files?.nextObject() as? URL {

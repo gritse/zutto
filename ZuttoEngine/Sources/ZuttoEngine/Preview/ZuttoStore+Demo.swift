@@ -3,6 +3,8 @@
 //  ZuttoEngine
 //
 
+internal import Foundation
+
 extension ZuttoStore {
     /// The app's demo, for whoever has no machine at hand: the real store over two played machines, a Mac and a Linux
     /// machine, both connected, with a tab that needs the person. Everything a person can do with a machine of theirs
@@ -12,8 +14,15 @@ extension ZuttoStore {
     /// reads and writes no file and no keychain of the app's, contacts no machine, and is gone with the store. Each
     /// call makes a new one. `isDemo` is true of it, by which a screen says so: its key is of no use to any machine.
     ///
-    /// What is attached to a message is copied by the screen and not by the store, and is the screen's to remove.
+    /// The files of its messages are in the app's temporary folder and go with the store. An app that is ended in the
+    /// demo leaves them there, so it calls `removeLeftoversOfDemos()` when it starts. The copies a screen makes before a
+    /// file is attached are the screen's to remove.
     public static func demo() -> ZuttoStore {
         PlayedWorld.store(PreviewMachine.demo, storage: .ready, hasUsableKey: true, adding: .asksForHostKey, isDemo: true)
+    }
+
+    /// Removes the files of the messages an earlier run's demo left. For the app's start, before there is a demo.
+    public static func removeLeftoversOfDemos() {
+        try? FileManager.default.removeItem(at: MessageFiles.madeUp)
     }
 }

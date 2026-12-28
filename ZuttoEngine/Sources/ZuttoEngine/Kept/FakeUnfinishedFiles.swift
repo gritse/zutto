@@ -30,7 +30,7 @@ final class FakeUnfinishedFiles: UnfinishedFiling {
     var failsToSetAside = false
 
     let outlivesTheRun = false
-    let messageFiles = MessageFiles(folder: FileManager.default.temporaryDirectory.appending(path: "Zutto-\(UUID().uuidString)", directoryHint: .isDirectory))
+    let messageFiles = MessageFiles(folder: MessageFiles.madeUp.appending(path: UUID().uuidString, directoryHint: .isDirectory))
 
     isolated deinit {
         try? FileManager.default.removeItem(at: messageFiles.folder)

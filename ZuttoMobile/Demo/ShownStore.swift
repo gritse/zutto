@@ -46,8 +46,20 @@ final class ShownStore {
     }
 
     /// The demo goes with all that was done in it.
-    func leaveDemo() {
+    ///
+    /// - Returns: What is done once no file of it is left: a photo may still be on its way from iCloud.
+    @discardableResult
+    func leaveDemo() -> Task<Void, Never>? {
+        guard let left = demo else {
+            return nil
+        }
+
         demo = nil
         AttachmentMaker.removeCopies()
+
+        return Task {
+            await left.drafts.stop()
+            left.store.messages.files.removeAll()
+        }
     }
 }

@@ -5,6 +5,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import ZuttoEngine
 @testable import ZuttoMobile
 import ZuttoTerminal
@@ -59,6 +60,33 @@ struct ShownStoreTests {
         shown.leaveDemo()
         #expect(shown.shown.drafts[tab.id].text.isEmpty)
         #expect(own.messages.inField(of: tab.id) == nil)
+    }
+
+    /// The person leaves while a photo is on its way from iCloud, and it comes afterwards: nothing of it stays.
+    @Test func aPhotoThatComesOnceTheDemoWasLeftLeavesNoFile() async throws {
+        let store = ZuttoStore.demo()
+        let tab = try #require(store.tabsWithNews.first)
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
+        let (comes, coming) = AsyncStream.makeStream(of: Void.self)
+
+        // As the system may, it does not heed that nobody waits any more.
+        let drafts = MessageDrafts(store.messages) { _ in
+            await Task.detached { for await _ in comes { break } }.value
+
+            return .image(photo)
+        }
+
+        drafts.attach([.camera(photo)], to: tab.id)
+        #expect(drafts[tab.id].preparing.count == 1)
+
+        let stopping = Task { await drafts.stop() }
+
+        try await Task.sleep(for: .milliseconds(50))
+        coming.yield()
+        await stopping.value
+
+        #expect(drafts[tab.id].message == nil)
+        #expect((try? FileManager.default.contentsOfDirectory(atPath: store.messages.files.folder.path)) ?? [] == [])
     }
 
     /// Nobody holds it any more, with whatever ran in it.
