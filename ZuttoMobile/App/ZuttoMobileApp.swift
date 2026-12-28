@@ -21,6 +21,7 @@ struct ZuttoMobileApp: App {
                 .environment(TerminalPictures.ofThisApp)
                 .environment(MessageDrafts.ofThisApp)
                 .task {
+                    AttachmentMaker.removeLeftovers()
                     await AwakeWhileSending.follow(ZuttoStore.ofThisApp.messages)
                 }
         }

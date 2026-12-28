@@ -73,21 +73,30 @@ nonisolated enum AttachmentMaker {
         }
     }
 
+    /// Removes the copies an earlier run left. For the app's start.
+    static func removeLeftovers() {
+        _ = folder
+    }
+
     /// Where the copies are until something was made of them. What an earlier run left there goes
-    /// the first time.
+    /// the first time it is asked for.
     private static let folder: URL = {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
 
         try? FileManager.default.removeItem(at: folder)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: protection])
 
         return folder
     }()
+
+    /// Locked with the phone, but for one that something is being made of (`withBytes`).
+    private static let protection = FileProtectionType.completeUnlessOpen
 
     private static func copied(_ file: URL) throws -> URL {
         let copy = folder.appending(path: UUID().uuidString)
 
         try FileManager.default.copyItem(at: file, to: copy)
+        try FileManager.default.setAttributes([.protectionKey: protection], ofItemAtPath: copy.path)
 
         return copy
     }
@@ -132,14 +141,23 @@ nonisolated enum AttachmentMaker {
     private static func copy(of url: URL) async throws -> URL {
         // It may be cancelled from any thread.
         nonisolated(unsafe) let coordinator = NSFileCoordinator()
+        let isCancelled = Mutex(false)
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { waiting in
                 DispatchQueue.global(qos: .userInitiated).async {
-                    waiting.resume(with: Result { try copy(of: url, by: coordinator) })
+                    waiting.resume(with: Result {
+                        // The coordinator can only be cancelled once it was asked.
+                        guard !isCancelled.withLock({ $0 }) else {
+                            throw CancellationError()
+                        }
+
+                        return try copy(of: url, by: coordinator)
+                    })
                 }
             }
         } onCancel: {
+            isCancelled.withLock { $0 = true }
             coordinator.cancel()
         }
     }
@@ -202,22 +220,29 @@ nonisolated enum AttachmentMaker {
 
         switch loaded {
         case .photo(let copy):
-            return try made(of: bytes(of: copy), name: "Picture", id: id, in: files)
+            return try withBytes(of: copy) { try made(of: $0, name: "Picture", id: id, in: files) }
 
         case .file(let copy, let name):
-            return try made(of: bytes(of: copy), name: name, isFile: true, id: id, in: files)
+            return try withBytes(of: copy) { try made(of: $0, name: name, isFile: true, id: id, in: files) }
 
         case .image(let image):
             return try made(of: image, id: id, in: files)
         }
     }
 
-    private static func bytes(of file: URL) throws -> Data {
-        do {
-            return try Data(contentsOf: file, options: .mappedIfSafe)
-        } catch {
+    /// Hands out the bytes of a copy without the whole of it in memory. It is open meanwhile, so
+    /// that it can be read to its end when the phone is locked: what is read from a file that is
+    /// locked away by then ends the app.
+    private static func withBytes(of copy: URL, _ make: (Data) throws -> Made) throws -> Made {
+        guard let open = try? FileHandle(forReadingFrom: copy), let bytes = try? Data(contentsOf: copy, options: .mappedIfSafe) else {
             throw Trouble.unreadable
         }
+
+        defer {
+            try? open.close()
+        }
+
+        return try make(bytes)
     }
 
     /// - Parameters:
@@ -364,13 +389,17 @@ nonisolated enum AttachmentMaker {
         for step in steps {
             let size = max(Int(Double(longest) * step.size), 1)
 
-            if drawn?.longest != size {
-                // The one before goes first: a large photo takes much memory.
-                drawn = nil
-                drawn = picture(size).map { (size, $0) }
+            // Each step gives back what it took before the next: a large photo takes much memory.
+            let data = autoreleasepool { () -> Data? in
+                if drawn?.longest != size {
+                    drawn = nil
+                    drawn = picture(size).map { (size, $0) }
+                }
+
+                return drawn.flatMap { jpeg(of: $0.image, quality: step.quality) }
             }
 
-            guard let image = drawn?.image, let data = jpeg(of: image, quality: step.quality) else {
+            guard let data else {
                 return nil
             }
 
