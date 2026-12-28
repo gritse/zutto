@@ -16,6 +16,14 @@ enum MachineSheet: Identifiable {
     /// Its form.
     case edit(Machine)
 
+    var isNew: Bool {
+        if case .add = self {
+            true
+        } else {
+            false
+        }
+    }
+
     var id: String {
         switch self {
         case .add: "add"
