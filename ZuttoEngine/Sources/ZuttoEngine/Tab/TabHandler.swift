@@ -31,6 +31,9 @@ final class TabHandler {
     /// Receives what the attaches report.
     var onAction: (TabAction) -> Void = { _ in }
 
+    /// Called when another attach takes input, or none does any more.
+    var onInputTaker: () -> Void = {}
+
     /// Receives the messages that may not have arrived, and those that did. They go to
     /// where the messages are (`Messages`) and not through the state, as nothing typed
     /// does; that keys are in doubt is an action.
@@ -109,6 +112,8 @@ final class TabHandler {
                 attach.session.takesInput = attach.session.number == number
             }
 
+            onInputTaker()
+
         case .attachLater(let tab):
             reattaching?.cancel()
             reattaching = Task { [timing, wait = times.reattach] in
@@ -176,10 +181,20 @@ final class TabHandler {
 
     // MARK: What a screen sends
 
+    /// The attach of a tab that takes input now, by its number; `nil` when none does, as
+    /// while its connection proves itself.
+    func attachTakingInput(in tab: WorkspaceTab.ID) -> Int? {
+        guard let number = inputTaker, let attach = attaches[number], attach.tab == tab, attach.session.takesInput else {
+            return nil
+        }
+
+        return number
+    }
+
     /// Sends something through the view of the attach that takes input, if it is
     /// this tab's. Otherwise it is refused and counted, and nothing is kept.
     func send(to tab: WorkspaceTab.ID, _ hand: (TabSession, any TabShelling) -> Void) -> Bool {
-        guard let attach = inputTaker.flatMap({ attaches[$0] }), attach.tab == tab, attach.session.takesInput else {
+        guard let attach = attachTakingInput(in: tab).flatMap({ attaches[$0] }) else {
             terminal(tab)?.refusedInputs += 1
 
             return false

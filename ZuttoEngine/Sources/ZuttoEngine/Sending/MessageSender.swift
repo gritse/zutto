@@ -13,7 +13,11 @@ internal import ZuttoProtocol
 /// Claude Code makes a picture of a path that is a paste of its own, and takes a moment for
 /// that: a Return that comes sooner sends the message without the picture. So it gets one
 /// after the other, then the words, and then Return, each a pause after the one before.
-/// Nobody looks whether each was taken: the person sees that in the conversation.
+/// Nobody looks whether each was taken: the person sees that in the conversation. Whether it
+/// still runs is asked again before each, as a shell that has the tab back would run the words.
+///
+/// A tab that takes no input for a moment, as while its connection proves itself, is waited for
+/// (`inputLimit`): the files are there, and would have to go once more.
 ///
 /// As what is typed, none of it goes through the state. What becomes of a message is told
 /// as a value (`onChange`), at most one message for a tab at a time.
@@ -33,6 +37,10 @@ final class MessageSender {
     /// together than they left.
     static let pause = Duration.milliseconds(300)
 
+    /// How long a tab that takes no input is waited for: longer than a connection has to prove
+    /// itself.
+    static let inputLimit = Duration.seconds(5)
+
     private struct Sending {
         let message: Message
         let task: Task<Void, Never>
@@ -45,10 +53,17 @@ final class MessageSender {
 
     private var sendings: [WorkspaceTab.ID: Sending] = [:]
 
+    /// The messages that wait until their tab takes input.
+    private var waiting: [Message.ID: CheckedContinuation<Void, Never>] = [:]
+
     init(connections: PhoneConnections, tabs: TabHandler, timing: any RetryTiming) {
         self.connections = connections
         self.tabs = tabs
         self.timing = timing
+
+        tabs.onInputTaker = { [weak self] in
+            self?.inputTakerChanged()
+        }
     }
 
     /// - Returns: Whether it is on its way: not while another one of its tab is.
@@ -137,6 +152,13 @@ final class MessageSender {
             }
         }
 
+        // Until something is pasted it can be stopped.
+        guard let attach = await attachTakingInput(for: message) else {
+            upload.remove(kept.map(\.path))
+
+            return .failed(SendingFailure(Task.isCancelled ? .lost : .tabNotOpen))
+        }
+
         sendings[tab]?.isPasting = true
         onChange(message, .pasting)
 
@@ -144,7 +166,7 @@ final class MessageSender {
         let parts = Self.parts(of: message.text, with: kept.map { ($0.path, $0.file.isPicture) }, forClaudeCode: isClaudeCode)
 
         for (index, part) in parts.enumerated() {
-            guard paste(part, of: message) else {
+            guard await isStillThere(isClaudeCode, for: message, in: attach), paste(part, of: message) else {
                 guard index > 0 else {
                     upload.remove(kept.map(\.path))
 
@@ -169,6 +191,10 @@ final class MessageSender {
             try? await timing.sleep(for: Self.pause)
         }
 
+        guard await isStillThere(true, for: message, in: attach) else {
+            return .failed(SendingFailure(.cutShort))
+        }
+
         let isPressed = tabs.send(to: tab) { session, shell in
             session.sending(message.id) {
                 shell.press(.enter, with: [])
@@ -177,6 +203,64 @@ final class MessageSender {
 
         return isPressed ? .sent(pressedReturn: true) : .failed(SendingFailure(.cutShort))
     }
+
+    /// Whether the next part goes where the ones before went: into the same attach, which takes
+    /// input again after a moment without, and to Claude Code when it began there. An attach that
+    /// is over is not waited for.
+    private func isStillThere(_ isClaudeCode: Bool, for message: Message, in attach: Int) async -> Bool {
+        guard let there = tabs.attaches[attach], !there.isLetGo, there.session.loss == nil else {
+            return false
+        }
+
+        return await attachTakingInput(for: message) == attach && (!isClaudeCode || runsClaudeCode(message.tab))
+    }
+
+    // MARK: Waiting for the tab
+
+    /// The attach of a message's tab that takes input, at once or within the limit; `nil`: none
+    /// did, or the message was stopped.
+    private func attachTakingInput(for message: Message) async -> Int? {
+        if let attach = tabs.attachTakingInput(in: message.tab) {
+            return attach
+        }
+
+        let limit = Task { [timing] in
+            if (try? await timing.sleep(for: Self.inputLimit)) != nil {
+                goOn(message.id)
+            }
+        }
+
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                if Task.isCancelled {
+                    waiting.resume()
+                } else {
+                    self.waiting[message.id] = waiting
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in
+                goOn(message.id)
+            }
+        }
+
+        limit.cancel()
+
+        return Task.isCancelled ? nil : tabs.attachTakingInput(in: message.tab)
+    }
+
+    /// Another attach takes input, or none.
+    private func inputTakerChanged() {
+        for sending in sendings.values where tabs.attachTakingInput(in: sending.message.tab) != nil {
+            goOn(sending.message.id)
+        }
+    }
+
+    private func goOn(_ id: Message.ID) {
+        waiting.removeValue(forKey: id)?.resume()
+    }
+
+    // MARK: What is pasted
 
     private func paste(_ part: String, of message: Message) -> Bool {
         tabs.send(to: message.tab) { session, shell in

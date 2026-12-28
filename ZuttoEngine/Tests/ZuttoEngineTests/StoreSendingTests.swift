@@ -242,6 +242,7 @@ final class StoreSendingTests {
         #expect(await eventually { !terminal.takesInput })
 
         try await keeps(1, as: "/run/a.png")
+        await tabIsWaitedForInVain()
 
         #expect(await eventually { terminal.sending == .failed(SendingFailure(.tabNotOpen)) })
         #expect(await eventually { programs("rm -f -- '/run/a.png'").count == 1 })
@@ -261,6 +262,104 @@ final class StoreSendingTests {
 
         #expect(await eventually { terminal.sending == .failed(SendingFailure(.cutShort)) })
         #expect(programs("rm -f -- '").isEmpty)
+    }
+
+    // MARK: A tab that takes no input for a moment
+
+    private func tabIsWaitedFor() async {
+        #expect(await eventually { bench.timing.waits.last == MessageSender.inputLimit && bench.timing.waiting > 0 })
+    }
+
+    private func tabIsWaitedForInVain() async {
+        await tabIsWaitedFor()
+        bench.timing.elapse(MessageSender.inputLimit)
+    }
+
+    /// The phone's network changed as the last file arrived, and the connection is asked whether
+    /// it still is: all files were removed, and had to go once more.
+    @Test func aMessageWaitsWhileItsConnectionProvesItself() async throws {
+        let terminal = try await opened()
+        let link = try #require(bench.ssh.links.last)
+
+        terminal.send("look", with: [try file("a.png")])
+
+        try await hears(1) { program in
+            program.output(Array("/run/a.png\n".utf8))
+            program.end(.exited(0))
+            bench.network.change()
+        }
+
+        await tabIsWaitedFor()
+
+        #expect(!terminal.takesInput)
+        #expect(typed.isEmpty)
+
+        // It can still be stopped.
+        #expect(terminal.sending == .uploading(file: 0, of: 1, part: 1))
+
+        link.prove(true)
+
+        #expect(await eventually { typed == [.paste("/run/a.png")] })
+
+        // And again between two parts, in the same attach.
+        bench.network.change()
+        #expect(await eventually { !terminal.takesInput })
+        await pauses()
+        await tabIsWaitedFor()
+        link.prove(true)
+
+        #expect(await eventually { typed == [.paste("/run/a.png"), .paste(" look")] })
+        await pauses()
+
+        #expect(await eventually { terminal.sending == .sent(pressedReturn: true) })
+        #expect(programs("rm -f -- '").isEmpty)
+        #expect(terminal.refusedInputs == 0)
+    }
+
+    @Test func aMessageThatWaitsForItsTabCanBeStopped() async throws {
+        let terminal = try await opened()
+
+        terminal.send("look", with: [try file("a.png")])
+        #expect(await eventually { programs("zutto-image").count == 1 })
+        terminal.disappeared(from: 1)
+        try await keeps(1, as: "/run/a.png")
+        await tabIsWaitedFor()
+
+        terminal.stopSending()
+
+        #expect(terminal.sending == nil)
+        #expect(field(of: terminal)?.state == .written)
+        #expect(await eventually { programs("rm -f -- '/run/a.png'").count == 1 })
+
+        // Its time runs out, which nobody waits for any more.
+        bench.timing.elapse(MessageSender.inputLimit)
+        #expect(terminal.sending == nil)
+        #expect(typed.isEmpty)
+    }
+
+    /// The shell would run the words with the Return.
+    @Test(arguments: [1, 2])
+    func nothingMoreIsTypedOnceClaudeCodeEnded(afterParts count: Int) async throws {
+        let terminal = try await opened()
+        let store = try #require(store)
+
+        terminal.send("rm -r build", with: [try file("a.png")])
+        try await keeps(1, as: "/run/a.png")
+        #expect(await eventually { typed.count == 1 })
+
+        if count == 2 {
+            await pauses()
+            #expect(await eventually { typed.count == 2 })
+        }
+
+        bench.agents[Self.host].agent.happen(.status([Self.session: []]))
+        #expect(await eventually { store.tab(terminal.id)?.runsClaudeCode == false })
+        await pauses()
+
+        #expect(await eventually { terminal.sending == .failed(SendingFailure(.cutShort)) })
+        #expect(typed.count == count)
+        #expect(!typed.contains(.press(.enter, [])))
+        #expect(field(of: terminal)?.text == "rm -r build")
     }
 
     // MARK: What becomes of the message itself
@@ -336,6 +435,7 @@ final class StoreSendingTests {
         #expect(await eventually { programs("zutto-image").count == 3 })
         terminal.disappeared(from: 1)
         try await keeps(3, as: "/run/a.png")
+        await tabIsWaitedForInVain()
         #expect(await eventually { terminal.sending == .failed(SendingFailure(.tabNotOpen)) })
         #expect(field(of: terminal)?.state == .written)
         #expect(field(of: terminal)?.files == ["a.png"])
