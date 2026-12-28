@@ -112,6 +112,17 @@ final class MessageDrafts {
 
     // MARK: The files
 
+    /// Whether files can be added now. Where the message has as many as it takes, it says so.
+    func canAttach(to tab: WorkspaceTab.ID) -> Bool {
+        let draft = self[tab]
+
+        if draft.isFull, !draft.isLocked {
+            say(.tooMany, in: tab)
+        }
+
+        return !draft.isFull && !draft.isLocked
+    }
+
     /// Attaches what the person chose, as far as the message takes it.
     func attach(_ sources: [AttachmentSource], to tab: WorkspaceTab.ID) {
         let draft = self[tab]

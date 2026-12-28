@@ -105,9 +105,10 @@ struct MessageBar: View {
             Button { addFiles() } label: {
                 Image(systemName: "plus")
             }
-            .buttonStyle(RowKeyStyle())
-            .disabled(draft.isLocked || draft.room <= 0)
+            .buttonStyle(RowKeyStyle(isDimmed: draft.isFull))
+            .disabled(draft.isLocked)
             .accessibilityLabel(Text("Add to Message"))
+            .accessibilityHint(draft.isFull ? Text(MessageNote.tooMany.text) : Text(verbatim: ""))
 
             MessageLine(text: text, isProse: isProse, isDemo: store.isDemo, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
                 .padding(.vertical, 11)
@@ -138,6 +139,10 @@ struct MessageBar: View {
     }
 
     private func addFiles() {
+        guard drafts.canAttach(to: terminal.id) else {
+            return
+        }
+
         KeyFeedback.play()
         hadKeyboard = field.hasKeyboard || terminal.isFocused
 

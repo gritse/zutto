@@ -12,6 +12,9 @@ struct RowKeyStyle: ButtonStyle {
 
     var isLit = false
 
+    /// Whether it looks as one that is off, and says why once it is tapped.
+    var isDimmed = false
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -26,7 +29,7 @@ struct RowKeyStyle: ButtonStyle {
                         .padding(4)
                 }
             }
-            .opacity(isEnabled ? (configuration.isPressed ? 0.4 : 1) : 0.3)
+            .opacity(isEnabled && !isDimmed ? (configuration.isPressed ? 0.4 : 1) : 0.3)
             .contentShape(.rect)
     }
 }

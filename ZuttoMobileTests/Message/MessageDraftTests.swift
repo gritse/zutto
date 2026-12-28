@@ -553,4 +553,22 @@ struct MessageDraftTests {
         #expect(draft.room == 0)
         #expect(draft.note == .tooMany)
     }
+
+    /// The button that adds files was off then, without a word.
+    @Test func whyNoMoreFilesCanBeAddedIsSaidAtTheTap() {
+        #expect(drafts.canAttach(to: tab))
+
+        for number in 0..<10 {
+            #expect(drafts.canAttach(to: tab))
+            drafts.attach("\(number).txt", to: tab)
+        }
+
+        #expect(draft.note == nil)
+        #expect(!drafts.canAttach(to: tab))
+        #expect(draft.note == .tooMany)
+
+        drafts.remove(draft.attachments[0].id, from: tab)
+        #expect(draft.note == nil)
+        #expect(drafts.canAttach(to: tab))
+    }
 }

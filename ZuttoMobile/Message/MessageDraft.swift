@@ -80,6 +80,10 @@ struct MessageDraft: Equatable {
         MessageAttachment.countLimit - attachments.count
     }
 
+    var isFull: Bool {
+        room <= 0
+    }
+
     /// Whether what is in the field cannot be changed: it is on its way.
     var isLocked: Bool {
         message?.state == .sending
