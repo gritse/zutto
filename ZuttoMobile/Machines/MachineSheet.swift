@@ -7,7 +7,8 @@ import ZuttoEngine
 
 /// The sheet over the app's first screen: a new machine, or one of the list.
 enum MachineSheet: Identifiable {
-    case add
+    /// The form of a new machine, with what is in it already.
+    case add(MachineDraft)
 
     /// How connecting to it goes.
     case open(Machine)

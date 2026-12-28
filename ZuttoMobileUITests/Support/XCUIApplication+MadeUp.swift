@@ -10,14 +10,30 @@ extension XCUIApplication {
     /// (`PreviewScene`). Every UI test starts it here and nowhere else, as the app
     /// without this argument has the person's own machines (`check.sh`), but for those that
     /// connect for real, to a machine of the tests' own (`launched(on: TestMachine)`).
+    ///
+    /// - Parameter name: What was not finished is kept under this name, for `launchAgain`: on
+    ///   the machines of every day, whatever scene is given.
     @MainActor
-    static func launched(on scene: String = "everyday") -> XCUIApplication {
+    static func launched(on scene: String = "everyday", keeping name: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
 
         app.launchArguments = ["-preview", scene, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+
+        if let name {
+            app.launchArguments += ["-keeping", name]
+        }
+
         app.launch()
 
         return app
+    }
+
+    /// The person leaves the app, iOS ends it (`EndedWhileAway`), and the person opens it again.
+    @MainActor
+    func launchAgain() {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(wait(for: .notRunning, timeout: 20))
+        launch()
     }
 
     /// A row, or a machine's title, by the name it begins with: what a program does is

@@ -22,6 +22,9 @@ struct MachinesScreen: View {
     /// The tab whose terminal is open.
     @State private var path: [WorkspaceTab.ID] = []
 
+    /// The tab that is shown, for the next run (`TerminalScreen` says it, too).
+    @SceneStorage(OpenTab.key) private var openTab = ""
+
     /// Whether only the tabs are shown that want something of the person, and which others.
     @State private var filter = NewsFilter()
 
@@ -96,6 +99,12 @@ struct MachinesScreen: View {
         .renameAlert(title: "New Folder", name: "", prompt: ZuttoStore.newFolderName, button: "Create", isPresented: $isNamingFolder) { name in
             makeFolder(named: name)
         }
+        .onAppear { openLastTab() }
+        .onChange(of: path.isEmpty) {
+            if path.isEmpty {
+                openTab = ""
+            }
+        }
         .onChange(of: standings, initial: true) {
             unreached.note(standings)
         }
@@ -104,6 +113,23 @@ struct MachinesScreen: View {
             if path.isEmpty {
                 await pictures.tidy(in: store)
             }
+        }
+    }
+
+    /// Opens the tab that was shown when the app ended, if it is in its machine's list.
+    private func openLastTab() {
+        guard store.keepsUnfinished, path.isEmpty, let tab = WorkspaceTab.ID(rawValue: openTab), store.tab(tab) != nil else {
+            openTab = path.first?.rawValue ?? ""
+
+            return
+        }
+
+        var transaction = Transaction()
+
+        transaction.disablesAnimations = true
+
+        withTransaction(transaction) {
+            path = [tab]
         }
     }
 

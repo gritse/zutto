@@ -35,6 +35,15 @@ extension MessageDrafts {
     static let ofThisApp = MessageDrafts(ZuttoStore.ofThisApp.messages)
 }
 
+#if DEBUG
+/// The name a UI test has the made-up store keep under what was not finished, if it does.
+let nameToKeepUnder: String? = {
+    let arguments = ProcessInfo.processInfo.arguments
+
+    return arguments.firstIndex(of: "-keeping").flatMap { arguments.dropFirst($0 + 1).first }
+}()
+#endif
+
 extension ZuttoStore {
     /// The app's one store, made once: the real one, which keeps the person's machines
     /// and connects to them.
@@ -45,13 +54,20 @@ extension ZuttoStore {
     /// one, that scene. The tests the app hosts start it so, as the scheme's test action passes the argument: a test
     /// run never meets a person's machines. So is the store in Xcode's canvas, which
     /// starts the app itself to draw a preview in it, with a word in the environment and
-    /// no argument. Xcode 27.2 draws none of the app's windows then, so nobody asks for
+    /// no argument. With `-keeping` and a name, the made-up store keeps what was not finished
+    /// under that name, and the app ends once it is left, for a UI test that starts it again. Xcode 27.2 draws none of the app's windows then, so nobody asks for
     /// this store; the word is heeded because nothing promises that, and the real one
     /// would read the person's key. A Release build has no made-up data, and is always
     /// the real thing.
     static let ofThisApp: ZuttoStore = {
         #if DEBUG
         let process = ProcessInfo.processInfo
+
+        if let name = nameToKeepUnder {
+            EndedWhileAway.begin()
+
+            return .preview(keepingUnfinishedIn: .cachesDirectory.appending(path: name, directoryHint: .isDirectory))
+        }
 
         if let argument = process.arguments.firstIndex(of: "-preview") {
             let scene = process.arguments.dropFirst(argument + 1).first.flatMap(PreviewScene.init(rawValue:))

@@ -22,6 +22,9 @@ struct TerminalScreen: View {
     /// The tab that is shown, and the way to another.
     @State private var pager: TabPager
 
+    /// The tab that is shown, for the next run (`MachinesScreen` opens it).
+    @SceneStorage(OpenTab.key) private var openTab = ""
+
     /// The workspace whose tabs are shown as cards.
     @State private var workspace: Workspace.ID?
 
@@ -94,6 +97,11 @@ struct TerminalScreen: View {
 
                     TabMenu(tab: tab) { show($0) }
                 }
+            }
+        }
+        .onChange(of: tabs.shown, initial: true) {
+            if store.keepsUnfinished {
+                openTab = tabs.shown.rawValue
             }
         }
         .onChange(of: isGone, initial: true) {

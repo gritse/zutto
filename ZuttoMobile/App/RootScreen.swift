@@ -28,18 +28,24 @@ struct RootScreen: View {
                 StorageScreen(notice: notice) { store.startOver() }
             } else if store.showsWelcome {
                 WelcomeScreen {
-                    sheet = .add
+                    add()
                 }
             } else {
-                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { sheet = .add })
+                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() })
             }
         }
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
             await pictures.tidy(in: store)
         }
+        .onAppear {
+            // It was typed in the last run.
+            if store.newMachineForm != nil, sheet == nil {
+                add()
+            }
+        }
         .sheet(item: $sheet, onDismiss: { forgetNewMachine() }) { sheet in
             switch sheet {
-            case .add: AddMachineSheet()
+            case .add(let draft): AddMachineSheet(draft: draft)
             case .open(let machine): AddMachineSheet(machine: machine, beginsWithForm: false)
             case .edit(let machine): AddMachineSheet(machine: machine, beginsWithForm: true)
             }
@@ -47,8 +53,14 @@ struct RootScreen: View {
         .modifier(FailureAlert())
     }
 
+    private func add() {
+        sheet = .add(store.newMachineForm ?? .newMachine)
+    }
+
     /// A machine that is still only being tried when its sheet goes was not wanted.
     private func forgetNewMachine() {
+        store.newMachineForm = nil
+
         if let machine = store.newMachine {
             store.remove(machine.id)
         }

@@ -36,7 +36,7 @@ struct FailureAlertTests {
     }
 
     @Test func aMachineThatIsTypedStaysAndTheNoticeComesAfterIt() async throws {
-        try await staysOpen(HostedScreen(root(sheet: .add)))
+        try await staysOpen(HostedScreen(root(sheet: .add(.newMachine))))
     }
 
     @Test func theSheetOfAWorkspaceStaysAndTheNoticeComesAfterIt() async throws {

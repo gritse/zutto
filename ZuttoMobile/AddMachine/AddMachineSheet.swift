@@ -51,6 +51,11 @@ struct AddMachineSheet: View {
                     ConnectMachinePage(id: id, isNew: isNew, edit: { path = [] }, addAnother: { addAnother() }, finish: { dismiss() })
                 }
         }
+        .onChange(of: unfinished) { _, unfinished in
+            if isNew {
+                store.newMachineForm = unfinished
+            }
+        }
         .interactiveDismissDisabled(!isSaved && draft.hasTypedText)
         .holdsFailures()
     }
@@ -58,6 +63,11 @@ struct AddMachineSheet: View {
     /// Whether the machine is in the list, so that closing the sheet loses nothing.
     private var isSaved: Bool {
         added != nil && store.newMachine?.id != added
+    }
+
+    /// What was typed for a machine that is not in the list yet.
+    private var unfinished: MachineDraft? {
+        isSaved || !draft.hasTypedText ? nil : draft
     }
 
     /// What will not do yet, by field. Read in `body`, which is drawn again as it changes.
