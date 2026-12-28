@@ -26,6 +26,11 @@ extension AboutLink {
     static let all = [
         AboutLink(title: "Privacy Policy", address: ""),
         AboutLink(title: "Support", address: ""),
-        AboutLink(title: "Source Code", address: "https://github.com/gritse/zutto"),
+        AboutLink(title: "Source Code", address: source),
     ]
+
+    /// The README's chapter on machines that end what runs there at logout.
+    static let keepingTabs = AboutLink(title: "Keep Them Open", address: source + "#keeping-sessions-after-logout-and-starting-at-boot")
+
+    private static let source = "https://github.com/gritse/zutto"
 }

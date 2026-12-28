@@ -14,6 +14,8 @@ struct MachineTroubleButton: View {
 
     let open: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         Button { open() } label: {
             ZStack {
@@ -24,13 +26,16 @@ struct MachineTroubleButton: View {
                     // Not filled where nothing is wrong yet, and the person is only to know it.
                     Image(systemName: trouble == nil ? "exclamationmark.triangle" : "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
+                        // It has a point more room at its right than the signs of the rows below, but with the largest
+                        // text: their edges are in line.
+                        .offset(x: textSize.isAccessibilitySize ? 0 : 1)
                 }
             }
             .font(.title3)
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .contentShape(.rect)
         }
-        .accessibilityLabel(trouble.map { Text(ConnectionNotice(.troubled($0)).title) } ?? Text("Tabs End at Logout"))
+        .accessibilityLabel(trouble.map { Text(ConnectionNotice(.troubled($0)).title) } ?? Text(EndsAtLogoutSection.title))
         .accessibilityHint(Text(trouble?.explanation ?? EndsAtLogoutSection.explanation))
     }
 }

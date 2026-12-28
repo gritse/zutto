@@ -58,4 +58,16 @@ struct AboutTests {
             #expect(link.url?.scheme == "https", "\(link.id)")
         }
     }
+
+    /// A chapter's address is made of its title, so it goes with it.
+    @Test func theChapterOnKeepingTabsIsInTheREADME() throws {
+        let readme = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../README.md"), encoding: .utf8)
+        let chapters = readme.split(separator: "\n").filter { $0.hasPrefix("#") }.map { line in
+            line.drop { $0 == "#" || $0 == " " }.lowercased()
+                .filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
+                .replacing(" ", with: "-")
+        }
+
+        #expect(chapters.contains(try #require(AboutLink.keepingTabs.url?.fragment())))
+    }
 }

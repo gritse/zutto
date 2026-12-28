@@ -31,10 +31,15 @@ struct MachineAddedScreen: View {
                     .foregroundStyle(.secondary)
 
                 if endsAtLogout {
-                    Label { Text(EndsAtLogoutSection.explanation) } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .font(.subheadline)
-                        .frame(maxWidth: 480)
-                        .padding(.top, 16)
+                    VStack(spacing: 0) {
+                        Text("Tabs here may close when you leave Zutto.")
+                            .foregroundStyle(.secondary)
+
+                        KeepTabsLink(minHeight: 44)
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: 480)
+                    .padding(.top, 16)
                 }
             }
             .multilineTextAlignment(.center)

@@ -50,10 +50,11 @@ final class TroubleUITests: XCTestCase {
         let app = XCUIApplication.launched(on: "troubles")
 
         app.row("noAnswer").awaited()
-        app.reach(app.buttons["Tabs End at Logout"]).tap()
+        app.reach(app.buttons["Tabs may close when you leave Zutto"]).tap()
         app.navigationBars["endsAtLogout"].awaited()
         app.staticTexts["Connected"].awaited()
-        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tabs on this machine end when you log out of it'")).firstMatch.awaited()
+        app.staticTexts["Tabs may close when you leave Zutto, This machine ends them when you log out."].awaited()
+        app.links["Keep Them Open"].awaited()
     }
 
     func testEachChangeThatFailedIsSaidAndPutAway() {
