@@ -46,5 +46,8 @@ extension TabTerminal {
     /// A surface in sight was handed this terminal in place of another.
     package func took(over surface: Int) {
         owner?.send(.tab(.surfaceShows(surface, id)))
+
+        // The way to another tab is over with it, also where nobody says so.
+        owner?.tabs.takeKeysAgain()
     }
 }

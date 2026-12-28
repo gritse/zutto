@@ -936,6 +936,45 @@ struct StoreTabTests {
         #expect(second.refusedInputs == 0)
     }
 
+    /// The way was to another tab than the one that came in the end, and nobody says for the first that it is over: the
+    /// change of tab ends it.
+    @Test func aTabThatWasLeftTakesKeysOnceItIsBackInTheSurface() async throws {
+        let (store, _, first, tabs) = try await opened()
+
+        first.refuseKeys(true)
+        store.terminal(for: tabs[1]).took(over: 1)
+        first.took(over: 1)
+
+        #expect(await eventually { (try? attach(3)) != nil })
+        try attach(3).shell.onPainted()
+
+        #expect(first.type("ls"))
+        #expect(try attach(3).client.written == "ls")
+        #expect(first.refusedInputs == 0)
+    }
+
+    /// `ctrl` for the next key, and the next key is not this tab's any more. One that is held can be let go.
+    @Test func noModifierIsHeldInATabThatIsLeft() async throws {
+        let (_, _, terminal, _) = try await opened()
+        let shell = try attach(1).shell
+
+        terminal.heldModifiers = .option
+        terminal.refuseKeys(true)
+
+        terminal.holdsControl = true
+        #expect(terminal.heldModifiers == .option)
+        #expect(shell.held == .option)
+        #expect(terminal.refusedInputs == 1)
+
+        terminal.heldModifiers = []
+        #expect(shell.held.isEmpty)
+        #expect(terminal.refusedInputs == 1)
+
+        terminal.refuseKeys(false)
+        terminal.holdsControl = true
+        #expect(terminal.holdsControl)
+    }
+
     /// The screen went on its way to the other tab, and nobody says any more that it is over.
     @Test func aTabThatWasLeftTakesKeysWhenItIsOpenedAgain() async throws {
         let (_, _, terminal, _) = try await opened()

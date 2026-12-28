@@ -177,7 +177,7 @@ final class TabHandler {
         makers[surface] = terminals
 
         // Whatever became of the way to another tab: what comes into sight takes keys.
-        turnedFrom.map { refuseKeys(false, in: $0) }
+        takeKeysAgain()
     }
 
     /// A surface goes out of sight. Said before the state is told: nothing attaches
@@ -208,6 +208,13 @@ final class TabHandler {
 
         for attach in attaches.values {
             attach.session.refusesKeys = attach.tab == turnedFrom
+        }
+    }
+
+    /// No tab is left for another any more.
+    func takeKeysAgain() {
+        if let turnedFrom {
+            refuseKeys(false, in: turnedFrom)
         }
     }
 

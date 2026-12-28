@@ -81,6 +81,37 @@ struct KeysInFlightTests {
         #expect(new.refusedInputs == 0)
     }
 
+    /// "New Tab" in the menu, tapped during the flight, shows a third tab: the first one takes keys again all the same.
+    @Test func theTabThatWasLeftTakesKeysAgainWhateverCameInBetween() async throws {
+        var told: [(tab: WorkspaceTab.ID, isOnTheWay: Bool)] = []
+
+        pager.width = 400
+        pager.onTurn = { told.append(($0, $1)) }
+
+        swipe(to: -300)
+        pager.tabs.show(tabs[2])
+
+        #expect(await eventually { told.count == 2 })
+        #expect(told.map(\.tab) == [tabs[0], tabs[0]])
+        #expect(told.map(\.isOnTheWay) == [true, false])
+    }
+
+    /// The row's `ctrl` is for the next key, which is the other tab's: held here, it made ^C of the next "c".
+    @Test func noModifierOfTheRowIsHeldInTheFlight() async throws {
+        let screen = try open()
+
+        defer { screen.close() }
+
+        let terminal = store.terminal(for: tabs[0])
+
+        _ = try await terminalWithTheKeyboard(on: screen)
+        swipe(to: -300)
+
+        #expect(!RowKey.control.press(in: terminal))
+        #expect(!terminal.holdsControl)
+        #expect(terminal.refusedInputs == 1)
+    }
+
     /// A swipe that was too short: nobody has turned to another tab.
     @Test func aKeyOnTheWayBackCounts() async throws {
         let screen = try open()

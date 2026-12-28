@@ -95,6 +95,15 @@ public final class TabTerminal: Identifiable {
         }
 
         set {
+            var newValue = newValue
+
+            // One that is added belongs to the next key, which is not this tab's: held here, it made a `ctrl` and a
+            // letter of the first key after the person came back.
+            if store?.tabs.turnedFrom == id, !newValue.isSubset(of: held) {
+                newValue.formIntersection(held)
+                refusedInputs += 1
+            }
+
             guard newValue != held else {
                 return
             }
@@ -174,7 +183,7 @@ public final class TabTerminal: Identifiable {
     /// Refuses what is typed from now on, on any keyboard, or takes it again: for a screen that is on its way to
     /// another tab, while this one is still in sight and has the keyboard. What is refused is counted in
     /// `refusedInputs`. A message goes on, and `takesInput` stays as it is, as nothing is wrong with the tab. It ends by
-    /// itself when a surface comes into sight.
+    /// itself when a surface comes into sight, or is handed another terminal.
     public func refuseKeys(_ refuses: Bool) {
         store?.tabs.refuseKeys(refuses, in: id)
     }

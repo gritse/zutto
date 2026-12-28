@@ -14,6 +14,10 @@ final class MessageFieldHandle {
     /// Whether the field is to have the keyboard once its text view is in a window.
     private var wantsKeyboard = false
 
+    /// Whether what is being written is being ended (`settle`): what the system changes then, as a correction it had
+    /// offered, is nothing the person typed.
+    private(set) var isSettling = false
+
     var hasKeyboard: Bool {
         view?.isFirstResponder == true
     }
@@ -68,6 +72,9 @@ final class MessageFieldHandle {
         }
 
         let hadKeyboard = view.isFirstResponder
+
+        isSettling = true
+        defer { isSettling = false }
 
         view.endWriting()
 

@@ -129,12 +129,15 @@ final class TabPager {
             return
         }
 
+        // Not asked again at the end: the menu can show a third tab meanwhile.
+        let left = tabs.shown
+
         leaving()
-        onTurn(tabs.shown, true)
+        onTurn(left, true)
         isTurning = true
 
         guard neighbour == .new else {
-            turn(to: next, distance: distance)
+            turn(from: left, to: next, distance: distance)
 
             return
         }
@@ -145,14 +148,12 @@ final class TabPager {
 
         Task {
             try? await Task.sleep(for: .milliseconds(20))
-            turn(to: next, distance: distance)
+            turn(from: left, to: next, distance: distance)
         }
     }
 
-    private func turn(to next: WorkspaceTab.ID, distance: CGFloat) {
+    private func turn(from left: WorkspaceTab.ID, to next: WorkspaceTab.ID, distance: CGFloat) {
         settle(at: distance < 0 ? -width - Self.gap : width + Self.gap) {
-            let left = self.tabs.shown
-
             self.tabs.show(next)
             self.turns += 1
             self.animation = nil

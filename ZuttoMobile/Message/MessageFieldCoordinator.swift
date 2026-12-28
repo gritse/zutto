@@ -14,7 +14,7 @@ final class MessageFieldCoordinator: NSObject, UITextViewDelegate {
     }
 
     func textView(_ view: UITextView, shouldChangeTextInRanges ranges: [NSValue], replacementText text: String) -> Bool {
-        if field.isLeft {
+        if field.isLeft, !field.handle.isSettling {
             field.refused()
         }
 

@@ -79,9 +79,11 @@ enum RowKey: Hashable, CaseIterable {
     @MainActor @discardableResult
     func press(in terminal: TabTerminal) -> Bool {
         if let modifier {
+            let before = terminal.heldModifiers
+
             terminal.heldModifiers.formSymmetricDifference(modifier)
 
-            return true
+            return terminal.heldModifiers != before
         }
 
         return switch self {
