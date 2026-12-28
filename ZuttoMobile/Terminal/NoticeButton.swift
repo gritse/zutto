@@ -23,6 +23,9 @@ struct NoticeButton: View {
     /// What the notice says and is not seen, for VoiceOver to read first.
     var unseen: [LocalizedStringResource] = []
 
+    /// Whether a tap was meant for it.
+    var takesTap: () -> Bool = { true }
+
     var body: some View {
         button
             .accessibilityLabel(Text(verbatim: Self.spoken(unseen, before: title)))
@@ -76,6 +79,10 @@ struct NoticeButton: View {
     }
 
     private func act() {
+        guard takesTap() else {
+            return
+        }
+
         switch action {
         case .tryAgain: terminal.tryAgain()
         case .showHere: terminal.showHere()

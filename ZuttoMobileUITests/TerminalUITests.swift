@@ -12,6 +12,11 @@ final class TerminalUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Also after a test that failed, which goes no further than that.
+    override func tearDown() async throws {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     func testATabIsRenamedAndAnotherOpenedBesideIt() {
         let app = XCUIApplication.launched()
 
@@ -366,6 +371,36 @@ final class TerminalUITests: XCTestCase {
 
         app.textViews["Message"].typeText(" now")
         XCTAssertTrue((app.textViews["Message"].value as? String)?.lowercased().contains("run the tests now") == true)
+    }
+
+    /// Turned, with the keyboard up, the notice has no room over the field for a message: its button is in the field, in the
+    /// place of Send, which comes back under the finger. A second quick tap sends nothing.
+    func testATabThatEndedIsStartedAgainFromTheFieldAndItsMessageStays() {
+        let app = XCUIApplication.launched(on: "messageInEndedTab")
+        let message = app.textViews["Message"]
+
+        app.row("Old site").awaited().tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        message.awaited().tap()
+
+        // What is not seen of the notice is said before the words of its button.
+        let again = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ended' AND label ENDSWITH 'Start Again'")).firstMatch
+
+        again.awaited()
+        XCTAssertTrue(again.isHittable)
+        XCTAssertFalse(app.buttons["Send"].exists)
+
+        again.doubleTap()
+
+        app.buttons["Send"].awaited()
+        again.awaitGone()
+        XCTAssertTrue(app.buttons["Send"].wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertEqual(message.value as? String, "run the tests")
+
+        // Send is what it was, once the finger had the time to see it.
+        app.buttons["Send"].tap()
+        XCTAssertTrue(app.buttons["Send"].wait(for: \.isEnabled, toEqual: false, timeout: 10))
+        XCTAssertNotEqual(message.value as? String, "run the tests")
     }
 
     /// Nothing is chosen here: the photos and files are the phone's own.

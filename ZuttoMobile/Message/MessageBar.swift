@@ -28,6 +28,8 @@ struct MessageBar: View {
 
     @State private var field: MessageFieldHandle
 
+    @State private var sendPlace = SendPlace()
+
     @State private var isAdding = false
 
     /// Whether the keyboard was up when the sheet came. After it the field has it.
@@ -101,6 +103,9 @@ struct MessageBar: View {
                 field.takeKeyboard()
             }
         }
+        .onChange(of: notice?.action) {
+            sendPlace.change()
+        }
         .onChange(of: isLeaving) {
             field.keepKeyboardAway(isLeaving)
         }
@@ -134,11 +139,16 @@ struct MessageBar: View {
                 SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
                     send()
                 } stop: {
-                    if drafts.stop(terminal) {
+                    if sendPlace.takesTap(), drafts.stop(terminal) {
                         KeyFeedback.play()
                     }
                 }
-            } else if !hasLineForNotice {
+            } else if hasLineForNotice {
+                // Send's room is kept: with more of it the text can need fewer lines, the field gets lower than it was
+                // without the button's line, and the notice has room for its button again, which makes it higher.
+                Color.clear
+                    .frame(width: 44, height: 44)
+            } else {
                 noticeButton(in: .field)
                     .fixedSize()
             }
@@ -152,7 +162,9 @@ struct MessageBar: View {
 
     @ViewBuilder private func noticeButton(in place: NoticeButton.Place) -> some View {
         if let notice, let action = notice.action {
-            NoticeButton(action: action, terminal: terminal, place: place, unseen: [notice.title, notice.text].compactMap(\.self))
+            NoticeButton(action: action, terminal: terminal, place: place, unseen: [notice.title, notice.text].compactMap(\.self)) {
+                sendPlace.takesTap()
+            }
         }
     }
 
@@ -194,7 +206,7 @@ struct MessageBar: View {
     }
 
     private func send() {
-        if drafts.send(from: field, to: terminal) {
+        if sendPlace.takesTap(), drafts.send(from: field, to: terminal) {
             KeyFeedback.play()
         }
     }
