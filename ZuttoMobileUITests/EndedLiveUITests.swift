@@ -101,7 +101,7 @@ final class EndedLiveUITests: XCTestCase {
         machine.waitUntil("the first picture was pasted") { machine.read(pasted)?.contains(".png") == true }
         app.terminate()
 
-        let part = try XCTUnwrap(machine.read(pasted))
+        let part = try XCTUnwrap(machine.readOnceStill(pasted))
 
         XCTAssertFalse(part.lowercased().contains("look at these"), "all of it was pasted before the app ended")
 
@@ -129,7 +129,7 @@ final class EndedLiveUITests: XCTestCase {
 
             let again = all.dropFirst(part.count)
 
-            return again.matches(of: /image-[^ ]*?\.png/).count == 10 && again.lowercased().contains("look at these")
+            return again.matches(of: /image-[^ ]*?\.png/).count == 10 && again.lowercased().hasSuffix("look at these\n")
         }
 
         // Handed over whole, it is not there again after the next end.

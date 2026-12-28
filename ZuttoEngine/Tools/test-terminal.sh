@@ -111,15 +111,24 @@ chmod 755 "$folder/shell.sh"
 : > "$ui/attaches"
 mkfifo "$folder/sshd-in" "$folder/agent-in"
 
-"$tools/test-sshd.sh" "$folder/sshd" "$port" < "$folder/sshd-in" > "$folder/sshd-said" 2>&1 &
+# A file of a message is kept in the machine's folder for temporary files. The Mac's sshd
+# names the account's own to every login, whatever SetEnv says, so this names another and
+# then has the account's shell run what the login asked for. The files are in the server's
+# folder then, and go with it.
+cat > "$folder/login.sh" <<WORDS
+#!/bin/sh
+export TMPDIR="$folder/sshd/home"
+if [ -n "\${SSH_ORIGINAL_COMMAND:-}" ]; then
+    exec "\$SHELL" -c "\$SSH_ORIGINAL_COMMAND"
+fi
+exec "\$SHELL" -l
+WORDS
+chmod 755 "$folder/login.sh"
+
+"$tools/test-sshd.sh" "$folder/sshd" "$port" "ForceCommand '$folder/login.sh'" < "$folder/sshd-in" > "$folder/sshd-said" 2>&1 &
 sshd=$!
 exec 7> "$folder/sshd-in"
 said "$folder/sshd-said" listening
-
-# A file of a message is kept in the machine's folder for temporary files. The Mac's sshd
-# names the account's own to every login, whatever SetEnv says; zsh, a Mac's shell, reads
-# this file before it runs a line. So the files are in the server's folder and go with it.
-echo "export TMPDIR=$folder/sshd/home" > "$folder/sshd/home/.zshenv"
 
 "$tools/test-agent.sh" "$folder/sshd" "$folder/zutto-session" "$folder/shell.sh" < "$folder/agent-in" > "$folder/agent-said" 2>&1 &
 agent=$!

@@ -162,6 +162,26 @@ struct TestMachine {
         try? String(contentsOf: folder.appending(path: name), encoding: .utf8)
     }
 
+    /// The same once nothing was written into it for two seconds: what was on its way to a
+    /// program when its connection went can still come.
+    func readOnceStill(_ name: String, file: StaticString = #filePath, line: UInt = #line) -> String? {
+        var text = read(name)
+        var since = Date.now
+
+        waitUntil("nothing more is written into \(name)", file: file, line: line) {
+            let now = read(name)
+
+            if now != text {
+                text = now
+                since = .now
+            }
+
+            return since.timeIntervalSinceNow < -2
+        }
+
+        return text
+    }
+
     /// How many bytes each file of a message has that is on the machine, whole or in part.
     var filesOfMessages: [Int] {
         let folder = keys.deletingLastPathComponent().appending(path: "home/zutto-images", directoryHint: .isDirectory)

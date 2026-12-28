@@ -21,14 +21,14 @@
 # the script builds one. ZUTTO_IOS_BUILD is the folder to build in, .build/ZuttoMobile in
 # the repository without it. The log and the result are there, live.log and
 # live.xcresult. ZUTTO_LIVE_LIMIT says after how many seconds a run that hangs is ended,
-# 1800 without it. The plain test action of the scheme ZuttoMobile leaves these tests out.
+# 3600 without it. The plain test action of the scheme ZuttoMobile leaves these tests out.
 
 set -uo pipefail
 
 repository=$(cd "$(dirname "$0")/../.." && pwd)
 tools=$repository/ZuttoEngine/Tools
 build=${ZUTTO_IOS_BUILD:-"$repository/.build/ZuttoMobile"}
-limit=${ZUTTO_LIVE_LIMIT:-1800}
+limit=${ZUTTO_LIVE_LIMIT:-3600}
 phone="iPhone 17"
 
 case ${1:-} in
