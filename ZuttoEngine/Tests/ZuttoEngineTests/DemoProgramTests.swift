@@ -91,12 +91,18 @@ struct DemoProgramTests {
         var ends = 0
         let shell = DemoShell(at: Self.place, rows: ["Waiting for changes."], isRunning: true, onInterrupt: { ends += 1 })
 
-        shell.type(ArraySlice("ls\r".utf8))
-        #expect(shell.lines == ["Waiting for changes.", ""])
+        // What is typed shows all the same: a tab where nothing happens looks broken.
+        shell.type(ArraySlice("ls".utf8))
+        #expect(shell.lines == ["Waiting for changes.", "ls"])
+        shell.type([0x0D])
+
+        let answered = ["Waiting for changes.", "ls", "This program takes no input. Control-C ends it."]
+
+        #expect(shell.lines == answered + [""])
 
         shell.type([0x03])
         #expect(ends == 1)
-        #expect(shell.lines == ["Waiting for changes.", "^C", "kim@linux-server:~/storefront $ "])
+        #expect(shell.lines == answered + ["^C", "kim@linux-server:~/storefront $ "])
 
         shell.type([0x03])
         #expect(ends == 1)
@@ -138,6 +144,31 @@ struct DemoProgramTests {
         #expect(!assistant.lines.contains("Working…"))
         #expect(assistant.lines.filter { $0 == "You" }.count == 2)
         #expect(assistant.text.contains("This assistant is part of the demo"))
+    }
+
+    /// As the app types a message with a picture and a file: the picture by itself, the other with the words.
+    @Test func theAssistantTakesPicturesAndFiles() async {
+        let timing = PlayedTiming()
+        let assistant = DemoAssistant(said: [], timing: timing) { _ in }
+
+        func paste(_ text: String) {
+            assistant.type(ArraySlice("\u{1B}[200~\(text)\u{1B}[201~".utf8))
+        }
+
+        paste("/run/user/1000/zutto-images/image-1.png")
+        paste("/run/user/1000/zutto-images/image-2.jpg")
+        paste("/run/user/1000/zutto-images/image-3.pdf what is this?")
+        #expect(assistant.lines.last == "Message: [Picture] [Picture] [File] what is this? ")
+
+        assistant.type([0x0D])
+
+        for count in 1...2 {
+            #expect(await eventually { timing.waits == count })
+            timing.pass(DemoAssistant.pause)
+        }
+
+        #expect(await eventually { assistant.text.contains("I got 2 pictures and 1 file. This assistant is part of the demo") })
+        #expect(!assistant.text.contains("zutto-images"))
     }
 
     @Test func theAssistantIsStopped() async {

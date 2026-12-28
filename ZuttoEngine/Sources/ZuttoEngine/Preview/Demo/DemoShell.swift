@@ -55,9 +55,9 @@ final class DemoShell: PlayedProgram {
             case .interrupt:
                 rows.append(prompt + DemoRow(line.text + "^C"))
 
-            // The program in front reads nothing.
-            case .line where isRunning:
-                break
+            // The program in front reads nothing, which would look as if the tab did not work.
+            case .line(let text) where isRunning:
+                rows += [DemoRow(text), DemoRow("This program takes no input. Control-C ends it.", "2")]
 
             case .line(let text):
                 rows.append(prompt + DemoRow(text))
@@ -69,7 +69,7 @@ final class DemoShell: PlayedProgram {
     }
 
     func drawn(cols: Int, rows count: Int) -> [UInt8] {
-        DemoRow.screen(rows + [isRunning ? "" : prompt + DemoRow(line.text)])
+        DemoRow.screen(rows + [(isRunning ? "" : prompt) + DemoRow(line.text)])
     }
 
     /// How many rows it keeps.

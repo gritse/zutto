@@ -29,7 +29,8 @@ final class MessageSender {
     /// Called when a message sets out.
     var onBegin: (Message) -> Void = { _ in }
 
-    /// Whether what is typed into a tab reaches Claude Code, as far as its machine says it.
+    /// Whether what is typed into a tab reaches Claude Code, as far as its machine says it, or the demo's assistant,
+    /// which is typed to in the same way.
     var runsClaudeCode: (WorkspaceTab.ID) -> Bool = { _ in false }
 
     /// What Claude Code needs to take a path for a picture, as it was measured for the app

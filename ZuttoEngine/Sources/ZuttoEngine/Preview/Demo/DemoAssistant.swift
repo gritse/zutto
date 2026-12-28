@@ -39,6 +39,9 @@ final class DemoAssistant: PlayedProgram {
     private var said: [Said]
     private var line = DemoLine()
 
+    /// How many pictures and files came with the message it works on.
+    private var received = (pictures: 0, files: 0)
+
     /// The messages that came while it worked.
     private var waiting: [String] = []
 
@@ -49,6 +52,7 @@ final class DemoAssistant: PlayedProgram {
         self.said = said
         self.timing = timing
         self.report = report
+        line.showsFiles = true
     }
 
     isolated deinit {
@@ -81,6 +85,7 @@ final class DemoAssistant: PlayedProgram {
         }
 
         said.append(.you(message))
+        received = (message.ranges(of: DemoLine.picture).count, message.ranges(of: DemoLine.file).count)
         report(.working)
 
         working = Task { [weak self, timing] in
@@ -112,15 +117,23 @@ final class DemoAssistant: PlayedProgram {
         }
 
         say(
-            answers == 1
-                ? "Done. This assistant is part of the demo, so nothing was changed. On a machine of yours, the program you run there answers here."
-                : "Done. In the demo every message gets this answer."
+            thanks + (answers == 1
+                ? "This assistant is part of the demo, so nothing was changed. On a machine of yours, the program you run there answers here."
+                : "In the demo every message gets this answer.")
         )
 
         if !waiting.isEmpty {
             take(waiting.removeFirst())
             onChange()
         }
+    }
+
+    private var thanks: String {
+        let came = [(received.pictures, "picture"), (received.files, "file")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)" + ($0.0 == 1 ? "" : "s") }
+
+        return "Done. " + (came.isEmpty ? "" : "I got " + came.joined(separator: " and ") + ". ")
     }
 
     private func stop() {

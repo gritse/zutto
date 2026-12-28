@@ -27,7 +27,8 @@ final class DemoUITests: XCTestCase {
         app.navigationBars["assistant"].awaited()
         app.textViews["Terminal"].awaited().tap()
         app.buttons["Write a Message"].awaited().tap()
-        app.textViews["Message"].awaited().typeText("Yes")
+        XCTAssertEqual(app.textViews["Message"].awaited().value as? String, "Message")
+        app.textViews["Message"].typeText("Yes")
         app.enabledButton("Send").awaited().tap()
 
         // It is done while the person looks at the list.

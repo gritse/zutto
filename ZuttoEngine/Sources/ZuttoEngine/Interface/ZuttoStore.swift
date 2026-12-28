@@ -246,7 +246,7 @@ public final class ZuttoStore {
         }
 
         sender.runsClaudeCode = { [weak self] id in
-            self?.reachesClaudeCode(in: id) == true
+            self?.reachesAssistant(in: id) == true
         }
 
         whatIsKept.hostKey = { [weak self] place in
@@ -289,9 +289,16 @@ public final class ZuttoStore {
         unfinished.read()
     }
 
-    /// Whether what is typed into a tab reaches Claude Code: it runs there by its own word, and was not killed.
-    func reachesClaudeCode(in tab: WorkspaceTab.ID) -> Bool {
-        showing.listedTabs[tab]?.runsClaudeCode == true && !state.isClaudeCodeGone(from: tab)
+    /// Whether what is written for a tab is a message, to an assistant that takes a picture by its path, and not a
+    /// command for a shell: where Claude Code runs, and in the demo where its assistant does. Whose logo a tab has is
+    /// `WorkspaceTab.runsClaudeCode` alone.
+    public func takesMessages(in tab: WorkspaceTab.ID) -> Bool {
+        self.tab(tab)?.runsClaudeCode == true || played?.isAssistant(in: tab) == true
+    }
+
+    /// Whether what is typed into a tab reaches that assistant now: one that was killed leaves its status behind.
+    func reachesAssistant(in tab: WorkspaceTab.ID) -> Bool {
+        takesMessages(in: tab) && !state.isClaudeCodeGone(from: tab)
     }
 
     /// Goes on with what the last run left. What is there already was written since, and stays.

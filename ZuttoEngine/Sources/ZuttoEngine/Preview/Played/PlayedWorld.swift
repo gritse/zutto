@@ -349,7 +349,9 @@ final class PlayedWorld {
         activity += 1
 
         if line.hasPrefix("sh -c " + FileStaging.script.shellQuoted) {
-            keep(as: program, hearing: heard, words: line.split(separator: " ").suffix(4).map(String.init))
+            let system = machines.first { $0.host == host }?.system ?? .linux
+
+            keep(as: program, hearing: heard, words: line.split(separator: " ").suffix(4).map(String.init), on: system)
 
             return
         }
@@ -364,7 +366,7 @@ final class PlayedWorld {
 
     /// Plays the program that keeps a file: it hears as many bytes as it was told, and
     /// says a path.
-    private func keep(as program: FakeSSHProgram, hearing heard: AsyncStream<[UInt8]>, words: [String]) {
+    private func keep(as program: FakeSSHProgram, hearing heard: AsyncStream<[UInt8]>, words: [String], on system: MachineSystem) {
         // `zutto-image <extension> <bytes> <token>`, and `file` behind it for one that is
         // no image.
         let words = words.last == "file" ? Array(words.dropLast()) : Array(words.dropFirst())
@@ -392,7 +394,9 @@ final class PlayedWorld {
                 return
             }
 
-            program.output(Array("/run/user/1000/zutto-images/image-\(words[2]).\(words[0])\n".utf8))
+            let folder = system == .mac ? "/private/tmp" : "/run/user/1000"
+
+            program.output(Array("\(folder)/zutto-images/image-\(words[2]).\(words[0])\n".utf8))
             program.end(.exited(0))
         }
     }
@@ -569,7 +573,9 @@ final class PlayedWorld {
         // times it is listed: its Zutto has the workspaces it had, also for a machine
         // that was removed and is added again. While it is listed under another name,
         // it goes on doing what it does.
-        let there = machines.first { $0.host == record.host }
+        // In the demo one that is given another address is the same machine there: a new one in its
+        // place would look as if everything on it was lost.
+        let there = machines.first { $0.host == record.host } ?? (isDemo ? machines.first { $0.id == record.id } : nil)
         let isListed = there.map { store?.state.machines.record($0.id) != nil } ?? false
 
         if let there, isListed {

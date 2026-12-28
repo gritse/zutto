@@ -97,6 +97,67 @@ struct DemoStoreTests {
         #expect(try program(in: tab.id).text.contains("This assistant is part of the demo"))
     }
 
+    /// Sent as to Claude Code: with its Return, so that it is answered.
+    @Test func aPhotoForTheAssistantIsAnswered() async throws {
+        let tab = try #require(tabs.first { $0.signal == .needsYou })
+        let shell = try #require(tabs.first { $0.label == "zsh" })
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+
+        try Data("a picture".utf8).write(to: file)
+
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        #expect(store.takesMessages(in: tab.id) && !tab.runsClaudeCode)
+        #expect(!store.takesMessages(in: shell.id))
+
+        let (terminal, _) = try await open(tab.id)
+
+        store.messages.write("look", with: [MessageAttachment(file: file, name: "a.png")], in: tab.id)
+        #expect(terminal.sendMessage())
+
+        for _ in 0..<200 where terminal.sending?.isUnderWay == true {
+            store.played?.timing.pass(MessageSender.pause)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(terminal.sending == .sent(pressedReturn: true))
+
+        let calls = terminals.shells.last?.calls.filter {
+            switch $0 {
+            case .paste, .press: true
+            default: false
+            }
+        }
+
+        #expect(calls?.count == 3)
+        #expect(calls?[1] == .paste(" look"))
+        #expect(calls?.last == .press(.enter, []))
+    }
+
+    /// A machine that is given another address is the one it was.
+    @Test func aMachineWithAnotherAddressKeepsItsTabs() async throws {
+        let machine = try #require(store.machines.first)
+        let before = machine.workspaces?.map(\.label)
+        var draft = MachineDraft(machine)
+
+        draft.host = "studio.local"
+        #expect(store.change(machine.id, to: draft))
+        #expect(await eventually { machine.hostKeyQuestion != nil })
+        store.trust(try #require(machine.hostKeyQuestion))
+        #expect(await eventually { machine.standing == .connected && machine.workspaces?.map(\.label) == before })
+    }
+
+    /// The files of its messages are found again by a run that did not make them.
+    @Test func whatADemoLeftIsRemoved() throws {
+        let kept = try store.messages.files.keep(Data("a picture".utf8), id: UUID(), name: "a.png")
+
+        #expect(kept.file.path.hasPrefix(MessageFiles.madeUp.path))
+        #expect(FileManager.default.fileExists(atPath: kept.file.path))
+
+        store.messages.files.removeAll()
+        #expect(!FileManager.default.fileExists(atPath: kept.file.path))
+    }
+
     @Test func aProgramIsEndedWithControlC() async throws {
         let tab = try #require(tabs.first { $0.label == "npm run dev" })
 

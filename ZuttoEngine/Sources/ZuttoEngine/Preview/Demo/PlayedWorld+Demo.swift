@@ -10,6 +10,11 @@ internal import ZuttoProtocol
 // not would be taken for a fault of the app's. Every name in them is made up.
 
 extension PlayedWorld {
+    /// Whether the demo's assistant is what runs in a tab.
+    func isAssistant(in tab: WorkspaceTab.ID) -> Bool {
+        tabs.programs[tab] is DemoAssistant
+    }
+
     /// What runs in a tab that was opened in the demo, or on a machine that was added there.
     func demoProgram(in tab: WorkspaceTab.ID) -> (any PlayedProgram)? {
         machine(tab.machine).map { demoProgram(.shell(), in: tab.session, of: $0) }
@@ -120,7 +125,7 @@ nonisolated extension PreviewMachine {
         DemoRow("passed", "32") + "  a place without a forecast says so",
         DemoRow("passed", "32") + "  wind is shown in the unit of the region",
         "",
-        "Running 3 more tests. Control-C ends them.",
+        "Running 3 more tests.",
     ]
 
     private static let serving: [DemoRow] = [
@@ -132,7 +137,7 @@ nonisolated extension PreviewMachine {
         DemoRow("200", "32") + "  GET /cart",
         DemoRow("404", "31") + "  GET /favicon.ico",
         "",
-        "Waiting for changes. Control-C ends it.",
+        "Waiting for changes.",
     ]
 
     private static let failed: [DemoRow] = [

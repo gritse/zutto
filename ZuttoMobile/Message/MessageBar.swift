@@ -99,7 +99,7 @@ struct MessageBar: View {
     }
 
     private var line: some View {
-        let isProse = store.tab(terminal.id)?.runsClaudeCode == true
+        let isProse = store.takesMessages(in: terminal.id)
 
         return HStack(alignment: .bottom, spacing: 0) {
             Button { addFiles() } label: {
@@ -109,7 +109,7 @@ struct MessageBar: View {
             .disabled(draft.isLocked || draft.room <= 0)
             .accessibilityLabel(Text("Add to Message"))
 
-            MessageLine(text: text, isProse: isProse, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
+            MessageLine(text: text, isProse: isProse, isDemo: store.isDemo, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
                 .padding(.vertical, 11)
 
             SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {
