@@ -154,7 +154,7 @@ extension SessionClient {
         case .couldNotReach(.sessionsRefused):
             false
 
-        case .couldNotStart, .couldNotReach, .protocolError, .otherVersion:
+        case .couldNotStart, .couldNotReach, .protocolError, .olderVersion, .otherVersion:
             true
 
         case .connectionLost, .noAnswer, .unreachable, .sessionEnded, .replaced:

@@ -63,6 +63,7 @@ struct RelayedShellLossTests {
         .unreachable,
         .protocolError,
         .replaced,
+        .olderVersion,
         .otherVersion,
         .couldNotStart(.spawn(reason: "its program is not in the app")),
         .connectionLost,
@@ -118,6 +119,7 @@ struct RelayedShellLossTests {
         #expect(SessionLoss.protocolError.message == "This tab's session cannot be spoken to. Closing the tab ends it.")
         #expect(SessionLoss.otherVersion.message
             == "This tab's session speaks another version of Zutto's session protocol. Closing the tab ends it.")
+        #expect(SessionLoss.olderVersion.message == SessionLoss.otherVersion.message)
         #expect(SessionLoss.replaced.message == "This tab's session is now shown in another Zutto. Closing this tab leaves it running.")
         #expect(SessionLoss.unreachable.message == "This tab's session could not be reached.")
         #expect(SessionLoss.sessionEnded.message == "This tab's session ended unexpectedly. Close the tab and open a new one.")
@@ -126,6 +128,7 @@ struct RelayedShellLossTests {
     @Test func onlyASessionThatRunsOnUnreachableIsEndedByClosingItsTab() {
         #expect(SessionLoss.protocolError.leavesASessionNobodyCanSpeakTo)
         #expect(SessionLoss.otherVersion.leavesASessionNobodyCanSpeakTo)
+        #expect(SessionLoss.olderVersion.leavesASessionNobodyCanSpeakTo)
         #expect(!SessionLoss.replaced.leavesASessionNobodyCanSpeakTo)
         #expect(!SessionLoss.sessionEnded.leavesASessionNobodyCanSpeakTo)
         #expect(!SessionLoss.unreachable.leavesASessionNobodyCanSpeakTo)

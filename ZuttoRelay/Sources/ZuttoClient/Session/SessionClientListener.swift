@@ -236,7 +236,7 @@ actor SessionClientListener {
                 "The session speaks protocol \(session.minVersion) to \(session.version), and the app \(self.hello.minVersion) to \(self.hello.version)"
             )
 
-            return .otherVersion
+            return session.version < hello.minVersion ? .olderVersion : .otherVersion
         }
 
         // Worked out once, here: what reads a paint goes by it.

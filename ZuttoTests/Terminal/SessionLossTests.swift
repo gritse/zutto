@@ -63,7 +63,7 @@ struct SessionLossTests {
     /// Every other loss is worded the same wherever the session is.
     @Test func otherLossesAreWordedTheSameOnEitherSide() {
         let losses: [SessionLoss] = [
-            .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .connectionLost,
+            .sessionEnded, .unreachable, .protocolError, .replaced, .olderVersion, .otherVersion, .connectionLost,
             .couldNotStart(.missingExecutable), .couldNotStart(.agentMissing(.linux)), .couldNotReach(.hostNotReached(reason: "x")),
         ]
 
@@ -93,6 +93,7 @@ struct SessionLossTests {
             .noAnswer,
             .protocolError,
             .replaced,
+            .olderVersion,
             .otherVersion,
         ]
 

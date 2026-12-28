@@ -47,7 +47,7 @@ extension SessionLoss {
         case .protocolError:
             String(localized: "This tab's session cannot be spoken to. Closing the tab ends it.")
 
-        case .otherVersion:
+        case .olderVersion, .otherVersion:
             String(localized: "This tab's session speaks another version of Zutto's session protocol. Closing the tab ends it.")
 
         case .replaced:

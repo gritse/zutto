@@ -311,7 +311,7 @@ struct TabRelayTests {
     // MARK: A session that is gone
 
     private static let losses: [SessionLoss] = [
-        .sessionEnded, .unreachable, .protocolError, .replaced, .otherVersion, .couldNotStart(.missingExecutable),
+        .sessionEnded, .unreachable, .protocolError, .replaced, .olderVersion, .otherVersion, .couldNotStart(.missingExecutable),
         .connectionLost, .noAnswer, .couldNotReach(.hostNotReached(reason: "ssh: no route to host")),
     ]
 

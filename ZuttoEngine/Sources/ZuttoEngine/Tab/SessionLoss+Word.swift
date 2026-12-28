@@ -13,7 +13,7 @@ nonisolated extension SessionLoss {
     /// compiler asks for a new one.
     var isTheSessionsWord: Bool {
         switch self {
-        case .sessionEnded, .replaced, .unreachable, .protocolError, .otherVersion, .couldNotStart: true
+        case .sessionEnded, .replaced, .unreachable, .protocolError, .olderVersion, .otherVersion, .couldNotStart: true
         case .connectionLost, .noAnswer, .couldNotReach: false
         }
     }

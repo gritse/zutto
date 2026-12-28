@@ -140,7 +140,8 @@ extension PlayedWorld {
         switch failure.kind {
         case .noAnswer: .noAnswer
         case .tooManySessions: .couldNotReach(.sessionsRefused)
-        case .otherVersion: .otherVersion
+        case .olderVersion: .olderVersion
+        case .thisAppTooOld: .otherVersion
         case .notStarted: .unreachable
         default: .protocolError
         }

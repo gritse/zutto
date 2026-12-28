@@ -297,10 +297,10 @@ struct TabSessionTests {
     /// Which ends are the session's word: only after the others does a print that
     /// came too soon count for nothing.
     @Test func whichLossesAreTheSessionsWord() {
-        let spoken: [SessionLoss] = [.sessionEnded, .replaced, .unreachable, .protocolError, .otherVersion, .couldNotStart(.hostNotReached(reason: ""))]
+        let spoken: [SessionLoss] = [.sessionEnded, .replaced, .unreachable, .protocolError, .olderVersion, .otherVersion, .couldNotStart(.hostNotReached(reason: ""))]
         let silent: [SessionLoss] = [.connectionLost, .noAnswer, .couldNotReach(.hostNotReached(reason: ""))]
 
-        #expect(spoken.map(\.isTheSessionsWord) == [true, true, true, true, true, true])
-        #expect(silent.map(\.isTheSessionsWord) == [false, false, false])
+        #expect(spoken.filter(\.isTheSessionsWord) == spoken)
+        #expect(silent.filter(\.isTheSessionsWord) == [])
     }
 }

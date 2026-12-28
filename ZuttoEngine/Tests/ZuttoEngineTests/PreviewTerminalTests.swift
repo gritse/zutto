@@ -34,7 +34,8 @@ struct PreviewTerminalTests {
         (.gone, false),
         (.failed(TerminalFailure(.notStarted)), false),
         (.failed(TerminalFailure(.noAnswer)), false),
-        (.failed(TerminalFailure(.otherVersion)), true),
+        (.failed(TerminalFailure(.olderVersion)), true),
+        (.failed(TerminalFailure(.thisAppTooOld)), true),
     ]
 
     /// The cover without what only the engine says of a trouble.

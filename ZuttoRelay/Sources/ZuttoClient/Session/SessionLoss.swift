@@ -18,7 +18,8 @@
 /// | It ended after `hello` without `CLOSE`; `CLOSE` `terminated` | `sessionEnded` |
 /// | `CLOSE` `protocol`; bytes that cannot be read; no `hello` in time | `protocolError` |
 /// | `CLOSE` `replaced` | `replaced` |
-/// | `CLOSE` `version`; no version in common; `CLOSE` with a reason this build does not know | `otherVersion` |
+/// | No version in common, and the session's newest is below this app's oldest | `olderVersion` |
+/// | No version in common otherwise; `CLOSE` `version`; `CLOSE` with a reason this build does not know | `otherVersion` |
 /// | No session could be started | `couldNotStart` |
 ///
 /// A session on another machine is reached through a program, `ssh`, and whatever
@@ -70,9 +71,13 @@ public nonisolated enum SessionLoss: Equatable, Sendable {
     /// same tabs. The session runs on, for that one.
     case replaced
 
-    /// The session speaks no version of the session protocol that this app speaks, or
-    /// ended the connection for a reason this app does not know, as a newer session
-    /// may: it is there, and this app cannot use it.
+    /// The session speaks only versions of the session protocol that are older than those
+    /// this app speaks: it is there, and this app cannot use it.
+    case olderVersion
+
+    /// The session is newer: it speaks no version of the session protocol that this app
+    /// speaks, or ended the connection for a reason this app does not know. It is there,
+    /// and this app cannot use it.
     case otherVersion
 
     /// Whether the session still runs, as far as this side knows, with no way for
@@ -80,7 +85,7 @@ public nonisolated enum SessionLoss: Equatable, Sendable {
     /// or has the machine it is on asked to, because nothing else can.
     public var leavesASessionNobodyCanSpeakTo: Bool {
         switch self {
-        case .protocolError, .otherVersion, .couldNotReach, .connectionLost, .noAnswer: true
+        case .protocolError, .olderVersion, .otherVersion, .couldNotReach, .connectionLost, .noAnswer: true
         case .couldNotStart, .unreachable, .sessionEnded, .replaced: false
         }
     }
@@ -92,7 +97,7 @@ public nonisolated enum SessionLoss: Equatable, Sendable {
     public var canBeTriedAgain: Bool {
         switch self {
         case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer: true
-        case .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion: false
+        case .unreachable, .sessionEnded, .protocolError, .replaced, .olderVersion, .otherVersion: false
         }
     }
 
@@ -102,7 +107,7 @@ public nonisolated enum SessionLoss: Equatable, Sendable {
     public var saysTheSessionIsGone: Bool {
         switch self {
         case .unreachable, .sessionEnded: true
-        case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer, .protocolError, .replaced, .otherVersion: false
+        case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer, .protocolError, .replaced, .olderVersion, .otherVersion: false
         }
     }
 }

@@ -18,7 +18,8 @@ public nonisolated struct TerminalFailure: Hashable, Sendable {
         switch kind {
         case .noAnswer: .engine("This tab's session does not answer.")
         case .tooManySessions: .engine("The machine's SSH server takes no more sessions on one connection.")
-        case .otherVersion: .engine("This tab's session speaks another version than this app. Update Zutto on the machine, or this app.")
+        case .olderVersion: .engine("This tab's session is of an older Zutto than this app needs. Update Zutto on the machine.")
+        case .thisAppTooOld: .engine("This tab's session is of a newer Zutto than this app. Update this app.")
         case .notStarted: .engine("This tab's session could not be started, or is not there.")
         case .connectionFailed: .engine("The connection to this tab's session failed.")
         }
@@ -29,7 +30,7 @@ public nonisolated struct TerminalFailure: Hashable, Sendable {
 
         switch kind {
         case .noAnswer, .tooManySessions, .notStarted, .connectionFailed: canTryAgain = true
-        case .otherVersion: canTryAgain = false
+        case .olderVersion, .thisAppTooOld: canTryAgain = false
         }
     }
 
@@ -41,8 +42,11 @@ public nonisolated struct TerminalFailure: Hashable, Sendable {
         /// The machine's SSH server refused one more session on the connection.
         case tooManySessions
 
-        /// The session speaks no version of its protocol that this app speaks.
-        case otherVersion
+        /// The session speaks only versions of its protocol that are too old for this app.
+        case olderVersion
+
+        /// The session is newer than this app, and speaks no version that it speaks.
+        case thisAppTooOld
 
         /// The agent could not start the session, or nothing serves it.
         case notStarted

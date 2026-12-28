@@ -30,7 +30,7 @@ struct SessionAttachmentTests {
 
     private static let losses: [SessionLoss] = [
         .couldNotStart(.timedOut), .couldNotReach(.hostNotReached(reason: "no route")), .connectionLost, .noAnswer,
-        .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion,
+        .unreachable, .sessionEnded, .protocolError, .replaced, .olderVersion, .otherVersion,
     ]
 
     /// One row of a table: where the value ends, and what it asks for.

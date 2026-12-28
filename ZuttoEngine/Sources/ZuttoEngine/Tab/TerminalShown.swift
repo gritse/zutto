@@ -62,7 +62,7 @@ nonisolated extension TerminalCover {
     /// | 1 | Its machine is not listed, or the machine's list is known and the tab is not in it | `gone` |
     /// | 2 | Its session ended, and is not being started again; or its shell ended under this tab, and its machine has not said yet what became of the session | `ended` |
     /// | 3 | Another Zutto took it | `shownElsewhere` |
-    /// | 4 | Its session speaks another version | `failed(.otherVersion)` |
+    /// | 4 | Its session speaks another version | `failed(.olderVersion)`, `failed(.thisAppTooOld)` |
     /// | 5 | The app is away; or the tab waits for its machine; or it is not attached and its machine is not connected | `reconnecting`, with the machine's trouble |
     /// | 6 | It lost its session otherwise | `failed` |
     /// | 7 | It waits to attach, or attaches, not taking the session back, and its machine's agent said last that another Zutto shows it | `shownElsewhere` |
@@ -90,8 +90,8 @@ nonisolated extension TerminalCover {
             return .shownElsewhere
         }
 
-        if phase == .lost(.otherVersion) {
-            return .failed(TerminalFailure(.otherVersion))
+        if case .lost(let loss) = phase, loss == .olderVersion || loss == .otherVersion {
+            return .failed(TerminalFailure(loss: loss))
         }
 
         if !facts.isThere {
@@ -121,7 +121,7 @@ nonisolated extension TerminalCover {
         case .sessionEnded:
             WorkspaceTab.Ending.unknown.explanation
 
-        case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer, .unreachable, .protocolError, .otherVersion:
+        case .couldNotStart, .couldNotReach, .connectionLost, .noAnswer, .unreachable, .protocolError, .olderVersion, .otherVersion:
             TerminalFailure(loss: loss).explanation
         }
     }
@@ -137,8 +137,11 @@ nonisolated extension TerminalFailure {
         case .couldNotReach(.sessionsRefused):
             self.init(.tooManySessions)
 
+        case .olderVersion:
+            self.init(.olderVersion)
+
         case .otherVersion:
-            self.init(.otherVersion)
+            self.init(.thisAppTooOld)
 
         case .unreachable, .couldNotStart:
             self.init(.notStarted)

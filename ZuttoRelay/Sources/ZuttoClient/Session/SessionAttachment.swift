@@ -200,7 +200,7 @@ public nonisolated struct SessionAttachment: Equatable, Sendable {
         switch loss {
         case .unreachable: allowed = limits.notListening
         case .noAnswer: allowed = limits.withoutAnswer
-        case .couldNotStart, .couldNotReach, .connectionLost, .sessionEnded, .protocolError, .replaced, .otherVersion: allowed = 0
+        case .couldNotStart, .couldNotReach, .connectionLost, .sessionEnded, .protocolError, .replaced, .olderVersion, .otherVersion: allowed = 0
         }
 
         guard phase == .rejoining, tries < allowed else {
@@ -221,7 +221,7 @@ public nonisolated struct SessionAttachment: Equatable, Sendable {
 
         switch loss {
         case .couldNotReach: wasNotReached = true
-        case .couldNotStart, .connectionLost, .noAnswer, .unreachable, .sessionEnded, .protocolError, .replaced, .otherVersion: wasNotReached = false
+        case .couldNotStart, .connectionLost, .noAnswer, .unreachable, .sessionEnded, .protocolError, .replaced, .olderVersion, .otherVersion: wasNotReached = false
         }
 
         switch phase {

@@ -17,7 +17,7 @@ struct TerminalCoverTests {
     private static let phases: [SessionAttachmentPhase] = [
         .unattached, .rejoining, .attached, .detached,
         .reconnecting(hasView: true), .reconnecting(hasView: false),
-        .lost(.replaced), .lost(.otherVersion), .lost(.noAnswer), .lost(.unreachable), .lost(.connectionLost),
+        .lost(.replaced), .lost(.olderVersion), .lost(.otherVersion), .lost(.noAnswer), .lost(.unreachable), .lost(.connectionLost),
         .lost(.sessionEnded), .lost(.protocolError), .lost(.couldNotReach(.sessionsRefused)), .lost(.couldNotReach(.timedOut)),
         .lost(.couldNotStart(.timedOut)),
     ]
@@ -46,7 +46,8 @@ struct TerminalCoverTests {
         ("its session ended", { $0.facts.ending != nil }, { .ended($0.facts.ending ?? .unknown) }),
         ("its shell ended under it", { $0.phase == .lost(.sessionEnded) }, { _ in .ended(.unknown) }),
         ("another Zutto took it", { $0.phase == .lost(.replaced) }, { _ in .shownElsewhere }),
-        ("another version", { $0.phase == .lost(.otherVersion) }, { _ in .failed(TerminalFailure(.otherVersion)) }),
+        ("an older version", { $0.phase == .lost(.olderVersion) }, { _ in .failed(TerminalFailure(.olderVersion)) }),
+        ("a newer version", { $0.phase == .lost(.otherVersion) }, { _ in .failed(TerminalFailure(.thisAppTooOld)) }),
         ("the app is away", { !$0.facts.isThere }, { _ in .reconnecting(nil) }),
         ("it waits for its machine", { $0.phase.isReconnecting }, { .reconnecting($0.facts.trouble) }),
         ("not attached, its machine not connected", { $0.phase != .attached && !$0.facts.isConnected }, { .reconnecting($0.facts.trouble) }),
@@ -175,7 +176,7 @@ struct TerminalCoverTests {
             let failure = TerminalFailure(kind)
 
             #expect(!String(localized: failure.explanation).isEmpty)
-            #expect(failure.canTryAgain == (kind != .otherVersion))
+            #expect(failure.canTryAgain == (![.olderVersion, .thisAppTooOld].contains(kind)))
         }
     }
 }

@@ -814,6 +814,20 @@ struct SessionClientTests {
         #expect(client.loss == .otherVersion)
     }
 
+    /// The app has moved on, and the session was begun by a Zutto from before.
+    @Test func sessionOfAnOlderVersionIsLostAsOne() async {
+        let (windowEnd, sessionEnd) = MemoryPipeEnd.pair()
+        let session = WirePeer(sessionEnd)
+        let client = SessionClient(transport: windowEnd, hello: WireHello(version: 3, minVersion: 2, features: [], emulator: "SwiftTerm"))
+        let seen = SeenOutputs(client)
+
+        session.tell(.hello(.sample))
+
+        await waitUntil { seen.hasEnded }
+
+        #expect(client.loss == .olderVersion)
+    }
+
     /// A session that itself finds the two apart says so with its end.
     @Test func sessionThatRefusesTheWindowsVersionIsLostAsOneOfAnotherVersion() async {
         let seen = SeenOutputs(client)
