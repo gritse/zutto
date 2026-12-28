@@ -32,7 +32,7 @@ struct TabCard: View {
     @State private var closing: ClosingQuestion?
 
     /// How far a swipe has moved the card, and how wide it is.
-    @State private var swiped: CGFloat = 0
+    @State private var flight = CardFlight()
     @State private var width: CGFloat = 0
 
     var body: some View {
@@ -68,12 +68,12 @@ struct TabCard: View {
         // The card is said before the button that lies on it.
         .accessibilityElement(children: .contain)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-        .offset(x: swiped)
-        .opacity(width > 0 ? 1 + swiped / (width * 1.5) : 1)
+        .offset(x: flight.offset)
+        .opacity(width > 0 ? 1 + flight.offset / (width * 1.5) : 1)
         .gesture(HorizontalSwipe(
             isEnabled: tab.takesChanges,
             // To the right the card stays. It is a swipe all the same, and no tap.
-            moved: { swiped = min(0, $0) },
+            moved: { flight.move(to: $0) },
             ended: { swipeEnded(distance: $0, speed: $1) }
         ))
         .confirmationDialog("Close “\(tab.label)”?", item: $closing, titleVisibility: .visible) { question in
@@ -128,28 +128,13 @@ struct TabCard: View {
         guard let question, !question.needsAsking else {
             closing = question
 
-            withAnimation(.snappy) {
-                swiped = 0
-            }
+            flight.comeBack()
 
             return
         }
 
-        withAnimation(.easeOut(duration: 0.2)) {
-            swiped = -width * 1.5
-        } completion: {
+        flight.leave(width: width) {
             close(question)
-
-            // The tab went, or its machine refused and it is still there, or there again. The card that
-            // was moved out of the way comes back with it, and not before the list has let go of one that
-            // went.
-            Task {
-                try? await Task.sleep(for: .milliseconds(500))
-
-                withAnimation(.snappy) {
-                    swiped = 0
-                }
-            }
         }
     }
 
