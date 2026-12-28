@@ -24,6 +24,10 @@ struct EditedList {
     ///
     /// The rest before the movement is short on purpose: a row that rests for 3 s does not
     /// follow the finger in the Simulator of iOS 27.3.
+    ///
+    /// What happens meanwhile is timed from before the row is pressed, as the drag holds the
+    /// test's thread. On a very busy Mac it can come while the row is only lifted, when the
+    /// list is not held yet: a failure there is to be taken for that first.
     func drag(
         _ name: String,
         below other: String,
@@ -56,15 +60,22 @@ struct EditedList {
     func awaitItSettles(file: StaticString = #filePath, line: UInt = #line) throws {
         app.awaitConnected(file: file, line: line)
 
-        let names = try machine.catalog().names().filter { $0 != "Box" }
+        var names: [String] = []
+
+        // Asked again each time, as the drop may only be on its way to the machine.
+        for _ in 0..<20 {
+            names = try machine.catalog().names().filter { $0 != "Box" }
+
+            if shown(names) == names {
+                break
+            }
+
+            RunLoop.current.run(until: .now + 0.5)
+        }
 
         // Said in the log, as a test under which the connection goes takes any order.
         XCTContext.runActivity(named: "The machine has \(names)") { _ in }
-
-        machine.waitUntil("the app shows the machine's order, \(names)", file: file, line: line) {
-            shown(names) == names
-        }
-
+        XCTAssertEqual(shown(names), names, "the app does not show the machine's order", file: file, line: line)
         XCTAssertEqual(app.state, .runningForeground, "the app ended after the drag", file: file, line: line)
     }
 

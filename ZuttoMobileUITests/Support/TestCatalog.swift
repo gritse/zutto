@@ -17,6 +17,10 @@ nonisolated struct TestCatalog: Decodable {
     }
 
     let id: Int
+
+    /// It grows by one with each change.
+    let revision: Int
+
     let workspaces: [Item]
 
     private let folders: [Item]?

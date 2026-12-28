@@ -41,14 +41,21 @@ final class ReorderLiveUITests: XCTestCase {
     func testAnotherZuttoChangesTheListUnderADrag() throws {
         let list = try editedList()
 
-        // There and back three times, from when the finger moves. A list that changes in the
-        // moment before, with the row lifted, is not held yet (the engine's README).
-        let moves = (0..<6).map { number in
-            (after: number == 0 ? 3 : 0.5, event: list.move("four", to: number.isMultiple(of: 2) ? 1 : 3))
+        let before = try list.machine.catalog().revision
+
+        // Behind "four" and back, from when the finger moves, and behind it at the end. A list
+        // that changes in the moment before, with the row lifted, is not held yet (the
+        // engine's README).
+        let moves = (0..<5).map { number in
+            (after: number == 0 ? 3 : 0.5, event: list.move("two", to: number.isMultiple(of: 2) ? 3 : 1))
         }
 
         list.drag("one", below: "three", while: moves)
-        try list.awaitOrder(["two", "three", "one", "four", "Box"])
+
+        // Dropped between "three" and "four", as the held list had them. In the machine's list
+        // "four" and "two" were there by then.
+        try list.awaitOrder(["three", "one", "four", "two", "Box"])
+        XCTAssertEqual(try list.machine.catalog().revision, before + moves.count + 1, "not every move was made")
     }
 
     /// The connection goes while the row is in the air, and is still gone at the drop: the
@@ -75,6 +82,8 @@ final class ReorderLiveUITests: XCTestCase {
     /// the drop still counts. Where among the others it lands then is not said here.
     func testTheConnectionGoesAndComesBackUnderADrag() throws {
         let list = try editedList()
+        let before = try list.machine.catalog().revision
+        let made = list.machine.connectionsMade
 
         list.drag("one", below: "three", holding: 9, while: [
             (after: 2.5, event: .network("refuse")),
@@ -83,8 +92,14 @@ final class ReorderLiveUITests: XCTestCase {
             (after: 1.0, event: .network("pass")),
         ])
 
+        // The other Zutto's move and the drop.
+        list.machine.waitUntil("both were made") { (try? list.machine.catalog().revision) == before + 2 }
         try list.awaitItSettles()
-        XCTAssertNotEqual(try list.machine.catalog().names(), ["four", "one", "two", "three", "Box"], "the drag was lost")
+
+        let names = try list.machine.catalog().names()
+
+        XCTAssertFalse(names.joined(separator: " ").contains("one two"), "the drag was lost: \(names)")
+        XCTAssertGreaterThan(list.machine.connectionsMade, made, "the connection did not go")
         XCTAssertFalse(list.app.alerts["Not Done"].exists)
     }
 

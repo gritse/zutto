@@ -46,7 +46,8 @@
 #      fakes run and those against sshd do not, as the Simulator starts no program;
 #      the app's own say that it was started on made-up data (ZuttoMobileAppTests), and
 #      its UI tests over a real connection are left out (ZuttoEngine/Tools/test-app.sh
-#      runs them);
+#      runs them). Its walks through the screens turned and with the largest text, which
+#      the scheme's test action leaves out as they are slow, are run here;
 #      then reads from the built app that it says the project's version, its own build
 #      number, the Debug identifier and this checkout's commit. Then the engine's test
 #      app with the tests it hosts, which are there for what only an app has, the
@@ -1131,7 +1132,11 @@ if [ "$destination" = started ]; then
 elif [ -n "$destination" ]; then
     echo "== The app and its tests, Debug, in the Simulator ($destination), with $ssh's and $engine's"
 
-    xcode simulator test -scheme ZuttoMobile -destination "$destination" -parallel-testing-enabled NO
+    # With the walks through the screens where there is little room (RoomUITests), which the
+    # test action leaves out by itself. A test that hangs is ended: ten minutes are far more
+    # than the slowest takes on a busy Mac.
+    TEST_RUNNER_ZUTTO_ROOM=1 xcode simulator test -scheme ZuttoMobile -destination "$destination" -parallel-testing-enabled NO \
+        -test-timeouts-enabled YES -default-test-execution-time-allowance 600
 
     # Four bundles ran, the app's tests, the SSH package's and the engine's two, each
     # with a line of its own, and none ran no test: a bundle whose tests were all left

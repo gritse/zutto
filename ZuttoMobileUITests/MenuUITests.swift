@@ -126,6 +126,9 @@ final class MenuUITests: XCTestCase {
 
         app.row("Clients").tap()
         app.navigationBars["2 Selected"].awaited()
+
+        // Unticked again only because Select All leaves out today what is in a folder that is
+        // ticked. That is a fault, and not how it should be: this goes once it is mended.
         app.row("Clients").tap()
         app.navigationBars["0 Selected"].awaited()
 
