@@ -31,7 +31,7 @@ struct MachineListToolbar: ToolbarContent {
         ToolbarSpacer(WindowCorner.isTaken ? .fixed : .flexible, placement: .bottomBar)
 
         ToolbarItem(placement: .bottomBar) {
-            AddMenu(machines: machines, makeWorkspace: makeWorkspace, makeFolder: makeFolder)
+            AddMenu(machines: machines, add: add, makeWorkspace: makeWorkspace, makeFolder: makeFolder)
         }
 
         if WindowCorner.isTaken {

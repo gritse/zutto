@@ -19,6 +19,7 @@ struct EditingList: View {
     let isReached: (Machine) -> Bool
 
     let edit: (Machine) -> Void
+    let add: () -> Void
 
     var body: some View {
         List {
@@ -28,6 +29,10 @@ struct EditingList: View {
 
             if store.storage == .notSaved {
                 NotSavedSection()
+            }
+
+            if store.isDemo, store.machines.isEmpty {
+                DemoIsEmptySection(add: add)
             }
 
             ForEach(store.machines) { machine in
@@ -79,6 +84,6 @@ struct EditingList: View {
 }
 
 #Preview {
-    EditingList(isReached: { _ in true }, edit: { _ in })
+    EditingList(isReached: { _ in true }, edit: { _ in }, add: {})
         .environment(ZuttoStore.preview())
 }

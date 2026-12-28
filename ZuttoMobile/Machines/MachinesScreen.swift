@@ -52,7 +52,7 @@ struct MachinesScreen: View {
         NavigationStack(path: $path) {
             ZStack {
                 if isEditing {
-                    EditingList(isReached: { isReached($0) }, edit: edit)
+                    EditingList(isReached: { isReached($0) }, edit: edit, add: add)
                 } else if filter.isOn {
                     NewsList(filter: filter) { path = [$0] }
                 } else {
@@ -64,6 +64,11 @@ struct MachinesScreen: View {
 
                         if store.storage == .notSaved {
                             NotSavedSection()
+                                .selectionDisabled()
+                        }
+
+                        if store.isDemo, store.machines.isEmpty {
+                            DemoIsEmptySection(add: add)
                                 .selectionDisabled()
                         }
 

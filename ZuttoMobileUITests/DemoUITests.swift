@@ -74,8 +74,34 @@ final class DemoUITests: XCTestCase {
         }
 
         app.buttons["Done"].tap()
+        app.staticTexts["No Machines"].awaited()
+
+        // Below the list, and in its middle.
+        for add in [app.toolbars.buttons["Add Machine"], app.collectionViews.buttons["Add Machine"]] {
+            add.awaited().tap()
+            app.navigationBars["New Machine"].awaited().buttons["Cancel"].tap()
+            app.navigationBars["New Machine"].awaitGone()
+        }
+
         leave.awaited().tap()
         app.buttons["Try the Demo"].awaited()
+    }
+
+    /// No machine is contacted, so nobody is asked whether it is theirs.
+    func testAMachineIsAddedWithoutAQuestion() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.buttons["Try the Demo"].awaited().tap()
+        app.chooseFromMenu("Add Machine")
+        app.textFields["Host"].awaited().tap()
+        app.textFields["Host"].typeText("attic.local")
+        app.textFields["User"].tap()
+        app.textFields["User"].typeText("robin")
+        app.navigationBars["New Machine"].buttons["Add"].tap()
+
+        app.navigationBars["New Machine"].awaitGone()
+        XCTAssertFalse(app.staticTexts["Is This Your Machine?"].exists)
+        app.row("attic.local").awaited()
     }
 
     /// Its key would let in nobody, so nobody can put it on a machine of theirs.

@@ -62,6 +62,9 @@ final class PlayedZutto {
     /// applied.
     var takeRefusal: () -> String? = { nil }
 
+    /// Whether a session that is made here says it is a shell at its prompt, as one with a real shell in it does.
+    var hasShells = false
+
     /// Called whenever the agent's program said or heard something: what a store
     /// that waits to be settled looks at.
     var onActivity: () -> Void = {}
@@ -333,10 +336,21 @@ final class PlayedZutto {
             return
         }
 
+        let before = Set(catalog.sessions.map(\.id))
         let applied = catalog.apply(request, socketFolder: Self.socketFolder)
 
         tell(applied.events)
+
+        if hasShells {
+            catalog.sessions.filter { !before.contains($0.id) }.forEach(beginShell)
+        }
+
         connection.say(applied.reply)
+    }
+
+    private func beginShell(in session: CatalogSession) {
+        happen(.status([:], titles: [session.id: "zsh"]))
+        happen(.facts([session.id: CatalogFacts(directory: session.directory, executable: "/bin/zsh", pid: 1, atPrompt: true)]))
     }
 
     private func tell(_ events: [CatalogEvent]) {

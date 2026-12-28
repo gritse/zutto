@@ -234,6 +234,7 @@ final class PlayedWorld {
         let made = PlayedCatalog(items ?? [], home: home, now: began) { makeID().uuidString }
         let agent = PlayedZutto(catalog: made.catalog)
 
+        agent.hasShells = isDemo
         agent.statuses = made.statuses
         agent.titles = made.titles
         agent.facts = made.facts
@@ -612,6 +613,7 @@ final class PlayedWorld {
         let made = PlayedCatalog([.workspace("", tabs: [PreviewTab("zsh")])], home: home, now: began) { makeID().uuidString }
         let agent = PlayedZutto(catalog: made.catalog)
 
+        agent.hasShells = isDemo
         agent.titles = made.titles
         agent.facts = made.facts
         tabs.screens.merge(made.screens.map { (WorkspaceTab.ID(machine: record.id, session: $0.key), $0.value) }) { $1 }

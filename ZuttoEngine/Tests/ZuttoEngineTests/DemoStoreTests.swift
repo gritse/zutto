@@ -142,9 +142,8 @@ struct DemoStoreTests {
 
         draft.host = "studio.local"
         #expect(store.change(machine.id, to: draft))
-        #expect(await eventually { machine.hostKeyQuestion != nil })
-        store.trust(try #require(machine.hostKeyQuestion))
-        #expect(await eventually { machine.standing == .connected && machine.workspaces?.map(\.label) == before })
+        #expect(await eventually { machine.host == "studio.local" && machine.standing == .connected && machine.workspaces?.map(\.label) == before })
+        #expect(machine.hostKeyQuestion == nil)
     }
 
     /// The files of its messages are found again by a run that did not make them.
@@ -186,7 +185,9 @@ struct DemoStoreTests {
         let workspace = try #require(store.machines.first?.workspaces?.first)
         let made = try #require(store.newTab(in: workspace.id, startingIn: "/Users/kim/weather"))
 
-        #expect(await eventually { store.tab(made)?.phase == .running })
+        // Called what the shells beside it are, and not after its folder.
+        #expect(await eventually { store.tab(made)?.phase == .running && store.tab(made)?.label == "zsh" })
+        #expect(store.tab(made)?.running == .prompt)
 
         let (terminal, session) = try await open(made)
 
@@ -198,7 +199,8 @@ struct DemoStoreTests {
         #expect(try program(in: made).lines.contains("/Users/kim/weather"))
     }
 
-    @Test func aMachineIsAddedAsARealOneIs() async throws {
+    /// Nothing is contacted, so there is no host key to compare: it was asked for one, with a command to look it up.
+    @Test func aMachineIsAddedWithoutAQuestion() async throws {
         var draft = MachineDraft()
 
         draft.name = "Attic"
@@ -208,9 +210,14 @@ struct DemoStoreTests {
         let id = try #require(store.addAndSave(draft))
         let machine = try #require(store.machine(id))
 
-        #expect(await eventually { machine.hostKeyQuestion != nil })
-        store.trust(try #require(machine.hostKeyQuestion))
-        #expect(await eventually { machine.standing == .connected && machine.workspaces?.isEmpty == false })
+        var wasAsked = false
+
+        #expect(await eventually {
+            wasAsked = wasAsked || machine.hostKeyQuestion != nil
+
+            return machine.standing == .connected && machine.workspaces?.isEmpty == false
+        })
+        #expect(!wasAsked)
 
         let tab = try #require(machine.workspaces?.first?.tabs.first)
 

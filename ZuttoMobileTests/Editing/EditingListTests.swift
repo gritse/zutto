@@ -21,7 +21,7 @@ struct EditingListTests {
             .folder("Clients", [.workspace("Site", tabs: [PreviewTab("zsh")])]),
         ])])
 
-        let screen = try HostedScreen(EditingList(isReached: { _ in true }, edit: { _ in }).environment(store))
+        let screen = try HostedScreen(EditingList(isReached: { _ in true }, edit: { _ in }, add: {}).environment(store))
 
         defer { screen.close() }
 
@@ -48,7 +48,7 @@ struct EditingListTests {
                 PreviewMachine("Attic", standing: standing, items: items),
             ])
 
-            let screen = try HostedScreen(EditingList(isReached: { _ in true }, edit: { _ in }).environment(store))
+            let screen = try HostedScreen(EditingList(isReached: { _ in true }, edit: { _ in }, add: {}).environment(store))
 
             defer { screen.close() }
 
