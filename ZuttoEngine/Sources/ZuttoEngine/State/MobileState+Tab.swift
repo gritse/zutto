@@ -60,18 +60,41 @@ nonisolated extension MobileState {
         return facts
     }
 
-    /// Whether a tab is gone for good, and with it what is kept of it. Not while the list of
-    /// machines cannot be read, when none is listed. And not while the machine itself still
-    /// lists it: one that the person closes is out of sight at once, and is back when the
-    /// machine refuses, or never hears of it.
-    func isKnownToBeGone(_ tab: WorkspaceTab.ID) -> Bool {
-        guard machines.unreadable.isEmpty, facts(of: tab).isGone else {
+    /// Whether a tab is gone for good, and with it what is kept of it: its machine is, or the
+    /// Zutto that had the tab says so itself.
+    ///
+    /// Not while the list of machines cannot be read, when none is listed. Not by a list that
+    /// may be behind, nor by what the person asked and is not answered: a tab they close is out
+    /// of sight at once, and is back when the machine refuses, or never hears of it. And not by
+    /// another catalog's list: at the machine's new address may be another computer.
+    ///
+    /// - Parameter catalog: The id of the catalog the tab was in; `nil` when nobody knows.
+    func isKnownToBeGone(_ tab: WorkspaceTab.ID, from catalog: String?) -> Bool {
+        guard machines.unreadable.isEmpty else {
             return false
         }
 
-        let told = catalog?.machines[tab.machine.catalog]?.mirror?.session(tab.id.inCatalog)
+        guard machines.record(tab.machine) != nil else {
+            return true
+        }
 
-        return machines.record(tab.machine) == nil || told?.workspace == nil
+        guard let known = self.catalog?.machines[tab.machine.catalog], known.isCatalogKnown,
+              let told = known.mirror, told.id == catalog else {
+            return false
+        }
+
+        return facts(of: tab).isGone && told.session(tab.id.inCatalog)?.workspace == nil
+    }
+
+    /// The id of the catalog a tab is listed in, as its machine told it last, in this run or
+    /// before; `nil` while no list has it, and for an agent that says no id.
+    func catalogListing(_ tab: WorkspaceTab.ID) -> String? {
+        guard let list = catalog?.machines[tab.machine.catalog]?.view ?? savedLists[tab.machine]?.catalog,
+              list.session(tab.id.inCatalog) != nil, !list.id.isEmpty else {
+            return nil
+        }
+
+        return list.id
     }
 
     /// What the outcomes the person saw of a machine's programs are kept under: its

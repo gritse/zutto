@@ -387,6 +387,39 @@ struct ChangesStoreTests {
         #expect(store.newTab(in: work.id) != nil)
     }
 
+    /// The address was a slip, or the machine was set up anew: the Zutto there knows nothing of the
+    /// tab, which is no word about it. What was written is out of sight until the first is back.
+    @Test func whatIsWrittenStaysWhenAnotherComputerIsAtTheMachinesNewAddress() async throws {
+        let (store, machine) = try await connected()
+        let tab = Listing.tab(2)
+
+        func reach(_ host: String) async {
+            #expect(store.change(machine.id, to: .sample(Listing.name, host: host)))
+            #expect(await eventually { bench.ssh.held == 1 })
+            bench.ssh.answer(.loggedIn)
+            #expect(await eventually { machine.standing == .connected && machine.items != nil })
+        }
+
+        store.messages.write("a long text", with: [], in: tab)
+        bench.agents["other.example"].agent.catalog = Catalog(id: "C0000000-0000-4000-8000-0000000000FF", revision: 3)
+
+        await reach("other.example")
+
+        #expect(store.tab(tab) == nil)
+        #expect(store.messages.inField(of: tab)?.text == "a long text")
+
+        await reach(Self.host)
+
+        #expect(await eventually { store.tab(tab) != nil })
+        #expect(store.messages.inField(of: tab)?.text == "a long text")
+
+        // That one's own word counts.
+        try await another(.close(id: 1, session: Self.session(2)))
+
+        #expect(await eventually { store.tab(tab) == nil })
+        #expect(store.messages.inField(of: tab) == nil)
+    }
+
     /// The tab is out of sight at the tap, and its message is not forgotten before the machine says
     /// that the tab is gone.
     @Test func aTabWhoseClosingWasGivenUpHasItsMessage() async throws {
@@ -570,6 +603,7 @@ struct ChangesStoreTests {
         let tab = try #require(store.tab(id))
 
         #expect(await eventually { changes.count == 1 })
+        store.messages.write("a long text", with: [], in: id)
 
         await leave(store)
 
@@ -588,6 +622,7 @@ struct ChangesStoreTests {
         #expect(work.tabs.last === tab)
         #expect(store.failedChanges == nil)
         #expect(store.state.changes == ChangesState())
+        #expect(store.messages.inField(of: id)?.text == "a long text")
     }
 
     /// A workspace closed and the app left halfway: the machine closed one tab and

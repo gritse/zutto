@@ -22,6 +22,13 @@ public final class Messages {
     /// What became of the last message of a tab that had files.
     private var outcomes: [WorkspaceTab.ID: MessageSending] = [:]
 
+    /// The catalog each tab was listed in when something was written there, by its id: only that one's word says
+    /// that the tab is gone.
+    @ObservationIgnored private(set) var catalogs: [WorkspaceTab.ID: String] = [:]
+
+    /// Says the id of the catalog that lists a tab, when that is known.
+    @ObservationIgnored var catalog: (WorkspaceTab.ID) -> String? = { _ in nil }
+
     @ObservationIgnored private let makeID: () -> UUID
     @ObservationIgnored private let removeFile: (MessageAttachment) -> Void
 
@@ -42,6 +49,7 @@ public final class Messages {
     /// more is removed. Nothing happens while the message in the field is on its way.
     public func write(_ text: String, with files: [MessageAttachment], in tab: WorkspaceTab.ID) {
         if book.inField(of: tab)?.state != .sending {
+            noteCatalog(of: tab)
             take(.write(text, files: files, in: tab))
         }
     }
@@ -122,6 +130,7 @@ public final class Messages {
 
     /// Notes a text that was in no field as sent.
     func handOver(_ text: String, in tab: WorkspaceTab.ID) -> Message.ID {
+        noteCatalog(of: tab)
         take(.handOver(text, in: tab))
 
         return book.messages.last?.id ?? makeID()
@@ -139,11 +148,18 @@ public final class Messages {
         take(.settled(ids))
     }
 
+    private func noteCatalog(of tab: WorkspaceTab.ID) {
+        if let catalog = catalog(tab) {
+            catalogs[tab] = catalog
+        }
+    }
+
     /// Forgets the messages of tabs that are gone.
     ///
+    /// - Parameter isGone: Whether a tab is, that was in the catalog of this id.
     /// - Returns: Those tabs.
-    func forget(where isGone: (WorkspaceTab.ID) -> Bool) -> Set<WorkspaceTab.ID> {
-        let gone = Set(book.messages.map(\.tab)).union(outcomes.keys).filter(isGone)
+    func forget(where isGone: (WorkspaceTab.ID, String?) -> Bool) -> Set<WorkspaceTab.ID> {
+        let gone = Set(book.messages.map(\.tab)).union(outcomes.keys).filter { isGone($0, catalogs[$0]) }
 
         guard !gone.isEmpty else {
             return []
@@ -154,6 +170,7 @@ public final class Messages {
         for tab in gone {
             underWay[tab] = nil
             outcomes[tab] = nil
+            catalogs[tab] = nil
         }
 
         return gone

@@ -232,6 +232,10 @@ public final class ZuttoStore {
             send(.networkChanged(at: timing.now))
         }
 
+        messages.catalog = { [weak self] in
+            self?.state.catalogListing($0)
+        }
+
         send(.launched)
     }
 
@@ -369,7 +373,7 @@ public final class ZuttoStore {
             showing.show(state, in: self)
         } while !waiting.isEmpty
 
-        for gone in messages.forget(where: { state.isKnownToBeGone($0) }) {
+        for gone in messages.forget(where: { state.isKnownToBeGone($0, from: $1) }) {
             sender.stop(gone)
         }
 
