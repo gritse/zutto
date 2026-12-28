@@ -84,6 +84,9 @@ struct MessageFieldTests {
 
         #expect(await eventually { view.bounds.height > line * 2 })
 
+        // That the field was drawn anew for it did not end the word.
+        #expect((view.markedTextRange != nil) == (words == .marked))
+
         let moves = KeyboardMoves()
 
         #expect(drafts.send(from: field, to: terminal))
@@ -101,6 +104,58 @@ struct MessageFieldTests {
 
         #expect(drafts[terminal.id].text == "late words")
         #expect(view.text == "late words")
+
+        // Shaken, the phone does not bring back what was sent.
+        view.undoManager?.undo()
+
+        #expect(!view.text.contains(Self.dictated))
+    }
+
+    /// Where the end of a dictation goes nobody can say: it may be to the view that has the
+    /// keyboard for that moment.
+    @Test func wordsThatWentToTheStandInAreInTheField() async throws {
+        let (screen, view) = try await open()
+
+        defer { screen.close() }
+
+        view.insertText("run")
+
+        field.settle { _ in
+            #expect(view.standIn.isFirstResponder)
+
+            view.standIn.setMarkedText("the te", selectedRange: NSRange(location: 6, length: 0))
+
+            return ""
+        }
+
+        #expect(view.text == "the te")
+        #expect(drafts[terminal.id].text == "the te")
+
+        view.standIn.insertText("sts")
+
+        #expect(view.text == "the tests")
+        #expect(view.standIn.text.isEmpty)
+        #expect(view.isFirstResponder)
+    }
+
+    /// What the view did not tell of stays, however often the field is drawn.
+    @Test func wordsTheFieldWasNotToldOfAreNotWrittenOver() async throws {
+        let (screen, view) = try await open()
+
+        defer { screen.close() }
+
+        view.insertText("run")
+        view.textStorage.append(NSAttributedString(string: " it"))
+        drafts[terminal.id].note = .tooMany
+
+        // The sentence over the field: it was drawn.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(view.text == "run it")
+
+        drafts[terminal.id].write("another")
+
+        #expect(await eventually { view.text == "another" })
     }
 
     /// What is sent is all that stands in the field at the tap.
@@ -117,12 +172,18 @@ struct MessageFieldTests {
         field.settle { text in
             sent = text
 
-            return ""
+            #expect(!view.isFirstResponder)
+
+            // As when the terminal refuses it, or its files go first.
+            return text
         }
 
         let words = sent
 
         #expect(words == Self.dictated)
+        #expect(view.text == Self.dictated)
+        #expect(view.markedTextRange == nil)
+        #expect(view.isFirstResponder)
     }
 
     @Test func fieldThatIsLockedKeepsItsTextAndTheKeyboard() async throws {
@@ -172,6 +233,12 @@ struct MessageFieldTests {
         try await Task.sleep(for: .milliseconds(500))
 
         #expect(view.bounds.height == five)
+
+        // So long that it is not measured any more.
+        view.insertText(String(repeating: "word ", count: 1000))
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(view.bounds.height == five)
     }
 
     /// A shell reads quotes only as they are typed.
@@ -180,7 +247,7 @@ struct MessageFieldTests {
 
         view.write(prose: true)
 
-        #expect(view.autocorrectionType == .yes)
+        #expect(view.autocorrectionType == .default)
         #expect(view.autocapitalizationType == .sentences)
 
         view.write(prose: false)

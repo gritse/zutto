@@ -69,12 +69,10 @@ final class MessageFieldHandle {
 
         let left = use(view.text)
 
-        if view.text != left {
-            view.text = left
-        }
+        view.replace(with: left)
 
         if hadKeyboard {
-            _ = view.becomeFirstResponder()
+            view.goOnWriting()
         }
     }
 }

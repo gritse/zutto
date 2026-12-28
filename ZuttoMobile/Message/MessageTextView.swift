@@ -7,17 +7,31 @@ import UIKit
 
 /// The text view of the field for a message: plain text in the body's font, without room
 /// around it, that scrolls once it has more lines than the field shows.
-final class MessageTextView: UITextView {
+final class MessageTextView: UITextView, UITextViewDelegate {
     /// How many lines the field grows to.
     static let lineLimit = 5
+
+    /// A text of so many characters fills them in any width, and is not measured: that lays
+    /// out all of it, at each letter.
+    private static let longText = 2000
 
     /// What the field says while it is empty, for VoiceOver: what is seen of it is not the
     /// text view's.
     var prompt = ""
 
-    /// Has the keyboard for a moment in this view's place (`endWriting`). Nothing is written
-    /// into it.
-    private let standIn = UITextView()
+    /// Whether what is in it cannot be changed now, and is grey. Its colour is set only then:
+    /// it is given to the whole text, also to a word that is being composed.
+    var isLocked = false {
+        didSet {
+            if isLocked != oldValue {
+                textColor = isLocked ? .secondaryLabel : .label
+            }
+        }
+    }
+
+    /// Has the keyboard for a moment in this view's place (`endWriting`). What the system
+    /// writes into it all the same, as the end of a dictation, is this view's.
+    let standIn = UITextView()
 
     /// Whether it takes no keyboard now. Giving it up is not enough for a view that goes out
     /// of sight: SwiftUI, as it takes the touches from the views above it, has UIKit give the
@@ -31,6 +45,7 @@ final class MessageTextView: UITextView {
         super.init(frame: .zero, textContainer: nil)
 
         backgroundColor = .clear
+        textColor = .label
         font = .preferredFont(forTextStyle: .body)
         adjustsFontForContentSizeCategory = true
         textContainerInset = .zero
@@ -38,6 +53,7 @@ final class MessageTextView: UITextView {
         alwaysBounceVertical = false
         accessibilityLabel = String(localized: "Message")
 
+        standIn.delegate = self
         standIn.alpha = 0
         standIn.isUserInteractionEnabled = false
         standIn.isAccessibilityElement = false
@@ -78,15 +94,36 @@ final class MessageTextView: UITextView {
 
     /// The height of its text in a width, with as many lines as the field shows at most.
     func height(in width: CGFloat) -> CGFloat {
-        let all = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let line = font.map { $0.lineHeight + $0.leading } ?? 0
+        let most = (line * CGFloat(Self.lineLimit)).rounded(.up)
 
-        return min(all, (line * CGFloat(Self.lineLimit)).rounded(.up))
+        guard textStorage.length < Self.longText else {
+            return most
+        }
+
+        return min(sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height, most)
     }
 
-    /// Ends what is being written, as giving up the keyboard does: a word that is only
-    /// proposed is confirmed, a correction and one still underlined alike, and a dictation is
-    /// over. The view has no keyboard after it, until `becomeFirstResponder`.
+    /// Puts another text in the place of what was written, which no undoing brings back. A
+    /// word that is still proposed is none any more, also when the text is the same.
+    func replace(with other: String) {
+        guard text != other || markedTextRange != nil else {
+            return
+        }
+
+        // Only now, that the text was read: before, a word whose mark is ended is not told of.
+        if markedTextRange != nil {
+            unmarkText()
+        }
+
+        text = other
+        undoManager?.removeAllActions()
+    }
+
+    /// Ends what is being written, as giving up the keyboard does: a correction that is
+    /// offered and a dictation. A word that is still underlined stays so and is in the text
+    /// as it stands, until `replace`. The view has no keyboard after it, until
+    /// `goOnWriting`.
     ///
     /// The keyboard goes to another view and not away: a view that gives it up and takes it
     /// back in the same turn has it move down and up again.
@@ -96,10 +133,41 @@ final class MessageTextView: UITextView {
         }
     }
 
-    /// Prose is corrected as anywhere, and a command never: not in its quotes either, which a
-    /// shell reads only as they are typed.
+    /// The other end of `endWriting`: the keyboard is this view's again, or nobody's.
+    func goOnWriting() {
+        if !becomeFirstResponder() {
+            _ = standIn.resignFirstResponder()
+        }
+    }
+
+    // MARK: What is written into the stand-in
+
+    func textViewDidChange(_ view: UITextView) {
+        // A word that is only proposed is not all of it yet.
+        if view === standIn, standIn.markedTextRange == nil {
+            takeOver()
+        }
+    }
+
+    func textViewDidEndEditing(_ view: UITextView) {
+        if view === standIn {
+            takeOver()
+        }
+    }
+
+    private func takeOver() {
+        guard let strayed = standIn.text, !strayed.isEmpty else {
+            return
+        }
+
+        standIn.text = ""
+        insertText(strayed)
+    }
+
+    /// Prose is corrected as the person has it in Settings, and a command never: not in its
+    /// quotes either, which a shell reads only as they are typed.
     func write(prose isProse: Bool) {
-        let correction: UITextAutocorrectionType = isProse ? .yes : .no
+        let correction: UITextAutocorrectionType = isProse ? .default : .no
 
         guard autocorrectionType != correction else {
             return

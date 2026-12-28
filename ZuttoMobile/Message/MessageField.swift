@@ -43,13 +43,14 @@ struct MessageField: UIViewRepresentable {
         context.coordinator.field = self
 
         view.prompt = prompt
-        view.textColor = isLocked ? .secondaryLabel : .label
+        view.isLocked = isLocked
         view.write(prose: isProse)
 
-        // What is typed is here before SwiftUI knows of it, so this is what was changed
-        // elsewhere: a message that came back, or was sent.
-        if view.text != text {
-            view.text = text
+        // Only what was changed elsewhere, as by a message that came back or was sent: what
+        // the view has and did not tell of is not written over.
+        if context.coordinator.known != text {
+            context.coordinator.known = text
+            view.replace(with: text)
         }
     }
 
