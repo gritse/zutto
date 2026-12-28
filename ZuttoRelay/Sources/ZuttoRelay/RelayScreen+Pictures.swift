@@ -53,6 +53,7 @@ nonisolated extension RelayScreen {
 
         pictures = PictureQueue(
             storedPictures(),
+            shown: shownPictures(),
             isAlternateScreen: terminal.isCurrentBufferAlternate,
             limit: pictureLimit,
             putsInOrder: windowIsSwiftTerm
@@ -122,6 +123,18 @@ nonisolated extension RelayScreen {
     private func letGoOfTheQueueOnceItIsDone() {
         if pictures?.isDone == true {
             pictures = nil
+        }
+    }
+
+    /// The IDs of the pictures that placeholder cells on the screen show. Each cell of the
+    /// screen is looked at, once for a paint, which reads them all as well.
+    private func shownPictures() -> Set<UInt32> {
+        terminal.terminalLock.withLock {
+            let snapshot = terminal.kittyGraphicsRenderSnapshot()
+
+            // The size of a cell decides only which cells at a picture's edges stay blank, as
+            // it is fitted into its cells: a usual one does.
+            return Set(terminal.visibleKittyPlaceholderPlacements(snapshot: snapshot, cellWidth: 8, cellHeight: 16).map(\.imageId))
         }
     }
 

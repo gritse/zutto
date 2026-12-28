@@ -227,6 +227,24 @@ struct RelayPicturesTests {
         #expect(all.terminal?.pictures.keys.sorted() == [9, 42])
     }
 
+    /// A window that takes less than there is gets what is on its screen, as after a
+    /// resize the picture Claude Code did not send again, and not the newer one that no
+    /// cell shows any more.
+    @Test func pictureOnTheScreenFindsRoomBeforeANewerOne() async {
+        let printed = PlayedPicture.large(1).joined() + PlayedPicture.placing(1)
+            + PlayedPicture.large(2, seed: 5).joined() + PlayedPicture.placing(2)
+            + PlayedPicture.cells(color: "38;5;2") + "\u{1B}[2J\u{1B}[H" + PlayedPicture.cells(color: "38;5;1")
+        let relay = await relay(printed: printed, taking: 200_000)
+        let window = Window()
+
+        window.read(await relay.take(.windowAttached).outputs)
+        await sendPieces(of: relay, to: window)
+
+        #expect(window.terminal?.pictures.keys.sorted() == [1])
+        #expect(window.terminal?.shownPictures == whole(printed).shownPictures)
+        #expect(window.terminal?.shownPictures.isEmpty == false)
+    }
+
     // MARK: The program goes on meanwhile
 
     /// What the shell prints between two pieces reaches the window in its order, and the

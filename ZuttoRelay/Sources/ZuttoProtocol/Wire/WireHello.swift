@@ -49,7 +49,7 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
     /// How many bytes of pictures the window takes at most with a paint, as they are
     /// sent: compressed, in base64 and with their escape sequences. The pictures a
     /// program sent earlier are not in the paint itself; a session sends them after
-    /// it, the newest first, as far as this goes, and never more than
+    /// it, those on the screen first, as far as this goes, and never more than
     /// `mostPictureBytes` (`takenPictureBytes`). Absent, 0 or less means none, so that
     /// a window from before this gets the paint it always got. An older session does
     /// not know it, and sends none.

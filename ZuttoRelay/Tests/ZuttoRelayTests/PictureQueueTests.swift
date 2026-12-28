@@ -70,8 +70,13 @@ struct PictureQueueTests {
         )
     }
 
-    private func queue(_ snapshot: KittyGraphicsRenderSnapshot, limit: Int = 8 << 20, putsInOrder: Bool = true) -> PictureQueue {
-        PictureQueue(snapshot, isAlternateScreen: false, limit: limit, putsInOrder: putsInOrder)
+    private func queue(
+        _ snapshot: KittyGraphicsRenderSnapshot,
+        shown: Set<UInt32> = [],
+        limit: Int = 8 << 20,
+        putsInOrder: Bool = true
+    ) -> PictureQueue {
+        PictureQueue(snapshot, shown: shown, isAlternateScreen: false, limit: limit, putsInOrder: putsInOrder)
     }
 
     /// What puts the pictures in order at the end, the one used last at the end.
@@ -109,6 +114,17 @@ struct PictureQueueTests {
             bytes(storing: image(3)), bytes(storing: image(2)), bytes(storing: image(1)), order(1, 2, 3),
         ])
         #expect(queue.isDone)
+    }
+
+    /// Those on the screen are the first to find room, the newest of them first, and then
+    /// the others. In the end the order is the same one whichever went first.
+    @Test func picturesOnTheScreenGoBeforeNewerOnes() {
+        let stored = snapshot([image(1), image(2), image(3), image(4)])
+        var queue = queue(stored, shown: [1, 3, 9])
+
+        #expect(pieces(of: &queue, stored) == [
+            bytes(storing: image(3)), bytes(storing: image(1)), bytes(storing: image(4)), bytes(storing: image(2)), order(1, 2, 3, 4),
+        ])
     }
 
     /// One that is too large is passed over for the next one, and what was sent never
@@ -433,7 +449,7 @@ struct PictureQueueTests {
     /// Those of a full-screen program's screen go with it.
     @Test func picturesOfAFullScreenProgramGoWithItsScreen() {
         let stored = snapshot([image(1), image(2)])
-        var queue = PictureQueue(stored, isAlternateScreen: true, limit: 8 << 20, putsInOrder: true)
+        var queue = PictureQueue(stored, shown: [], isAlternateScreen: true, limit: 8 << 20, putsInOrder: true)
 
         queue.look(at: stored, isAlternateScreen: true)
         queue.followRead(snapshot([]), isAlternateScreen: false)

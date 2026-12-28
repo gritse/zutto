@@ -9,8 +9,10 @@ import SwiftTerm
 /// terminal had stored on the screen that was painted, in pieces small enough that what
 /// the shell prints next never waits long behind one.
 ///
-/// The newest picture goes first, and one that is larger than the bytes the window has
-/// left for pictures is passed over. A picture comes with its placements for placeholder
+/// Those that cells on the screen show go first, and then the others, the newest first
+/// each: after an erase the ones a program did not send again are the oldest, and may be
+/// all there is to see. One that is larger than the bytes the window has left for
+/// pictures is passed over. A picture comes with its placements for placeholder
 /// cells, as they are when it is finished, each of those that say the same once, and one
 /// that is not placed comes as well, as a program may place it later. One that is placed
 /// at a position alone is left out.
@@ -71,7 +73,7 @@ nonisolated struct PictureQueue {
     /// Whether the last piece puts the pictures in order.
     private let putsInOrder: Bool
 
-    /// The pictures not begun yet, the newest first.
+    /// The pictures not begun yet, in the order they go.
     private var waiting: [Entry]
 
     private var begun: Begun?
@@ -86,17 +88,26 @@ nonisolated struct PictureQueue {
 
     /// - Parameters:
     ///   - snapshot: What the headless terminal has at the paint.
+    ///   - shown: The IDs of the pictures that cells on the screen show then.
     ///   - isAlternateScreen: Whether that is of a full-screen program's screen.
     ///   - limit: How many bytes of pictures the window takes.
     ///   - putsInOrder: Whether the last piece puts them in order.
-    init(_ snapshot: KittyGraphicsRenderSnapshot, isAlternateScreen: Bool, limit: Int, putsInOrder: Bool) {
+    init(
+        _ snapshot: KittyGraphicsRenderSnapshot,
+        shown: Set<UInt32>,
+        isAlternateScreen: Bool,
+        limit: Int,
+        putsInOrder: Bool
+    ) {
         areOnAlternateScreen = isAlternateScreen
         self.putsInOrder = putsInOrder
         room = limit
 
-        waiting = snapshot.imagesById.values
+        let newestFirst = snapshot.imagesById.values
             .sorted { $0.contentGeneration > $1.contentGeneration }
             .map { Entry(id: $0.imageId, generation: $0.contentGeneration) }
+
+        waiting = newestFirst.filter { shown.contains($0.id) } + newestFirst.filter { !shown.contains($0.id) }
     }
 
     /// Whether a picture is unfinished in the window's terminal.
