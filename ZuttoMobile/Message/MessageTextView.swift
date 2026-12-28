@@ -111,6 +111,12 @@ final class MessageTextView: UITextView, UITextViewDelegate {
             return
         }
 
+        // Whoever hears of changes hears of none: ending a mark tells of the text there was,
+        // which would be written into the message again that it was just sent with.
+        let listener = delegate
+
+        delegate = nil
+
         // Only now, that the text was read: before, a word whose mark is ended is not told of.
         if markedTextRange != nil {
             unmarkText()
@@ -118,6 +124,7 @@ final class MessageTextView: UITextView, UITextViewDelegate {
 
         text = other
         undoManager?.removeAllActions()
+        delegate = listener
     }
 
     /// Ends what is being written, as giving up the keyboard does: a correction that is

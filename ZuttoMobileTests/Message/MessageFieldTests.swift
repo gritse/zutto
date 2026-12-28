@@ -91,8 +91,10 @@ struct MessageFieldTests {
 
         #expect(drafts.send(from: field, to: terminal))
 
-        // At once, as the next word may come right behind it.
+        // At once, as the next word may come right behind it, or a second tap on Send.
         #expect(view.text.isEmpty)
+        #expect(drafts[terminal.id].text.isEmpty)
+        #expect(!drafts[terminal.id].canBeSent)
         #expect(view.isFirstResponder)
         #expect(await eventually { view.bounds.height == line })
 
