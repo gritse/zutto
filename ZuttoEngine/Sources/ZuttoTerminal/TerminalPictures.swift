@@ -31,7 +31,7 @@ public final class TerminalPictures {
 
     private var pictures: [WorkspaceTab.ID: UIImage] = [:]
 
-    /// The tabs that have one in memory, the one that came last at the end.
+    /// The tabs that have one in memory, the one that was asked for last at the end.
     private var order: [WorkspaceTab.ID] = []
 
     private let files: PictureFiles?
@@ -56,9 +56,16 @@ public final class TerminalPictures {
         keep(drawn, of: terminal.id)
     }
 
-    /// Reads a tab's picture from disk, unless it is in memory.
+    /// Reads a tab's picture from disk, unless it is in memory. Whoever shows a picture asks for it, so the ones that
+    /// were not asked for the longest are let go first.
     public func load(_ tab: WorkspaceTab.ID) async {
-        guard pictures[tab] == nil, let read = await files?.read(tab), pictures[tab] == nil else {
+        guard pictures[tab] == nil else {
+            use(tab)
+
+            return
+        }
+
+        guard let read = await files?.read(tab), pictures[tab] == nil else {
             return
         }
 
@@ -87,12 +94,16 @@ public final class TerminalPictures {
 
     private func hold(_ picture: UIImage, of tab: WorkspaceTab.ID) {
         pictures[tab] = picture
-        order.removeAll { $0 == tab }
-        order.append(tab)
+        use(tab)
 
         while order.count > Self.limit {
             pictures[order.removeFirst()] = nil
         }
+    }
+
+    private func use(_ tab: WorkspaceTab.ID) {
+        order.removeAll { $0 == tab }
+        order.append(tab)
     }
 }
 

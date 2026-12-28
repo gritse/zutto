@@ -42,6 +42,24 @@ final class TerminalPicturesTests {
         #expect(next[tab] != nil)
     }
 
+    /// Among many cards, one that came into sight again was the first to lose its picture, as it was not
+    /// counted as used.
+    @Test func pictureThatIsAskedForAgainStays() async throws {
+        let pictures = TerminalPictures()
+        let machine = try tabs[0].machine
+        let many = (0...TerminalPictures.limit).map { WorkspaceTab.ID(machine: machine, session: "\($0)") }
+
+        for tab in many.dropLast() {
+            pictures.keep(Self.picture, of: tab)
+        }
+
+        await pictures.load(many[0])
+        pictures.keep(Self.picture, of: try #require(many.last))
+
+        #expect(pictures[many[0]] != nil)
+        #expect(pictures[many[1]] == nil)
+    }
+
     /// A row or a column of pixels that the terminal covered in part was a grey line in the
     /// picture.
     @Test(arguments: [CGSize(width: 402, height: 463.4), CGSize(width: 402.3, height: 700)])
