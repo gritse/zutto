@@ -32,12 +32,15 @@ struct EditingList: View {
 
             ForEach(store.machines) { machine in
                 Section {
-                    EditingRows(
-                        items: machine.items ?? [],
-                        place: .topLevel(of: machine.id),
-                        canChange: machine.takesChanges,
-                        isReached: isReached(machine)
-                    )
+                    // What is on a machine nobody knows yet is not nothing.
+                    if let items = machine.items {
+                        EditingRows(
+                            items: items,
+                            place: .topLevel(of: machine.id),
+                            canChange: machine.takesChanges,
+                            isReached: isReached(machine)
+                        )
+                    }
                 } header: {
                     EditingMachineHeader(machine: machine) { edit(machine) }
                 }

@@ -40,6 +40,28 @@ struct EditingListTests {
         #expect(rows(of: screen) == before)
     }
 
+    /// A machine whose list is not known yet was called empty.
+    @Test func aListThatIsNotKnownIsNotCalledEmpty() async throws {
+        func rows(for standing: Standing, items: [PreviewItem]?) async throws -> Int {
+            let store = ZuttoStore.preview([
+                PreviewMachine("Studio", items: [.workspace("Shop", tabs: [PreviewTab("zsh")])]),
+                PreviewMachine("Attic", standing: standing, items: items),
+            ])
+
+            let screen = try HostedScreen(EditingList(isReached: { _ in true }, edit: { _ in }).environment(store))
+
+            defer { screen.close() }
+
+            #expect(await eventually { !self.rows(of: screen).isEmpty })
+            try await Task.sleep(for: .milliseconds(300))
+
+            return self.rows(of: screen).count
+        }
+
+        #expect(try await rows(for: .connecting(.reaching), items: nil) == 1)
+        #expect(try await rows(for: .connected, items: []) == 2)
+    }
+
     /// The cells in sight, by their places.
     private func rows(of screen: HostedScreen) -> [IndexPath: ObjectIdentifier] {
         guard let list = screen.view(UICollectionView.self) else {
