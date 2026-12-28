@@ -37,6 +37,18 @@ struct CoveredTerminalTests {
         recognizer.setValue(UIGestureRecognizer.State.possible.rawValue, forKey: "state")
     }
 
+    /// Has the library answer a hold on a word, and the person choose Select.
+    private func hold(_ view: PhoneTerminalView) throws {
+        let recognizer = try #require(view.gestureRecognizers?.first { $0 is UILongPressGestureRecognizer })
+        let answer = NSSelectorFromString("longPress:")
+
+        try #require(view.responds(to: answer))
+        recognizer.setValue(UIGestureRecognizer.State.began.rawValue, forKey: "state")
+        view.perform(answer, with: recognizer)
+        recognizer.setValue(UIGestureRecognizer.State.ended.rawValue, forKey: "state")
+        view.select(nil)
+    }
+
     /// Nothing can be typed there until the person did what the notice offers.
     @Test(arguments: [TerminalCover.shownElsewhere, .ended(.lost)])
     func aTapUnderANoticeThatWaitsForThePersonBringsNoKeyboard(_ cover: TerminalCover) async throws {
@@ -56,10 +68,50 @@ struct CoveredTerminalTests {
         #expect(!terminal.isFocused)
         #expect(terminal.taps == 0)
 
-        // Text is marked with the keyboard, by holding a word, also of a tab that ended.
+        // Text is marked there, by holding a word, also of a tab that ended.
         try await Task.sleep(for: .milliseconds(50))
+        try hold(view)
 
-        #expect(view.becomeFirstResponder())
+        #expect(view.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil))
+        #expect(!terminal.isFocused)
+        #expect(terminal.taps == 0)
+    }
+
+    /// The keyboard moves the terminal by its height, and the word under the finger with it.
+    @Test func aHoldMarksTextWithoutAKeyboardAndATapBringsItThen() async throws {
+        let terminal = TabTerminal.preview()
+        let screen = try page(of: terminal)
+
+        defer { screen.close() }
+
+        #expect(await eventually { screen.view(PhoneTerminalView.self) != nil && terminal.takesInput })
+
+        let view = try #require(screen.view(PhoneTerminalView.self))
+        let height = view.bounds.height
+
+        try hold(view)
+
+        #expect(view.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil))
+
+        try await Task.sleep(for: .milliseconds(600))
+
+        #expect(!terminal.isFocused)
+        #expect(!view.isFirstResponder)
+        #expect(view.inputView != nil)
+        #expect(view.bounds.height == height)
+
+        try tap(view)
+
+        #expect(terminal.isFocused)
+        #expect(view.isFirstResponder)
+        #expect(view.inputView == nil)
+        #expect(await eventually { terminal.taps == 1 })
+
+        // With the keyboard up a hold changes nothing about it.
+        try hold(view)
+
+        #expect(terminal.isFocused)
+        #expect(view.inputView == nil)
     }
 
     @Test func aTapOnATerminalThatIsThereBringsTheKeyboard() async throws {

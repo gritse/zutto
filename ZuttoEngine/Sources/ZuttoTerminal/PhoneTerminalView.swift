@@ -53,6 +53,21 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
     /// there, open a link and mark text, they go on doing.
     var tapBringsKeyboard: () -> Bool = { true }
 
+    /// Whether text is marked here without a keyboard. The system shows its menu, and asks what
+    /// can be copied, only where the first responder is, and a first responder brings a
+    /// keyboard: so the view is one with an empty keyboard then. It counts as having none,
+    /// for the library as for the engine, until a tap or a screen brings it.
+    private var isMarking = false
+
+    override var isFirstResponder: Bool {
+        super.isFirstResponder && !isMarking
+    }
+
+    /// Whether the library is answering a hold now.
+    private var isHeld: Bool {
+        gestureRecognizers?.contains { $0 is UILongPressGestureRecognizer && $0.state == .began } == true
+    }
+
     /// Called when the person tapped the terminal and it has the keyboard, to type there: it
     /// took it for the tap, or had it.
     var onTap: () -> Void = {}
@@ -329,25 +344,61 @@ final class PhoneTerminalView: TerminalView, TerminalViewDelegate, SessionTermin
 
     /// The library takes the keyboard from inside its answer to a tap, for which alone the
     /// recognizer has ended. It waits for a second tap before, so that a tap is known here
-    /// by nothing sooner.
+    /// by nothing sooner. It takes it for a hold, too, to show its menu: that brings no
+    /// keyboard where none is up, as the terminal would move away under the finger.
     override func becomeFirstResponder() -> Bool {
         guard isFirstResponder || singleTap?.state != .ended || tapBringsKeyboard() else {
             return false
         }
 
+        if isHeld, !isFirstResponder, isMarking || window?.firstResponderInside == nil {
+            return beginMarking()
+        }
+
+        let wasMarking = isMarking
+
+        if wasMarking {
+            isMarking = false
+            inputView = nil
+        }
+
         let took = super.becomeFirstResponder()
 
         if took {
+            if wasMarking {
+                reloadInputViews()
+            }
+
             onFocus(true)
         }
 
         return took
     }
 
+    private func beginMarking() -> Bool {
+        isMarking = true
+        inputView = UIView()
+
+        guard super.becomeFirstResponder() else {
+            endMarking()
+
+            return false
+        }
+
+        return true
+    }
+
+    private func endMarking() {
+        isMarking = false
+        inputView = nil
+    }
+
     override func resignFirstResponder() -> Bool {
         let left = super.resignFirstResponder()
 
-        if left {
+        if left, isMarking {
+            endMarking()
+        } else if left {
             onFocus(false)
         }
 

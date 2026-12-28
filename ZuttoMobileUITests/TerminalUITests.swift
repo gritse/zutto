@@ -33,6 +33,27 @@ final class TerminalUITests: XCTestCase {
         app.buttons["logs"].awaited()
     }
 
+    /// The keyboard would move the terminal, and the text under the finger with it.
+    func testTextIsMarkedWithoutTheKeyboardWhichATapBrings() {
+        let app = XCUIApplication.launched()
+
+        app.openTab("claude", of: "Storefront")
+
+        let terminal = app.textViews["Terminal"].awaited()
+        let word = terminal.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 100, dy: 100))
+
+        word.press(forDuration: 1.2)
+        app.menuItems["Select"].awaited()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        app.menuItems["Select"].tap()
+        app.menuItems["Copy"].awaited()
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        word.withOffset(CGVector(dx: 0, dy: 200)).tap()
+        app.keyboards.firstMatch.awaited()
+    }
+
     func testClosingATabAsksOnlyWhileAProgramRuns() {
         let app = XCUIApplication.launched()
 

@@ -143,7 +143,7 @@ extension SurfaceController {
 
 extension UIView {
     /// The view that has the keyboard, among this one and those inside it.
-    fileprivate var firstResponderInside: UIView? {
+    var firstResponderInside: UIView? {
         if isFirstResponder {
             return self
         }
