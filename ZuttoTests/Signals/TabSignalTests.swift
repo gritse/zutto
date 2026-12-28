@@ -62,7 +62,11 @@ struct TabSignalTests {
         (.needsInput, false),
     ])
     func onlyWorkInProgressPulses(signal: TabSignal, expected: Bool) {
-        #expect(signal.isPulsing == expected)
+        #expect(signal.pulses(reducingMotion: false) == expected)
+    }
+
+    @Test func nothingPulsesWithReduceMotion() {
+        #expect(!TabSignal.working.pulses(reducingMotion: true))
     }
 
     @Test(arguments: [

@@ -94,7 +94,9 @@ Zutto/
 │                   is the package's (`Daemon/`, see "The session side")
 ├── Signals/        the dot on a tab or a workspace, which says what the program in it does
 │                   (what it says, the signal, is the library `ZuttoClient`'s): how each
-│                   signal looks, the dot, and the dot on an icon's corner, a
+│                   signal looks, its symbol, the dot, the view that fades a working one, by
+│                   Core Animation and not by SwiftUI, which would lay out and draw
+│                   the whole window for each frame, and the dot on an icon's corner, a
 │                   workspace's or a folder's, with the hole it sits in
 ├── ClaudeCode/     what is about Claude Code itself: its logo and where that comes from, and
 │                   the session a tab runs: the value with the command that brings it back,

@@ -11,24 +11,25 @@ import ZuttoClient
 struct SignalDot: View {
     let signal: TabSignal
 
-    /// The point size of the symbol, which makes a dot about 8 points across.
-    private static let size: CGFloat = 7
-
     /// How far the halo reaches beyond the dot.
     private static let haloWidth: CGFloat = 2
-
-    /// The pulse of a working dot at half the system's speed, which reads as breathing
-    /// and not as blinking.
-    private static let pulse = SymbolEffectOptions.repeating.speed(0.5)
 
     /// With Reduce Motion on, a working dot stands still: its color alone says it.
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        Image(systemName: signal.symbolName)
-            .font(.system(size: Self.size, weight: .bold))
-            .foregroundStyle(signal.color)
-            .symbolEffect(.pulse, options: Self.pulse, isActive: signal.isPulsing && !reducesMotion)
+        SignalSymbol(signal: signal)
+            // One dot shows at a time: the edges of two add up to a rim. The one that
+            // stands still keeps its room.
+            .opacity(pulses ? 0 : 1)
+            .overlay {
+                // SwiftUI animates nothing here, as that costs a pass over the whole
+                // window for each frame.
+                if pulses {
+                    FadingDot(signal: signal)
+                        .allowsHitTesting(false)
+                }
+            }
             .background {
                 // Outside the dot's own frame, so that every signal takes the same space.
                 Circle()
@@ -36,7 +37,13 @@ struct SignalDot: View {
                     .padding(-Self.haloWidth)
                     .opacity(signal.hasHalo ? 1 : 0)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isImage)
             .accessibilityLabel(Text(signal.label))
+    }
+
+    private var pulses: Bool {
+        signal.pulses(reducingMotion: reducesMotion)
     }
 }
 

@@ -27,9 +27,10 @@ extension TabSignal {
     }
 
     /// Whether the dot fades in and out. Only work in progress moves: a dot that asks for
-    /// the person stays still, because what blinks all the time gets tuned out.
-    var isPulsing: Bool {
-        self == .working
+    /// the person stays still, because what blinks all the time gets tuned out. Nothing
+    /// moves for a person who has Reduce Motion on.
+    func pulses(reducingMotion: Bool) -> Bool {
+        self == .working && !reducingMotion
     }
 
     /// Whether the dot has a ring of its own color around it, which makes it the one that
