@@ -45,6 +45,17 @@ final class TroubleUITests: XCTestCase {
         app.buttons["Make a New Key…"].awaitGone()
     }
 
+    /// Nothing else says it of a machine that is connected, whose tabs end once the app is left.
+    func testAMachineThatEndsItsTabsAtLogoutSaysSoInItsHeader() {
+        let app = XCUIApplication.launched(on: "troubles")
+
+        app.row("noAnswer").awaited()
+        app.reach(app.buttons["Tabs End at Logout"]).tap()
+        app.navigationBars["endsAtLogout"].awaited()
+        app.staticTexts["Connected"].awaited()
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Tabs on this machine end when you log out of it'")).firstMatch.awaited()
+    }
+
     func testEachChangeThatFailedIsSaidAndPutAway() {
         let app = XCUIApplication.launched(on: "failedChange")
 

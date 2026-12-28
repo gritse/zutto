@@ -131,11 +131,14 @@ extension PreviewScene {
 
     // MARK: Troubles
 
-    /// One machine for each kind of trouble, called after it, and one whose Zutto
-    /// hands over. Only a Mac says that its agent does not run.
+    /// One machine for each kind of trouble, called after it, one that ends its sessions at
+    /// logout, and one whose Zutto hands over. Only a Mac says that its agent does not run.
     private static let troubledMachines: [PreviewMachine] = Trouble.Kind.allCases.map { kind in
         PreviewMachine(kind.rawValue, system: kind == .agentNotRunning ? .mac : .linux, standing: .troubled(Trouble(kind)), items: nil)
     } + [
+        PreviewMachine("endsAtLogout", endsAtLogout: true, items: [
+            .workspace("Notes", icon: "book", tabs: [PreviewTab("zsh", directory: "/home/kim/notes")]),
+        ]),
         PreviewMachine("updating", standing: .updating, items: [
             .workspace("Storefront", icon: "cart", tabs: [PreviewTab("zsh", directory: storefront)]),
         ]),

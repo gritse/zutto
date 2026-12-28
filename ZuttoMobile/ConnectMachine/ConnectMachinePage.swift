@@ -29,7 +29,7 @@ struct ConnectMachinePage: View {
             // It is gone for the moment in which the sheet of a removed machine closes.
             if let machine = store.machine(id) {
                 if wasAdded {
-                    MachineAddedScreen(name: machine.name, finish: finish, addAnother: addAnother)
+                    MachineAddedScreen(name: machine.name, endsAtLogout: machine.endsAtLogout, finish: finish, addAnother: addAnother)
                 } else if let question = machine.hostKeyQuestion {
                     HostKeyScreen(question: question, trust: { store.trust(question) }, cancel: edit)
                 } else {

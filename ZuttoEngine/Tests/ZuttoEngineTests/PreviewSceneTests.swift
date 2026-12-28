@@ -135,7 +135,7 @@ struct PreviewSceneTests {
     }
 
     @Test
-    func troublesHasAMachineForEachKindAndOneThatUpdates() {
+    func troublesHasAMachineForEachKindOneThatEndsAtLogoutAndOneThatUpdates() {
         let store = ZuttoStore.preview(.troubles)
 
         for kind in Trouble.Kind.allCases {
@@ -145,7 +145,8 @@ struct PreviewSceneTests {
         }
 
         #expect(store.machines.last?.standing == .updating)
-        #expect(store.machines.count == Trouble.Kind.allCases.count + 1)
+        #expect(store.machines.first { $0.name == "endsAtLogout" }.map { $0.endsAtLogout && $0.standing == .connected } == true)
+        #expect(store.machines.count == Trouble.Kind.allCases.count + 2)
     }
 
     @Test

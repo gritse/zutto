@@ -34,8 +34,8 @@ struct MachineSectionHeader: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
 
-            if let trouble = machine.trouble {
-                MachineTroubleButton(trouble: trouble) { open() }
+            if machine.trouble != nil || machine.warnsOfLogout {
+                MachineTroubleButton(trouble: machine.trouble) { open() }
             }
         }
         .buttonStyle(.plain)

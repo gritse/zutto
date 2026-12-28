@@ -9,6 +9,10 @@ import SwiftUI
 /// or adds another one.
 struct MachineAddedScreen: View {
     let name: String
+
+    /// Whether its tabs end once this app is left, which the person has to know before they start something there.
+    var endsAtLogout = false
+
     let finish: () -> Void
     let addAnother: () -> Void
 
@@ -25,6 +29,13 @@ struct MachineAddedScreen: View {
                 Text(verbatim: name)
                     .font(.title3)
                     .foregroundStyle(.secondary)
+
+                if endsAtLogout {
+                    Label { Text(EndsAtLogoutSection.explanation) } icon: { Image(systemName: "exclamationmark.triangle") }
+                        .font(.subheadline)
+                        .frame(maxWidth: 480)
+                        .padding(.top, 16)
+                }
             }
             .multilineTextAlignment(.center)
             .padding(24)
@@ -41,4 +52,8 @@ struct MachineAddedScreen: View {
 
 #Preview {
     MachineAddedScreen(name: "studio.local", finish: {}, addAnother: {})
+}
+
+#Preview("Ends at logout") {
+    MachineAddedScreen(name: "studio.local", endsAtLogout: true, finish: {}, addAnother: {})
 }
