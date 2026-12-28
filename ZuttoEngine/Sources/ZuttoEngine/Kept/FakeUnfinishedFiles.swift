@@ -50,7 +50,14 @@ final class FakeUnfinishedFiles: UnfinishedFiling {
         }
 
         self.data = data
+        isUnfinishedBehind = false
         writes += 1
+    }
+
+    private(set) var isUnfinishedBehind = false
+
+    func markUnfinishedBehind() throws {
+        isUnfinishedBehind = data != nil
     }
 
     func setUnfinishedAside() throws {
@@ -63,6 +70,7 @@ final class FakeUnfinishedFiles: UnfinishedFiling {
         }
 
         data = nil
+        isUnfinishedBehind = false
         filesSetAside += (try? FileManager.default.contentsOfDirectory(atPath: messageFiles.folder.path)) ?? []
         messageFiles.tidy(keeping: [])
     }

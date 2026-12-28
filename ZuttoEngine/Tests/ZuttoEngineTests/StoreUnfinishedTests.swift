@@ -242,6 +242,49 @@ struct StoreUnfinishedTests {
         #expect(text(in: bench.madeStore(), first) == "look")
     }
 
+    /// Its state cannot be written, nor that it is gone: what is there is noted as behind, and keeps
+    /// its file.
+    @Test func aMessageThatWasSentOnAFullDiskDoesNotComeBackAsUnsent() throws {
+        var store = bench.madeStore()
+        let picture = try attach("a.png", in: store)
+
+        store.messages.write("look", with: [picture], in: first)
+        unfinished.failsToWrite = true
+
+        let id = try begin(first, in: store)
+
+        store.messages.sent(id)
+        store.messages.settled([id])
+
+        store = bench.madeStore()
+
+        let message = try #require(store.messages.inField(of: first))
+
+        #expect(message.mayHaveArrived)
+        #expect(message.files == [picture])
+
+        // Once there is room it is as any other.
+        unfinished.failsToWrite = false
+        store.messages.write("look", with: [], in: first)
+
+        #expect(!unfinished.isUnfinishedBehind)
+        #expect(!store.messages.files.has(picture))
+        #expect(bench.madeStore().messages.inField(of: first)?.mayHaveArrived == false)
+    }
+
+    /// Nobody but the messages is left of a store.
+    @Test func aStoreThatWentEmptiesNoFile() throws {
+        var store: ZuttoStore? = bench.madeStore()
+        let messages = try #require(store?.messages)
+
+        messages.write("look", with: [], in: first)
+        store = nil
+        messages.write("", with: [], in: second)
+        messages.write("more", with: [], in: second)
+
+        #expect(text(in: bench.madeStore(), first) == "look")
+    }
+
     // MARK: Reading
 
     @Test func filesThatNoMessageNamesAreRemovedAtTheNextLaunch() throws {

@@ -14,11 +14,12 @@ internal import ZuttoClient
 /// with the messages' files, and one that cannot be written is tried again with the next change
 /// and said in the log.
 final class UnfinishedKeeper {
-    /// What the file is to say now.
-    var contents: () -> UnfinishedFile = { UnfinishedFile() }
+    /// What the file is to say now; `nil` when nobody knows any more, and nothing is written.
+    var contents: () -> UnfinishedFile? = { nil }
 
-    /// Receives what the last run left, before anything is written.
-    var onRead: (UnfinishedFile) -> Void = { _ in }
+    /// Receives what the last run left, before anything is written, and whether it is behind:
+    /// each of its messages may have been sent since.
+    var onRead: (UnfinishedFile, _ isBehind: Bool) -> Void = { _, _ in }
 
     private let files: any UnfinishedFiling
     private let timing: any RetryTiming
@@ -65,7 +66,7 @@ final class UnfinishedKeeper {
         switch data.map({ KeptFormat.reading($0, as: UnfinishedFile.self) }) {
         case .found(let file):
             written = file
-            onRead(file)
+            onRead(file, files.isUnfinishedBehind)
 
         case .unreadable, .closed:
             EngineLog.kept.error("What was not finished cannot be read, and is set aside")
@@ -81,7 +82,7 @@ final class UnfinishedKeeper {
         }
 
         standing = .read
-        files.messageFiles.tidy(keeping: Set((written.messages + contents().messages).flatMap(\.files).map(\.id)))
+        files.messageFiles.tidy(keeping: Set((written.messages + (contents()?.messages ?? [])).flatMap(\.files).map(\.id)))
         changed()
     }
 
@@ -94,21 +95,20 @@ final class UnfinishedKeeper {
     }
 
     /// Something was written, sent, or went.
-    func changed() {
-        let now = contents()
-
-        guard standing == .read, now != written else {
-            return
+    ///
+    /// - Returns: Whether the file says so by now.
+    @discardableResult
+    func changed() -> Bool {
+        guard standing == .read, let now = contents() else {
+            return false
         }
 
         guard now.withoutWords == written.withoutWords else {
-            write()
-
-            return
+            return write()
         }
 
-        guard waiting == nil else {
-            return
+        guard now != written, waiting == nil else {
+            return now == written
         }
 
         waiting = Task { [weak self, timing] in
@@ -118,21 +118,37 @@ final class UnfinishedKeeper {
 
             self?.write()
         }
+
+        return false
     }
 
     /// Writes what is not written yet, at once.
-    func write() {
+    ///
+    /// - Returns: Whether the file says it all.
+    @discardableResult
+    func write() -> Bool {
         stop()
 
-        let now = contents()
-
-        guard standing == .read, now != written else {
-            return
+        guard standing == .read, let now = contents() else {
+            return false
         }
 
-        if attempt("written", { try files.writeUnfinished(try KeptFormat.bytes(of: now)) }) {
-            written = now
+        guard now != written else {
+            return true
         }
+
+        guard attempt("written", { try files.writeUnfinished(try KeptFormat.bytes(of: now)) }) else {
+            // The next run must not take it for one that was never sent.
+            if now.hasMovedOn(from: written) {
+                _ = attempt("noted as behind") { try files.markUnfinishedBehind() }
+            }
+
+            return false
+        }
+
+        written = now
+
+        return true
     }
 
     func stop() {

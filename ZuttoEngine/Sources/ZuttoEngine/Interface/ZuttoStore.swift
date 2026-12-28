@@ -263,14 +263,14 @@ public final class ZuttoStore {
 
         unfinished.contents = { [weak self] in
             guard let self else {
-                return UnfinishedFile()
+                return nil
             }
 
             return UnfinishedFile(messages: messages.unfinished, catalogs: messages.catalogs, newMachine: newMachineForm)
         }
 
-        unfinished.onRead = { [weak self] file in
-            self?.take(file)
+        unfinished.onRead = { [weak self] file, isBehind in
+            self?.take(file, isBehind: isBehind)
         }
 
         messages.onChange = { [unfinished] in
@@ -282,8 +282,8 @@ public final class ZuttoStore {
     }
 
     /// Goes on with what the last run left. What is there already was written since, and stays.
-    private func take(_ file: UnfinishedFile) {
-        messages.load(file.messages(with: messages.files), from: file.catalogs)
+    private func take(_ file: UnfinishedFile, isBehind: Bool) {
+        messages.load(file.messages(with: messages.files, isBehind: isBehind), from: file.catalogs)
 
         if newMachineForm == nil {
             newMachineForm = file.draft

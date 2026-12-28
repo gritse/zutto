@@ -95,6 +95,24 @@ final class KeptFolderTests {
         #expect(!files.has(two))
     }
 
+    /// A new name needs no room, as a full disk has none.
+    @Test func whatIsBehindIsReadAndSaysSoUntilItIsWrittenAnew() throws {
+        try kept.markUnfinishedBehind()
+        #expect(!kept.isUnfinishedBehind)
+
+        try kept.writeUnfinished(Data("one".utf8))
+        try kept.markUnfinishedBehind()
+
+        #expect(kept.isUnfinishedBehind)
+        #expect(try kept.readUnfinished() == Data("one".utf8))
+
+        try kept.writeUnfinished(Data("two".utf8))
+
+        #expect(!kept.isUnfinishedBehind)
+        #expect(try kept.readUnfinished() == Data("two".utf8))
+        #expect(names == ["unfinished.json"])
+    }
+
     /// Nothing else says whose the files are, so whoever tidies would delete them.
     @Test func whatWasNotFinishedIsSetAsideWithTheMessagesFiles() throws {
         try kept.setUnfinishedAside()

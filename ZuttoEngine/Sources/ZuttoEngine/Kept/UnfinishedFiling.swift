@@ -19,8 +19,15 @@ protocol UnfinishedFiling {
     ///   locked.
     func readUnfinished() throws -> Data?
 
-    /// Writes the file whole, in place of the one there, locked with the phone.
+    /// Writes the file whole, in place of the one there, locked with the phone. It is not behind
+    /// then.
     func writeUnfinished(_ data: Data) throws
+
+    /// Whether a message of the file was sent since, and that could not be written.
+    var isUnfinishedBehind: Bool { get }
+
+    /// Notes that, in a way that a full disk allows: the file has another name from then on.
+    func markUnfinishedBehind() throws
 
     /// Moves the file out of the way, and the messages' files with it, as nothing else says
     /// whose they are. Deletes nothing.

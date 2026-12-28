@@ -32,8 +32,11 @@ public final class Messages {
     /// Says the id of the catalog that lists a tab, when that is known.
     @ObservationIgnored var catalog: (WorkspaceTab.ID) -> String? = { _ in nil }
 
-    /// Called when a message changed, came or went.
-    @ObservationIgnored var onChange: () -> Void = {}
+    /// Called when a message changed, came or went. It says whether what is kept says so by now.
+    @ObservationIgnored var onChange: () -> Bool = { true }
+
+    /// Files no message has any more, while what is kept may name them.
+    @ObservationIgnored private var unwanted: [MessageAttachment] = []
 
     @ObservationIgnored private let makeID: () -> UUID
 
@@ -172,6 +175,7 @@ public final class Messages {
         catalogs = [:]
         underWay = [:]
         outcomes = [:]
+        unwanted = []
     }
 
     private func noteCatalog(of tab: WorkspaceTab.ID) {
@@ -204,15 +208,20 @@ public final class Messages {
 
     private func take(_ event: MessageEvent) {
         var next = book
-        let unwanted = next.take(event, newID: makeID)
+
+        unwanted += next.take(event, newID: makeID)
 
         // Nobody is told of what changes nothing.
-        if next != book {
-            book = next
-            onChange()
+        guard next != book else {
+            return
         }
 
-        // Only now, that nothing which is kept names them.
-        unwanted.forEach(files.remove)
+        book = next
+
+        // Where that could not be written they stay, for the next change or the next run.
+        if onChange() {
+            unwanted.forEach(files.remove)
+            unwanted = []
+        }
     }
 }

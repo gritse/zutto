@@ -8,6 +8,10 @@ internal import Foundation
 /// `unfinished.json`: what the person wrote and did not send, or did not finish sending, and
 /// the form of a machine that was not added yet.
 ///
+/// **It grows by three rules.** A new field is an optional, or the file of the app before is taken
+/// for a broken one and the person's text is set aside. The number goes up only when an app from
+/// before must not read it. `state` and `system` may get new words, which every app reads.
+///
 ///     {"format":1,"messages":[{"catalog":"…","files":[{"id":"…","name":"a.png"}],"id":"…","machine":"…","session":"…","state":"written","text":"…"}],
 ///      "newMachine":{"host":"workshop.example","name":"","port":"22","system":"mac","user":"me"}}
 nonisolated struct UnfinishedFile: Codable, Equatable, Sendable {
@@ -83,16 +87,20 @@ nonisolated struct UnfinishedFile: Codable, Equatable, Sendable {
     }
 
     /// The messages, as a run begins with them. One that was being sent as the app ended may
-    /// have arrived, whole or in part. A word this app does not know is read as `written`, and
-    /// a file that is gone is left out.
-    func messages(with files: MessageFiles) -> [Message] {
+    /// have arrived, whole or in part. So may one whose file is gone, as a file goes only with
+    /// a message that was dealt with, and every one of a file that is behind. A word this app does
+    /// not know is read as `written`.
+    func messages(with files: MessageFiles, isBehind: Bool = false) -> [Message] {
         messages.map { entry in
-            Message(
+            let there = entry.files.map { files.attachment($0.id, name: $0.name) }.filter(files.has)
+            let mayHaveArrived = isBehind || there.count < entry.files.count || ["sending", "inDoubt"].contains(entry.state)
+
+            return Message(
                 id: entry.id,
                 tab: entry.tab,
                 text: entry.text,
-                files: entry.files.map { files.attachment($0.id, name: $0.name) }.filter(files.has),
-                state: ["sending", "inDoubt"].contains(entry.state) ? .inDoubt : .written
+                files: there,
+                state: mayHaveArrived ? .inDoubt : .written
             )
         }
         .filter { !$0.isEmpty }
@@ -110,6 +118,13 @@ nonisolated struct UnfinishedFile: Codable, Equatable, Sendable {
 
             return draft
         }
+    }
+
+    /// Whether a message that another one of these has as written was sent since.
+    func hasMovedOn(from before: UnfinishedFile) -> Bool {
+        let written = Set(messages.filter { $0.state == "written" }.map(\.id))
+
+        return before.messages.contains { $0.state == "written" && !written.contains($0.id) }
     }
 
     /// The same without what is typed letter by letter: where two differ in this, something

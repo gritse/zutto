@@ -50,12 +50,13 @@ struct KeptFormatTests {
         let draft = try #require(file.draft)
 
         #expect(messages.map(\.text) == ["Zażółć\ngęślą 🐢", "run the tests", "look"])
-        #expect(messages.map(\.state) == [.written, .inDoubt, .inDoubt])
+        #expect(messages.map(\.state) == [.inDoubt, .inDoubt, .inDoubt])
         #expect(messages.map(\.tab.machine) == [Golden.records[0].id, Golden.records[0].id, Golden.records[1].id])
 
         #expect(file.catalogs == [messages[0].tab: "C0000000-0000-4000-8000-00000000000B"])
 
-        // Its file is not there.
+        // Its file is not there, as after it was sent: the word in the file is `written`.
+        #expect(file.messages[0].state == "written")
         #expect(messages[0].files.isEmpty)
         #expect(file.messages[0].files.map(\.name) == ["a.png"])
 
