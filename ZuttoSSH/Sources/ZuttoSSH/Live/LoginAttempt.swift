@@ -116,7 +116,9 @@ final class LoginAttempt: Sendable {
 
     /// Why no connection was made: the system's refusal of the local network when it
     /// says exactly that, no network at all, then what it last waited for, then the
-    /// error the attempt ended with.
+    /// error the attempt ended with. A network that has no way to the machine
+    /// (`ENETUNREACH`), as to one behind a VPN that is off, is no phone that is offline: the
+    /// system says so of its path when it is.
     func troubleBeforeConnection(_ error: (any Error)?) -> SSHTrouble {
         let (waitedFor, isPathUnsatisfied, isLocalNetworkDenied) = known.withLock {
             ($0.waitedFor, $0.isPathUnsatisfied, $0.isLocalNetworkDenied)
@@ -132,7 +134,7 @@ final class LoginAttempt: Sendable {
 
         switch waitedFor ?? (error as? NWError) {
         case .posix(.ECONNREFUSED): return .refused
-        case .posix(.ENETDOWN), .posix(.ENETUNREACH): return .offline
+        case .posix(.ENETDOWN): return .offline
         case .dns(let code) where Self.saysNoSuchName(code): return .unknownName
         default: return .noAnswer
         }

@@ -4,6 +4,7 @@
 //
 
 import CryptoKit
+import Network
 import NIOCore
 import NIOSSH
 import NIOTransportServices
@@ -84,6 +85,22 @@ struct InsideTests {
 
             #expect(fate.finish() == .broke("SSHTrouble.otherHostKey"))
         }
+    }
+
+    /// Without a path the phone is offline. With one, a network that has no way to the machine is
+    /// a machine that does not answer, as at an address behind a VPN that is off.
+    @Test func aNetworkWithoutAWayToTheMachineIsNoPhoneThatIsOffline() async {
+        let attempt = LoginAttempt(loop: NIOTSEventLoopGroup.singleton.next(), limits: .short)
+
+        attempt.waits(for: .posix(.ENETUNREACH))
+        #expect(attempt.troubleBeforeConnection(nil) == .noAnswer)
+        #expect(attempt.troubleBeforeConnection(NWError.posix(.ENETUNREACH)) == .noAnswer)
+
+        attempt.waits(for: .posix(.ENETDOWN))
+        #expect(attempt.troubleBeforeConnection(nil) == .offline)
+
+        attempt.fail(.cancelled)
+        _ = try? await attempt.done.get()
     }
 
     /// From when the key is offered until the machine answers, the SSH library has
