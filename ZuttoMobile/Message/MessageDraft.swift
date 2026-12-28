@@ -15,8 +15,9 @@ struct MessageDraft: Equatable {
     /// The message in the field; `nil` while nothing is in it.
     var message: Message?
 
-    /// Where a message with files is on its way, or what became of the last one.
-    var sending: MessageSending?
+    /// What became of the last message with files. Where one is that is on its way is not in
+    /// here, as it would have the page drawn anew with each piece.
+    var outcome: MessageSending?
 
     /// The files that are being made ready, and are not in the message yet.
     var preparing: [DraftAttachment] = []
@@ -24,20 +25,27 @@ struct MessageDraft: Equatable {
     /// Small pictures of the message's files.
     var previews: [DraftAttachment.ID: UIImage] = [:]
 
-    /// What was said of the message here. What became of it is said of itself.
-    var said: MessageNote?
+    /// What was said here, and which message was in the field then. What became of a message is
+    /// no part of this.
+    private var said: Said?
 
-    /// Whether the person opened the field.
+    private struct Said: Equatable {
+        let note: MessageNote
+        let message: Message.ID?
+    }
+
+    /// Whether the person opened the field, or wrote in it as it was open.
     private(set) var isOpened = false
 
-    /// The message that came back into the field, and over which the person closed it.
+    /// The message in the field when the person closed it: another one that they have to look
+    /// at opens it again.
     private var closedOver: Message.ID?
 
     /// Whether the field is to have the keyboard as it comes: when the person opened it, and
     /// not when its tab is only shown again.
     private(set) var wantsKeyboard = false
 
-    /// When the files of the message set out.
+    /// When the last message was sent.
     var setOut: ContinuousClock.Instant?
 
     var text: String {
@@ -71,23 +79,24 @@ struct MessageDraft: Equatable {
 
     /// What is said over the field.
     var note: MessageNote? {
-        let note = said ?? outcome
+        if case .failed(let failure) = outcome {
+            return .notSent(failure.explanation)
+        }
 
-        // That it was pasted was said of a message before it came back.
-        if message?.mayHaveArrived == true, note == nil || note == .pastedWithoutReturn {
+        // What was said before it came back was said of another one.
+        if let message, message.mayHaveArrived, message.state == .written, said?.message != message.id {
             return .mayNotHaveArrived
         }
 
-        return note
+        if let said {
+            return said.note
+        }
+
+        return outcome == .sent(pressedReturn: false) ? .pastedWithoutReturn : nil
     }
 
-    /// What there is to say of what became of the last message with files.
-    private var outcome: MessageNote? {
-        switch sending {
-        case .failed(let failure): .notSent(failure.explanation)
-        case .sent(pressedReturn: false): .pastedWithoutReturn
-        case .sent, .uploading, .pasting, nil: nil
-        }
+    mutating func say(_ note: MessageNote?) {
+        said = note.map { Said(note: $0, message: message?.id) }
     }
 
     // MARK: The field and the keyboard
@@ -96,11 +105,19 @@ struct MessageDraft: Equatable {
     /// not sent, or may not have arrived, which the person has to look at. The keyboard comes
     /// only on the person's word.
     var isOpen: Bool {
-        if case .failed = sending {
+        guard !isOpened else {
             return true
         }
 
-        return isOpened || message.map { $0.mayHaveArrived && $0.id != closedOver } == true
+        guard let message, message.id != closedOver else {
+            return false
+        }
+
+        if case .failed = outcome {
+            return true
+        }
+
+        return message.mayHaveArrived
     }
 
     mutating func open() {
@@ -110,13 +127,19 @@ struct MessageDraft: Equatable {
 
     /// The field goes, and what was written stays for the next time, with what was said of it.
     mutating func close() {
-        said = note
         closedOver = message?.id
         isOpened = false
         wantsKeyboard = false
     }
 
+    /// The person writes in the field, so it is theirs: one that opened by itself, over a message
+    /// to look at, stays when that is corrected.
+    mutating func isWrittenIn() {
+        isOpened = true
+    }
+
     mutating func gotKeyboard() {
+        isWrittenIn()
         wantsKeyboard = false
     }
 
@@ -128,14 +151,25 @@ struct MessageDraft: Equatable {
         }
     }
 
-    // MARK: Stopping
+    // MARK: Quick taps
 
-    /// How long what stops a message does nothing: it takes the place of what sends one, and
-    /// the second of two quick taps is meant for that.
-    static let stopDelay = Duration.milliseconds(500)
+    /// How long a tap on the button is still the second of two quick ones, which was meant for
+    /// the message that was just sent.
+    static let tapDelay = Duration.milliseconds(500)
 
-    /// Whether a tap means to stop the files that are on their way.
+    private func isNewTap(at now: ContinuousClock.Instant) -> Bool {
+        setOut.map { now - $0 >= Self.tapDelay } ?? true
+    }
+
+    /// Whether a tap means to stop the files that are on their way: what stops them took the
+    /// place of what sent them.
     func canBeStopped(at now: ContinuousClock.Instant = .now) -> Bool {
-        isLocked && (setOut.map { now - $0 >= Self.stopDelay } ?? true)
+        isLocked && isNewTap(at: now)
+    }
+
+    /// Whether a tap means to send this message: one that came back into the field as the last
+    /// one was sent is not what a quick second tap is for.
+    func isMeantToBeSent(at now: ContinuousClock.Instant = .now) -> Bool {
+        canBeSent && (message?.mayHaveArrived != true || isNewTap(at: now))
     }
 }

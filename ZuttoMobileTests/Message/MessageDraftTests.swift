@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import ZuttoEngine
 @testable import ZuttoMobile
@@ -175,6 +176,101 @@ struct MessageDraftTests {
         #expect(draft.preparing.isEmpty)
     }
 
+    // MARK: What a message that came back says, and does to the field
+
+    @Test func fieldStaysWhileAReturnedMessageIsCorrected() {
+        drafts.doubt("run the tests", in: tab)
+        #expect(draft.isOpen)
+
+        drafts.gotKeyboard(tab)
+        drafts.write("run the tests!", in: tab)
+        #expect(draft.isOpen)
+    }
+
+    @Test func fieldStaysWhileAFailedMessageIsCorrected() throws {
+        drafts.open(tab)
+        drafts.write("look", in: tab)
+        drafts.attach("a.png", to: tab)
+
+        let message = try #require(draft.message)
+
+        drafts.messages.begin(message.id, in: tab)
+        drafts.messages.follow(message.id, of: tab, .uploading(file: 0, of: 1, part: 0))
+        drafts.close(tab)
+        drafts.messages.follow(message.id, of: tab, .failed(SendingFailure(.lost)))
+        #expect(draft.isOpen)
+
+        drafts.gotKeyboard(tab)
+        drafts.write("look!", in: tab)
+        #expect(draft.isOpen)
+    }
+
+    @Test func secondOfTwoQuickTapsSendsNothingElse() {
+        drafts.open(tab)
+        drafts.write("another", in: tab)
+        drafts.doubt("run the tests", in: tab)
+
+        #expect(drafts.send(to: terminal))
+        #expect(!drafts.send(to: terminal))
+        #expect(draft.text == "run the tests")
+    }
+
+    @Test func aReturnedMessageAlwaysSaysThatItMayHaveArrived() async throws {
+        drafts.write("run the tests", in: tab)
+
+        let sent = try #require(draft.message?.id)
+
+        #expect(drafts.send(to: terminal))
+        drafts.attach([.file(URL(filePath: "/nowhere/a.txt"))], to: tab)
+        drafts.messages.doubted([sent])
+
+        #expect(await eventually { draft.text == "run the tests" })
+        #expect(await eventually { draft.preparing.isEmpty })
+        #expect(draft.note == .mayNotHaveArrived)
+    }
+
+    @Test func aReturnedMessageThatIsSentAgainSaysNothingOfTheTryBefore() throws {
+        drafts.write("look", in: tab)
+        drafts.attach("a.png", to: tab)
+
+        let first = try #require(draft.message)
+
+        drafts.messages.begin(first.id, in: tab)
+        drafts.messages.follow(first.id, of: tab, .sent(pressedReturn: true))
+        drafts.messages.doubted([first.id])
+        #expect(draft.note == .mayNotHaveArrived)
+
+        let second = try #require(draft.message)
+
+        drafts.messages.begin(second.id, in: tab)
+        drafts.messages.follow(second.id, of: tab, .uploading(file: 0, of: 1, part: 0))
+        #expect(draft.note == nil, "while its files go")
+
+        drafts.close(tab)
+        drafts.messages.follow(second.id, of: tab, .sent(pressedReturn: true))
+        drafts.open(tab)
+        #expect(draft.isEmpty)
+        #expect(draft.note == nil, "over an empty field")
+    }
+
+    @Test func aStoppedSecondTryStillSaysThatTheFirstMayHaveArrived() throws {
+        drafts.write("look", in: tab)
+        drafts.attach("a.png", to: tab)
+
+        let first = try #require(draft.message)
+
+        drafts.messages.begin(first.id, in: tab)
+        drafts.messages.follow(first.id, of: tab, .sent(pressedReturn: true))
+        drafts.messages.doubted([first.id])
+
+        let second = try #require(draft.message)
+
+        drafts.messages.begin(second.id, in: tab)
+        drafts.messages.follow(second.id, of: tab, .uploading(file: 0, of: 1, part: 0))
+        drafts.messages.follow(second.id, of: tab, nil)
+        #expect(draft.note == .mayNotHaveArrived)
+    }
+
     // MARK: Files
 
     @Test func aMessageWithFilesStaysUntilItWasSent() throws {
@@ -219,6 +315,32 @@ struct MessageDraftTests {
 
         #expect(draft.text == "look")
         #expect(draft.note == nil)
+    }
+
+    /// The page with its terminal is drawn by what it asks here, and not with each piece.
+    @Test func aPieceOfAFileChangesNothingInTheDraft() throws {
+        drafts.write("look", in: tab)
+        drafts.attach("a.png", to: tab)
+
+        let message = try begin()
+        let changes = Changes()
+
+        withObservationTracking {
+            _ = draft
+        } onChange: {
+            changes.count.withLock { $0 += 1 }
+        }
+
+        drafts.messages.follow(message.id, of: tab, .uploading(file: 0, of: 1, part: 0.5))
+        drafts.messages.follow(message.id, of: tab, .pasting)
+        #expect(changes.count.withLock { $0 } == 0)
+
+        drafts.messages.follow(message.id, of: tab, .sent(pressedReturn: true))
+        #expect(changes.count.withLock { $0 } == 1)
+    }
+
+    private nonisolated final class Changes: Sendable {
+        let count = Mutex(0)
     }
 
     @Test func aMessageThatWasNotSentIsStillThereAndSaysWhy() throws {

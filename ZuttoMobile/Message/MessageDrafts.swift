@@ -29,7 +29,7 @@ final class MessageDrafts {
             var draft = drafts[tab] ?? MessageDraft()
 
             draft.message = messages.inField(of: tab)
-            draft.sending = messages.sending(in: tab)
+            draft.outcome = messages.outcome(in: tab)
 
             return draft
         }
@@ -38,7 +38,7 @@ final class MessageDrafts {
             var draft = newValue
 
             draft.message = nil
-            draft.sending = nil
+            draft.outcome = nil
 
             if draft != drafts[tab] {
                 drafts[tab] = draft
@@ -54,7 +54,6 @@ final class MessageDrafts {
 
     func close(_ tab: WorkspaceTab.ID) {
         self[tab].close()
-        messages.putAwayOutcome(in: tab)
     }
 
     func gotKeyboard(_ tab: WorkspaceTab.ID) {
@@ -84,13 +83,14 @@ final class MessageDrafts {
         }
 
         messages.write(text, with: draft.message?.files ?? [], in: tab)
+        self[tab].isWrittenIn()
         say(nil, in: tab)
     }
 
     /// Says something of the message, in the place of what was said before.
     private func say(_ note: MessageNote?, in tab: WorkspaceTab.ID) {
         messages.putAwayOutcome(in: tab)
-        self[tab].said = note
+        self[tab].say(note)
     }
 
     // MARK: The files
@@ -102,6 +102,8 @@ final class MessageDrafts {
         guard !draft.isLocked else {
             return
         }
+
+        self[tab].isWrittenIn()
 
         let taken = sources.prefix(max(draft.room, 0)).map { (id: UUID(), source: $0) }
 
@@ -126,8 +128,9 @@ final class MessageDrafts {
         do {
             prepared(try await AttachmentMaker.make(source, id: id), in: tab)
         } catch {
-            isPrepared(id, in: tab)
+            // First, as a message may come back into the empty field then.
             say(error as? AttachmentMaker.Trouble == .tooLarge ? .tooLarge : .unreadable, in: tab)
+            isPrepared(id, in: tab)
         }
     }
 
@@ -168,9 +171,13 @@ final class MessageDrafts {
         isPrepared(id, in: tab)
     }
 
-    /// Makes the small pictures again that a message has none of: it came back.
+    /// Makes the small pictures again that a message has none of, as it came back, and lets go of
+    /// those of the files that are not in the field any more.
     func loadPreviews(in tab: WorkspaceTab.ID) async {
         let draft = self[tab]
+        let files = Set((draft.message?.files ?? []).map(\.id))
+
+        self[tab].previews = draft.previews.filter { files.contains($0.key) }
 
         for file in draft.message?.files ?? [] where file.isPicture && draft.previews[file.id] == nil {
             let preview = await AttachmentMaker.preview(of: file)
@@ -192,7 +199,11 @@ final class MessageDrafts {
 
         field.settle { text in
             write(text, in: terminal.id)
-            isSent = send(to: terminal)
+
+            // The engine may have put another one there meanwhile.
+            if self[terminal.id].text == text {
+                isSent = send(to: terminal)
+            }
 
             return self[terminal.id].text
         }
@@ -204,17 +215,12 @@ final class MessageDrafts {
     ///
     /// - Returns: Whether it was sent, or is on its way.
     func send(to terminal: TabTerminal) -> Bool {
-        guard self[terminal.id].canBeSent, terminal.sendMessage() else {
+        guard self[terminal.id].isMeantToBeSent(), terminal.sendMessage() else {
             return false
         }
 
-        self[terminal.id].said = nil
+        self[terminal.id].say(nil)
         self[terminal.id].setOut = .now
-
-        // A message that comes back has them made again.
-        if self[terminal.id].message == nil {
-            self[terminal.id].previews = [:]
-        }
 
         return true
     }
