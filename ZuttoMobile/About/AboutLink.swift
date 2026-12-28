@@ -30,7 +30,7 @@ extension AboutLink {
     ]
 
     /// The README's chapter on machines that end what runs there at logout.
-    static let keepingTabs = AboutLink(title: "Keep Them Open", address: source + "#keeping-sessions-after-logout-and-starting-at-boot")
+    static let keepingTabs = AboutLink(title: "Keep Them Running", address: source + "#keeping-sessions-after-logout-and-starting-at-boot")
 
     private static let source = "https://github.com/gritse/zutto"
 }

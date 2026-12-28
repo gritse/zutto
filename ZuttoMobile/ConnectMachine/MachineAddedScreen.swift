@@ -16,10 +16,15 @@ struct MachineAddedScreen: View {
     let finish: () -> Void
     let addAnother: () -> Void
 
+    @Environment(\.verticalSizeClass) private var height
+
     var body: some View {
+        // On an iPhone that lies on its side the last lines were under the buttons, and nothing said so.
+        let isLow = height == .compact
+
         ScrollView {
-            VStack(spacing: 16) {
-                ConnectedSymbol()
+            VStack(spacing: isLow ? 4 : 16) {
+                ConnectedSymbol(size: isLow ? 40 : 88)
                     .accessibilityHidden(true)
 
                 Text("Connected")
@@ -32,18 +37,19 @@ struct MachineAddedScreen: View {
 
                 if endsAtLogout {
                     VStack(spacing: 0) {
-                        Text("Tabs here may close when you leave Zutto.")
+                        Text("Programs here may end when you leave Zutto.")
                             .foregroundStyle(.secondary)
 
                         KeepTabsLink(minHeight: 44)
                     }
                     .font(.subheadline)
                     .frame(maxWidth: 480)
-                    .padding(.top, 16)
+                    .padding(.top, isLow ? 4 : 16)
                 }
             }
             .multilineTextAlignment(.center)
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.vertical, isLow ? 8 : 24)
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center, for: .alignment)
