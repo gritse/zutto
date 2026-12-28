@@ -18,7 +18,7 @@ public nonisolated struct TerminalFailure: Hashable, Sendable {
         switch kind {
         case .noAnswer: .engine("This tab's session does not answer.")
         case .tooManySessions: .engine("The machine's SSH server takes no more sessions on one connection.")
-        case .olderVersion: .engine("This tab's session is of an older Zutto than this app needs. Update Zutto on the machine.")
+        case .olderVersion: .engine("This tab's session was started by an older Zutto than this app needs. Close the tab and open a new one.")
         case .thisAppTooOld: .engine("This tab's session is of a newer Zutto than this app. Update this app.")
         case .notStarted: .engine("This tab's session could not be started, or is not there.")
         case .connectionFailed: .engine("The connection to this tab's session failed.")
