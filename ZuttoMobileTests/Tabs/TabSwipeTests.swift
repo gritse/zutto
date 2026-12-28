@@ -117,8 +117,10 @@ struct TabSwipeTests {
         pager.move(to: -200, among: tabs, canMakeTabs: true)
         pager.lift(distance: -200, speed: 0, makeTab: { nil }, leaving: {})
 
-        #expect(pager.isTurning)
+        // A tab that another Zutto closes just now sends nobody to the list: the next one comes.
+        #expect(pager.isTurning && !pager.staysOnlyForItsTab)
         #expect(await eventually { !pager.isTurning })
+        #expect(pager.staysOnlyForItsTab)
         #expect(pager.tabs.shown == tabs[1])
         #expect(pager.offset == 0 && pager.neighbour == nil && !pager.isMoving)
 

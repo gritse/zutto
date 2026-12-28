@@ -50,6 +50,12 @@ final class TabPager {
         self.animate = animate
     }
 
+    /// Whether the screen is there for the shown tab alone, and goes with it when it is closed: not while the cards
+    /// are shown, nor once another tab is on its way.
+    var staysOnlyForItsTab: Bool {
+        tabs.phase == .page && !isTurning
+    }
+
     /// The part of the way that is done, from -1, the next tab is there, to 1, the one
     /// before is.
     var progress: CGFloat {

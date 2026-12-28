@@ -44,7 +44,7 @@ struct TerminalScreen: View {
 
     var body: some View {
         let terminal = store.terminal(for: tabs.shown)
-        let isGone = terminal.cover == .gone && tabs.phase == .page
+        let isGone = terminal.cover == .gone && pager.staysOnlyForItsTab
 
         ZStack(alignment: .topLeading) {
             if tabs.showsCards {
