@@ -35,7 +35,7 @@ struct RootScreen: View {
                     add()
                 }
             } else {
-                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() })
+                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() }, about: { sheet = .about })
             }
         }
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
@@ -51,6 +51,7 @@ struct RootScreen: View {
             case .add(let draft): AddMachineSheet(draft: draft)
             case .open(let machine): AddMachineSheet(machine: machine, beginsWithForm: false)
             case .edit(let machine): AddMachineSheet(machine: machine, beginsWithForm: true)
+            case .about: AboutSheet()
             }
         }
         .modifier(FailureAlert())

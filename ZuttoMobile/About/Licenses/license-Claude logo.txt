@@ -1,0 +1,3 @@
+The Claude logo is a mark of Anthropic. Zutto shows it on a workspace that runs Claude Code, to say which program that is.
+
+The drawing is theSVG's public/icons/claude/mono.svg, with its size set to 20 points.

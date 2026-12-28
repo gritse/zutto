@@ -15,12 +15,13 @@ struct MachineListToolbar: ToolbarContent {
     let select: () -> Void
     let edit: () -> Void
     let add: () -> Void
+    let about: () -> Void
     let makeWorkspace: (Machine) -> Void
     let makeFolder: (Machine) -> Void
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            MachineListMenu(canSelect: canSelect, select: select, edit: edit, add: add)
+            MachineListMenu(canSelect: canSelect, select: select, edit: edit, add: add, about: about)
         }
 
         ToolbarItem(placement: .bottomBar) {

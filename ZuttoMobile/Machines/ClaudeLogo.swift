@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// The Claude logo in its own colour or another, at the size a symbol in its place would have.
-/// Where it comes from is in `claude-logo-NOTICE.txt`.
+/// Where it comes from is in `license-Claude logo.txt`.
 struct ClaudeLogo: View {
     /// Its own colour.
     static let clay = Color(red: 217 / 255, green: 119 / 255, blue: 87 / 255)
