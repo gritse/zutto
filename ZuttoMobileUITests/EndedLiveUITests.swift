@@ -68,6 +68,7 @@ final class EndedLiveUITests: XCTestCase {
 
         send.tap()
         app.awaitPicturesInTheMessage(0)
+        app.staticTexts["Pasted. Press Return in the terminal to run it."].awaited(within: 30)
         XCTAssertEqual(machine.filesOfMessages.filter { $0 == machine.bytesOfAPicture }.count, before + 1)
 
         app.textViews["Terminal"].tap()

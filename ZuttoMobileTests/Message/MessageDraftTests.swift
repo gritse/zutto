@@ -177,6 +177,24 @@ struct MessageDraftTests {
         #expect(draft.text == "run the tests")
     }
 
+    /// "Pasted. Press Return in the terminal to run it." is said over the field, which went with a
+    /// message that was sent as it came back.
+    @Test(arguments: [true, false])
+    func theFieldStaysWhenAMessageThatCameBackIsSentAsItIs(mayHaveArrived: Bool) {
+        if mayHaveArrived {
+            drafts.doubt("run the tests", in: tab)
+        } else {
+            drafts.messages.load([Message(id: UUID(), tab: tab, text: "run the tests", files: [], state: .written)])
+        }
+
+        #expect(drafts.send(to: terminal))
+        #expect(draft.isEmpty)
+        #expect(draft.isOpen)
+
+        drafts.close(tab)
+        #expect(!draft.isOpen)
+    }
+
     /// The person closed the field while a file was made ready, and it does not open by itself.
     @Test func aFileThatIsReadyOpensNoField() {
         let id = UUID()

@@ -37,7 +37,7 @@ struct MessageDraft: Equatable {
         let message: Message.ID?
     }
 
-    /// Whether the person opened the field, or wrote in it as it was open.
+    /// Whether the person opened the field, or wrote in it or sent from it as it was open.
     private(set) var isOpened = false
 
     /// The message in the field when the person closed it. Another one opens it: it was not sent,
@@ -133,7 +133,7 @@ struct MessageDraft: Equatable {
         closedOver = message?.id
     }
 
-    /// The person writes in the field, so it is theirs: one that opened by itself, over a message
+    /// The person writes in the field, or sends what is there, so it is theirs: one that opened by itself, over a message
     /// to look at, stays when that is corrected.
     mutating func isWrittenIn() {
         isOpened = true

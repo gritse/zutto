@@ -272,6 +272,9 @@ final class MessageDrafts {
             return false
         }
 
+        // The field is theirs from now on: one that opened by itself, over a message of the last run,
+        // does not go with it, as it says there what became of that.
+        self[terminal.id].isWrittenIn()
         self[terminal.id].say(nil)
         self[terminal.id].setOut = .now
 
