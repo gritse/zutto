@@ -202,6 +202,7 @@ extension SessionServer {
         // The session says where in its outputs it took this in. From there on
         // they are for this window.
         awaitedWindows += 1
+        session.windowTakesPictures(window.takenPictureBytes, isSwiftTerm: window.readsWithSwiftTerm)
         session.windowConnected()
         onEvent(.windowConnected)
 

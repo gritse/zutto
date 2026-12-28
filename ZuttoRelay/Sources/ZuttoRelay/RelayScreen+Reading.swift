@@ -15,6 +15,7 @@ nonisolated extension RelayScreen {
         var answers: [UInt8] = []
 
         window.reserveCapacity(bytes.count)
+        lookAtThePictures()
 
         for piece in splitter.split(bytes) {
             switch piece {
@@ -40,6 +41,10 @@ nonisolated extension RelayScreen {
                     answers.append(contentsOf: answer)
                 }
 
+            // A picture of the session's that is unfinished would take it in.
+            case .applicationCommand:
+                window.append(contentsOf: pictures?.giveUpTheBegunPicture() ?? [])
+
             // From here on the window's terminal gets what is read.
             case .betweenSequences:
                 if isWaitingToAttach {
@@ -47,6 +52,8 @@ nonisolated extension RelayScreen {
                 }
             }
         }
+
+        dropThePicturesThatChanged()
 
         return (window, answers)
     }

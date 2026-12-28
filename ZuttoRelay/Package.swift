@@ -93,7 +93,7 @@ var targets: [Target] = [
     // is what only a Mac has: a bundle's build, the stable link, the login job.
     .target(
         name: "ZuttoRelay",
-        dependencies: ["ZuttoProtocol", swiftTerm, "ZuttoAgentNumber"],
+        dependencies: ["ZuttoProtocol", swiftTerm, "ZuttoAgentNumber", "ZuttoDeflate"],
         exclude: isLinuxBuild ? ["Daemon/Mac"] : [],
         swiftSettings: settings
     ),
@@ -118,6 +118,13 @@ var targets: [Target] = [
         name: "ZuttoAgentNumber",
         cSettings: (agentNumber.map { [.define("ZUTTO_AGENT_NUMBER", to: $0)] } ?? [])
             + (agentVersion.map { [.define("ZUTTO_AGENT_VERSION", to: $0)] } ?? [])
+    ),
+
+    // What compresses the pictures a window is sent, over the system's zlib, which the
+    // program for Linux links from the static Linux SDK.
+    .target(
+        name: "ZuttoDeflate",
+        linkerSettings: [.linkedLibrary("z")]
     ),
 
     // What Zutto Agent's program is made of. The program has the app's default

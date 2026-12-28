@@ -116,4 +116,59 @@ struct RelayInboxTests {
 
         #expect(printed.withLock { $0 } == 1)
     }
+
+    // MARK: Room for more than the shell's output
+
+    /// The inputs that are in the inbox once it is closed.
+    private func inputs(of inbox: RelayInbox) async -> [RelayInput] {
+        inbox.close()
+
+        var taken: [RelayInput] = []
+
+        for await input in inbox.inputs {
+            taken.append(input)
+        }
+
+        return taken
+    }
+
+    @Test func roomIsToldAtOnceWhereThereIsSomeAndOnce() async {
+        let inbox = RelayInbox()
+
+        inbox.shellPrinted([1, 2])
+        inbox.tellWhenShown(downTo: 2)
+        inbox.giveBack(2)
+
+        #expect(await inputs(of: inbox) == [.shellPrinted([1, 2]), .windowHasRoom])
+    }
+
+    /// What was sent beside the shell's output counts as that does, and the room is told
+    /// when enough of both was shown, in its place among the inputs.
+    @Test func roomIsToldOnceEnoughWasShown() async {
+        let inbox = RelayInbox()
+
+        inbox.shellPrinted([1, 2])
+        inbox.alsoSent(3)
+        inbox.tellWhenShown(downTo: 1)
+
+        #expect(!inbox.isShown(downTo: 4))
+        #expect(inbox.isShown(downTo: 5))
+
+        inbox.giveBack(3)
+        inbox.put(.programStatusCleared)
+        inbox.giveBack(1)
+        inbox.put(.lookAtShell)
+        inbox.giveBack(1)
+
+        #expect(await inputs(of: inbox) == [.shellPrinted([1, 2]), .programStatusCleared, .windowHasRoom, .lookAtShell])
+    }
+
+    @Test func roomIsNotToldUnlessThatWasAsked() async {
+        let inbox = RelayInbox()
+
+        inbox.shellPrinted([1])
+        inbox.giveBack(1)
+
+        #expect(await inputs(of: inbox) == [.shellPrinted([1])])
+    }
 }

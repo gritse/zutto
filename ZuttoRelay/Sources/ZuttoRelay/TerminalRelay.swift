@@ -16,7 +16,8 @@
 ///
 /// What it tells about the shell's processes, and when it looks at them, is in
 /// `TerminalRelay+Processes.swift`, how long a window's terminal waits for its paint in
-/// `TerminalRelay+Attaching.swift`, and what one input does in
+/// `TerminalRelay+Attaching.swift`, when it gets a piece of the pictures from before in
+/// `TerminalRelay+Pictures.swift`, and what one input does in
 /// `TerminalRelay+Taking.swift`, which is why what those files keep here is not
 /// private.
 actor TerminalRelay {
@@ -58,6 +59,10 @@ actor TerminalRelay {
     var attachTimer: Task<Void, Never>?
     var attachRound = 0
 
+    /// Whether the inbox was asked to say when the window has room for a piece of the
+    /// pictures (`TerminalRelay+Pictures.swift`), and has not yet.
+    var asksForRoom = false
+
     /// - Parameters:
     ///   - lookGaps: How long after the shell's last news it is looked at again. A
     ///     test hands in gaps of its own.
@@ -98,6 +103,12 @@ actor TerminalRelay {
         screen.host.wallClock = wallClock
 
         for await input in inbox.inputs {
+            if case .windowHasRoom = input, !thereIsStillRoom(in: inbox) {
+                askForRoom(inbox)
+
+                continue
+            }
+
             noteConnection(input)
 
             // Before the input's own output: the end of the shell then comes after
@@ -118,11 +129,17 @@ actor TerminalRelay {
                 answer(answers)
             }
 
+            // Counted before the window can give them back.
+            if case .windowHasRoom = input {
+                inbox.alsoSent(Self.bytes(in: outputs))
+            }
+
             for output in outputs {
                 emit(output)
             }
 
             boundTheWaitToAttach(inbox)
+            askForRoom(inbox)
         }
 
         looking?.cancel()

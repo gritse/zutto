@@ -132,6 +132,13 @@ public nonisolated struct WireHello: Codable, Equatable, Sendable {
         min(max(pictureBytes ?? 0, 0), Self.mostPictureBytes)
     }
 
+    /// Whether the window reads the output with SwiftTerm, of whatever version. Every
+    /// build of it names itself first and its version behind a mark (`EmulatorIdentity`):
+    /// `SwiftTerm 1.99.6+1.99.6:`, `SwiftTerm+21d5ded0979a:`, `SwiftTerm-main:`.
+    package var readsWithSwiftTerm: Bool {
+        emulator.prefix { $0.isLetter || $0.isNumber } == "SwiftTerm"
+    }
+
     /// What this build says of itself as a window.
     public static let current = WireHello(
         version: 1,

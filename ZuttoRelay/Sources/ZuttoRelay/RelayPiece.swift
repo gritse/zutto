@@ -17,4 +17,9 @@ nonisolated enum RelayPiece: Equatable, Sendable {
     /// again, where it was not before. It comes only where the splitter was asked to
     /// mark it (`RelaySplitter.marksTheEndOfASequence`).
     case betweenSequences
+
+    /// The next piece starts with an application command, `ESC _`, which may be a
+    /// graphics command: what is to come before it goes here. It comes only while the
+    /// splitter is asked to mark these places (`RelaySplitter.marksApplicationCommands`).
+    case applicationCommand
 }

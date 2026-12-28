@@ -36,6 +36,7 @@ nonisolated extension RelaySplitter {
     /// An `ESC` starts a sequence, which takes a terminal out of a string it was in.
     /// The rest of a string that was dropped ends with it.
     mutating func startASequence() {
+        graphics.commandEnded()
         openString = nil
         characterBytesToCome = 0
         dropsTheOpenString = false
@@ -51,6 +52,8 @@ nonisolated extension RelaySplitter {
         }
 
         guard let (end, ends) = self.end(of: kind, in: text) else {
+            graphics.commandGoesOn(with: text)
+
             if !dropsTheOpenString {
                 run.append(contentsOf: text)
             }
@@ -59,6 +62,16 @@ nonisolated extension RelaySplitter {
         }
 
         let wasDropped = dropsTheOpenString
+
+        // `CAN` and `SUB` have a terminal drop the command. At a byte from 0x80 on it is
+        // taken for what it said so far: a terminal keeps such a byte as a part of it, but
+        // where a read begins with one, and carries it out at its end, which is not
+        // followed any more.
+        if let last = text[..<end].last, last == Self.cancel || last == Self.substitute {
+            graphics.commandDropped()
+        } else {
+            graphics.commandGoesOn(with: text[..<end])
+        }
 
         startASequence()
 
@@ -85,6 +98,7 @@ nonisolated extension RelaySplitter {
         }
 
         marksTheEndOfASequence = false
+        graphics.anotherTerminalReads()
 
         if !run.isEmpty {
             pieces.append(.output(run))

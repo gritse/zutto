@@ -138,7 +138,28 @@ struct WireHelloTests {
             == ["idle", "working", "done", "blocked", "error"])
     }
 
+    /// The ways SwiftTerm words its name (`Terminal.xtVersionIdentity`), with a tag, a
+    /// branch, a commit or none of them, and what is another terminal's.
+    @Test(arguments: [
+        ("SwiftTerm 1.99.6-hangar.15+1.99.6-hangar.15:", true),
+        ("SwiftTerm 2.0.0:", true),
+        ("SwiftTerm+21d5ded0979a:", true),
+        ("SwiftTerm-main+21d5ded0979a:", true),
+        ("SwiftTerm:", true),
+        ("SwiftTerm", true),
+        ("", false),
+        ("unknown", false),
+        ("ghostty 1.3.1", false),
+        ("SwiftTermite 1.0", false),
+        ("NotSwiftTerm 1.0", false),
+        ("ghostty (as SwiftTerm)", false),
+    ])
+    func windowIsKnownToReadWithSwiftTermByItsEmulatorsName(emulator: String, expected: Bool) {
+        #expect(hello(1, 1, emulator: emulator).readsWithSwiftTerm == expected)
+    }
+
     @Test func thisBuildSpeaksVersionOneWithItsOwnEmulator() {
+        #expect(WireHello.current.readsWithSwiftTerm)
         #expect(WireHello.current.version == 1)
         #expect(WireHello.current.minVersion == 1)
         #expect(WireHello.current.features == ["paint-2", "host-shell-1"])

@@ -478,6 +478,39 @@ struct RelaySplitterTests {
         #expect(splitter.marksTheEndOfASequence)
     }
 
+    // MARK: Erasing the screen
+
+    /// Read whole and byte by byte.
+    @Test(arguments: [
+        ("\u{1B}[2J", true),
+        ("text\u{1B}[H\u{1B}[2J\u{1B}[3Jmore", true),
+        ("\u{1B}[02J", true),
+        ("\u{1B}[2;1J", true),
+        ("\u{1B}]2;title\u{1B}[2J", true),
+        ("\u{1B}[J", false),
+        ("\u{1B}[1J", false),
+        ("\u{1B}[3J", false),
+        ("\u{1B}[22J", false),
+        ("\u{1B}[1;2J", false),
+        ("\u{1B}[?2J", false),
+        ("\u{1B}[2K", false),
+        ("[2J", false),
+        ("\u{1B}]2;[2J\u{07}", false),
+    ])
+    func eraseOfTheScreenIsNoted(text: String, expected: Bool) {
+        var whole = RelaySplitter()
+        var cut = RelaySplitter()
+
+        _ = whole.split(Array(text.utf8)[...])
+
+        for byte in text.utf8 {
+            _ = cut.split([byte])
+        }
+
+        #expect(whole.erasedTheScreen == expected)
+        #expect(cut.erasedTheScreen == expected)
+    }
+
     // MARK: Nothing is lost
 
     @Test func piecesTogetherAreTheOutput() {
@@ -489,8 +522,8 @@ struct RelaySplitterTests {
             case .output(let bytes), .question(let bytes):
                 joined += bytes
 
-            case .betweenSequences:
-                Issue.record("Nobody asked for the end of a sequence to be marked")
+            case .betweenSequences, .applicationCommand:
+                Issue.record("Nobody asked for a place to be marked")
             }
         }
 

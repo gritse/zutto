@@ -188,6 +188,161 @@ struct SessionServerWindowsTests {
         #expect(hosted.events.all == [.windowConnected, .windowConnected, .windowGone])
     }
 
+    /// What a window was sent for its terminal beside its paint, as one text.
+    private func forTheTerminal(of window: Window) -> String {
+        let events = (try? window.peer.events()) ?? []
+
+        return events.reduce(into: "") { text, event in
+            switch event {
+            case .output(.shellPrinted(let bytes, _)), .output(.appPrinted(let bytes)):
+                text += String(decoding: bytes, as: UTF8.self)
+
+            default:
+                break
+            }
+        }
+    }
+
+    /// Has the shell print while a window's terminal is detached, and attach again: all
+    /// the window is sent of it comes after the paint.
+    private func attachAgain(_ window: Window, to hosted: Hosted, printedMeanwhile text: String) async {
+        window.peer.send(.detach)
+
+        await waitUntil { (try? window.peer.events())?.contains(.output(.detached)) == true }
+
+        // Less than the inbox holds, so this does not wait.
+        hosted.inbox.shellPrinted(bytes(text))
+        window.peer.send(.attach)
+    }
+
+    /// Each window has the pictures it takes after its paint: one that names no number,
+    /// as an older app's, is sent none after one that was.
+    @Test func windowIsSentThePicturesItTakesAndTheNextOneItsOwn() async {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let first = await greet(hosted, hello: .current.taking(pictureBytes: 2 << 20))
+
+        await attachAgain(first, to: hosted, printedMeanwhile: PlayedPicture.small(42))
+
+        await waitUntil { forTheTerminal(of: first).contains(",i=42,") }
+
+        // As the session writes it, and not as the program did.
+        #expect(forTheTerminal(of: first).contains(",v=4,t=d,o=z,m=0;"))
+
+        let second = await greet(hosted)
+
+        // The relay would have asked for room before it takes the second text.
+        second.peer.send(.attach)
+        second.peer.send(.show(bytes("one ")))
+
+        await waitUntil { forTheTerminal(of: second).contains("one") }
+
+        second.peer.send(.show(bytes("two")))
+
+        await waitUntil { forTheTerminal(of: second).contains("two") }
+
+        #expect(forTheTerminal(of: second) == "one two")
+
+        second.peer.close()
+
+        await second.serving.value
+    }
+
+    /// What puts the pictures in order at the end is for SwiftTerm alone: another terminal
+    /// may take it for a picture to place. Such a window gets the pictures all the same.
+    @Test(arguments: [(EmulatorIdentity.current, true), ("ghostty 1.3.1", false), ("", false)])
+    func picturesArePutInOrderForSwiftTermAlone(emulator: String, isInOrder: Bool) async {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        var hello = WireHello.current.taking(pictureBytes: 2 << 20)
+
+        hello.emulator = emulator
+
+        let window = await greet(hosted, hello: hello)
+
+        await attachAgain(window, to: hosted, printedMeanwhile: PlayedPicture.small(42) + PlayedPicture.small(43))
+
+        await waitUntil { forTheTerminal(of: window).contains("a=t,q=2,i=42,") }
+
+        // The relay would have asked for room before it takes the second text.
+        window.peer.send(.show(bytes("one ")))
+
+        await waitUntil { forTheTerminal(of: window).contains("one") }
+
+        window.peer.send(.show(bytes("two")))
+
+        await waitUntil { forTheTerminal(of: window).contains("two") }
+
+        let sent = forTheTerminal(of: window)
+
+        #expect(sent.contains("a=t,q=2,i=43,"))
+        #expect(sent.contains("a=t,q=2,i=42,"))
+        #expect(sent.contains("a=p,U=1,q=2,i=42,c=1,r=1,x=8") == isInOrder)
+        #expect(sent.contains("a=p") == isInOrder)
+
+        window.peer.close()
+
+        await window.serving.value
+    }
+
+    /// A window goes in the middle of a picture, having shown nothing: it was sent no
+    /// more than may be unshown, the next window nothing of it, and nothing of it holds
+    /// the shell back.
+    @Test(arguments: [true, false])
+    func windowThatGoesInTheMiddleOfAPictureLeavesNothingOfIt(isReplaced: Bool) async {
+        let hosted = host()
+
+        defer {
+            hosted.session.close()
+        }
+
+        let first = await greet(hosted, hello: .current.taking(pictureBytes: 2 << 20))
+
+        await attachAgain(first, to: hosted, printedMeanwhile: PlayedPicture.large(1).joined())
+
+        await waitUntil { forTheTerminal(of: first).utf8.count > PictureQueue.pieceSize }
+        try? await Task.sleep(for: .milliseconds(100))
+
+        let sent = forTheTerminal(of: first)
+
+        #expect(sent.utf8.count <= TerminalRelay.mostUnshown)
+        #expect(!sent.contains("m=0;"))
+
+        if !isReplaced {
+            first.peer.close()
+
+            await first.serving.value
+        }
+
+        let second = await greet(hosted)
+
+        await first.serving.value
+
+        second.peer.send(.attach)
+        second.peer.send(.show(bytes("end")))
+
+        await waitUntil { forTheTerminal(of: second).contains("end") }
+
+        #expect(forTheTerminal(of: first) == sent)
+        #expect(forTheTerminal(of: second) == "end")
+
+        // Everything was given back, and nothing twice.
+        #expect(hosted.inbox.isShown(downTo: 0))
+        #expect(!hosted.inbox.isShown(downTo: -1))
+
+        second.peer.close()
+
+        await second.serving.value
+    }
+
     /// What was told right after the window's `hello`, also when nothing changed
     /// since a window was last told: this window was told nothing.
     @Test func windowThatConnectsIsToldWhatTheShellIsAlsoWhenThatDidNotChange() async throws {

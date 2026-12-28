@@ -95,6 +95,12 @@ nonisolated final class RelaySession: Sendable {
         inbox.put(.windowRestyled(colors, ifChanged: ifChanged))
     }
 
+    /// The window that connects next takes this many bytes of pictures with a paint, and
+    /// reads with SwiftTerm, or not.
+    func windowTakesPictures(_ bytes: Int, isSwiftTerm: Bool) {
+        inbox.put(.windowTakesPictures(bytes, isSwiftTerm: isSwiftTerm))
+    }
+
     /// A window connected to the session: it is told what the shell is to the system.
     /// A session starts as one that has a window, so whoever holds it without a
     /// connection in between, as a test does, says neither this nor the next.

@@ -73,6 +73,18 @@ nonisolated struct RelaySplitter {
     /// is: a window's terminal waits there for its paint.
     var marksTheEndOfASequence = false
 
+    /// Whether the places where an application command starts are marked among the
+    /// pieces (`RelayPiece.applicationCommand`): while the window's terminal has a
+    /// picture that is unfinished.
+    var marksApplicationCommands = false
+
+    /// What the output says of the pictures programs send.
+    var graphics = GraphicsWatch()
+
+    /// Whether the output erased the screen, `CSI 2 J`, since whoever asks took this back.
+    /// A terminal then drops a picture that is unfinished, and those that are not placed.
+    var erasedTheScreen = false
+
     /// What became of the sequence that is kept back, after one more byte.
     enum Verdict {
         /// It is still arriving.
@@ -153,6 +165,11 @@ nonisolated struct RelaySplitter {
             return
 
         case .passes:
+            if Self.erasesTheScreen(held) {
+                erasedTheScreen = true
+                graphics.screenWasErased()
+            }
+
             run.append(contentsOf: held)
             comeBetweenSequences(&pieces, &run)
 
@@ -165,6 +182,11 @@ nonisolated struct RelaySplitter {
             }
 
         case .abandoned:
+            if held[1] == UInt8(ascii: "_") {
+                graphics.commandStarted()
+                markTheApplicationCommand(&pieces, &run)
+            }
+
             run.append(contentsOf: held)
             isBetweenSequences = false
             follow(abandoned: held)
@@ -181,6 +203,31 @@ nonisolated struct RelaySplitter {
         }
 
         held.removeAll(keepingCapacity: true)
+    }
+
+    /// Whether a whole sequence is `CSI 2 J`. The one with a `?`, which spares protected
+    /// text, leaves a terminal's pictures alone.
+    private static func erasesTheScreen(_ sequence: [UInt8]) -> Bool {
+        guard sequence.starts(with: [escape, UInt8(ascii: "[")]), sequence.last == UInt8(ascii: "J") else {
+            return false
+        }
+
+        let first = sequence.dropFirst(2).dropLast().prefix { $0 != UInt8(ascii: ";") }
+
+        return Int(String(decoding: first, as: UTF8.self)) == 2
+    }
+
+    private mutating func markTheApplicationCommand(_ pieces: inout [RelayPiece], _ run: inout [UInt8]) {
+        guard marksApplicationCommands else {
+            return
+        }
+
+        if !run.isEmpty {
+            pieces.append(.output(run))
+            run.removeAll(keepingCapacity: true)
+        }
+
+        pieces.append(.applicationCommand)
     }
 
     /// Hands on the sequence that is kept back as a question, after the bytes before it.

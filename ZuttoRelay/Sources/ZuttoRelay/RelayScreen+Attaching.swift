@@ -44,6 +44,7 @@ nonisolated extension RelayScreen {
         guard splitter.isBetweenSequences else {
             waitingAttaches = 1
             hasWindow = false
+            pictures = nil
             windowMayAnswerUntil = nil
             splitter.marksTheEndOfASequence = true
 
@@ -93,6 +94,13 @@ nonisolated extension RelayScreen {
         _ = setFocus(true)
 
         let paint = atTheEndOfASequence ? paintAsItIs() : paint()
+
+        // The splitter did so itself at a place it marked, which it read past.
+        if !atTheEndOfASequence {
+            splitter.graphics.anotherTerminalReads()
+        }
+
+        queueThePictures()
 
         return Array(repeating: paint, count: attaches)
     }

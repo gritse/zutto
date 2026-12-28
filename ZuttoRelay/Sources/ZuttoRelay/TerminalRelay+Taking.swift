@@ -59,7 +59,11 @@ extension TerminalRelay {
         // this one and none after, without a lock. It may wait for a sequence the
         // headless terminal is in the middle of to end.
         case .windowAttached:
-            return (screen.attach().map { .painted($0) }, [])
+            // The terminal the window has may be shown until another paint comes.
+            let ending = screen.giveUpTheBegunPicture()
+            let paints = screen.attach().map { RelayOutput.painted($0) }
+
+            return ((ending.isEmpty ? [] : [.shellPrinted(ending, read: 0)]) + paints, [])
 
         case .windowAttachIsDue(let round):
             guard round == attachRound else {
@@ -70,6 +74,19 @@ extension TerminalRelay {
 
         case .windowDetached, .windowDisconnected:
             return ([.detached], screen.detach())
+
+        case .windowTakesPictures(let bytes, let isSwiftTerm):
+            screen.pictureLimit = bytes
+            screen.windowIsSwiftTerm = isSwiftTerm
+
+            return ([], [])
+
+        // It goes out as what the shell printed does, which the window gives back once
+        // it has shown it, and none of it was printed now.
+        case .windowHasRoom:
+            let piece = screen.nextPiece()
+
+            return (piece.isEmpty ? [] : [.shellPrinted(piece, read: piece.count)], [])
 
         // Nothing for the headless terminal: `run` tells the shell's processes.
         case .windowConnected:

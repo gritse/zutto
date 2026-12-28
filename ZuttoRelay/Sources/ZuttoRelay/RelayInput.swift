@@ -61,6 +61,18 @@ nonisolated enum RelayInput: Equatable, Sendable {
     /// told nothing. The shell is looked at again from here on.
     case windowConnected
 
+    /// The window that connects next takes this many bytes of pictures with each paint,
+    /// 0 for none, and reads with SwiftTerm or with another terminal, of which less is
+    /// known (`PictureSequences.using`, `GraphicsWatch`). A session that is told nothing
+    /// sends none. It is put in for every window, before `windowConnected`, as the next
+    /// one may take fewer.
+    case windowTakesPictures(Int, isSwiftTerm: Bool)
+
+    /// The window has shown most of what it was sent, and can take a piece of the
+    /// pictures from before its paint (`TerminalRelay+Pictures.swift`). The relay asks
+    /// the inbox to put this in.
+    case windowHasRoom
+
     /// The window is gone, without having said so: its connection ended. The tab has
     /// no window's terminal from here on, as after `windowDetached`, and nobody to
     /// tell what the shell is to the system: it is not looked at until a window
@@ -87,7 +99,7 @@ nonisolated enum RelayInput: Equatable, Sendable {
             true
 
         case .appPrinted, .windowResized, .windowRestyled, .windowAttached, .windowAttachIsDue, .windowDetached,
-             .windowDisconnected, .programStatusCleared:
+             .windowTakesPictures, .windowHasRoom, .windowDisconnected, .programStatusCleared:
             false
         }
     }

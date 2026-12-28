@@ -82,6 +82,7 @@ nonisolated extension RelayScreen {
         // The relay paints the attaches that wait first (`TerminalRelay`).
         waitingAttaches = 0
         splitter.marksTheEndOfASequence = false
+        pictures = nil
 
         guard hasWindow else {
             return []

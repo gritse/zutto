@@ -38,6 +38,9 @@ nonisolated final class RelayInbox: @unchecked Sendable {
     /// How many bytes of the shell's output were put in and not yet shown by the window.
     private var waiting = 0
 
+    /// At how many unshown bytes `windowHasRoom` is put in, once, while that is asked.
+    private var toldAt: Int?
+
     private var isClosed = false
 
     /// - Parameter limit: How many bytes of the shell's output may wait unshown. A megabyte
@@ -77,8 +80,61 @@ nonisolated final class RelayInbox: @unchecked Sendable {
     func giveBack(_ bytes: Int) {
         condition.lock()
         waiting -= bytes
+
+        let hasRoom = takeWhetherThereIsRoom()
+
         condition.broadcast()
         condition.unlock()
+
+        if hasRoom {
+            continuation.yield(.windowHasRoom)
+        }
+    }
+
+    /// The window was sent this many bytes beside the shell's output, pictures from
+    /// earlier. It gives them back as it does the others, and they count with them.
+    func alsoSent(_ bytes: Int) {
+        condition.lock()
+        waiting += bytes
+        condition.unlock()
+    }
+
+    /// Puts `windowHasRoom` in once no more than this many bytes are unshown, which may
+    /// be now. It comes once for each time this is called.
+    func tellWhenShown(downTo bytes: Int) {
+        condition.lock()
+        toldAt = bytes
+
+        let hasRoom = takeWhetherThereIsRoom()
+
+        condition.unlock()
+
+        if hasRoom {
+            continuation.yield(.windowHasRoom)
+        }
+    }
+
+    /// Whether no more than this many bytes are unshown now.
+    func isShown(downTo bytes: Int) -> Bool {
+        condition.lock()
+
+        defer {
+            condition.unlock()
+        }
+
+        return waiting <= bytes
+    }
+
+    /// With `condition` locked: whether it is time to say that there is room, and then
+    /// not again until that is asked again.
+    private func takeWhetherThereIsRoom() -> Bool {
+        guard let bytes = toldAt, waiting <= bytes else {
+            return false
+        }
+
+        toldAt = nil
+
+        return true
     }
 
     /// Ends the inbox. What is put in from now on is dropped, and nobody waits any more.

@@ -33,7 +33,14 @@ import SwiftTerm
 /// nor counts from a margin.
 ///
 /// What SwiftTerm keeps besides the cells, the colors and the modes is read from
-/// `TerminalRestorableState`. Not in the paint, and lost:
+/// `TerminalRestorableState`.
+///
+/// Pictures are not in the paint. Those of the kitty graphics protocol that placeholder
+/// cells show follow it, for a window that takes them (`RelayScreen+Pictures.swift`).
+/// The rest are lost: those placed at a position, those of the screen behind a
+/// full-screen program, and Sixel and iTerm2 images.
+///
+/// Not in the paint either, and lost:
 ///
 /// - A character still being joined: a skin-tone modifier or a zero-width joiner that
 ///   arrives right after the paint joins the character before it in the headless

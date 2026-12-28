@@ -35,7 +35,8 @@ import SwiftTerm
 /// How it reads what the shell printed is in `RelayScreen+Reading.swift`. What the
 /// window tells it, and the paint it builds for a window's terminal, are in
 /// `RelayScreen+Window.swift`, how a window's terminal that attaches waits for its
-/// paint in `RelayScreen+Attaching.swift`, what it learns from the output in
+/// paint in `RelayScreen+Attaching.swift`, the pictures that follow the paint in
+/// `RelayScreen+Pictures.swift`, what it learns from the output in
 /// `RelayScreen+News.swift`, and how its answers keep their order in
 /// `RelayScreen+AnswerOrder.swift`, which is why
 /// what follows is not private.
@@ -69,6 +70,23 @@ nonisolated final class RelayScreen {
     /// to the window before what was read after it.
     var paintsWhereTheWaitEnded: [RelayPaint] = []
 
+    /// How many bytes of pictures the window that is connected takes with a paint, or 0
+    /// for one that takes none (`RelayScreen+Pictures.swift`).
+    var pictureLimit = 0
+
+    /// Whether that window's terminal is SwiftTerm, of which more is known than of another:
+    /// it takes what puts the pictures in order, and drops one of a program's that is
+    /// unfinished when the screen is erased.
+    var windowIsSwiftTerm = false {
+        didSet {
+            splitter.graphics.dropsAtAnErase = windowIsSwiftTerm
+        }
+    }
+
+    /// The pictures the window's terminal is still to get after its paint, or `nil`
+    /// for a window that takes none, and once it has them all.
+    var pictures: PictureQueue?
+
     /// `ST`, which stands in the window's output where a question was answered.
     static let stringTerminator: [UInt8] = [0x1B, 0x5C]
 
@@ -94,9 +112,22 @@ nonisolated final class RelayScreen {
 
     /// Shows bytes that are not the shell's output, such as a message of the app. They
     /// do not pass the splitter, so an escape sequence of the shell that is still
-    /// arriving stays whole.
+    /// arriving stays whole. An erase among them, as the app's Clear sends, does to
+    /// pictures what one of the shell's does: those in placeholder cells stay.
     func show(_ bytes: [UInt8]) {
+        var reader = RelaySplitter()
+
+        lookAtThePictures()
+
         _ = ask(bytes)
+        _ = reader.split(bytes[...])
+        splitter.erasedTheScreen = reader.erasedTheScreen
+
+        if reader.erasedTheScreen {
+            splitter.graphics.screenWasErased()
+        }
+
+        dropThePicturesThatChanged()
     }
 
     /// Drops what a program reported about itself, as the window's terminal is told to
