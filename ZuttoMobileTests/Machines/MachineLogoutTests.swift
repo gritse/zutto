@@ -16,9 +16,10 @@ struct MachineLogoutTests {
             PreviewMachine("Ends", endsAtLogout: true),
             PreviewMachine("Keeps"),
             PreviewMachine("Away", standing: .troubled(Trouble(.noAnswer)), endsAtLogout: true),
+            PreviewMachine("Again", standing: .connecting(.reaching), endsAtLogout: true),
         ])
 
-        #expect(store.machines.map(\.warnsOfLogout) == [true, false, false])
+        #expect(store.machines.map(\.warnsOfLogout) == [true, false, false, true])
     }
 
     /// It said that what runs there is not touched, also where letting go of it may end that.
