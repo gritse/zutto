@@ -241,6 +241,55 @@ struct AttachmentMakerTests {
         #expect(properties[kCGImagePropertyPixelHeight] as? Int == 60)
         #expect((properties[kCGImagePropertyOrientation] as? Int ?? 1) == 1)
         #expect(made.preview)
+
+        // Its left half is red, which is up once it was turned to the right.
+        let image = try #require(CGImageSourceCreateWithData(made.bytes as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+
+        #expect(try color(of: image.cropping(to: CGRect(x: 5, y: 5, width: 30, height: 20)))[0] > 200)
+        #expect(try color(of: image.cropping(to: CGRect(x: 5, y: 35, width: 30, height: 20)))[2] > 200)
+    }
+
+    /// What a picture of one colour has: red, green, blue.
+    private func color(of image: CGImage?, in space: CGColorSpace = CGColorSpaceCreateDeviceRGB()) throws -> [UInt8] {
+        var point = [UInt8](repeating: 0, count: 4)
+
+        try point.withUnsafeMutableBytes { bytes in
+            let reading = try #require(CGContext(
+                data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            ))
+
+            reading.draw(try #require(image), in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+
+        return point
+    }
+
+    /// The strongest red of an iPhone's camera is outside of what sRGB can say. Cut down to that it
+    /// reads back as about 234, 51, 35.
+    @Test func aCameraPhotoKeepsItsColours() throws {
+        let wide = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(CGContext(
+            data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+            space: wide, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+
+        context.setFillColor(try #require(CGColor(colorSpace: wide, components: [1, 0, 0, 1])))
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+
+        let photo = UIImage(cgImage: try #require(context.makeImage()), scale: 1, orientation: .right)
+        let made = try AttachmentMaker.made(of: photo, id: UUID(), in: files)
+
+        defer { files.remove(made.attachment) }
+
+        let source = try #require(CGImageSourceCreateWithURL(made.attachment.file as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let point = try color(of: image, in: wide)
+
+        print("camera: \(point) in \(String(describing: image.colorSpace?.name))")
+        #expect(point[0] > 245)
+        #expect(point[1] < 20)
+        #expect(point[2] < 20)
     }
 
     // MARK: Bringing it here

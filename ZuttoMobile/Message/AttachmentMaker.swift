@@ -394,18 +394,38 @@ nonisolated enum AttachmentMaker {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
+    /// What the camera took, drawn upright in its own colours: an image renderer cuts the
+    /// strongest of an iPhone's camera down to those of sRGB.
     private static func drawn(_ image: UIImage, longest: Int) -> CGImage? {
         let scale = CGFloat(longest) / max(image.size.width, image.size.height)
-        let format = UIGraphicsImageRendererFormat()
+        let size = CGSize(width: max((image.size.width * scale).rounded(), 1), height: max((image.size.height * scale).rounded(), 1))
+        let own = image.cgImage?.colorSpace.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil }
 
-        format.scale = 1
-        format.opaque = true
+        guard
+            let colors = own ?? CGColorSpace(name: CGColorSpace.displayP3),
+            let context = CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: colors, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+            )
+        else {
+            return nil
+        }
 
-        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        context.interpolationQuality = .high
 
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }.cgImage
+        // As UIKit draws: from the top.
+        context.translateBy(x: 0, y: size.height)
+        context.scaleBy(x: 1, y: -1)
+
+        UIGraphicsPushContext(context)
+
+        defer {
+            UIGraphicsPopContext()
+        }
+
+        image.draw(in: CGRect(origin: .zero, size: size))
+
+        return context.makeImage()
     }
 
     /// The picture upright, with its longer side at most this long.
