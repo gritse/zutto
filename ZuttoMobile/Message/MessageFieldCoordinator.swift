@@ -7,18 +7,22 @@ import UIKit
 
 /// Hears what the text view of the field for a message says.
 final class MessageFieldCoordinator: NSObject, UITextViewDelegate {
-    /// What the field shows now, and so what the view goes back to while it is locked.
+    /// What the field shows now, and so what the view goes back to while it is locked, or left for another tab.
     var field: MessageField
     init(_ field: MessageField) {
         self.field = field
     }
 
     func textView(_ view: UITextView, shouldChangeTextInRanges ranges: [NSValue], replacementText text: String) -> Bool {
-        !field.isLocked
+        if field.isLeft {
+            field.refused()
+        }
+
+        return !field.isLocked && !field.isLeft
     }
 
     func textViewDidChange(_ view: UITextView) {
-        guard field.isLocked else {
+        guard field.isLocked || field.isLeft else {
             (view as? MessageTextView)?.known = view.text
             field.text = view.text
 

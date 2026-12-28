@@ -25,6 +25,8 @@ extension TabHandler {
         let session = TabSession(attach: number, client: clients.client(for: asked), times: times, proof: proof, now: { [timing] in timing.now })
         let shell = maker.shell(for: session)
 
+        session.refusesKeys = turnedFrom == tab
+
         session.onRefused = { [weak self] in
             self?.terminal(tab)?.refusedInputs += 1
         }

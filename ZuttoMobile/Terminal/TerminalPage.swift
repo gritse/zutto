@@ -21,6 +21,9 @@ struct TerminalPage: View {
     /// Whether the page goes into a card, where there is no room to say anything.
     let isLeaving: Bool
 
+    /// Whether another tab is on its way into its place: nothing is typed here any more.
+    var isLeft = false
+
     /// Told the size a pinch gave the text; `nil`: it cannot be pinched now.
     var onTextSize: ((Int) -> Void)?
 
@@ -57,7 +60,7 @@ struct TerminalPage: View {
                 Color.clear
                     .frame(height: KeyRow.height)
                     .overlay(alignment: .bottom) {
-                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving, notice: isNoticeInStrip ? notice : nil)
+                        MessageBar(terminal: terminal, drafts: drafts, isLeaving: isLeaving, isLeft: isLeft, notice: isNoticeInStrip ? notice : nil)
                             .id(terminal.id)
                             // As high as it wants to be, and not as the room it is laid over.
                             .fixedSize(horizontal: false, vertical: true)

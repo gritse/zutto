@@ -886,6 +886,74 @@ struct StoreTabTests {
         #expect(terminal.refusedInputs == 4)
     }
 
+    /// The person has turned to another tab, and the screen is on its way there: the tab they left is still open here,
+    /// and its view has the keyboard. No key reaches it, by whichever way; what is no key goes on.
+    @Test func noKeyReachesATabThatIsLeftForAnother() async throws {
+        let (_, _, terminal, _) = try await opened()
+        let (shell, client) = try attach(1)
+
+        #expect(terminal.type("ls"))
+
+        terminal.refuseKeys(true)
+
+        #expect(!terminal.press(.character("x")))
+        #expect(!terminal.type("y"))
+        shell.typeOnTheKeyboard("z")
+
+        #expect(terminal.refusedInputs == 3)
+        #expect(client.written == "ls")
+
+        // Nothing is wrong with the tab: no button turns grey for that moment.
+        #expect(terminal.takesInput)
+        #expect(terminal.cover == nil)
+
+        // What the terminal answers a program, and a message with its Return.
+        shell.session.answer(Array("!".utf8)[...])
+        #expect(terminal.send("a message"))
+        #expect(client.written == "ls!a message<enter>")
+        #expect(terminal.refusedInputs == 3)
+
+        // It is the one that is shown after all.
+        terminal.refuseKeys(false)
+
+        #expect(terminal.press(.escape))
+        shell.typeOnTheKeyboard("q")
+        #expect(client.written == "ls!a message<enter><escape>q")
+        #expect(terminal.refusedInputs == 3)
+    }
+
+    /// The other tab takes its keys as soon as it is painted, also before anyone says that the way there is over.
+    @Test func theTabThatComesTakesKeysAtOnce() async throws {
+        let (store, _, first, tabs) = try await opened()
+        let second = store.terminal(for: tabs[1])
+
+        first.refuseKeys(true)
+        second.took(over: 1)
+        try attach(2).shell.onPainted()
+
+        #expect(second.type("ls"))
+        #expect(try attach(2).client.written == "ls")
+        #expect(second.refusedInputs == 0)
+    }
+
+    /// The screen went on its way to the other tab, and nobody says any more that it is over.
+    @Test func aTabThatWasLeftTakesKeysWhenItIsOpenedAgain() async throws {
+        let (_, _, terminal, _) = try await opened()
+
+        terminal.refuseKeys(true)
+        terminal.disappeared(from: 1)
+        terminal.appeared(in: 2, shownBy: bench.terminals)
+
+        #expect(await eventually { terminal.takesInput || (try? attach(2)) != nil })
+
+        if !terminal.takesInput {
+            try attach(2).shell.onPainted()
+        }
+
+        #expect(terminal.type("ls"))
+        #expect(terminal.refusedInputs == 0)
+    }
+
     @Test func nothingIsTypedIntoATabThatIsNotAttached() async throws {
         let (store, _, tabs) = try await connected()
         let terminal = store.terminal(for: tabs[0])

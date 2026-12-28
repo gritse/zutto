@@ -35,6 +35,11 @@ package final class TabSession: ShellRelaying {
     /// Whether what is typed is sent now.
     var takesInput = false
 
+    /// Whether keys are refused all the same, as the person has turned to another tab and the screen is on its way
+    /// there: they are not meant for this one any more. A message that is handed over, and what the terminal answers
+    /// by itself, go on.
+    var refusesKeys = false
+
     /// Called for each key or text that was refused.
     var onRefused: () -> Void = {}
 
@@ -216,7 +221,7 @@ package final class TabSession: ShellRelaying {
             return
         }
 
-        guard takesInput else {
+        guard takesInput, isHandingOverAMessage || !refusesKeys else {
             onRefused()
 
             return

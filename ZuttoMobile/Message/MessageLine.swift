@@ -17,13 +17,24 @@ struct MessageLine: View {
     var isDemo = false
 
     let isLocked: Bool
+    var isLeft = false
     let handle: MessageFieldHandle
     let gotKeyboard: () -> Void
+    var refused: () -> Void = {}
 
     var body: some View {
         let prompt = !isProse ? String(localized: "Command") : isDemo ? String(localized: "Message") : String(localized: "Message Claude")
 
-        MessageField(text: $text, prompt: prompt, isProse: isProse, isLocked: isLocked, handle: handle, gotKeyboard: gotKeyboard)
+        MessageField(
+            text: $text,
+            prompt: prompt,
+            isProse: isProse,
+            isLocked: isLocked,
+            isLeft: isLeft,
+            handle: handle,
+            gotKeyboard: gotKeyboard,
+            refused: refused
+        )
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(prompt)

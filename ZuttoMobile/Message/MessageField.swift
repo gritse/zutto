@@ -22,8 +22,14 @@ struct MessageField: UIViewRepresentable {
     /// Whether the text stays as it is, as while it is on its way. The keyboard stays, too.
     let isLocked: Bool
 
+    /// Whether another tab is on its way into this one's place: nothing changes either, and it looks as it did.
+    var isLeft = false
+
     let handle: MessageFieldHandle
     let gotKeyboard: () -> Void
+
+    /// Called for letters that did not count, as the person has turned to another tab.
+    var refused: () -> Void = {}
 
     func makeCoordinator() -> MessageFieldCoordinator {
         MessageFieldCoordinator(self)

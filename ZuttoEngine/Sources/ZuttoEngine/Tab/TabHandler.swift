@@ -65,6 +65,10 @@ final class TabHandler {
     /// The attach that takes what is typed.
     var inputTaker: Int?
 
+    /// The tab the person has turned away from, while the screen is on its way to another
+    /// (`TabSession.refusesKeys`). It goes past the state, as all that is about keys.
+    private(set) var turnedFrom: WorkspaceTab.ID?
+
     /// The attaches that were let go of with something typed that is not settled,
     /// whose machine is asked how their program ended.
     var verdicts: [Int: Task<Void, Never>] = [:]
@@ -171,6 +175,9 @@ final class TabHandler {
     /// is told, so that an attach for the surface finds it.
     func surface(_ surface: Int, isShownBy terminals: any TerminalShowing) {
         makers[surface] = terminals
+
+        // Whatever became of the way to another tab: what comes into sight takes keys.
+        turnedFrom.map { refuseKeys(false, in: $0) }
     }
 
     /// A surface goes out of sight. Said before the state is told: nothing attaches
@@ -189,6 +196,33 @@ final class TabHandler {
         }
 
         return number
+    }
+
+    /// Refuses the keys of a tab from now on, or takes them again.
+    func refuseKeys(_ refuses: Bool, in tab: WorkspaceTab.ID) {
+        if refuses {
+            turnedFrom = tab
+        } else if turnedFrom == tab {
+            turnedFrom = nil
+        }
+
+        for attach in attaches.values {
+            attach.session.refusesKeys = attach.tab == turnedFrom
+        }
+    }
+
+    /// Sends a key, or text as from a keyboard, as `send` does: not from a tab the
+    /// person has turned away from.
+    func sendKey(to tab: WorkspaceTab.ID, _ hand: (any TabShelling) -> Void) -> Bool {
+        guard turnedFrom != tab else {
+            terminal(tab)?.refusedInputs += 1
+
+            return false
+        }
+
+        return send(to: tab) { _, shell in
+            hand(shell)
+        }
     }
 
     /// Sends something through the view of the attach that takes input, if it is

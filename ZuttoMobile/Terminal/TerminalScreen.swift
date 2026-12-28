@@ -39,10 +39,10 @@ struct TerminalScreen: View {
     @State private var titleArea = CGRect.zero
     @State private var namePlace = NamePlace()
 
-    init(id: WorkspaceTab.ID, pictures: TerminalPictures, drafts: MessageDrafts) {
+    init(id: WorkspaceTab.ID, pictures: TerminalPictures, drafts: MessageDrafts, pager: TabPager? = nil) {
         self.pictures = pictures
         self.drafts = drafts
-        _pager = State(initialValue: TabPager(id))
+        _pager = State(initialValue: pager ?? TabPager(id))
     }
 
     var body: some View {
@@ -61,6 +61,7 @@ struct TerminalScreen: View {
                 pictures: pictures,
                 drafts: drafts,
                 isLeaving: tabs.phase == .opening || tabs.phase == .cards,
+                isLeft: pager.isTurning,
                 onTextSize: tabs.phase == .page ? { store.terminalTextSize = $0 } : nil,
                 namePlace: namePlace
             )
@@ -111,6 +112,11 @@ struct TerminalScreen: View {
 
                     TabMenu(tab: tab) { show($0) }
                 }
+            }
+        }
+        .onAppear {
+            pager.onTurn = { [store] left, isOnTheWay in
+                store.terminal(for: left).refuseKeys(isOnTheWay)
             }
         }
         .onChange(of: pager.destination, initial: true) {

@@ -22,6 +22,10 @@ struct MessageBar: View {
     /// would lie over the cards.
     let isLeaving: Bool
 
+    /// Whether another tab is on its way into this one's place. The field keeps the keyboard, for that one, and takes
+    /// no letters.
+    let isLeft: Bool
+
     /// The notice over the terminal, where the field leaves not even its button room: that takes Send's place, as
     /// nothing can be sent then.
     let notice: TerminalNotice?
@@ -29,6 +33,7 @@ struct MessageBar: View {
     @State private var field: MessageFieldHandle
 
     @State private var sendPlace = SendPlace()
+    @State private var refusals = RefusalRuns()
 
     @State private var isAdding = false
 
@@ -39,12 +44,14 @@ struct MessageBar: View {
         terminal: TabTerminal,
         drafts: MessageDrafts,
         isLeaving: Bool = false,
+        isLeft: Bool = false,
         notice: TerminalNotice? = nil,
         field: MessageFieldHandle = MessageFieldHandle()
     ) {
         self.terminal = terminal
         self.drafts = drafts
         self.isLeaving = isLeaving
+        self.isLeft = isLeft
         self.notice = notice
         _field = State(initialValue: field)
     }
@@ -106,6 +113,13 @@ struct MessageBar: View {
         .onChange(of: SendPlace.Look(action: notice?.action, takesInput: terminal.takesInput)) { old, new in
             sendPlace.change(from: old, to: new)
         }
+        .sensoryFeedback(.error, trigger: refusals.count)
+        .onChange(of: isLeft) {
+            // A word that is only proposed, and a dictation, end here as they stand.
+            if isLeft {
+                field.settle { $0 }
+            }
+        }
         .onChange(of: isLeaving) {
             field.keepKeyboardAway(isLeaving)
         }
@@ -132,8 +146,12 @@ struct MessageBar: View {
             .accessibilityLabel(Text("Add to Message"))
             .accessibilityHint(draft.isFull ? Text(MessageNote.tooMany.text) : Text(verbatim: ""))
 
-            MessageLine(text: text, isProse: isProse, isDemo: store.isDemo, isLocked: draft.isLocked, handle: field) { gotKeyboard() }
-                .padding(.vertical, 11)
+            MessageLine(text: text, isProse: isProse, isDemo: store.isDemo, isLocked: draft.isLocked, isLeft: isLeft, handle: field) {
+                gotKeyboard()
+            } refused: {
+                refusals.note()
+            }
+            .padding(.vertical, 11)
 
             if notice?.action == nil {
                 SendButton(sending: terminal.sending, isEnabled: draft.canBeSent && terminal.takesInput) {

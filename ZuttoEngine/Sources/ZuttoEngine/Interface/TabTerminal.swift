@@ -154,7 +154,7 @@ public final class TabTerminal: Identifiable {
             return store?.tabs.page(key, in: id) ?? false
         }
 
-        return store?.tabs.send(to: id) { _, shell in
+        return store?.tabs.sendKey(to: id) { shell in
             shell.press(key, with: modifiers)
         } ?? false
     }
@@ -166,9 +166,17 @@ public final class TabTerminal: Identifiable {
             return true
         }
 
-        return store?.tabs.send(to: id) { _, shell in
+        return store?.tabs.sendKey(to: id) { shell in
             shell.type(text)
         } ?? false
+    }
+
+    /// Refuses what is typed from now on, on any keyboard, or takes it again: for a screen that is on its way to
+    /// another tab, while this one is still in sight and has the keyboard. What is refused is counted in
+    /// `refusedInputs`. A message goes on, and `takesInput` stays as it is, as nothing is wrong with the tab. It ends by
+    /// itself when a surface comes into sight.
+    public func refuseKeys(_ refuses: Bool) {
+        store?.tabs.refuseKeys(refuses, in: id)
     }
 
     /// Sends a longer text as one paste, then Return by itself, for a screen with a field of its own. `true`: it was

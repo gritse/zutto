@@ -43,6 +43,10 @@ final class TabPager {
     /// Whether the neighbour is on its way without the finger.
     private(set) var isTurning = false
 
+    /// Told at once when the finger lifted and another tab is on its way, `true`, and once that is over: from the
+    /// first moment on what is typed is not meant for the tab that is left, which still has the keyboard.
+    @ObservationIgnored var onTurn: (_ left: WorkspaceTab.ID, _ isOnTheWay: Bool) -> Void = { _, _ in }
+
     @ObservationIgnored private let animate: EndingAnimation
 
     /// The workspace's tabs as they were with the shown one last, which may be closed under the finger.
@@ -126,6 +130,7 @@ final class TabPager {
         }
 
         leaving()
+        onTurn(tabs.shown, true)
         isTurning = true
 
         guard neighbour == .new else {
@@ -146,6 +151,8 @@ final class TabPager {
 
     private func turn(to next: WorkspaceTab.ID, distance: CGFloat) {
         settle(at: distance < 0 ? -width - Self.gap : width + Self.gap) {
+            let left = self.tabs.shown
+
             self.tabs.show(next)
             self.turns += 1
             self.animation = nil
@@ -153,6 +160,11 @@ final class TabPager {
             self.neighbour = nil
             self.isTurning = false
             self.isMoving = false
+
+            // Only once the surface was handed the other tab.
+            Task {
+                self.onTurn(left, false)
+            }
         }
     }
 
