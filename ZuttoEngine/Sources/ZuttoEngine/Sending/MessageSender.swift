@@ -49,9 +49,10 @@ final class MessageSender {
         self.timing = timing
     }
 
-    func send(_ text: String, with files: [MessageAttachment], to tab: WorkspaceTab.ID) {
+    /// - Returns: Whether it is on its way: not while another one of its tab is.
+    func send(_ text: String, with files: [MessageAttachment], to tab: WorkspaceTab.ID) -> Bool {
         guard sendings[tab] == nil else {
-            return
+            return false
         }
 
         count += 1
@@ -72,6 +73,8 @@ final class MessageSender {
         }
 
         sendings[tab] = Sending(number: number, task: task)
+
+        return true
     }
 
     /// Stops the message of a tab while its files are on their way.

@@ -32,8 +32,13 @@ extension TabTerminal {
     /// input or another message is on its way, and nothing was sent.
     ///
     /// The tab has to stay open until it was pasted: one that was left meanwhile fails.
+    ///
+    /// - Parameter onEnd: Called once, for a message with files that was taken, when it is over: `.sent`, `.failed`, or
+    ///   `nil` when it was stopped. **What a screen does with the message then belongs here, and not in an
+    ///   `onChange(of: terminal.sending)`:** SwiftUI leaves out a change among many that come in one frame, and none is
+    ///   seen while the tab is not on screen.
     @discardableResult
-    public func send(_ message: String, with files: [MessageAttachment]) -> Bool {
+    public func send(_ message: String, with files: [MessageAttachment], onEnd: @escaping (MessageSending?) -> Void = { _ in }) -> Bool {
         guard !files.isEmpty else {
             return send(message)
         }
@@ -48,7 +53,12 @@ extension TabTerminal {
             return false
         }
 
-        owner.sender.send(message, with: files, to: id)
+        // Another one that is still on its way keeps its own.
+        guard owner.sender.send(message, with: files, to: id) else {
+            return false
+        }
+
+        owner.sendingEnds[id] = onEnd
 
         return true
     }

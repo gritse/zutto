@@ -57,6 +57,9 @@ public final class ZuttoStore {
     /// What `TabTerminal.sending` says, of each tab.
     var sendings: [WorkspaceTab.ID: MessageSending] = [:]
 
+    /// Whom to tell when the message of a tab is over.
+    @ObservationIgnored var sendingEnds: [WorkspaceTab.ID: (MessageSending?) -> Void] = [:]
+
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
     public let build: AppBuild
@@ -197,6 +200,10 @@ public final class ZuttoStore {
 
         sender.onChange = { [weak self] tab, sending in
             self?.sendings[tab] = sending
+
+            if sending?.isUnderWay != true {
+                self?.sendingEnds.removeValue(forKey: tab)?(sending)
+            }
         }
 
         sender.runsClaudeCode = { [weak self] id in

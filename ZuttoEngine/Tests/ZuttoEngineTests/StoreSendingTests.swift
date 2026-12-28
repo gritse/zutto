@@ -253,6 +253,32 @@ final class StoreSendingTests {
         #expect(programs("rm -f -- '").isEmpty)
     }
 
+    /// Told once, by the engine itself, however it ends.
+    @Test func whoeverSentAMessageIsToldWhenItIsOver() async throws {
+        let terminal = try await opened(runsClaudeCode: false)
+        var ends: [MessageSending?] = []
+
+        #expect(terminal.send("look", with: [try file("a.png")]) { ends.append($0) })
+        #expect(await eventually { programs("zutto-image").count == 1 })
+
+        // One that is refused tells nothing, and leaves the first one's to it.
+        #expect(!terminal.send("more", with: [try file("b.png")]) { _ in ends.append(.pasting) })
+
+        terminal.stopSending()
+        #expect(ends == [nil])
+
+        #expect(terminal.send("look", with: [try file("c.png")]) { ends.append($0) })
+        try #require(bench.ssh.links.last).prove(true)
+        try await keeps(2, as: "/run/c.png")
+        #expect(await eventually { ends.count == 2 })
+
+        let gone = MessageAttachment(file: folder.appending(path: "gone.png"), name: "gone.png")
+
+        #expect(terminal.send("look", with: [gone]) { ends.append($0) })
+        #expect(await eventually { ends.count == 3 })
+        #expect(ends == [nil, .sent(pressedReturn: false), .failed(SendingFailure(.unreadable))])
+    }
+
     @Test func aFileThatIsGoneOrTooLargeIsSaid() async throws {
         let terminal = try await opened()
         let gone = MessageAttachment(file: folder.appending(path: "gone.png"), name: "gone.png")

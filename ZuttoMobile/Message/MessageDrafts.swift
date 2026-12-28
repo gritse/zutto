@@ -109,7 +109,15 @@ final class MessageDrafts {
         let draft = self[terminal.id]
         let files = draft.attachments.compactMap(\.ready)
 
-        guard draft.canBeSent, terminal.send(draft.text, with: files) else {
+        guard draft.canBeSent, !draft.isLocked else {
+            return false
+        }
+
+        let isTaken = terminal.send(draft.text, with: files) { [weak self] end in
+            self?.ended(end, on: terminal)
+        }
+
+        guard isTaken else {
             return false
         }
 
@@ -122,9 +130,10 @@ final class MessageDrafts {
         return true
     }
 
-    /// What became of a message with files, once that is known.
-    func follow(_ terminal: TabTerminal) {
-        switch terminal.sending {
+    /// A message with files is over. The engine says so itself, whatever is on screen: a
+    /// view that watched for it missed one now and then, and the field stayed locked.
+    private func ended(_ end: MessageSending?, on terminal: TabTerminal) {
+        switch end {
         case .sent(let pressedReturn):
             sent(in: terminal.id)
 
@@ -132,15 +141,14 @@ final class MessageDrafts {
                 self[terminal.id].note = .pastedWithoutReturn
             }
 
-            terminal.sending = nil
-
         case .failed(let failure):
             self[terminal.id].wasNotSent(failure.explanation)
-            terminal.sending = nil
 
         case .uploading, .pasting, nil:
-            break
+            self[terminal.id].wasNotSent()
         }
+
+        terminal.sending = nil
     }
 
     /// Stops a message whose files are on their way.
@@ -152,10 +160,6 @@ final class MessageDrafts {
         }
 
         terminal.stopSending()
-
-        if terminal.sending == nil {
-            self[terminal.id].wasNotSent()
-        }
 
         return true
     }
