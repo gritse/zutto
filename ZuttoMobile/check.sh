@@ -198,6 +198,11 @@ check_text() {
     found=$(found_in 'UserDefaults|@AppStorage' "$app")
     refuse "the app keeps nothing in the user defaults: a new use needs a reason in PrivacyInfo.xcprivacy, too" "$found"
 
+    # The other interfaces Apple wants a reason for that have none there. Times of files and the
+    # time since the start have theirs.
+    found=$(found_in 'volume(Available|Total)Capacity|systemFreeSize|systemSize|statv?fs|getattrlist|activeInputModes' "$app" "$engine/Sources" "$ssh/Sources")
+    refuse "the app asks neither for the disk's space nor for the active keyboards: a use needs a reason in PrivacyInfo.xcprivacy" "$found"
+
     found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit)|URLSession|WKWebView' "$app")
     refuse "the keychain and the network are $engine's, and no screen's" "$found"
 
@@ -955,12 +960,20 @@ expected_commit() {
     echo "$commit"
 }
 
+# No error, as TestFlight takes a build without it. App Review does not.
+warn_of_the_policy() {
+    if [ -n "$(found_in 'title: "Privacy Policy", address: ""' "$app")" ]; then
+        echo "check.sh: WARNING: the app has no address of its privacy policy ($app/About/AboutLink.swift), which the App Store wants in it: do not submit it so" >&2
+    fi
+}
+
 check_text
 check_licenses
 check_ssh_text
 check_engine_text
 check_project
 say_what_it_is
+warn_of_the_policy
 
 if [ $text_only = yes ]; then
     echo "check.sh: the text and the project's file are as they have to be; nothing was built (--text)"
@@ -979,6 +992,11 @@ check_what_is_in_it() {
 
     nm -j "$built/ZuttoMobile" > "$symbols" 2> /dev/null && grep -q CryptoKit "$symbols" ||
         fail "the symbols of $built/ZuttoMobile cannot be read"
+
+    # A stripped program names what it takes from the system alone, and would pass whatever is
+    # built into it.
+    grep -q NIOSSH "$symbols" ||
+        fail "$built/ZuttoMobile does not name NIOSSH, which is built into it: it is stripped, and does not say what is in it"
 
     # swift-crypto hands on the system's own, and brings a library for other systems.
     ! grep -qiE 'boringssl|CCrypto' "$symbols" ||
