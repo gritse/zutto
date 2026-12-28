@@ -160,6 +160,30 @@ struct TabSwipeTests {
         #expect(pager.turns == 2)
     }
 
+    /// It is noted for the next run whenever it is another: at the lift, and never at the end, when the person may be
+    /// in the list again.
+    @Test(arguments: [-200.0, -20.0])
+    func whereATurnLeadsIsKnownAtTheLift(distance: Double) async {
+        var ends: [() -> Void] = []
+        let pager = TabPager(tabs[0], animate: EndingAnimation { _, change, end in
+            change()
+            ends.append(end)
+        })
+
+        pager.width = 400
+        pager.move(to: distance, among: tabs, canMakeTabs: true)
+        #expect(pager.destination == tabs[0])
+
+        pager.lift(distance: distance, speed: 0, makeTab: { nil }, leaving: {})
+
+        let destination = distance == -200 ? tabs[1] : tabs[0]
+
+        #expect(pager.destination == destination)
+        ends[0]()
+        #expect(pager.tabs.shown == destination)
+        #expect(pager.destination == destination)
+    }
+
     @Test func theWayBackEndsWithoutTheEndOfItsAnimation() async {
         let pager = TabPager(tabs[0], animate: EndingAnimation { _, change, _ in change() })
 

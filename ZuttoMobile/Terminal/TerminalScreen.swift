@@ -99,9 +99,9 @@ struct TerminalScreen: View {
                 }
             }
         }
-        .onChange(of: tabs.shown, initial: true) {
+        .onChange(of: pager.destination, initial: true) {
             if store.keepsUnfinished {
-                openTab = tabs.shown.rawValue
+                openTab = pager.destination.rawValue
             }
         }
         .onChange(of: isGone, initial: true) {

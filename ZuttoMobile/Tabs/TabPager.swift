@@ -56,6 +56,16 @@ final class TabPager {
         tabs.phase == .page && !isTurning
     }
 
+    /// The tab that is shown, or the one that comes once the finger lifted. Noted for the next run: noted only at the
+    /// turn's end, it was opened again for a person who had gone back to the list meanwhile.
+    var destination: WorkspaceTab.ID {
+        if isTurning, case .tab(let next) = neighbour {
+            return next
+        }
+
+        return tabs.shown
+    }
+
     /// The part of the way that is done, from -1, the next tab is there, to 1, the one
     /// before is.
     var progress: CGFloat {
