@@ -15,6 +15,9 @@ struct EngineServices {
     /// Where the two files are.
     var files: any KeptFiling
 
+    /// Where what the person did not finish is.
+    var unfinished: any UnfinishedFiling
+
     /// Where the key and the installation's id are.
     var keychain: any KeychainKeeping
 
@@ -54,9 +57,6 @@ struct EngineServices {
     /// keychain is asked, as of a keychain that is played; `nil` for the phone's own.
     var signer: SSHSigner?
 
-    /// Removes a file of a message that nothing needs any more.
-    var removeFile: (MessageAttachment) -> Void = { try? FileManager.default.removeItem(at: $0.file) }
-
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 
@@ -95,6 +95,7 @@ extension EngineServices {
     ) -> EngineServices {
         EngineServices(
             files: KeptFolder(folder: folder),
+            unfinished: KeptFolder(folder: folder),
             keychain: FakeKeychain(),
             keys: MemoryKeys(),
             ssh: SSHConnector(),

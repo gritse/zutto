@@ -18,6 +18,7 @@ import ZuttoSSH
 @MainActor
 final class Bench {
     let files: FakeKeptFiles
+    let unfinished = FakeUnfinishedFiles()
     let keychain: FakeKeychain
     let keys = MemoryKeys()
     let ssh: FakeSSHConnector
@@ -57,6 +58,7 @@ final class Bench {
     var services: EngineServices {
         EngineServices(
             files: files,
+            unfinished: unfinished,
             keychain: keychain,
             keys: keys,
             ssh: ssh,

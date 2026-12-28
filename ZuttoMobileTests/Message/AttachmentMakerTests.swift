@@ -13,6 +13,8 @@ import UniformTypeIdentifiers
 
 /// What is made of a picture or a file before it is sent.
 struct AttachmentMakerTests {
+    private let files = MessageFiles(folder: .temporaryDirectory.appending(path: "AttachmentMakerTests", directoryHint: .isDirectory))
+
     /// A picture of a kind, 60 by 40, whose left half is red and the rest blue.
     private func picture(_ type: UTType, _ properties: [CFString: Any] = [:]) throws -> Data {
         let context = try #require(CGContext(
@@ -48,10 +50,10 @@ struct AttachmentMakerTests {
     }
 
     private func made(of data: Data, name: String = "Picture") throws -> (attachment: MessageAttachment, bytes: Data, preview: Bool) {
-        let made = try AttachmentMaker.made(of: data, name: name, id: UUID())
+        let made = try AttachmentMaker.made(of: data, name: name, id: UUID(), in: files)
 
         defer {
-            AttachmentMaker.remove(made.attachment)
+            files.remove(made.attachment)
         }
 
         return (made.attachment, try Data(contentsOf: made.attachment.file), made.preview != nil)
@@ -120,7 +122,7 @@ struct AttachmentMakerTests {
 
     @Test func aFileOverTheLimitIsRefused() {
         #expect(throws: AttachmentMaker.Trouble.tooLarge) {
-            try AttachmentMaker.made(of: Data(count: MessageAttachment.byteLimit + 1), name: "large.bin", id: UUID())
+            try AttachmentMaker.made(of: Data(count: MessageAttachment.byteLimit + 1), name: "large.bin", id: UUID(), in: files)
         }
     }
 }

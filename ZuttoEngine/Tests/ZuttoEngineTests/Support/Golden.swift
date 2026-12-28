@@ -14,6 +14,8 @@ enum Golden {
     static let phoneKey = file("phone-key-1.json")
     static let installation = file("installation-1.json")
 
+    static let unfinished = file("unfinished-1.json")
+
     static let records = [
         MachineRecord(
             id: Machine.ID(rawValue: "5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E"),

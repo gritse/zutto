@@ -79,6 +79,10 @@ nonisolated struct MessageBook: Equatable, Sendable {
         case .handOver(let text, let tab):
             messages.append(Message(id: newID(), tab: tab, text: text, files: [], state: .sent, isFromTheField: false))
 
+        // Behind what this run has: the person may write in that field already.
+        case .load(let found):
+            messages += found.filter { self[$0.id] == nil }
+
         case .drop(let id):
             messages.removeAll { $0.id == id && $0.state == .inDoubt }
 

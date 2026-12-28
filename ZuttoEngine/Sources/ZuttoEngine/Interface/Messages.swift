@@ -22,6 +22,9 @@ public final class Messages {
     /// What became of the last message of a tab that had files.
     private var outcomes: [WorkspaceTab.ID: MessageSending] = [:]
 
+    /// Where their files are: one is written there before it goes into a message.
+    public nonisolated let files: MessageFiles
+
     /// The catalog each tab was listed in when something was written there, by its id: only that one's word says
     /// that the tab is gone.
     @ObservationIgnored private(set) var catalogs: [WorkspaceTab.ID: String] = [:]
@@ -29,13 +32,14 @@ public final class Messages {
     /// Says the id of the catalog that lists a tab, when that is known.
     @ObservationIgnored var catalog: (WorkspaceTab.ID) -> String? = { _ in nil }
 
-    @ObservationIgnored private let makeID: () -> UUID
-    @ObservationIgnored private let removeFile: (MessageAttachment) -> Void
+    /// Called when a message changed, came or went.
+    @ObservationIgnored var onChange: () -> Void = {}
 
-    /// - Parameter removeFile: Removes a file no message has any more.
-    init(makeID: @escaping () -> UUID = UUID.init, removeFile: @escaping (MessageAttachment) -> Void) {
+    @ObservationIgnored private let makeID: () -> UUID
+
+    init(makeID: @escaping () -> UUID = UUID.init, files: MessageFiles) {
         self.makeID = makeID
-        self.removeFile = removeFile
+        self.files = files
     }
 
     // MARK: The field
@@ -148,6 +152,28 @@ public final class Messages {
         take(.settled(ids))
     }
 
+    // MARK: Between two runs
+
+    /// The messages the next run is to have: those that were not sent, or not finished being sent, or that may not
+    /// have arrived. One that was handed over is not among them, nor one that a screen sent from a field of its own.
+    var unfinished: [Message] {
+        book.messages.filter { $0.state != .sent && $0.isFromTheField }
+    }
+
+    /// Takes what the last run left.
+    func load(_ found: [Message], from catalogs: [WorkspaceTab.ID: String] = [:]) {
+        self.catalogs.merge(catalogs) { now, _ in now }
+        take(.load(found))
+    }
+
+    /// Lets go of every message and leaves the files where they are.
+    func letGo() {
+        book = MessageBook()
+        catalogs = [:]
+        underWay = [:]
+        outcomes = [:]
+    }
+
     private func noteCatalog(of tab: WorkspaceTab.ID) {
         if let catalog = catalog(tab) {
             catalogs[tab] = catalog
@@ -183,8 +209,10 @@ public final class Messages {
         // Nobody is told of what changes nothing.
         if next != book {
             book = next
+            onChange()
         }
 
-        unwanted.forEach(removeFile)
+        // Only now, that nothing which is kept names them.
+        unwanted.forEach(files.remove)
     }
 }

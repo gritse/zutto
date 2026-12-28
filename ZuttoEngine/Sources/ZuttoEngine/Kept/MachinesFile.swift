@@ -28,7 +28,7 @@ nonisolated struct MachinesFile: Codable, Equatable, Sendable {
     }
 
     /// What a machine's system is called in the file, for good.
-    private static func word(for system: MachineSystem) -> String {
+    static func word(for system: MachineSystem) -> String {
         switch system {
         case .linux: "linux"
         case .mac: "mac"

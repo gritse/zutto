@@ -76,7 +76,8 @@ final class PlayedWorld {
     ///   - storage: Whether the list of machines is kept. A list that cannot be
     ///     read shows no machine.
     ///   - hasUsableKey: Whether this phone's key can be used.
-    static func store(_ machines: [PreviewMachine], storage: Storage, hasUsableKey: Bool, adding: PreviewOutcome) -> ZuttoStore {
+    ///   - unfinished: Where what the person did not finish is kept.
+    static func store(_ machines: [PreviewMachine], storage: Storage, hasUsableKey: Bool, adding: PreviewOutcome, unfinished: any UnfinishedFiling = FakeUnfinishedFiles()) -> ZuttoStore {
         let world = PlayedWorld(adding: adding)
         let records = machines.map { world.play($0) }
         let hosts = world.machines.compactMap { world.keptHost(of: $0) }
@@ -112,7 +113,7 @@ final class PlayedWorld {
             .installation: (try? KeptFormat.bytes(of: KeptInstallation(id: installation))) ?? Data(),
         ])
 
-        let store = ZuttoStore(services: world.services(files: files, keychain: keychain, signer: hasUsableKey ? signer : nil))
+        let store = ZuttoStore(services: world.services(files: files, unfinished: unfinished, keychain: keychain, signer: hasUsableKey ? signer : nil))
 
         world.store = store
         store.madeUp = PreviewDirector(world)
@@ -147,7 +148,7 @@ final class PlayedWorld {
         return store
     }
 
-    private func services(files: FakeKeptFiles, keychain: FakeKeychain, signer: SSHSigner?) -> EngineServices {
+    private func services(files: FakeKeptFiles, unfinished: any UnfinishedFiling, keychain: FakeKeychain, signer: SSHSigner?) -> EngineServices {
         var times = ConnectionTimes()
 
         // A played machine that says nothing says nothing for good: no limit ends
@@ -162,6 +163,7 @@ final class PlayedWorld {
 
         return EngineServices(
             files: files,
+            unfinished: unfinished,
             keychain: keychain,
             keys: MemoryKeys(),
             ssh: ssh,

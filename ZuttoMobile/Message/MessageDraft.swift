@@ -37,8 +37,8 @@ struct MessageDraft: Equatable {
     /// Whether the person opened the field, or wrote in it as it was open.
     private(set) var isOpened = false
 
-    /// The message in the field when the person closed it: another one that they have to look
-    /// at opens it again.
+    /// The message in the field when the person closed it. Another one opens it: it was not sent,
+    /// came back, or is from the last run.
     private var closedOver: Message.ID?
 
     /// Whether the field is to have the keyboard as it comes: when the person opened it, and
@@ -101,23 +101,11 @@ struct MessageDraft: Equatable {
 
     // MARK: The field and the keyboard
 
-    /// Whether the field is there, in place of the row of keys: also with a message that was
-    /// not sent, or may not have arrived, which the person has to look at. The keyboard comes
-    /// only on the person's word.
+    /// Whether the field is there, in place of the row of keys: also with a message that the
+    /// person has to look at, as it was not sent, may not have arrived, or is from the last run.
+    /// The keyboard comes only on the person's word.
     var isOpen: Bool {
-        guard !isOpened else {
-            return true
-        }
-
-        guard let message, message.id != closedOver else {
-            return false
-        }
-
-        if case .failed = outcome {
-            return true
-        }
-
-        return message.mayHaveArrived
+        isOpened || message.map { $0.id != closedOver } == true
     }
 
     mutating func open() {
@@ -127,9 +115,14 @@ struct MessageDraft: Equatable {
 
     /// The field goes, and what was written stays for the next time, with what was said of it.
     mutating func close() {
-        closedOver = message?.id
+        closeOverMessage()
         isOpened = false
         wantsKeyboard = false
+    }
+
+    /// What is in the field now does not open it.
+    mutating func closeOverMessage() {
+        closedOver = message?.id
     }
 
     /// The person writes in the field, so it is theirs: one that opened by itself, over a message

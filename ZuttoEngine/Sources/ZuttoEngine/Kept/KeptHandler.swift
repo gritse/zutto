@@ -20,6 +20,10 @@ final class KeptHandler {
     /// Receives an answer, as the action that tells the store.
     var onAction: (MachinesAction) -> Void = { _ in }
 
+    /// Called when the list of machines was moved out of the way, before what is there now is
+    /// read.
+    var onMachinesSetAside: () -> Void = {}
+
     /// What logs in with this phone's key, once there is one.
     private(set) var signer: SSHSigner?
 
@@ -221,6 +225,10 @@ final class KeptHandler {
             do {
                 try files.setAside(file)
                 EngineLog.kept.notice("\(file.name, privacy: .public) was set aside")
+
+                if file == .machines {
+                    onMachinesSetAside()
+                }
             } catch {
                 EngineLog.kept.error("\(file.name, privacy: .public) was not set aside: \(Self.words(of: error), privacy: .public)")
             }

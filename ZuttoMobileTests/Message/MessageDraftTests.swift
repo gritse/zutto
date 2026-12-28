@@ -143,6 +143,35 @@ struct MessageDraftTests {
         #expect(draft.note == .mayNotHaveArrived)
     }
 
+    /// The keyboard comes on the person's word alone, also over what the last run left.
+    @Test func theFieldIsOpenOverAMessageOfTheLastRun() {
+        drafts.messages.load([Message(id: UUID(), tab: tab, text: "run the tests", files: [], state: .written)])
+
+        #expect(draft.isOpen)
+        #expect(!draft.wantsKeyboard)
+        #expect(draft.note == nil)
+
+        drafts.close(tab)
+        #expect(!draft.isOpen)
+        #expect(draft.text == "run the tests")
+    }
+
+    /// The person closed the field while a file was made ready, and it does not open by itself.
+    @Test func aFileThatIsReadyOpensNoField() {
+        let id = UUID()
+
+        drafts.open(tab)
+        drafts.attach([.file(URL(filePath: "/nowhere/a.txt"))], to: tab)
+
+        let preparing = draft.preparing[0].id
+
+        drafts.close(tab)
+        drafts.prepared(AttachmentMaker.Made(attachment: MessageAttachment(id: preparing, file: URL(filePath: "/nowhere/\(id)"), name: "a.txt"), preview: nil), in: tab)
+
+        #expect(draft.attachments.count == 1)
+        #expect(!draft.isOpen)
+    }
+
     /// It was pasted into a shell, which was said, and then the connection went.
     @Test func whatWasPastedAndMayNotHaveArrivedSaysOnlyThat() throws {
         drafts.write("ls", in: tab)

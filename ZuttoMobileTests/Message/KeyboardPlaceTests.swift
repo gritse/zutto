@@ -11,7 +11,7 @@ import Testing
 /// When the field for a message goes, and when it gets the keyboard.
 @MainActor
 struct KeyboardPlaceTests {
-    private let drafts = MessageDrafts(Messages { _ in })
+    private let drafts = MessageDrafts(Messages(files: MessageFiles(folder: URL(filePath: "/nowhere"))))
     private let one = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "one")
     private let two = WorkspaceTab.ID(machine: Machine.ID(rawValue: "machine"), session: "two")
 

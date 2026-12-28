@@ -39,7 +39,7 @@ struct KeptFolder: KeptFiling {
         "list-\(machine.rawValue).json"
     }
 
-    private func read(named name: String) throws -> Data? {
+    func read(named name: String) throws -> Data? {
         do {
             return try Data(contentsOf: folder.appending(path: name))
         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
@@ -47,7 +47,7 @@ struct KeptFolder: KeptFiling {
         }
     }
 
-    private func write(_ data: Data, named name: String, options: Data.WritingOptions) throws {
+    func write(_ data: Data, named name: String, options: Data.WritingOptions) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         var folder = folder
@@ -66,20 +66,20 @@ struct KeptFolder: KeptFiling {
             return
         }
 
-        try FileManager.default.moveItem(at: place, to: freeName(beside: place))
+        try FileManager.default.moveItem(at: place, to: place.appendingPathExtension(freeSuffix(beside: [place])))
     }
 
-    /// A name beside a file that nothing has yet: the file's, then `.unreadable`, and a
-    /// number from the second one on.
-    private func freeName(beside place: URL) -> URL {
+    /// What to put behind the names of files for names that nothing has yet: `unreadable`, and
+    /// a number from the second one on.
+    func freeSuffix(beside places: [URL]) -> String {
         var number = 1
-        var name = place.appendingPathExtension("unreadable")
+        var suffix = "unreadable"
 
-        while FileManager.default.fileExists(atPath: name.path) {
+        while places.contains(where: { FileManager.default.fileExists(atPath: $0.appendingPathExtension(suffix).path) }) {
             number += 1
-            name = place.appendingPathExtension("unreadable-\(number)")
+            suffix = "unreadable-\(number)"
         }
 
-        return name
+        return suffix
     }
 }

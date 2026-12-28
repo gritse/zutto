@@ -22,6 +22,9 @@ nonisolated enum MessageEvent: Equatable, Sendable {
     /// The person does not want a message in doubt back, or a screen has it.
     case drop(Message.ID)
 
+    /// What the last run left: written, or in doubt.
+    case load([Message])
+
     // MARK: What becomes of it
 
     /// All of it was handed to the session.

@@ -76,6 +76,46 @@ final class KeptFolderTests {
         }
     }
 
+    @Test func theFilesOfMessagesAreInAFolderThatIsInNoBackup() throws {
+        let files = kept.messageFiles
+        let one = try files.keep(Data("one".utf8), id: UUID(), name: "a.png")
+        let two = try files.keep(Data("two".utf8), id: UUID(), name: "b.txt")
+
+        #expect(one.name == "a.png")
+        #expect(try Data(contentsOf: one.file) == Data("one".utf8))
+        #expect(try files.folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+
+        files.tidy(keeping: [two.id])
+
+        #expect(!files.has(one))
+        #expect(files.has(two))
+
+        files.remove(two)
+
+        #expect(!files.has(two))
+    }
+
+    /// Nothing else says whose the files are, so whoever tidies would delete them.
+    @Test func whatWasNotFinishedIsSetAsideWithTheMessagesFiles() throws {
+        try kept.setUnfinishedAside()
+
+        #expect(names.isEmpty)
+
+        for text in ["one", "two"] {
+            try kept.writeUnfinished(Data(text.utf8))
+            _ = try kept.messageFiles.keep(Data(text.utf8), id: UUID(), name: "a.png")
+            try kept.setUnfinishedAside()
+        }
+
+        #expect(names == ["Messages.unreadable", "Messages.unreadable-2", "unfinished.json.unreadable", "unfinished.json.unreadable-2"])
+        #expect(try kept.readUnfinished() == nil)
+
+        let aside = kept.folder.appending(path: "Messages.unreadable-2")
+        let file = try #require(FileManager.default.contentsOfDirectory(atPath: aside.path).first)
+
+        #expect(try Data(contentsOf: aside.appending(path: file)) == Data("two".utf8))
+    }
+
     @Test func aFileIsSetAsideUnderANameOfItsOwnAndNothingIsDeleted() throws {
         try kept.setAside(.machines)
 

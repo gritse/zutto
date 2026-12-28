@@ -57,6 +57,19 @@ public final class ZuttoStore {
     /// The messages that are written in the tabs, and those that were sent and are not known to have arrived.
     public let messages: Messages
 
+    /// What was typed into the form of a new machine that was not added yet: whoever shows the form sets it with each
+    /// change, and `nil` once the machine was saved or is not wanted. It is there again in the next run
+    /// (`keepsUnfinished`).
+    public var newMachineForm: MachineDraft? {
+        didSet {
+            unfinished.changed()
+        }
+    }
+
+    /// Whether what the person did not finish, a message or a machine's form, is there again in the next run: not in
+    /// a made-up store.
+    public let keepsUnfinished: Bool
+
     /// What this app is: version, build, commit, and whether it reaches the person's Zuttos on the machines or those
     /// of Debug builds.
     public let build: AppBuild
@@ -90,6 +103,9 @@ public final class ZuttoStore {
 
     /// What keeps the machines' lists between two runs.
     @ObservationIgnored private let lists: ListKeeper
+
+    /// What keeps messages that were not sent, and the form of a new machine.
+    @ObservationIgnored private let unfinished: UnfinishedKeeper
     @ObservationIgnored let showing = Showing()
 
     /// The owner of the machines' connections.
@@ -167,13 +183,22 @@ public final class ZuttoStore {
 
         sender = MessageSender(connections: connections, tabs: tabs, timing: services.timing)
 
-        messages = Messages(makeID: services.makeID, removeFile: services.removeFile)
+        messages = Messages(makeID: services.makeID, files: services.unfinished.messageFiles)
+        unfinished = UnfinishedKeeper(files: services.unfinished, timing: services.timing)
+        keepsUnfinished = services.unfinished.outlivesTheRun
         build = services.build
         isMadeUp = services.isMadeUp
         makeID = services.makeID
 
         kept.onAction = { [weak self] action in
             self?.send(.machines(action))
+        }
+
+        // The messages are for its machines, which nobody lists any more.
+        kept.onMachinesSetAside = { [messages, unfinished] in
+            unfinished.setAside()
+            messages.letGo()
+            unfinished.changed()
         }
 
         lists.onAction = { [weak self] action in
@@ -236,13 +261,40 @@ public final class ZuttoStore {
             self?.state.catalogListing($0)
         }
 
+        unfinished.contents = { [weak self] in
+            guard let self else {
+                return UnfinishedFile()
+            }
+
+            return UnfinishedFile(messages: messages.unfinished, catalogs: messages.catalogs, newMachine: newMachineForm)
+        }
+
+        unfinished.onRead = { [weak self] file in
+            self?.take(file)
+        }
+
+        messages.onChange = { [unfinished] in
+            unfinished.changed()
+        }
+
         send(.launched)
+        unfinished.read()
+    }
+
+    /// Goes on with what the last run left. What is there already was written since, and stays.
+    private func take(_ file: UnfinishedFile) {
+        messages.load(file.messages(with: messages.files), from: file.catalogs)
+
+        if newMachineForm == nil {
+            newMachineForm = file.draft
+        }
     }
 
     /// A store that goes leaves nothing running: its connections are ended, and what
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
+        unfinished.stop()
         sender.stop()
         tabs.stop()
         agents.stop()
@@ -256,6 +308,14 @@ public final class ZuttoStore {
     /// so for the app's one store; an app never does.
     package func becameActive() {
         send(.becameActive(at: timing.now))
+        unfinished.read()
+        unfinished.changed()
+    }
+
+    /// The app is no more in front, though it may be in sight: what the person did not finish is written while the
+    /// phone is not locked yet. The terminal's target says so for the app's one store.
+    package func resignedActive() {
+        unfinished.write()
     }
 
     /// The app went to the background: it is left. Every connection is let go, each
@@ -263,6 +323,7 @@ public final class ZuttoStore {
     /// again. The terminal's target says so for the app's one store.
     package func enteredBackground() {
         send(.enteredBackground)
+        unfinished.write()
     }
 
     /// The object of an id, as a navigation path holds it; `nil` when it is gone.

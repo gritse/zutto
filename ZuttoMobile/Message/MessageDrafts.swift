@@ -126,7 +126,7 @@ final class MessageDrafts {
         }
 
         do {
-            prepared(try await AttachmentMaker.make(source, id: id), in: tab)
+            prepared(try await AttachmentMaker.make(source, id: id, in: messages.files), in: tab)
         } catch {
             // First, as a message may come back into the empty field then.
             say(error as? AttachmentMaker.Trouble == .tooLarge ? .tooLarge : .unreadable, in: tab)
@@ -139,12 +139,18 @@ final class MessageDrafts {
         let draft = self[tab]
 
         guard draft.preparing.contains(where: { $0.id == made.attachment.id }) else {
-            AttachmentMaker.remove(made.attachment)
+            messages.files.remove(made.attachment)
 
             return
         }
 
         messages.write(draft.text, with: (draft.message?.files ?? []) + [made.attachment], in: tab)
+
+        // A field the person closed meanwhile stays closed.
+        if !draft.isOpen {
+            self[tab].closeOverMessage()
+        }
+
         isPrepared(made.attachment.id, in: tab)
         self[tab].previews[made.attachment.id] = made.preview
     }

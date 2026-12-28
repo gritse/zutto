@@ -39,6 +39,34 @@ struct KeptFormatTests {
         #expect(try KeptFormat.bytes(of: KnownHostsFile(Golden.hosts)) == Golden.knownHosts)
     }
 
+    @Test func whatWasNotFinishedIsReadAndWrittenAsTheGoldenOne() throws {
+        guard case .found(let file) = KeptFormat.reading(Golden.unfinished, as: UnfinishedFile.self) else {
+            Issue.record("the golden file is not read")
+
+            return
+        }
+
+        let messages = file.messages(with: MessageFiles(folder: URL(filePath: "/nowhere")))
+        let draft = try #require(file.draft)
+
+        #expect(messages.map(\.text) == ["Zażółć\ngęślą 🐢", "run the tests", "look"])
+        #expect(messages.map(\.state) == [.written, .inDoubt, .inDoubt])
+        #expect(messages.map(\.tab.machine) == [Golden.records[0].id, Golden.records[0].id, Golden.records[1].id])
+
+        #expect(file.catalogs == [messages[0].tab: "C0000000-0000-4000-8000-00000000000B"])
+
+        // Its file is not there.
+        #expect(messages[0].files.isEmpty)
+        #expect(file.messages[0].files.map(\.name) == ["a.png"])
+
+        #expect(draft.host == "attic.example")
+        #expect(draft.port == "2222")
+        #expect(draft.user == "zoë")
+        #expect(draft.system == .mac)
+
+        #expect(try KeptFormat.bytes(of: file) == Golden.unfinished)
+    }
+
     @Test func theKeyIsReadAndWrittenAsTheGoldenOne() async throws {
         guard case .found(let key) = KeptFormat.reading(Golden.phoneKey, as: KeptKey.self) else {
             Issue.record("the golden key is not read")

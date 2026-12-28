@@ -33,32 +33,22 @@ nonisolated enum AttachmentMaker {
     /// The kinds of picture that are sent as they are.
     private static let kept: [UTType] = [.png, .jpeg, .gif, .webP]
 
-    /// Where the files are until they were sent. What an earlier run left there goes the
-    /// first time one is made.
-    private static let folder: URL = {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
-
-        try? FileManager.default.removeItem(at: folder)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-
-        return folder
-    }()
-
+    /// - Parameter files: Where it is written.
     @concurrent
-    static func make(_ source: AttachmentSource, id: UUID) async throws -> Made {
+    static func make(_ source: AttachmentSource, id: UUID, in files: MessageFiles) async throws -> Made {
         switch source {
         case .library(let item):
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 throw Trouble.unreadable
             }
 
-            return try made(of: data, name: "Picture", id: id)
+            return try made(of: data, name: "Picture", id: id, in: files)
 
         case .camera(let data):
-            return try made(of: data, name: "Photo", id: id)
+            return try made(of: data, name: "Photo", id: id, in: files)
 
         case .file(let url):
-            return try made(of: read(url), name: url.lastPathComponent, id: id)
+            return try made(of: read(url), name: url.lastPathComponent, id: id, in: files)
         }
     }
 
@@ -70,10 +60,6 @@ nonisolated enum AttachmentMaker {
         }
 
         return image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
-    }
-
-    static func remove(_ attachment: MessageAttachment) {
-        try? FileManager.default.removeItem(at: attachment.file)
     }
 
     /// A file of another app's or of iCloud's, which is brought here first.
@@ -109,34 +95,30 @@ nonisolated enum AttachmentMaker {
         return data
     }
 
-    static func made(of data: Data, name: String, id: UUID) throws -> Made {
+    static func made(of data: Data, name: String, id: UUID, in files: MessageFiles) throws -> Made {
         guard
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }),
             type.conforms(to: .image), CGImageSourceGetCount(source) > 0
         else {
-            return Made(attachment: try written(data, name: name, id: id), preview: nil)
+            return Made(attachment: try written(data, name: name, id: id, in: files), preview: nil)
         }
 
         let (bytes, suffix) = try picture(data, of: type, from: source)
         let title = (name as NSString).deletingPathExtension
 
         return Made(
-            attachment: try written(bytes, name: "\(title.isEmpty ? "Picture" : title).\(suffix)", id: id),
+            attachment: try written(bytes, name: "\(title.isEmpty ? "Picture" : title).\(suffix)", id: id, in: files),
             preview: image(from: source, longest: previewSize).map { UIImage(cgImage: $0) }
         )
     }
 
-    private static func written(_ data: Data, name: String, id: UUID) throws -> MessageAttachment {
+    private static func written(_ data: Data, name: String, id: UUID, in files: MessageFiles) throws -> MessageAttachment {
         guard data.count <= MessageAttachment.byteLimit else {
             throw Trouble.tooLarge
         }
 
-        let file = folder.appending(path: id.uuidString)
-
-        try data.write(to: file)
-
-        return MessageAttachment(id: id, file: file, name: name)
+        return try files.keep(data, id: id, name: name)
     }
 
     /// The bytes a picture is sent as, and the extension that says what they are.

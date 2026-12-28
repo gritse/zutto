@@ -11,7 +11,7 @@ import Testing
 extension MessageDrafts {
     /// The fields of the made-up store a made-up terminal is of.
     static func of(_ terminal: TabTerminal) -> MessageDrafts {
-        MessageDrafts(terminal.owner?.messages ?? Messages { _ in })
+        MessageDrafts(terminal.owner?.messages ?? Messages(files: MessageFiles(folder: URL(filePath: "/nowhere"))))
     }
 
     /// Attaches a file as one that was made ready.

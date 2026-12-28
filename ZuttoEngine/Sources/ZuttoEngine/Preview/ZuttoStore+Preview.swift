@@ -3,7 +3,7 @@
 //  ZuttoEngine
 //
 
-internal import Foundation
+public import Foundation
 internal import ZuttoProtocol
 internal import ZuttoSSH
 internal import os
@@ -51,6 +51,20 @@ extension ZuttoStore {
         #endif
     }
 
+    #if DEBUG
+    /// The made-up store of every day, which keeps what the person did not finish in a folder: for a UI test that
+    /// starts the app again.
+    public static func preview(keepingUnfinishedIn folder: URL) -> ZuttoStore {
+        PlayedWorld.store(
+            PreviewScene.everydayMachines,
+            storage: .ready,
+            hasUsableKey: true,
+            adding: .asksForHostKey,
+            unfinished: KeptFolder(folder: folder)
+        )
+    }
+    #endif
+
     /// Makes things happen in a made-up store; `nil` in the real one, and in a Release build, which has nothing that
     /// could happen. Which of the two a store is, `isMadeUp` says.
     public var director: PreviewDirector? {
@@ -66,6 +80,7 @@ extension EngineServices {
     static var nothing: EngineServices {
         EngineServices(
             files: FakeKeptFiles(),
+            unfinished: FakeUnfinishedFiles(),
             keychain: FakeKeychain(),
             keys: MemoryKeys(),
             ssh: FakeSSHConnector(),

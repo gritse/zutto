@@ -26,6 +26,7 @@ extension EngineServices {
 
         return EngineServices(
             files: KeptFolder.standard,
+            unfinished: KeptFolder.standard,
             keychain: SystemKeychain(),
             keys: DeviceKeys(),
             ssh: SSHConnector(),
