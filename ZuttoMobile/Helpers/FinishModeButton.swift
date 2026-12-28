@@ -15,6 +15,7 @@ struct FinishModeButton: View {
         Button { finish() } label: {
             Image(systemName: "checkmark")
                 .font(.title3.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 44, height: 44)
                 .background(.tint, in: .circle)

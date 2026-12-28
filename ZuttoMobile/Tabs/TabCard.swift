@@ -38,7 +38,9 @@ struct TabCard: View {
     var body: some View {
         Button { open() } label: {
             VStack(spacing: 8) {
+                // What it shows is said under it.
                 page
+                    .accessibilityHidden(true)
 
                 HStack(spacing: 4) {
                     // The program's icon, not the workspace's, which is the same on every card.
@@ -57,11 +59,14 @@ struct TabCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilitySortPriority(1)
         .overlay(alignment: .topTrailing) {
             if tab.takesChanges {
                 closeButton
             }
         }
+        // The card is said before the button that lies on it.
+        .accessibilityElement(children: .contain)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .offset(x: swiped)
         .opacity(width > 0 ? 1 + swiped / (width * 1.5) : 1)
@@ -102,6 +107,8 @@ struct TabCard: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.footnote.weight(.semibold))
+                // Its circle does not grow with the text.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 30, height: 30)
                 .glassEffect(.regular.interactive(), in: .circle)
                 // As large as a finger needs it.

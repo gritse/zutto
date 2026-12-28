@@ -99,6 +99,20 @@ final class TerminalUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["zsh"].exists)
     }
 
+    /// A card without a picture has the program's logo in its middle, too, and its name was said twice.
+    func testWhatStandsOnACardIsSaidOnce() {
+        let app = XCUIApplication.launched()
+
+        // The other one's terminal was never shown, so there is no picture of it.
+        app.openTab("npm run dev", of: "Storefront")
+        app.buttons["Tabs"].awaited().tap()
+
+        let said = app.card("claude").awaited().label
+
+        XCTAssertEqual(said.components(separatedBy: "Claude Code").count, 2, said)
+        XCTAssertTrue(said.contains("claude"), said)
+    }
+
     /// The card was moved out of sight, and an empty place was left.
     func testACardWhoseMachineRefusesToCloseItComesBack() {
         let app = XCUIApplication.launched(on: "refusing")

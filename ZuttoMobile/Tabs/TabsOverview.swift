@@ -63,6 +63,7 @@ struct TabsOverview: View {
                 Button { makeTab() } label: {
                     Image(systemName: "plus")
                         .font(.title3.weight(.medium))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(width: 44, height: 44)
                         .glassEffect(.regular.interactive(), in: .circle)
                         .contentShape(.circle)
