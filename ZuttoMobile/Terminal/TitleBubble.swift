@@ -12,6 +12,9 @@ struct TitleBubble: View {
     let name: Text
     let width: CGFloat
 
+    /// Hears where the middle of the name is, in the window. With the icon it is not always the bubble's.
+    var nameMoved: (CGFloat) -> Void = { _ in }
+
     /// The icon with the room at both sides of it.
     private static let iconRoom: CGFloat = 46
 
@@ -54,6 +57,7 @@ struct TitleBubble: View {
         name
             .font(.body.weight(.medium))
             .lineLimit(1)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { nameMoved($0) }
     }
 }
 

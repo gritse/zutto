@@ -24,6 +24,9 @@ struct TerminalPage: View {
     /// Told the size a pinch gave the text; `nil`: it cannot be pinched now.
     var onTextSize: ((Int) -> Void)?
 
+    /// Where the tab's name is in the bar.
+    var namePlace: NamePlace?
+
     /// The tab that is being opened for a while already. By its id, as another tab takes its place in the
     /// same page: a mere "yes" was still there for that one's first moment.
     @State private var slowTab: WorkspaceTab.ID?
@@ -31,9 +34,9 @@ struct TerminalPage: View {
     /// How high the field for a message is, which grows over the terminal.
     @State private var fieldHeight: CGFloat = 0
 
-    @State private var screenHeight: CGFloat = 0
+    @State private var screenSize = CGSize.zero
     @State private var noticeHeights: [NoticeLayout.Part: CGFloat] = [:]
-    @State private var noticeTitleHeight: CGFloat = 0
+    @State private var noticeTitleSize = CGSize.zero
 
     /// What the field and the row of keys leave free at the bottom, on an iPad.
     @State private var corner = WindowCorner.Room()
@@ -104,7 +107,7 @@ struct TerminalPage: View {
                 }
             }
             .opacity(notice == nil ? 1 : 0.3)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { screenHeight = $0 }
+            .onGeometryChange(for: CGSize.self, of: \.size) { screenSize = $0 }
             .overlay {
                 if let notice {
                     NoticePlace(covered: covered) {
@@ -119,9 +122,10 @@ struct TerminalPage: View {
             .overlay(alignment: .top) {
                 if let notice, isInStrip {
                     NoticeTitle(notice: notice)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { noticeTitleHeight = $0 }
-                        .padding(.top, NoticePlace.titleTop(for: noticeTitleHeight, in: screenHeight, covered: covered))
-                        .opacity(NoticePlace.hasRoom(for: noticeTitleHeight, in: screenHeight, covered: covered) ? 1 : 0)
+                        .onGeometryChange(for: CGSize.self, of: \.size) { noticeTitleSize = $0 }
+                        .modifier(UnderName(place: namePlace, title: noticeTitleSize.width, width: screenSize.width))
+                        .padding(.top, NoticePlace.titleTop(for: noticeTitleSize.height, in: screenSize.height, covered: covered))
+                        .opacity(NoticePlace.hasRoom(for: noticeTitleSize.height, in: screenSize.height, covered: covered) ? 1 : 0)
                         .allowsHitTesting(false)
                 }
             }
@@ -147,7 +151,7 @@ struct TerminalPage: View {
         // What stays last of it.
         let part = noticeHeights[notice.action == nil ? .title : .button] ?? 0
 
-        return NoticePlace.isFull(for: part, in: screenHeight, covered: covered)
+        return NoticePlace.isFull(for: part, in: screenSize.height, covered: covered)
     }
 
     private var notice: TerminalNotice? {

@@ -14,6 +14,9 @@ struct TerminalTitle: View {
 
     let pager: TabPager
 
+    /// Told where the names are that are seen, and not the one VoiceOver has.
+    var namePlace = NamePlace()
+
     /// Shows the tab after this one, or the one before it: what a swipe does, for VoiceOver. `nil` where there is no
     /// other.
     var turn: ((_ forward: Bool) -> Void)?
@@ -30,10 +33,17 @@ struct TerminalTitle: View {
             .overlay(alignment: .leading) {
                 ZStack(alignment: .leading) {
                     ForEach(bubbles) { bubble in
-                        TitleBubble(icon: bubble.icon, name: bubble.name, width: bubble.width)
-                            .offset(x: bubble.place)
-                            .transition(.identity)
+                        TitleBubble(icon: bubble.icon, name: bubble.name, width: bubble.width) { middle in
+                            namePlace.name(of: bubble.id, isAt: middle, shown: pager.turns, isMoving: pager.isMoving)
+                        }
+                        .offset(x: bubble.place)
+                        .transition(.identity)
                     }
+                }
+            }
+            .onChange(of: pager.isMoving) {
+                if !pager.isMoving {
+                    namePlace.settle(on: pager.turns)
                 }
             }
             // The bar is drawn apart from the screen, whose animations do not reach it.

@@ -37,6 +37,7 @@ struct TerminalScreen: View {
 
     /// Where the title is, in the window.
     @State private var titleArea = CGRect.zero
+    @State private var namePlace = NamePlace()
 
     init(id: WorkspaceTab.ID, pictures: TerminalPictures, drafts: MessageDrafts) {
         self.pictures = pictures
@@ -60,7 +61,8 @@ struct TerminalScreen: View {
                 pictures: pictures,
                 drafts: drafts,
                 isLeaving: tabs.phase == .opening || tabs.phase == .cards,
-                onTextSize: tabs.phase == .page ? { store.terminalTextSize = $0 } : nil
+                onTextSize: tabs.phase == .page ? { store.terminalTextSize = $0 } : nil,
+                namePlace: namePlace
             )
             .modifier(PageFlight(
                 isShrunk: isShrunk && !reducesMotion,
@@ -74,6 +76,7 @@ struct TerminalScreen: View {
             NeighbourPage(pager: pager, pictures: pictures)
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { pager.width = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midX } action: { namePlace.screen = $0 }
         .coordinateSpace(.named(CardFrames.space))
         .environment(cards)
         .background {
@@ -98,7 +101,7 @@ struct TerminalScreen: View {
                 ToolbarItem(placement: .principal) {
                     let hasOthers = (store.workspace(tab.workspace)?.tabs.count ?? 0) > 1
 
-                    TerminalTitle(pager: pager, turn: hasOthers ? { turn(forward: $0) } : nil)
+                    TerminalTitle(pager: pager, namePlace: namePlace, turn: hasOthers ? { turn(forward: $0) } : nil)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleArea = $0 }
                 }
 

@@ -33,6 +33,18 @@ struct NoticeTitle: View {
     }
 }
 
+/// Moves the title of a notice from the middle of the terminal under the tab's name in the bar.
+struct UnderName: ViewModifier {
+    let place: NamePlace?
+    let title: CGFloat
+    let width: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: NoticePlace.titleShift(by: place?.shift ?? 0, title: title, in: width))
+    }
+}
+
 #Preview {
     if let notice = TerminalNotice(.shownElsewhere) {
         NoticeTitle(notice: notice)

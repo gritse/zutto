@@ -36,6 +36,14 @@ nonisolated struct NoticePlace: Layout {
         max((height - covered - belowBar - title) / 2, 0)
     }
 
+    /// How far the title goes from the terminal's middle to stand under the tab's name, and no further than to the
+    /// terminal's edge.
+    static func titleShift(by shift: CGFloat, title: CGFloat, in width: CGFloat) -> CGFloat {
+        let most = max((width - title) / 2, 0)
+
+        return min(max(shift, -most), most)
+    }
+
     private static let belowBar: CGFloat = 10
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

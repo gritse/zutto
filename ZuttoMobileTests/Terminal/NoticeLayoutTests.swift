@@ -76,6 +76,31 @@ struct NoticeLayoutTests {
         #expect(NoticePlace.titleTop(for: 36.4, in: 44, covered: 4) == 0)
     }
 
+    @Test func theTitleStandsUnderTheNameAndInsideTheTerminal() {
+        #expect(NoticePlace.titleShift(by: -30, title: 80, in: 750) == -30)
+        #expect(NoticePlace.titleShift(by: 23, title: 80, in: 750) == 23)
+        #expect(NoticePlace.titleShift(by: -137, title: 600, in: 750) == -75)
+        #expect(NoticePlace.titleShift(by: -137, title: 800, in: 750) == 0)
+    }
+
+    @Test func theNameIsWhereItIsOnceTheSwipeIsOver() {
+        let place = NamePlace()
+
+        #expect(place.middle == nil && place.shift == 0)
+        place.screen = 437
+
+        place.name(of: 0, isAt: 400, shown: 0, isMoving: false)
+        #expect(place.middle == 400)
+
+        // The names of both tabs move, and the page goes its own way.
+        place.name(of: 0, isAt: 200, shown: 0, isMoving: true)
+        place.name(of: 1, isAt: 420, shown: 0, isMoving: true)
+        #expect(place.middle == 400)
+
+        place.settle(on: 1)
+        #expect(place.middle == 420 && place.shift == -17)
+    }
+
     @Test func whatIsNotSeenIsReadBeforeTheButton() {
         #expect(NoticeButton.spoken(["Ended", "The shell ended."], before: "Start Again") == "Ended, The shell ended., Start Again")
         #expect(NoticeButton.spoken([], before: "Start Again") == "Start Again")
