@@ -3,7 +3,7 @@
 //  ZuttoMobileTests
 //
 
-import CoreGraphics
+import Foundation
 import Testing
 @testable import ZuttoMobile
 
@@ -37,6 +37,13 @@ struct NoticeLayoutTests {
 
         heights.beside = nil
         #expect(NoticeLayout.arrangement(in: room, heights) == arrangement)
+    }
+
+    @Test func aTextOfWhichLittleIsLeftIsNotShown() {
+        #expect(NoticeLayout.saysEnough(400, of: 300))
+        #expect(NoticeLayout.saysEnough(150, of: 300))
+        #expect(!NoticeLayout.saysEnough(149, of: 300))
+        #expect(!NoticeLayout.saysEnough(400, of: 0))
     }
 
     /// It stays in the middle as long as the field does not reach it.

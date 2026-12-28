@@ -17,7 +17,7 @@ nonisolated struct NoticeLayout: Layout {
         /// One below the other, with all of the text.
         case whole
 
-        /// The title over one line of the text, and the button beside them.
+        /// The title over one line of the text, where that says enough, and the button beside them.
         case beside
 
         /// One below the other, with as many lines of the text as there is room for.
@@ -162,20 +162,32 @@ nonisolated struct NoticeLayout: Layout {
             return nil
         }
 
-        let textSize = parts[.text]?.sizeThatFits(ProposedViewSize(width: inner, height: 0)) ?? .zero
+        let line = parts[.text]?.sizeThatFits(.unspecified).width ?? 0
+        let hasText = Self.saysEnough(inner, of: line)
+        let textSize = hasText ? parts[.text]?.sizeThatFits(ProposedViewSize(width: inner, height: 0)) ?? .zero : .zero
         let column = max(titleSize.width, textSize.width)
         let words = titleSize.height + (textSize.height > 0 ? 2 + textSize.height : 0)
         let height = max(words, buttonSize.height)
         let top = margin + (height - words) / 2
 
+        var places: [Part: CGRect] = [
+            .title: CGRect(origin: CGPoint(x: margin, y: top), size: titleSize),
+            .button: CGRect(origin: CGPoint(x: margin + column + Self.wide.gap, y: margin + (height - buttonSize.height) / 2), size: buttonSize),
+        ]
+
+        if hasText {
+            places[.text] = CGRect(origin: CGPoint(x: margin, y: top + titleSize.height + 2), size: textSize)
+        }
+
         return Plan(
             size: CGSize(width: 2 * margin + column + Self.wide.gap + buttonSize.width, height: 2 * margin + height),
-            places: [
-                .title: CGRect(origin: CGPoint(x: margin, y: top), size: titleSize),
-                .text: CGRect(origin: CGPoint(x: margin, y: top + titleSize.height + 2), size: textSize),
-                .button: CGRect(origin: CGPoint(x: margin + column + Self.wide.gap, y: margin + (height - buttonSize.height) / 2), size: buttonSize),
-            ]
+            places: places
         )
+    }
+
+    /// Whether a text that is cut to a width is worth reading: with the largest text two words were left of it.
+    static func saysEnough(_ width: CGFloat, of line: CGFloat) -> Bool {
+        line > 0 && width >= line / 2
     }
 
     fileprivate struct PartKey: LayoutValueKey {
