@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import ZuttoClient
 internal import ZuttoProtocol
 
@@ -16,6 +14,14 @@ internal import ZuttoProtocol
 final class PlayedTabClients: TabClientMaking {
     /// What each tab's terminal shows; a shell where nothing is said.
     var screens: [WorkspaceTab.ID: PreviewScreen] = [:]
+
+    /// What runs in the tabs of a demo, for as long as the store is there: a tab that is
+    /// opened again shows what it showed.
+    var programs: [WorkspaceTab.ID: any PlayedProgram] = [:]
+
+    /// Makes what runs in a tab that has nothing yet, as a new one; `nil`: a recorded screen
+    /// does, new for each attach.
+    var makeProgram: (WorkspaceTab.ID) -> (any PlayedProgram)? = { _ in nil }
 
     /// The tabs another Zutto shows: their sessions refuse an attach that does not
     /// take them back.
@@ -44,8 +50,22 @@ final class PlayedTabClients: TabClientMaking {
             .value.client
     }
 
+    private func program(in tab: WorkspaceTab.ID) -> any PlayedProgram {
+        if let program = programs[tab] {
+            return program
+        }
+
+        guard let program = makeProgram(tab) else {
+            return RecordedProgram(screens[tab] ?? .shell)
+        }
+
+        programs[tab] = program
+
+        return program
+    }
+
     func client(for attach: TabAttach) -> any ShellRelaying {
-        let client = PlayedTabClient(showing: screens[attach.tab] ?? .shell)
+        let client = PlayedTabClient(running: program(in: attach.tab))
 
         clients[attach.number] = (attach.tab, client)
 
@@ -91,13 +111,13 @@ final class PlayedTabClient: ShellRelaying {
     var isSilent = false
 
     private let continuation: AsyncStream<RelayOutput>.Continuation
-    private var screen: PlayedScreen
+    private let program: any PlayedProgram
     private var size = TerminalSize(cols: 80, rows: 24, cellWidth: 0, cellHeight: 0)
     private var isPainted = false
 
-    init(showing screen: PreviewScreen) {
+    init(running program: any PlayedProgram) {
         (outputs, continuation) = AsyncStream.makeStream(of: RelayOutput.self)
-        self.screen = PlayedScreen(screen)
+        self.program = program
     }
 
     /// The session goes away without the tab's doing, for this reason.
@@ -122,8 +142,8 @@ final class PlayedTabClient: ShellRelaying {
             return
         }
 
-        screen.type(bytes)
-        draw(screen.drawn(cols: size.cols, rows: size.rows))
+        program.type(bytes)
+        draw()
     }
 
     func resize(to size: TerminalSize) {
@@ -133,9 +153,7 @@ final class PlayedTabClient: ShellRelaying {
 
         self.size = size
 
-        if isPainted {
-            draw(screen.drawn(cols: size.cols, rows: size.rows))
-        }
+        draw()
     }
 
     func restyle(_ colors: WindowColors, ifChanged: Bool) {}
@@ -147,7 +165,11 @@ final class PlayedTabClient: ShellRelaying {
 
         isPainted = true
 
-        continuation.yield(.painted(.played(cols: size.cols, rows: size.rows, bytes: screen.drawn(cols: size.cols, rows: size.rows))))
+        program.onChange = { [weak self] in
+            self?.draw()
+        }
+
+        continuation.yield(.painted(.played(cols: size.cols, rows: size.rows, bytes: program.drawn(cols: size.cols, rows: size.rows))))
     }
 
     func detach() {}
@@ -165,10 +187,14 @@ final class PlayedTabClient: ShellRelaying {
         continuation.finish()
     }
 
-    /// The session's program draws its screen.
-    private func draw(_ bytes: [UInt8]) {
+    /// The session's program draws its screen, once somebody sees it.
+    private func draw() {
+        guard isPainted else {
+            return
+        }
+
+        let bytes = program.drawn(cols: size.cols, rows: size.rows)
+
         continuation.yield(.shellPrinted(bytes, read: bytes.count))
     }
 }
-
-#endif

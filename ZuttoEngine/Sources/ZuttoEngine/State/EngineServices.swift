@@ -78,6 +78,9 @@ struct EngineServices {
 
     /// Whether all of this is made up, for a preview (`ZuttoStore.isMadeUp`).
     var isMadeUp = false
+
+    /// Whether it is the app's demo (`ZuttoStore.isDemo`).
+    var isDemo = false
 }
 
 extension EngineServices {

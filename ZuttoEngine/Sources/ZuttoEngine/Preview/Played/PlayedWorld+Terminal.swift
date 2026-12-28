@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import ZuttoClient
 internal import ZuttoProtocol
 internal import ZuttoSSH
@@ -106,7 +104,7 @@ extension PlayedWorld {
 
         terminal.kept = store
 
-        guard let world = store.director?.world, cover != .gone else {
+        guard let world = store.played, cover != .gone else {
             return terminal
         }
 
@@ -405,5 +403,3 @@ extension PlayedWorld {
         }
     }
 }
-
-#endif

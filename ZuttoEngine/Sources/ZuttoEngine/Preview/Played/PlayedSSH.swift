@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import Synchronization
 internal import ZuttoSSH
 
@@ -245,5 +243,3 @@ nonisolated final class PlayedSSH: SSHConnecting {
         return .failure(trouble)
     }
 }
-
-#endif

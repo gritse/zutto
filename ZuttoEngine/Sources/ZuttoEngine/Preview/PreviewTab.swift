@@ -14,6 +14,9 @@ public nonisolated struct PreviewTab: Sendable {
     let running: WorkspaceTab.Running
     let directory: String?
 
+    /// What answers in it in the app's demo; `nil` in a preview, whose tabs show a recorded screen.
+    var demo: DemoTab?
+
     /// - Parameters:
     ///   - label: What the tab is called: the title its program set, or with `named` the name the person gave it,
     ///     which `WorkspaceTab.name` then says too.

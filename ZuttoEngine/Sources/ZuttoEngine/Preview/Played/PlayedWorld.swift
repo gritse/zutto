@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import CryptoKit
 internal import Foundation
 internal import ZuttoClient
@@ -34,6 +32,8 @@ final class PlayedWorld {
     /// What a machine does that the person adds.
     private let adding: PreviewOutcome
 
+    private let isDemo: Bool
+
     /// What the next change is refused with, by whichever machine is asked first.
     var refusal: String?
 
@@ -52,8 +52,15 @@ final class PlayedWorld {
     /// The moment the world was made, by the machines' clocks.
     let began = Date()
 
-    init(adding: PreviewOutcome) {
+    init(adding: PreviewOutcome, isDemo: Bool = false) {
         self.adding = adding
+        self.isDemo = isDemo
+
+        if isDemo {
+            tabs.makeProgram = { [weak self] in
+                self?.demoProgram(in: $0)
+            }
+        }
     }
 
     /// The machine of an id.
@@ -77,8 +84,18 @@ final class PlayedWorld {
     ///     read shows no machine.
     ///   - hasUsableKey: Whether this phone's key can be used.
     ///   - unfinished: Where what the person did not finish is kept.
-    static func store(_ machines: [PreviewMachine], storage: Storage, hasUsableKey: Bool, adding: PreviewOutcome, unfinished: any UnfinishedFiling = FakeUnfinishedFiles()) -> ZuttoStore {
-        let world = PlayedWorld(adding: adding)
+    ///   - isDemo: Whether it is the app's demo, in which a tab runs something that answers
+    ///     (`PlayedWorld+Demo.swift`).
+    static func store(
+        _ machines: [PreviewMachine],
+        storage: Storage,
+        hasUsableKey: Bool,
+        adding: PreviewOutcome,
+        unfinished: any UnfinishedFiling = FakeUnfinishedFiles(),
+        isDemo: Bool = false
+    ) -> ZuttoStore {
+        let world = PlayedWorld(adding: adding, isDemo: isDemo)
+
         let records = machines.map { world.play($0) }
         let hosts = world.machines.compactMap { world.keptHost(of: $0) }
 
@@ -116,7 +133,11 @@ final class PlayedWorld {
         let store = ZuttoStore(services: world.services(files: files, unfinished: unfinished, keychain: keychain, signer: hasUsableKey ? signer : nil))
 
         world.store = store
+        store.played = world
+
+        #if DEBUG
         store.madeUp = PreviewDirector(world)
+        #endif
 
         store.beforeTaking = { [weak world] action in
             world?.heard(action)
@@ -185,9 +206,10 @@ final class PlayedWorld {
             today: { [began] in began },
             timeZone: .gmt,
             deviceName: "iPhone",
-            build: AppBuild(version: "0.1.9", number: "1", commit: "made up", reachesDebugAgents: true),
+            build: isDemo ? AppBuild(bundle: .main) : AppBuild(version: "0.1.9", number: "1", commit: "made up", reachesDebugAgents: true),
             agents: .debug,
-            isMadeUp: true
+            isMadeUp: true,
+            isDemo: isDemo
         )
     }
 
@@ -221,6 +243,11 @@ final class PlayedWorld {
         let played = PlayedMachine(id: id, host: host, system: machine.system, cause: cause, agent: agent, hadAList: items != nil)
 
         keep(played, answering: 0)
+
+        for (session, tab) in made.demos {
+            tabs.programs[WorkspaceTab.ID(machine: id, session: session)] = demoProgram(tab, in: session, of: played)
+        }
+
         tabs.screens.merge(made.screens.map { (WorkspaceTab.ID(machine: id, session: $0.key), $0.value) }) { $1 }
 
         return MachineRecord(id: id, name: machine.name, host: host, port: 22, user: user, system: machine.system)
@@ -555,6 +582,10 @@ final class PlayedWorld {
             let screens = tabs.screens.filter { $0.key.machine == there.id }
 
             tabs.screens.merge(screens.map { (WorkspaceTab.ID(machine: record.id, session: $0.key.session), $0.value) }) { $1 }
+
+            for (tab, program) in tabs.programs where tab.machine == there.id {
+                tabs.programs[WorkspaceTab.ID(machine: record.id, session: tab.session)] = program
+            }
         }
 
         let machine = PlayedMachine(id: record.id, host: record.host, system: record.system, cause: cause, agent: agent, hadAList: false)
@@ -650,5 +681,3 @@ final class PlayedWorld {
         }
     }
 }
-
-#endif

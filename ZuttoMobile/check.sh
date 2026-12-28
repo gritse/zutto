@@ -436,7 +436,7 @@ $files"
         grep -vE "^$engine/Sources/$engine/Kept/[^:]*:[0-9]+:[[:space:]]*#if targetEnvironment\(simulator\)[[:space:]]*\$" |
         grep -vE "^$engine/Sources/$engine/State/ZuttoStore\+Live\.swift:[0-9]+:#if os\(iOS\)[[:space:]]*\$" |
         grep -vE "^$engine/Sources/$engine/Preview/[^:]*:[0-9]+:[[:space:]]*#if !?DEBUG[[:space:]]*\$" || true)
-    refuse "$engine has no #if but targetEnvironment(simulator) in its Kept, os(iOS) around the phone's own services in State/ZuttoStore+Live.swift, and DEBUG in its Preview, whose made-up data only a Debug build has" "$found"
+    refuse "$engine has no #if but targetEnvironment(simulator) in its Kept, os(iOS) around the phone's own services in State/ZuttoStore+Live.swift, and DEBUG in its Preview, whose scenes only a Debug build has" "$found"
 
     # The README's code is compiled: each sample is word for word in a file of the
     # test app, between the line that names it and the next such line.
@@ -453,10 +453,17 @@ $files"
     [ "$(grep -c '^```swift$' "$readme")" = "$(grep -c '^<!-- sample: ' "$readme")" ] ||
         fail "every piece of code in $readme is a sample that $samples compiles"
 
-    # The made-up data is a Debug build's alone: what plays the machines and the
-    # scenes' texts are compiled out of a Release build as whole files.
-    found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played"/*.swift || true)
-    refuse "every file of $engine's Preview/Played is inside #if DEBUG" "$found"
+    # The scenes of the previews are a Debug build's alone. What plays the machines is in a
+    # Release build too, for the demo, and reaches nothing that is real there: neither the
+    # phone's files, its keychain and keys, nor a network.
+    found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played/PreviewScene+Store.swift" || true)
+    refuse "the scenes of $engine's previews are inside #if DEBUG" "$found"
+
+    found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|URLSession|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -v 'FakeSSHConnector()' || true)
+    refuse "$engine's Preview names nothing of the phone's own: what it plays reaches neither the keychain nor a network" "$found"
+
+    found=$(outside_debug 'KeptFolder' "$(find "$engine/Sources/$engine/Preview" -name '*.swift' | LC_ALL=C sort)")
+    refuse "$engine's Preview keeps nothing in a folder, but for a UI test of a Debug build (#if DEBUG)" "$found"
 
     # And nothing outside that file names the folder in Application Support.
     found=$(found_in 'applicationSupportDirectory|EngineServices\.live|\.live\(deviceName' "$engine/Sources/$engine")

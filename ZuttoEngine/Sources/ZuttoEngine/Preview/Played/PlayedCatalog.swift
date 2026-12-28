@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import Foundation
 internal import ZuttoClient
 internal import ZuttoProtocol
@@ -18,6 +16,7 @@ nonisolated struct PlayedCatalog {
     var titles: [String: String] = [:]
     var facts: [String: CatalogFacts] = [:]
     var screens: [String: PreviewScreen] = [:]
+    var demos: [String: DemoTab] = [:]
 
     /// - Parameters:
     ///   - items: The machine's list.
@@ -81,6 +80,7 @@ nonisolated struct PlayedCatalog {
         )
 
         screens[id] = tab.runsClaudeCode ? .claudeCode : .shell
+        demos[id] = tab.demo
 
         if !tab.isNamed {
             titles[id] = tab.label
@@ -150,5 +150,3 @@ nonisolated struct PlayedCatalog {
         }
     }
 }
-
-#endif

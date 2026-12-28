@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import Foundation
 internal import ZuttoClient
 internal import ZuttoProtocol
@@ -71,5 +69,3 @@ extension PlayedWorld {
         machine(tab.machine)?.agent.end(session: tab.session, because: .exited)
     }
 }
-
-#endif

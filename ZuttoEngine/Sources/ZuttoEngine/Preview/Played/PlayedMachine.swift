@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import CryptoKit
 internal import Foundation
 internal import ZuttoSSH
@@ -60,5 +58,3 @@ final class PlayedMachine {
         return SSHHostKey(line: kind + " " + bytes.base64EncodedString())!
     }
 }
-
-#endif

@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import Foundation
 internal import ZuttoClient
 internal import ZuttoProtocol
@@ -368,5 +366,3 @@ final class PlayedZutto {
         }
     }
 }
-
-#endif

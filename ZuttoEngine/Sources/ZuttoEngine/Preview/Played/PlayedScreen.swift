@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 /// What a made-up terminal shows: a recorded screen, drawn whole for whatever grid
 /// it is asked for, with what was typed since. Everything in it is made up.
 nonisolated struct PlayedScreen {
@@ -259,5 +257,3 @@ nonisolated struct PlayedScreen {
         return text
     }
 }
-
-#endif

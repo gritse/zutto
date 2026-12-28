@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import ZuttoClient
 
 /// The time of a made-up store: the system's, plus what was skipped. A wait ends
@@ -72,5 +70,3 @@ final class PlayedTiming: RetryTiming {
         }
     }
 }
-
-#endif

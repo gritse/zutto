@@ -3,8 +3,6 @@
 //  ZuttoEngine
 //
 
-#if DEBUG
-
 internal import ZuttoClient
 internal import ZuttoProtocol
 internal import ZuttoSSH
@@ -178,5 +176,3 @@ nonisolated extension PlayedCause {
         return reply
     }
 }
-
-#endif
