@@ -273,6 +273,11 @@ final class PlayedWorld {
             link.play { line, program in
                 let heard = program.heard()
 
+                // What keeps a file ends once it has it, a moment after the last piece.
+                if line.hasPrefix("sh -c ") {
+                    program.willSayItsEnd()
+                }
+
                 Task { @MainActor in
                     self?.run(line, as: program, hearing: heard, on: host)
                 }

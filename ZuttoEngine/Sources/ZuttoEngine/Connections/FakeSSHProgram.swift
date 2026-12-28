@@ -34,6 +34,9 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         var holdsItsEnd = false
         var waitingForItsEnd: [(limit: Duration, asker: CheckedContinuation<Bool, Never>)] = []
 
+        /// Whether it ends by itself, and whoever asks how it ended before that waits.
+        var willEnd = false
+
         /// Whether the machine said nothing of its end in the time a closed program
         /// has: its end was held, and that time ran out.
         var saidNothingInTime = false
@@ -134,6 +137,12 @@ nonisolated final class FakeSSHProgram: SSHProgram {
         play.withLock { $0.holdsItsEnd = true }
     }
 
+    /// From now on whoever asks how it ended, while it is open here, is answered once it did:
+    /// for a program that is played and ends by itself, as on a machine.
+    func willSayItsEnd() {
+        play.withLock { $0.willEnd = true }
+    }
+
     /// How many wait to be told how it ended.
     var waitingForItsEnd: Int {
         play.withLock { $0.waitingForItsEnd.count }
@@ -226,14 +235,19 @@ nonisolated final class FakeSSHProgram: SSHProgram {
     }
 
     func close() {
-        let hearing = play.withLock { play in
+        let (hearing, holds) = play.withLock { play in
             play.isClosed = true
 
-            return play.hearing
+            return (play.hearing, play.holdsItsEnd)
         }
 
         hearing?.finish()
         printing.finish()
+
+        // Whoever waited for its own end hears that it was closed.
+        if !holds {
+            runOutOfTime()
+        }
     }
 
     func drained() async {
@@ -263,7 +277,7 @@ nonisolated final class FakeSSHProgram: SSHProgram {
             let waits = play.withLock { play in
                 play.asked.append(limit)
 
-                guard play.holdsItsEnd, play.isClosed, play.end == nil else {
+                guard play.end == nil, play.isClosed ? play.holdsItsEnd : play.willEnd && !play.isLinkClosedHere else {
                     return false
                 }
 

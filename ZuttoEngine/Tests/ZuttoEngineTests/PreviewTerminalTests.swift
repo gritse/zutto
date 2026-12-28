@@ -102,6 +102,25 @@ struct PreviewTerminalTests {
         #expect(!doubted.takesInput)
     }
 
+    /// The made-up machine keeps a file as a real one does, whatever its size, and the message
+    /// is pasted: once every one of them failed as "the connection was lost".
+    @Test(arguments: [0, 5, 200_000])
+    func aMessageWithAFileIsSentToAMadeUpMachine(bytes: Int) async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+
+        try Data(repeating: 7, count: bytes).write(to: file)
+
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        let terminal = TabTerminal.preview(.shell)
+
+        for _ in 0..<20 {
+            #expect(terminal.send("look", with: [MessageAttachment(file: file, name: "a.png")]))
+            #expect(await ZuttoEngineTests.eventually { terminal.sending?.isUnderWay == false })
+            #expect(terminal.sending == .sent(pressedReturn: false))
+        }
+    }
+
     /// A surface, as the terminal's library has one: it says that it appeared, and
     /// a played view says that each attach painted it.
     private final class Surface {
