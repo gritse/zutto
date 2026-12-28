@@ -45,6 +45,17 @@ struct OpenTabs: Equatable {
         chosen = tab
     }
 
+    /// The tab after the shown one, or the one before it; `nil` at the end, and in the cards.
+    func neighbour(among tabs: [WorkspaceTab.ID], forward: Bool) -> WorkspaceTab.ID? {
+        guard phase == .page, let place = tabs.firstIndex(of: shown) else {
+            return nil
+        }
+
+        let next = forward ? place + 1 : place - 1
+
+        return tabs.indices.contains(next) ? tabs[next] : nil
+    }
+
     mutating func openCards() {
         if phase == .page {
             phase = .opening

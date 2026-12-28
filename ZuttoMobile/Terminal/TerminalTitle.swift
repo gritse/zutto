@@ -14,6 +14,10 @@ struct TerminalTitle: View {
 
     let pager: TabPager
 
+    /// Shows the tab after this one, or the one before it: what a swipe does, for VoiceOver. `nil` where there is no
+    /// other.
+    var turn: ((_ forward: Bool) -> Void)?
+
     @State private var width: CGFloat = 0
 
     var body: some View {
@@ -28,15 +32,38 @@ struct TerminalTitle: View {
                     ForEach(bubbles) { bubble in
                         TitleBubble(icon: bubble.icon, name: bubble.name, width: bubble.width)
                             .offset(x: bubble.place)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityHidden(bubble.id != pager.turns)
                             .transition(.identity)
                     }
                 }
             }
             // The bar is drawn apart from the screen, whose animations do not reach it.
             .animation(pager.animation, value: pager.progress)
+            // Apart from what is seen: `turn` comes and goes with the other tabs, as a swipe makes one, and bubbles in
+            // an `if` with it would be made anew on their way.
+            .accessibilityRepresentation { spoken }
+    }
+
+    /// The title of the shown tab as VoiceOver has it, which adjusts it with a swipe up or down where there are others.
+    @ViewBuilder private var spoken: some View {
+        if let (icon, name) = look(of: .tab(pager.tabs.shown)) {
+            let title = TitleBubble(icon: icon, name: name, width: width)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+
+            if let turn {
+                title
+                    .accessibilityHint(Text("Shows the tab beside it"))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: turn(true)
+                        case .decrement: turn(false)
+                        @unknown default: break
+                        }
+                    }
+            } else {
+                title
+            }
+        }
     }
 
     /// One of the bubbles, known by the number of its tab's turn (`TabPager.turns`).

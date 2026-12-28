@@ -96,7 +96,9 @@ struct TerminalScreen: View {
         .toolbar {
             if !tabs.showsCards, let tab = store.tab(tabs.shown) {
                 ToolbarItem(placement: .principal) {
-                    TerminalTitle(pager: pager)
+                    let hasOthers = (store.workspace(tab.workspace)?.tabs.count ?? 0) > 1
+
+                    TerminalTitle(pager: pager, turn: hasOthers ? { turn(forward: $0) } : nil)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { titleArea = $0 }
                 }
 
@@ -171,6 +173,20 @@ struct TerminalScreen: View {
     private func show(_ tab: WorkspaceTab.ID) {
         pictures.take(of: store.terminal(for: tabs.shown))
         pager.tabs.show(tab)
+    }
+
+    /// The tab beside the shown one in its workspace, at once and without a new one at the end. VoiceOver says which
+    /// one it is, as it says nothing by itself of a title that is another.
+    private func turn(forward: Bool) {
+        let workspace = store.tab(tabs.shown).flatMap { store.workspace($0.workspace) }
+
+        if !pager.isTurning, let next = tabs.neighbour(among: workspace?.tabs.map(\.id) ?? [], forward: forward) {
+            show(next)
+
+            if let label = store.tab(next)?.label {
+                AccessibilityNotification.Announcement(label).post()
+            }
+        }
     }
 
     private func swipe(to distance: CGFloat) {

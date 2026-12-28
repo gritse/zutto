@@ -36,6 +36,7 @@ struct SendButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer()
         // What is being pasted cannot be stopped any more.
         .disabled(isUnderWay ? sending == .pasting : !isEnabled)
         .accessibilityLabel(isUnderWay ? Text("Stop Sending") : Text("Send"))

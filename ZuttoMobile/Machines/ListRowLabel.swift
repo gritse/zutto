@@ -9,6 +9,7 @@ import ZuttoEngine
 /// How a row of the list looks: an icon, a name and what a program there does. VoiceOver reads it as one.
 struct ListRowLabel: View {
     @Environment(\.isReached) private var isReached
+    @Environment(\.colorSchemeContrast) private var contrast
 
     let title: String
     let icon: ListRowIcon
@@ -27,7 +28,8 @@ struct ListRowLabel: View {
                 SignalSymbol(signal: signal)
             }
         }
-        .opacity(isReached ? 1 : 0.4)
+        // Greyed out, and still to be read by who asks the system for more contrast.
+        .opacity(isReached ? 1 : contrast == .increased ? 0.7 : 0.4)
         .animation(.default, value: isReached)
         .accessibilityElement(children: .combine)
     }

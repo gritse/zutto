@@ -6,7 +6,8 @@
 import SwiftUI
 
 /// How a key of the row looks: as large as a finger needs it, darker under one, and on a
-/// lit ground while it is held.
+/// lit ground while it is held. The row does not grow with the text, so a key that is held is
+/// shown large to who has the largest.
 struct RowKeyStyle: ButtonStyle {
     static let size: CGFloat = 44
 
@@ -31,5 +32,6 @@ struct RowKeyStyle: ButtonStyle {
             }
             .opacity(isEnabled && !isDimmed ? (configuration.isPressed ? 0.4 : 1) : 0.3)
             .contentShape(.rect)
+            .accessibilityShowsLargeContentViewer()
     }
 }

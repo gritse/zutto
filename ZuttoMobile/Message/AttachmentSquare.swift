@@ -30,12 +30,16 @@ struct AttachmentSquare: View {
                             .foregroundStyle(.white)
                             .frame(width: 20, height: 20)
                             .background(.black.opacity(0.65), in: .circle)
-                            .frame(width: 34, height: 34)
+                            // As large as a finger needs it, and no larger than the room above the square and
+                            // beside it: the circle is not in the middle of that.
+                            .offset(x: 4, y: -4)
+                            .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .offset(x: 13, y: -13)
-                    .accessibilityLabel(Text("Remove"))
+                    .offset(x: 14, y: -14)
+                    .accessibilityLabel(attachment.name.isEmpty ? Text("Remove Picture") : Text("Remove \(attachment.name)"))
+                    .accessibilityShowsLargeContentViewer()
                 }
             }
     }

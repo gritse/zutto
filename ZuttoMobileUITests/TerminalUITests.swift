@@ -215,14 +215,7 @@ final class TerminalUITests: XCTestCase {
         app.title("zsh").swipeLeft()
         app.navigationBars["zsh"].awaited()
 
-        let title = app.title("zsh")
-
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).press(
-            forDuration: 0.05,
-            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.1)),
-            withVelocity: .slow,
-            thenHoldForDuration: 0.2
-        )
+        app.dragTitle("zsh", from: 0.95, to: 0.02)
         app.navigationBars["zsh"].awaitGone()
 
         // The one before it is the one it was made from.
@@ -257,6 +250,25 @@ final class TerminalUITests: XCTestCase {
 
         app.buttons["Hide Keyboard"].tap()
         app.buttons["Hide Keyboard"].awaitGone()
+    }
+
+    /// The first tab beside the only one of its workspace: the title has another beside it from then on.
+    func testASwipeMakesASecondTabAndLeadsBack() {
+        let app = XCUIApplication.launched(on: "quiet")
+
+        app.row("Notes").awaited().tap()
+        app.navigationBars["zsh"].awaited()
+
+        app.dragTitle("zsh", from: 0.95, to: 0.02)
+        app.navigationBars["zsh"].awaitGone()
+
+        let made = app.navigationBars.firstMatch.identifier
+
+        XCTAssertTrue(app.title(made).awaited().isHittable)
+
+        app.dragTitle(made, to: 0.98)
+        app.navigationBars["zsh"].awaited()
+        XCTAssertTrue(app.title("zsh").awaited().isHittable)
     }
 
     func testAMessageIsWrittenKeptAndSent() {

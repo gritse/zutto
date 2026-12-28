@@ -47,6 +47,21 @@ struct OpenTabsTests {
         #expect(!tabs.canMakeTab)
     }
 
+    @Test func neighbourIsTheTabBesideItAndNoneAtTheEnds() {
+        let all = [one, two, three]
+        var tabs = OpenTabs(two)
+
+        #expect(tabs.neighbour(among: all, forward: true) == three)
+        #expect(tabs.neighbour(among: all, forward: false) == one)
+
+        tabs.show(three)
+        #expect(tabs.neighbour(among: all, forward: true) == nil)
+        #expect(tabs.neighbour(among: [], forward: false) == nil)
+
+        tabs.openCards()
+        #expect(tabs.neighbour(among: all, forward: false) == nil)
+    }
+
     @Test func tabAfterAClosedOneTakesItsPlace() {
         var tabs = Self.cards(from: two)
 

@@ -135,10 +135,10 @@ extension XCUIApplication {
 
     /// Draws the title of an open tab to a place of the screen's width, from 0 to 1, far enough
     /// for the tab beside it to come. A swipe of the system's is short, and leads there only
-    /// while it is quick, which it is not on a busy Mac.
+    /// while it is quick, which it is not on a busy Mac. One that makes a tab has a longer way, from the title's end.
     @MainActor
-    func dragTitle(_ name: String, to place: CGFloat) {
-        title(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+    func dragTitle(_ name: String, from start: CGFloat = 0.5, to place: CGFloat) {
+        title(name).coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5)).press(
             forDuration: 0.05,
             thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: place, dy: 0.1)),
             withVelocity: .slow,

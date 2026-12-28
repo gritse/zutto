@@ -22,6 +22,7 @@ struct WorkspaceIconButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(WorkspaceIconName.name(of: icon).map { Text($0) } ?? Text(verbatim: icon))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
