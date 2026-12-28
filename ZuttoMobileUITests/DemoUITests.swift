@@ -64,6 +64,7 @@ final class DemoUITests: XCTestCase {
         app.buttons["Filter"].tap()
 
         app.chooseFromMenu("Edit")
+        app.buttons["New Folder"].awaited()
 
         for machine in ["Studio Mac", "Linux Server"] {
             XCTAssertTrue(leave.exists)
@@ -72,6 +73,10 @@ final class DemoUITests: XCTestCase {
             app.buttons["Remove"].firstMatch.tap()
             app.buttons["Remove \(machine)"].awaitGone()
         }
+
+        // There is no machine for a folder.
+        app.staticTexts["No Machines"].awaited()
+        app.buttons["New Folder"].awaitGone()
 
         app.buttons["Done"].tap()
         app.staticTexts["No Machines"].awaited()

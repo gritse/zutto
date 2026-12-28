@@ -14,11 +14,14 @@ struct EditingToolbar: ToolbarContent {
     let finish: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            AddMenuChoice(title: "New Folder", symbol: "folder.badge.plus", machines: machines, make: makeFolder)
-        }
+        // The demo is edited without a machine, too, once all of them were removed.
+        if !machines.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddMenuChoice(title: "New Folder", symbol: "folder.badge.plus", machines: machines, make: makeFolder)
+            }
 
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
 
         ToolbarItem(placement: .topBarTrailing) {
             FinishModeButton { finish() }
