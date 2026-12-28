@@ -65,7 +65,11 @@ fail() {
 
 # The app looks for a zutto-session where the Mac's sshd finds programs, before it looks in
 # the home folder that has the tests' own.
-found=$(env -i HOME=/var/empty PATH=/usr/bin:/bin:/usr/sbin:/sbin "$(dscl . -read "/Users/$(id -un)" UserShell | awk '{ print $2 }')" -c 'command -v zutto-session')
+shell=$(dscl . -read "/Users/$(id -un)" UserShell 2> /dev/null | awk '{ print $2 }')
+
+[ -x "$shell" ] || fail "this account's shell is not found, so nobody knows which zutto-session a login on this Mac finds"
+
+found=$(env -i HOME=/var/empty PATH=/usr/bin:/bin:/usr/sbin:/sbin "$shell" -c 'command -v zutto-session')
 
 [ -z "$found" ] || fail "a login on this Mac finds $found, which the app would take for the tests' agent"
 
@@ -76,9 +80,23 @@ network=
 paster=
 run=
 
+# Ends the run, at once when it does not end in 15 s by itself.
+end_run() {
+    [ -n "$run" ] || return 0
+    kill $run 2> /dev/null
+
+    for _ in $(seq 1 15); do
+        kill -0 $run 2> /dev/null || return 0
+        sleep 1
+    done
+
+    kill -9 $run 2> /dev/null
+}
+
 end() {
     trap '' EXIT HUP INT TERM
-    kill $run $paster 2> /dev/null
+    end_run
+    kill $paster 2> /dev/null
     [ -z "$network" ] || { kill $network && wait $network; } 2> /dev/null
     [ -z "$terminal" ] || { kill $terminal && wait $terminal; } 2> /dev/null
 
@@ -211,14 +229,7 @@ done
 
 if kill -0 $run 2> /dev/null; then
     echo "test-app.sh: ended after $limit s: something hangs" >&2
-    kill $run
-
-    for _ in $(seq 1 15); do
-        kill -0 $run 2> /dev/null || break
-        sleep 1
-    done
-
-    kill -9 $run 2> /dev/null
+    end_run
 fi
 
 wait $run
