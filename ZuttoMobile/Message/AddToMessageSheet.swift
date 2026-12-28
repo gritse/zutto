@@ -30,12 +30,15 @@ struct AddToMessageSheet: View {
                 VStack(spacing: 0) {
                     if CameraPicker.isAvailable {
                         AddToMessageRow(title: "Camera", symbol: "camera") { showsCamera = true }
+                            .disabled(choice.roomBeside == 0)
                         Divider().padding(.leading, 56)
                     }
 
                     AddToMessageRow(title: "Photo Library", symbol: "photo.on.rectangle") { showsLibrary = true }
+                        .disabled(choice.roomBeside == 0)
                     Divider().padding(.leading, 56)
                     AddToMessageRow(title: "Add Files", symbol: "doc.badge.plus") { showsFiles = true }
+                        .disabled(choice.roomBeside == 0)
                 }
                 .background(.fill.tertiary, in: .rect(cornerRadius: 22, style: .continuous))
                 .padding(.horizontal, 16)
@@ -50,7 +53,7 @@ struct AddToMessageSheet: View {
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", systemImage: "checkmark") { finish(chosen.map(AttachmentSource.library)) }
+                    Button("Add", systemImage: "checkmark") { finish([]) }
                         .disabled(chosen.isEmpty)
                 }
             }
@@ -60,7 +63,7 @@ struct AddToMessageSheet: View {
         .photosPicker(
             isPresented: $showsLibrary,
             selection: $fromLibrary,
-            maxSelectionCount: room,
+            maxSelectionCount: max(choice.roomBeside, 1),
             selectionBehavior: .ordered,
             matching: .images,
             preferredItemEncoding: .compatible
@@ -106,8 +109,12 @@ struct AddToMessageSheet: View {
         .padding(.horizontal, 16)
     }
 
-    private func finish(_ sources: [AttachmentSource]) {
-        add(sources)
+    private var choice: AttachmentChoice {
+        AttachmentChoice(room: room, ticked: chosen.map(AttachmentSource.library))
+    }
+
+    private func finish(_ others: [AttachmentSource]) {
+        add(choice.adding(others))
         dismiss()
     }
 }
