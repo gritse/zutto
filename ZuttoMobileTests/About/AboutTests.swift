@@ -52,11 +52,14 @@ struct AboutTests {
 
     @Test func aPageWithoutAnAddressIsNotShown() {
         #expect(AboutLink(title: "Support", address: "").url == nil)
-        #expect(AboutLink.all.map(\.id) == ["Privacy Policy", "Support", "Source Code"])
+    }
 
-        for link in AboutLink.all where !link.address.isEmpty {
-            #expect(link.url?.scheme == "https", "\(link.id)")
-        }
+    /// App Review wants the privacy policy in the app, and App Store Connect has the first two addresses as well.
+    @Test func thePagesOnTheWebAreAllShown() {
+        #expect(AboutLink.all.map(\.id) == ["Privacy Policy", "Support", "Source Code"])
+        #expect(AboutLink.all.map { $0.url?.scheme } == ["https", "https", "https"])
+        #expect(AboutLink.all.map { $0.url?.host() } == ["zutto.sh", "zutto.sh", "github.com"])
+        #expect(AboutLink.all.prefix(2).map { $0.url?.path() } == ["/privacy", "/support"])
     }
 
     /// A chapter's address is made of its title, so it goes with it.

@@ -24,8 +24,8 @@ struct AboutLink: Identifiable {
 extension AboutLink {
     /// The one place that has the addresses. App Store Connect is told the first two as well.
     static let all = [
-        AboutLink(title: "Privacy Policy", address: ""),
-        AboutLink(title: "Support", address: ""),
+        AboutLink(title: "Privacy Policy", address: "https://zutto.sh/privacy"),
+        AboutLink(title: "Support", address: "https://zutto.sh/support"),
         AboutLink(title: "Source Code", address: source),
     ]
 

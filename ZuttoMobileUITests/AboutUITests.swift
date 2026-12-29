@@ -18,7 +18,10 @@ final class AboutUITests: XCTestCase {
         app.chooseFromMenu("About Zutto")
         app.navigationBars["About Zutto"].awaited()
         app.staticTexts["Version"].awaited()
-        app.descendants(matching: .any)["Source Code"].firstMatch.awaited()
+
+        for page in ["Privacy Policy", "Support", "Source Code"] {
+            app.descendants(matching: .any)[page].firstMatch.awaited()
+        }
 
         app.buttons["Licenses"].tap()
         app.buttons["swift-nio"].awaited().tap()
