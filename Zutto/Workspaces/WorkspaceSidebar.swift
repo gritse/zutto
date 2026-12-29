@@ -31,7 +31,6 @@ struct WorkspaceSidebar: View {
 
     var body: some View {
         WorkspaceSidebarList(store: store)
-            .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 320)
             // The button that adds a workspace is in the toolbar when the window has one,
             // and at the bottom of the sidebar when it has none, which keeps the title bar
             // slim.

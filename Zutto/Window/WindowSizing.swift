@@ -10,7 +10,8 @@ import CoreGraphics
 /// are of the window's content under the title bar.
 nonisolated enum WindowSizing {
     /// The window's content under the title bar the first time it opens, while nothing is
-    /// remembered: about Ghostty's 800 × 600 for the terminal, with the sidebar beside it.
+    /// remembered: a little less than Ghostty’s 800 × 600 for the terminal, with the sidebar
+    /// beside it.
     static let defaultContentSize = CGSize(width: 1000, height: 600)
 
     /// The smallest the window's content under the title bar can be made, so that sheets

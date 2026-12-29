@@ -24,6 +24,10 @@ struct WindowView: View {
                 // Without a toolbar the window's title bar stays slim, and ⌘B toggles the sidebar.
                 .toolbar(removing: store.config.showsToolbar ? nil : .sidebarToggle)
                 .sidebarStaysThroughWindowResizes()
+                // Outside of `toolbar(removing:)`, which drops the widths set inside of it,
+                // also when it removes nothing. The "+" in the toolbar fits from about 180
+                // points, and with its arrow from `WorkspaceSidebar.widthForArrow`.
+                .navigationSplitViewColumnWidth(min: 190, ideal: 240, max: 320)
         } detail: {
             if let note = store.catalogNote, store.catalogNoteFillsTheWindow {
                 CatalogNoteView(note: note, config: store.config, isBar: false) {
