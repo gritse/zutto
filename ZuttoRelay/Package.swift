@@ -84,7 +84,7 @@ var dependencies: [Package.Dependency] = [
 ]
 
 // What is macOS's alone is in a folder `Mac/` of its own in a target, which the Linux
-// build leaves out.
+// build leaves out, and what is Linux's alone in one called `Linux/`, which the others do.
 let macOnly = isLinuxBuild ? ["Mac"] : []
 
 var targets: [Target] = [
@@ -155,7 +155,7 @@ var targets: [Target] = [
     .target(
         name: "ZuttoAgent",
         dependencies: ["ZuttoRelay"],
-        exclude: macOnly,
+        exclude: isLinuxBuild ? ["Mac"] : ["Linux"],
         swiftSettings: settings + [.defaultIsolation(MainActor.self)]
     ),
 
