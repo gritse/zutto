@@ -11,20 +11,9 @@ internal import UIKit
 // terminal is owed, and what the engine gives back by itself.
 
 extension SurfaceController {
-    /// Whether a sheet or a cover is presented over the surface: the topmost
-    /// screen that is presented in its window is not the one the surface is in. A
-    /// surface whose own screen is presented, as a terminal's page in a sheet, is
-    /// not covered.
+    /// Whether a sheet or a cover is presented over the surface.
     var isCovered: Bool {
-        guard let own = viewIfLoaded, var top = own.window?.rootViewController else {
-            return false
-        }
-
-        while let presented = top.presentedViewController {
-            top = presented
-        }
-
-        return !own.isDescendant(of: top.view)
+        viewIfLoaded?.isUnderAPresentedScreen == true
     }
 
     /// Gives a terminal's view the keyboard, or takes it away, on the person's or

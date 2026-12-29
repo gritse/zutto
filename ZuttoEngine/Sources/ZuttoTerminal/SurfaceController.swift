@@ -349,8 +349,10 @@ final class SurfaceController: UIViewController {
 
         layoutMoved()
 
+        // Under a sheet the view that goes still counts as the one with the keyboard, which is away: the fresh one is
+        // owed it, and took it over the sheet otherwise.
         if hadKeyboard {
-            _ = fresh.becomeFirstResponder()
+            focus(fresh, true)
         }
 
         others.forEach { $0.removeFromSuperview() }

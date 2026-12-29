@@ -36,7 +36,7 @@ final class MessageFieldHandle {
         }
     }
 
-    /// The keyboard goes to the field from whatever has it.
+    /// The keyboard goes to the field from whatever has it; under a sheet, once that is gone.
     func takeKeyboard() {
         guard let view, view.window != nil else {
             wantsKeyboard = true
@@ -45,7 +45,7 @@ final class MessageFieldHandle {
         }
 
         wantsKeyboard = false
-        _ = view.becomeFirstResponder()
+        view.takeKeyboard()
     }
 
     /// The keyboard goes away and stays away, while the field is not seen; what was written
@@ -55,6 +55,7 @@ final class MessageFieldHandle {
 
         if isAway {
             wantsKeyboard = false
+            view?.owesItself = []
             _ = view?.resignFirstResponder()
         }
     }

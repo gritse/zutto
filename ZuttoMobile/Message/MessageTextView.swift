@@ -4,6 +4,7 @@
 //
 
 import UIKit
+import ZuttoTerminal
 
 /// The text view of the field for a message: plain text in the body's font, without room
 /// around it, that scrolls once it has more lines than the field shows.
@@ -200,9 +201,87 @@ class MessageTextView: UITextView, UITextViewDelegate {
         // Not at once: this is called in the middle of SwiftUI's update, as a program that takes messages starts or
         // ends. The keyboard's row of words may come or go with it, and SwiftUI draws the screen again for that.
         Task {
-            if isFirstResponder {
-                reloadInputViews()
-            }
+            reloadKeyboard()
         }
+    }
+
+    // MARK: Under a sheet
+
+    /// What the view is to have once nothing is presented over its screen.
+    enum Owed {
+        case keyboard, itsLook
+    }
+
+    var owesItself: Set<Owed> = []
+
+    /// What looks whether the sheet is gone: UIKit tells the screen below nothing of it. It looks only while something
+    /// is owed.
+    private var settling: Task<Void, Never>?
+
+    /// Takes the keyboard, or has it once nothing is presented over the screen.
+    func takeKeyboard() {
+        guard !isUnderAPresentedScreen else {
+            owe(.keyboard)
+
+            return
+        }
+
+        _ = becomeFirstResponder()
+    }
+
+    /// Has the keyboard look as the view says now, if it has it. Under a sheet the view is still the one that has it,
+    /// for UIKit, which has only put it away: to load it anew brought it up over the sheet, and what was typed there
+    /// went into this field.
+    private func reloadKeyboard() {
+        guard isFirstResponder else {
+            return
+        }
+
+        guard !isUnderAPresentedScreen else {
+            owe(.itsLook)
+
+            return
+        }
+
+        reloadInputViews()
+    }
+
+    private func owe(_ owed: Owed) {
+        owesItself.insert(owed)
+
+        guard settling == nil else {
+            return
+        }
+
+        settling = Task { [weak self] in
+            while await self?.isStillOwed() == true {}
+
+            self?.settling = nil
+        }
+    }
+
+    /// One look, a moment later: whether the sheet is still there. Without it what is owed is paid.
+    private func isStillOwed() async -> Bool {
+        guard (try? await Task.sleep(for: .milliseconds(200))) != nil, window != nil, !owesItself.isEmpty else {
+            return false
+        }
+
+        guard !isUnderAPresentedScreen else {
+            return true
+        }
+
+        let owed = owesItself
+
+        owesItself = []
+
+        if owed.contains(.keyboard) {
+            takeKeyboard()
+        }
+
+        if owed.contains(.itsLook) {
+            reloadKeyboard()
+        }
+
+        return false
     }
 }
