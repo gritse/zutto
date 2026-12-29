@@ -155,7 +155,7 @@ struct ListedMachineStoreTests {
         await waitUntil(timeout: .seconds(30)) { timing.waiting >= 2 }
 
         timing.elapse(.seconds(600))
-        await waitUntil(timeout: .seconds(30)) { (agent.sent.last?.id ?? 0) < CatalogHandler.pingID }
+        await waitUntil(timeout: .seconds(30)) { agent.sent.last?.id == CatalogOwnID.firstCheck }
         await timePasses { sessions.calls.last == .refuseTyping(tab) }
 
         #expect(sessions.calls.last == .refuseTyping(tab))
@@ -172,6 +172,29 @@ struct ListedMachineStoreTests {
             #expect(agent.givenUpAsDead == 1)
             #expect(agent.connects == 2)
         }
+    }
+
+    /// Awake for three minutes with nothing happening at all, the window having told a Linux
+    /// machine its settings, as it does when it connects: both machines' connections stay,
+    /// and their tabs are left alone.
+    @Test func anIdleWindowKeepsItsConnectionsAndLeavesItsTabsAlone() async {
+        await appearWithTwoReady()
+
+        let calls = sessions.calls
+
+        #expect(made.agents.count == 2)
+        #expect(made.agents.contains { $0.sent.contains { $0.id == MachineCatalog.settingsID } })
+
+        for _ in 0..<144 {
+            timing.elapse(.milliseconds(1250))
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(made.agents.count == 2)
+        #expect(made.agents.allSatisfy { $0.connects == 1 && $0.givenUp + $0.givenUpAsDead == 0 })
+        #expect(made.agents.allSatisfy { agent in agent.sent.count { $0.id == CatalogOwnID.ping } > 20 })
+        #expect(sessions.calls == calls)
+        #expect(store.state.catalog.machines[M.mac]?.phase == .ready)
     }
 
     /// Moves the time on in small steps, each of which the waits take before the next,

@@ -44,7 +44,7 @@ struct CatalogWakeTests {
 
         /// The `ping`s of the looks after a sleep, and of the heartbeat.
         var checks: Int {
-            agent.sent.count { $0.ask == CatalogRequest.pingWord && ($0.id ?? 0) < CatalogHandler.pingID }
+            agent.sent.count { $0.ask == CatalogRequest.pingWord && ($0.id ?? 0) <= CatalogOwnID.firstCheck }
         }
 
         var pings: Int {
@@ -305,6 +305,54 @@ struct CatalogWakeTests {
         #expect(run.agent.givenUp == 1)
         #expect(run.agent.givenUpAsDead == 0)
         #expect(run.checks == 0)
+    }
+
+    // MARK: Awake, with nothing happening
+
+    /// The settings a window tells an agent have an id below 1, as the handler's own
+    /// `ping`s, and are none of those: their answer is the window's, and they do not wait
+    /// for one for ever, which would give a good connection up after half a minute.
+    @Test(arguments: [machine, .thisMac])
+    func settingsThatWereAnsweredGiveNothingUp(on machine: CatalogMachine) async {
+        let run = Run(machine == .thisMac ? CatalogHandler.Times() : .listedMachine, of: machine)
+        let settings = MachineCatalog.settings(CatalogSettings(shellIntegration: "none"))
+        let answer = CatalogReply.done(id: MachineCatalog.settingsID, revision: 3)
+
+        run.agent.answersChanges = false
+        await run.connect()
+        run.handler.execute(.send(machine, settings))
+        run.agent.reply(answer)
+        await waitUntil(timeout: .seconds(30)) { run.actions.contains(.replied(machine, answer)) }
+
+        #expect(run.handler.sentAt.isEmpty)
+
+        for _ in 0..<40 {
+            run.timing.elapse(.milliseconds(1250))
+            await run.settle(2)
+        }
+
+        #expect(run.agent.connects == 1)
+        #expect(run.agent.givenUp + run.agent.givenUpAsDead == 0)
+        #expect(run.said == [.replied(machine, answer)])
+        #expect(machine == .thisMac ? run.pings == 0 : run.pings > 5)
+
+        run.handler.stop()
+    }
+
+    /// Nor does their answer, which may have waited since before the sleep, end a look.
+    @Test func anAnswerToSettingsDoesNotEndALook() async {
+        let run = Run()
+
+        run.agent.answersPings = false
+        await run.connect()
+        run.handler.wake()
+        run.agent.reply(.done(id: MachineCatalog.settingsID, revision: 3))
+        await waitUntil(timeout: .seconds(30)) { !run.said.isEmpty }
+
+        #expect(run.said == [.replied(Self.machine, .done(id: MachineCatalog.settingsID, revision: 3))])
+        #expect(run.handler.check != nil)
+
+        run.handler.stop()
     }
 
     // MARK: A try under way

@@ -85,14 +85,24 @@ extension CatalogHandler {
         pingSentAt = nil
         sentAt = sentAt.mapValues { _ in now }
         checkedAt = now
+
+        let ping = CatalogOwnID.firstCheck - checks
+
         checks += 1
-
-        let ping = Self.pingID - checks
-
-        logger.notice("This Mac slept: the connection to \"\(self.machine.remoteName ?? "this Mac", privacy: .public)\" is looked at")
+        logger.notice("This Mac slept, or the app stood still: the connection to \"\(self.machine.remoteName ?? "this Mac", privacy: .public)\" is looked at")
         check?.waiting.cancel()
         check = Check(ping: ping, isSuspected: check?.isSuspected ?? false, waiting: waitForALine(within: limits))
         agent.send(.ping(id: ping))
+    }
+
+    /// Whether a reply is to the `ping` of a look, this one or one before it: of the ids
+    /// that were sent, and no other below 1, which are other askers' (`CatalogOwnID`).
+    func isOfACheck(_ reply: CatalogReply) -> Bool {
+        guard let id = reply.id else {
+            return false
+        }
+
+        return id <= CatalogOwnID.firstCheck && id > CatalogOwnID.firstCheck - checks
     }
 
     /// Something came over the connection while it is looked at. Its own answer ends the

@@ -61,10 +61,9 @@ public final class CatalogHandler {
     /// unanswered.
     var gaveUp = false
 
-    /// The id of the heartbeat's `ping`, and the first of those the handler takes for its
-    /// own, down from it: below every id the window makes, which count up from 1, so
-    /// that a reply to one is told apart (a client's own asks take ids below 1).
-    static let pingID = -1
+    /// The id of the heartbeat's `ping`: below every id the window makes, which count
+    /// up from 1, so that its reply is told apart (`CatalogOwnID` has all that are taken).
+    static let pingID = CatalogOwnID.ping
 
     /// Whether a connection is followed now, and since when one is being made, if one is.
     var isFollowing = false

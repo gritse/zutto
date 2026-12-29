@@ -102,10 +102,15 @@ extension CatalogHandler {
         case .reply(let reply):
             followed.delivered = true
 
-            // The heartbeat's, or a check's, which is nobody else's business.
-            if let id = reply.id, id <= Self.pingID {
-                pingSentAt = id == Self.pingID ? nil : pingSentAt
+            // The heartbeat's, which is nobody else's business.
+            guard reply.id != Self.pingID else {
+                pingSentAt = nil
 
+                return
+            }
+
+            // A look's after a sleep, which heard it already (`tellTheCheck`).
+            guard !isOfACheck(reply) else {
                 return
             }
 

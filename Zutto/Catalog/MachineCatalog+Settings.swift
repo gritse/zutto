@@ -19,9 +19,10 @@ import ZuttoRelay
 
 nonisolated extension MachineCatalog {
     /// The id of the `settings` the window tells its agent: below every id the
-    /// window makes, as the heartbeat's, since no answer to it changes anything. An
-    /// agent before 0.6's step 11b refuses it, which is no fault.
-    static let settingsID = -2
+    /// window makes, as the heartbeat's, since no answer to it changes anything
+    /// (`CatalogOwnID` has all that are taken). An agent before 0.6's step 11b refuses
+    /// it, which is no fault.
+    static let settingsID = CatalogOwnID.settings
 
     /// The settings the window tells this Mac's agent, as its config has them, with
     /// the colors in effect once they are known. Of a config that could not be read
