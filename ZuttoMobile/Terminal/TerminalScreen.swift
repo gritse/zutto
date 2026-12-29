@@ -97,6 +97,9 @@ struct TerminalScreen: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(tabs.showsCards)
+        // The look it has anyway: on an iPhone Duo where the keyboard was up, the bar may miss that the look changes, and
+        // the clock with it (iOS 27.2 and 27.3).
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .toolbar {
             if !tabs.showsCards, let tab = store.tab(tabs.shown) {
                 ToolbarItem(placement: .principal) {

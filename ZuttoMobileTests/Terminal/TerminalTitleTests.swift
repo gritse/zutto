@@ -22,14 +22,7 @@ struct TerminalTitleTests {
 
         store.rename(tab.id, to: name)
 
-        let screen = try HostedScreen(
-            NavigationStack {
-                Text("The list").navigationDestination(isPresented: .constant(true)) {
-                    TerminalScreen(id: tab.id, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages))
-                }
-            }
-            .environment(store)
-        )
+        let screen = try open(tab, in: store)
 
         defer { screen.close() }
 
@@ -48,5 +41,34 @@ struct TerminalTitleTests {
 
         #expect(place.minX >= 44)
         #expect(place.maxX <= bar.bounds.width - 88)
+    }
+
+    /// On an iPhone Duo where the keyboard was up, the bar kept the look from before, and the clock with it. It misses there
+    /// what its window tells it, so here the window has another look than the screen: the bar has to go by the screen.
+    @Test
+    func barHasTheLookOfTheScreen() async throws {
+        let store = ZuttoStore.preview()
+        let screen = try open(store.workspace(called: "Storefront").tabs[0], in: store, look: .dark)
+
+        defer { screen.close() }
+
+        screen.window.overrideUserInterfaceStyle = .light
+
+        #expect(await eventually(within: .seconds(5)) {
+            screen.view(UINavigationBar.self)?.topItem?.titleView?.traitCollection.userInterfaceStyle == .dark
+        })
+    }
+
+    /// The tab's screen over the list, as a tap on its row brings it.
+    private func open(_ tab: WorkspaceTab, in store: ZuttoStore, look: ColorScheme = .light) throws -> HostedScreen {
+        try HostedScreen(
+            NavigationStack {
+                Text("The list").navigationDestination(isPresented: .constant(true)) {
+                    TerminalScreen(id: tab.id, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages))
+                        .environment(\.colorScheme, look)
+                }
+            }
+            .environment(store)
+        )
     }
 }
