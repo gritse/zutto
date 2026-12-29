@@ -30,10 +30,22 @@ nonisolated struct RecentDirectoriesState: Equatable, Sendable {
     /// Whether the time in the directory in front is being counted.
     var isCounting = false
 
+    /// The listed directories a workspace was just asked for in, by its tab, until the
+    /// agent says where the shell started (`settleAwaitedDirectories`).
+    var awaited: [WorkspaceTab.ID: RecentDirectory] = [:]
+
+    /// Whether the panel that asks for a directory on this Mac is up.
+    var isChoosing = false
+
     /// Whether a directory is never listed: the home folder of its machine, where a new
     /// workspace starts anyway, and the top of the disk.
     func isLeftOut(_ directory: RecentDirectory) -> Bool {
-        directory.path == "/" || !directory.path.hasPrefix("/") || HomeFolders.isHome(directory, thisMacs: home)
+        directory.path == "/" || !directory.path.hasPrefix("/") || isHome(directory)
+    }
+
+    /// Whether a directory is the home folder of its machine, as far as is known.
+    func isHome(_ directory: RecentDirectory) -> Bool {
+        HomeFolders.isHome(directory, thisMacs: home)
     }
 
     /// Lists a directory first, and forgets the last ones beyond `keptAtMost`.
@@ -47,6 +59,38 @@ nonisolated struct RecentDirectoriesState: Equatable, Sendable {
         noted.insert(directory, at: 0)
 
         return change(to: Array(noted.prefix(Self.keptAtMost)))
+    }
+
+    /// Lists a directory the person chose first, whatever time they spent in it before,
+    /// which counts for nothing from here on: it moves up again after a whole stay.
+    mutating func noteChosen(_ directory: RecentDirectory) -> [RecentDirectoriesEffect] {
+        var effects = note(directory)
+
+        if isCounting, front == directory {
+            isCounting = false
+            effects.append(.stopCounting)
+        }
+
+        return effects + [.forgetStay(in: directory)]
+    }
+
+    /// Takes a directory that is gone out of the list.
+    mutating func drop(_ directory: RecentDirectory) -> [RecentDirectoriesEffect] {
+        guard entries.contains(directory) else {
+            return []
+        }
+
+        return change(to: entries.filter { $0 != directory })
+    }
+
+    /// Empties the list. The directory in front is not listed again until the person left
+    /// it and stayed in it again, so what was counted so far is forgotten.
+    mutating func clear() -> [RecentDirectoriesEffect] {
+        let stopping: [RecentDirectoriesEffect] = isCounting ? [.stopCounting] : []
+
+        isCounting = false
+
+        return stopping + [.forgetStays] + change(to: [])
     }
 
     /// Follows which directory is in front of the person now, or `nil` for none: the

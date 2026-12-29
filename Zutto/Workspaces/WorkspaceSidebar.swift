@@ -20,7 +20,14 @@ import SwiftUI
 /// The list takes no keyboard focus: a click in it, on a row or beside one, leaves the
 /// keyboard with the terminal, as a click in Mail's sidebar leaves it with the messages.
 struct WorkspaceSidebar: View {
+    /// The least width of the sidebar at which the toolbar has room for the "+" with its
+    /// arrow, beside the window's buttons and the sidebar's. In a narrower one it would
+    /// take the whole button away.
+    private static let widthForArrow: CGFloat = 230
+
     @Bindable var store: WorkspacesStore
+
+    @State private var hasRoomForArrow = true
 
     var body: some View {
         WorkspaceSidebarList(store: store)
@@ -30,15 +37,17 @@ struct WorkspaceSidebar: View {
             // slim.
             .toolbar {
                 if store.config.showsToolbar {
-                    ToolbarItem {
-                        ToolbarNewWorkspaceButton(
-                            machines: store.machinesOffered,
-                            canAdd: store.canAddWorkspace,
-                            add: { store.send(.addWorkspace) },
-                            addOn: { store.send(.machine($0, .newWorkspace)) }
-                        )
+                    // Two items, as the toolbar does not measure one anew whose arrow comes
+                    // back.
+                    if hasRoomForArrow {
+                        ToolbarItem { newWorkspaceButton(showsArrow: true) }
+                    } else {
+                        ToolbarItem { newWorkspaceButton(showsArrow: false) }
                     }
                 }
+            }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.widthForArrow } action: { hasRoom in
+                hasRoomForArrow = hasRoom
             }
             .safeAreaBar(edge: .bottom, alignment: .leading) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -54,6 +63,29 @@ struct WorkspaceSidebar: View {
                     )
                 }
             }
+    }
+
+    private func newWorkspaceButton(showsArrow: Bool) -> some View {
+        ToolbarNewWorkspaceButton(
+            machines: store.machinesOffered,
+            recents: store.recentDirectoryItems,
+            canAdd: store.canAddWorkspace,
+            canChooseDirectory: store.canChooseDirectory,
+            showsArrow: showsArrow,
+            send: { store.send($0.action) }
+        )
+    }
+}
+
+private extension NewWorkspaceChoice {
+    /// What it is for the window.
+    var action: WorkspacesAction {
+        switch self {
+        case .whereSelected: .addWorkspace
+        case .on(let section): .machine(section, .newWorkspace)
+        case .inRecent(let directory): .recentDirectories(.chosen(directory))
+        case .inOther: .recentDirectories(.chooseRequested)
+        }
     }
 }
 

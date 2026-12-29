@@ -130,8 +130,8 @@ Zutto/
 │                   tab on another machine has, the File menu's "Import Claude Code
 │                   Sessions…" with why it waits, the Zutto menu's "End All Sessions and
 │                   Quit…" and "Restart Sessions From Before the Update…", and the File
-│                   menu's list of machines to make a workspace on, and its New
-│                   Folder… (⇧⌘N)
+│                   menu's list of machines to make a workspace on, its Recent
+│                   Directories, and its New Folder… (⇧⌘N)
 ├── Updates/        updating the app with Sparkle: the channel and the settings as the
 │                   config says them, the kinds of check, the part of the window's
 │                   state, its action, effect and reducer, what follows a read of
@@ -265,7 +265,8 @@ Zutto/
 ├── RecentDirectories/  the directories the person worked in lately: one of them, the state,
 │                   action, effect and reducer, which directory is in front, which is a home
 │                   folder, the handler with the clock, the time spent in each, the file's
-│                   format and error, the store protocol, file store and fake
+│                   format and error, the store protocol, file store and fake, what a menu
+│                   shows of them, its items, and the panel that asks for another
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
 │                   protocol, file importer with what it writes, fake, the filter that

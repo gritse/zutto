@@ -32,6 +32,16 @@ nonisolated extension WorkspacesState {
         !usesCatalogOnThisMac || catalogTakesAWorkspace(on: .thisMac)
     }
 
+    /// Whether a new workspace can be made on the machine of a group now: this Mac, or
+    /// one in the list that is in use and reached.
+    func takesAWorkspace(on section: SidebarSection.ID) -> Bool {
+        guard let name = section.machine else {
+            return thisMacTakesAWorkspace
+        }
+
+        return remotes.machine(named: name)?.isEnabled == true && catalogTakesAWorkspace(on: .machine(name))
+    }
+
     /// Whether a machine's catalog may be asked for a workspace now.
     func catalogTakesAWorkspace(on machine: CatalogMachine) -> Bool {
         catalogAnswers(on: machine) && mayAskForSessions(on: machine)

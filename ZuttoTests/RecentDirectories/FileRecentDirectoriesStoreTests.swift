@@ -64,6 +64,17 @@ struct FileRecentDirectoriesStoreTests {
         }
     }
 
+    @Test func aDirectoryIsThereAndAFileOrNothingIsNot() async throws {
+        let file = folder.url.appending(path: "file")
+
+        try Data().write(to: file)
+
+        #expect(await store.isThere(folder.url.path))
+        #expect(await !store.isThere(file.path))
+        #expect(await !store.isThere(folder.url.path + "/gone"))
+        #expect(await store.resolved("/tmp/") == "/private/tmp")
+    }
+
     /// The system tells a shell's directory with its links followed, `/private/tmp` for
     /// `/tmp`, and this has to say the same.
     @Test func linksAreFollowedAsTheSystemDoes() throws {

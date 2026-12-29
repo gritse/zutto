@@ -17,6 +17,12 @@ final class InMemoryRecentDirectoriesStore: RecentDirectoriesStoring {
     /// What `load` returns. Saving replaces it.
     var directories: [RecentDirectory]
 
+    /// Paths with links in them, by what they lead to.
+    var links: [String: String] = [:]
+
+    /// The directories that are gone.
+    var gone: Set<String> = []
+
     /// Set to make `load` and `save` fail.
     var error: RecentDirectoriesError?
 
@@ -46,5 +52,13 @@ final class InMemoryRecentDirectoriesStore: RecentDirectoriesStoring {
         }
 
         self.directories = directories
+    }
+
+    func resolved(_ path: String) async -> String {
+        links[path] ?? path
+    }
+
+    func isThere(_ path: String) async -> Bool {
+        !gone.contains(path)
     }
 }

@@ -64,6 +64,18 @@ struct FileRecentDirectoriesStore: RecentDirectoriesStoring {
         }
     }
 
+    func resolved(_ path: String) async -> String {
+        await Task.detached {
+            Self.resolved(path)
+        }.value
+    }
+
+    /// The same look, with the same limit, by which a shell of the old view starts there
+    /// or at home.
+    func isThere(_ path: String) async -> Bool {
+        await StartDirectory.resolve(path, fallback: "") == path
+    }
+
     /// A path as the system tells the directory of a process that is in it: `/tmp` is
     /// `/private/tmp`. Foundation's own way to follow links takes `/private` away again.
     /// A path that leads nowhere stays as it is.

@@ -508,13 +508,34 @@ private nonisolated func reduce(
             + follow((changes.gone, changes.back), in: &state)
             + recents.map(WorkspacesEffect.recentDirectories)
 
+    // Behind another sheet or an alert the panel would be lost.
+    case .recentDirectories(.chooseRequested) where !state.canChooseDirectory:
+        return []
+
     case .recentDirectories(let action):
-        let effects = recentDirectoriesReduce(recents: &state.recentDirectories, action: action)
+        let wasChoosing = state.recentDirectories.isChoosing
+        let result = recentDirectoriesReduce(recents: &state.recentDirectories, action: action)
 
         // What was read may be on a machine that is not listed any more.
         let followed = state.recentDirectories.followMachines(from: state.remotes.machines, to: state.remotes)
+        var effects = (result.effects + followed).map(WorkspacesEffect.recentDirectories)
 
-        return (effects + followed).map(WorkspacesEffect.recentDirectories)
+        // The old view's tab keeps the directory it was asked for until its shell runs
+        // something, also when the shell started at home because that one is gone.
+        if let listed = result.listed, listed.machine == nil, !state.usesCatalogOnThisMac {
+            effects.append(.recentDirectories(.lookFor(listed)))
+        }
+
+        // The panel went, and the keyboard goes back.
+        if wasChoosing, !state.recentDirectories.isChoosing {
+            effects += focusTerminalInFront(in: state)
+        }
+
+        guard let directory = result.chosen else {
+            return effects
+        }
+
+        return effects + addWorkspace(inRecent: directory, in: &state)
 
     case .ghosttyImport(let action):
         let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)
@@ -1360,6 +1381,38 @@ private nonisolated func addWorkspaceOnThisMac(startingIn directory: String? = n
     }
 
     return state.askForCatalogWorkspace(on: .thisMac, directory: directory)
+}
+
+/// Adds a workspace whose shell starts in a directory the person chose from the recent
+/// ones or in the panel, on the directory's machine, at its top level, and lists the
+/// directory first. On a machine that takes none now none is made, and the directory is
+/// listed all the same: one from the panel, whose agent went away meanwhile, can be
+/// chosen there a moment later.
+///
+/// A directory that is gone leaves the list again: a catalog's shell says so by where it
+/// starts (`settleAwaitedDirectories`), and for the old view's the directory is looked for.
+private nonisolated func addWorkspace(inRecent directory: RecentDirectory, in state: inout WorkspacesState) -> [WorkspacesEffect] {
+    let section = SidebarSection.ID(machine: directory.machine)
+    var recents = state.recentDirectories.noteChosen(directory)
+
+    guard state.takesAWorkspace(on: section) else {
+        return recents.map(WorkspacesEffect.recentDirectories)
+    }
+
+    let machine = state.catalogMachine(ofSection: section)
+    let effects = if let machine {
+        state.askForCatalogWorkspace(on: machine, directory: directory.path)
+    } else {
+        addWorkspaceOnThisMac(startingIn: directory.path, in: &state)
+    }
+
+    if machine == nil {
+        recents.append(.lookFor(directory))
+    } else if !effects.isEmpty, let tab = state.focusedTab, state.recentDirectories.entries.contains(directory) {
+        state.recentDirectories.awaited[tab] = directory
+    }
+
+    return effects + recents.map(WorkspacesEffect.recentDirectories)
 }
 
 /// Adds a workspace on this Mac whose shell starts in the directory of `recent`, a

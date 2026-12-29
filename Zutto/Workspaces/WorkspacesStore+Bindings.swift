@@ -43,6 +43,18 @@ extension WorkspacesStore {
         }
     }
 
+    /// Whether the panel that asks for a directory on this Mac is up.
+    var isChoosingDirectory: Bool {
+        get {
+            observed(\.recentDirectories.isChoosing, as: \.isChoosingDirectory)
+        }
+        set {
+            if !newValue {
+                send(.recentDirectories(.chooserClosed))
+            }
+        }
+    }
+
     /// The text in the find bar of a tab of the selected workspace, which is the one
     /// whose find bar is on screen. Writing it searches the tab's terminal. For a tab
     /// without a find bar, and for no tab, it is empty and writing it does nothing.

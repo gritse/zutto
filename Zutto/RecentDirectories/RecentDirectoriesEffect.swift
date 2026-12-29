@@ -18,4 +18,17 @@ nonisolated enum RecentDirectoriesEffect: Equatable, Sendable {
 
     /// Stop counting, and remember what was counted.
     case stopCounting
+
+    /// Forget what was counted in this directory.
+    case forgetStay(in: RecentDirectory)
+
+    /// Forget what was counted in every directory.
+    case forgetStays
+
+    /// Follow the links of a path the person chose in the panel, and answer with `chosen`.
+    case resolve(path: String)
+
+    /// Look whether a directory of this Mac is there, and answer with `notThere` when it
+    /// is not: for a shell of the old view, which no agent tells about.
+    case lookFor(RecentDirectory)
 }

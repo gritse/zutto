@@ -46,6 +46,21 @@ extension WorkspacesStore {
         observed(\.machinesOffered, as: \.machinesOffered)
     }
 
+    /// The recent directories, as the "+" and the File menu show them.
+    var recentDirectoryItems: [RecentDirectoryItem] {
+        observed(\.recentDirectoryItems, as: \.recentDirectoryItems)
+    }
+
+    /// Whether there are recent directories, shown or not, for Clear Menu to forget.
+    var hasRecentDirectories: Bool {
+        !observed(\.recentDirectories.entries.isEmpty, as: \.hasRecentDirectories)
+    }
+
+    /// Whether the person can be asked for a directory on this Mac now.
+    var canChooseDirectory: Bool {
+        observed(\.canChooseDirectory, as: \.canChooseDirectory)
+    }
+
     /// Whether a workspace that names no machine can be made where the selected one is.
     var canAddWorkspace: Bool {
         observed(\.canAddWorkspace, as: \.canAddWorkspace)

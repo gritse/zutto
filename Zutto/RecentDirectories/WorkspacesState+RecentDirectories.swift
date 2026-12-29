@@ -29,8 +29,11 @@ nonisolated extension WorkspacesState {
 
     /// Has the recent directories follow what is in front of the person. It runs after
     /// every action, so it does not matter whether the tab, the workspace, the pane, the
-    /// directory or the window in front changed.
+    /// directory or the window in front changed. What the agents told of the shells that
+    /// were started in a listed directory is looked at too.
     mutating func followDirectoryInFront() -> [WorkspacesEffect] {
-        recentDirectories.follow(front: directoryInFront).map(WorkspacesEffect.recentDirectories)
+        let settled = settleAwaitedDirectories()
+
+        return settled + recentDirectories.follow(front: directoryInFront).map(WorkspacesEffect.recentDirectories)
     }
 }

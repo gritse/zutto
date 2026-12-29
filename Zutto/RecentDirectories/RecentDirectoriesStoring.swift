@@ -16,4 +16,11 @@ protocol RecentDirectoriesStoring {
 
     /// Replaces what was saved.
     func save(_ directories: [RecentDirectory]) throws(RecentDirectoriesError)
+
+    /// A path of this Mac as the system tells the directory of a shell that is there:
+    /// with its links followed. A volume that does not answer holds up only the answer.
+    func resolved(_ path: String) async -> String
+
+    /// Whether a directory of this Mac is there, and answers in time.
+    func isThere(_ path: String) async -> Bool
 }

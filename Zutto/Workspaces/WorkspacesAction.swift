@@ -99,7 +99,8 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
 
     // MARK: Recent directories
 
-    /// The recent directories were read, or the person was in one for long enough.
+    /// The recent directories were read, or the person was in one for long enough, chose
+    /// one or cleared the list.
     case recentDirectories(RecentDirectoriesAction)
 
     // MARK: Background sessions

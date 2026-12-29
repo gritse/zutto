@@ -60,6 +60,18 @@ final class RecentDirectoriesHandler {
 
         case .stopCounting:
             stopCounting()
+
+        case .forgetStay(let directory):
+            stays.forget(directory)
+
+        case .forgetStays:
+            stays = DirectoryStays()
+
+        case .resolve(let path):
+            resolve(path)
+
+        case .lookFor(let directory):
+            look(for: directory)
         }
     }
 
@@ -82,6 +94,22 @@ final class RecentDirectoriesHandler {
             try store.save(directories)
         } catch {
             logger.error("\(error.message, privacy: .public)")
+        }
+    }
+
+    private func resolve(_ path: String) {
+        Task { [weak self, store] in
+            let resolved = await store.resolved(path)
+
+            self?.onAction(.chosen(RecentDirectory(path: resolved)))
+        }
+    }
+
+    private func look(for directory: RecentDirectory) {
+        Task { [weak self, store] in
+            if await !store.isThere(directory.path) {
+                self?.onAction(.notThere(directory))
+            }
         }
     }
 

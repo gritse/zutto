@@ -105,6 +105,20 @@ struct RecentDirectoriesHandlerTests {
         #expect(answers.actions == [.stayed(Self.work)])
     }
 
+    @Test func whatWasCountedCanBeForgottenForOneDirectoryOrForAll() async {
+        for forget in [RecentDirectoriesEffect.forgetStay(in: Self.work), .forgetStays] {
+            await count(Self.work)
+            timing.elapse(.seconds(6))
+            await stop()
+            handler.execute(forget)
+            await count(Self.work)
+
+            #expect(timing.waits.last == .seconds(10))
+
+            await stop()
+        }
+    }
+
     @Test func onlyTheDirectoriesVisitedLastAreRemembered() {
         var stays = DirectoryStays()
 
@@ -114,6 +128,25 @@ struct RecentDirectoriesHandlerTests {
 
         #expect(stays.time(in: RecentDirectory(path: "/0")) == .zero)
         #expect(stays.time(in: RecentDirectory(path: "/1")) == .seconds(1))
+    }
+
+    // MARK: The panel and the old view
+
+    @Test func aPickedPathIsChosenWithItsLinksFollowed() async {
+        store.links = ["/tmp/build/": "/private/tmp/build"]
+        handler.execute(.resolve(path: "/tmp/build/"))
+        await waitUntil(timeout: .seconds(30)) { !answers.actions.isEmpty }
+
+        #expect(answers.actions == [.chosen(RecentDirectory(path: "/private/tmp/build"))])
+    }
+
+    @Test func aDirectoryThatIsLookedForIsToldOnlyWhenItIsGone() async {
+        store.gone = [Self.infra.path]
+        handler.execute(.lookFor(Self.work))
+        handler.execute(.lookFor(Self.infra))
+        await waitUntil(timeout: .seconds(30)) { !answers.actions.isEmpty }
+
+        #expect(answers.actions == [.notThere(Self.infra)])
     }
 
     // MARK: The file

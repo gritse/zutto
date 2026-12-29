@@ -63,7 +63,8 @@ nonisolated extension WorkspacesState {
     /// which it would be lost.
     var ownRemotesQuestion: RemotesQuestion? {
         guard let question = remotes.question, !question.isInSettings,
-              closing.confirmation == nil, clipboardSheet == nil, claudeImportSheet == nil, newFolderPrompt == nil else {
+              closing.confirmation == nil, clipboardSheet == nil, claudeImportSheet == nil, newFolderPrompt == nil,
+              !recentDirectories.isChoosing else {
             return nil
         }
 

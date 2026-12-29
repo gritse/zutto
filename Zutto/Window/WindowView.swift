@@ -82,6 +82,7 @@ struct WindowView: View {
         .modifier(RemotesQuestionAlert(question: $store.ownRemotesQuestion) { store.send(.remotes(.changeConfirmed)) })
         .modifier(ConfigFailureAlert(title: "remotes.json was not changed", failure: $store.remotesWriteFailure))
         .modifier(AgentUpdateAlert(notice: $store.agentUpdateNotice, version: Bundle.main.marketingVersion, releasePage: ReleasePage.ofThisApp.url))
+        .modifier(DirectoryChooser(isPresented: $store.isChoosingDirectory) { store.send(.recentDirectories(.picked(path: $0))) })
         .sheet(item: $store.clipboardSheet) { item in
             ClipboardSheet(item: item) { answer in
                 store.send(.clipboard(.answered(item.tab, number: item.number, answer)))

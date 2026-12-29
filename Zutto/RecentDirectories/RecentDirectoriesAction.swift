@@ -16,4 +16,21 @@ nonisolated enum RecentDirectoriesAction: Equatable, Sendable {
 
     /// The person was in the directory in front for as long as it takes to be listed.
     case stayed(RecentDirectory)
+
+    /// The person chose a directory to start a workspace in, from the list or in the
+    /// panel.
+    case chosen(RecentDirectory)
+
+    /// A directory of this Mac that was chosen is gone.
+    case notThere(RecentDirectory)
+
+    /// The person asked for the panel, or it closed, whatever they did in it.
+    case chooseRequested
+    case chooserClosed
+
+    /// The person chose a directory on this Mac in the panel.
+    case picked(path: String)
+
+    /// The person chose Clear Menu.
+    case cleared
 }

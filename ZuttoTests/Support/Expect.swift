@@ -152,12 +152,15 @@ func expect(
 ///
 /// - Parameters:
 ///   - effects: Every effect the action must return, in order.
+///   - chosen: The directory the action must hand to the window to start a workspace
+///     in. Left out, it must hand over none.
 ///   - changes: Turns the recent directories before the action into those expected after
 ///     it. Left out, the action must change nothing.
 func expect(
     _ action: RecentDirectoriesAction,
     on recents: inout RecentDirectoriesState,
     effects expected: [RecentDirectoriesEffect] = [],
+    chosen expectedChoice: RecentDirectory? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
     changes: (inout RecentDirectoriesState) -> Void = { _ in }
 ) {
@@ -165,10 +168,11 @@ func expect(
 
     changes(&expectedRecents)
 
-    let effects = recentDirectoriesReduce(recents: &recents, action: action)
+    let result = recentDirectoriesReduce(recents: &recents, action: action)
 
     #expect(recents == expectedRecents, sourceLocation: sourceLocation)
-    #expect(effects == expected, sourceLocation: sourceLocation)
+    #expect(result.effects == expected, sourceLocation: sourceLocation)
+    #expect(result.chosen == expectedChoice, sourceLocation: sourceLocation)
 }
 
 /// Applies one action to the search of a tab and checks everything it did.
