@@ -38,6 +38,12 @@ extension CatalogHandler {
         /// lets the next one that ends be tried again at once (`stayedConnected`).
         var healthy: Duration
 
+        /// How the connection is looked at after this Mac slept, and when its machine's
+        /// tabs are told that it may be dead, or `nil` for a handler that does
+        /// neither: a wake then only has the next `ping` sent, as this Mac's agent
+        /// needs no more and an app says that runs no longer than it is looked at.
+        var wakeCheck: WakeCheck?
+
         /// The times of this Mac's agent, on its socket, unless another is said.
         public init(
             pause: Duration = .milliseconds(500),
@@ -47,7 +53,8 @@ extension CatalogHandler {
             heartbeat: Duration? = nil,
             pingAnswer: Duration = .seconds(10),
             longestAnswer: Duration = .seconds(60),
-            healthy: Duration = .seconds(60)
+            healthy: Duration = .seconds(60),
+            wakeCheck: WakeCheck? = nil
         ) {
             self.pause = pause
             self.tries = tries
@@ -57,17 +64,59 @@ extension CatalogHandler {
             self.pingAnswer = pingAnswer
             self.longestAnswer = longestAnswer
             self.healthy = healthy
+            self.wakeCheck = wakeCheck
         }
 
         /// What another machine's agent is tried with: once, with a heartbeat. Whether
         /// and when it is tried again is the window's (`CatalogRetry`).
         public static let remoteMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5))
 
+        /// What the agent of a machine in the Mac's list is tried with: as any other
+        /// machine's, and looked at after a sleep (`WakeCheck`), as the Mac's window
+        /// outlives its Mac's sleep.
+        public static let listedMachine = Times(tries: 1, reconnects: .never, heartbeat: .seconds(5), wakeCheck: WakeCheck())
+
         /// How long a connection whose network went can look open before the handler
         /// gives it up: the quiet before its `ping` and the wait for the answer. `nil`
         /// without a heartbeat, as nothing finds such a connection out.
         public var silenceUntilGivenUp: Duration? {
             heartbeat.map { $0 + pingAnswer }
+        }
+    }
+
+    /// How a connection is looked at after this Mac slept: a `ping` goes out at once, and
+    /// every line that comes says that the connection is there. The system says nothing
+    /// of a connection that did not survive the sleep, and lets it look open for a
+    /// quarter of a minute.
+    public nonisolated struct WakeCheck: Equatable, Sendable {
+        /// How long nothing may come before the connection is suspected to be dead, which
+        /// has its machine's tabs wait: longer than an answer takes on a line that is
+        /// there. A suspicion can be unfounded, and is then taken back.
+        var suspicion: Duration
+
+        /// How long nothing may come before the connection is given up as dead.
+        var answer: Duration
+
+        /// How much longer than it was to take a wait has to have taken for this Mac to
+        /// have slept, or the app to have stood still: what was on its way meanwhile
+        /// had no chance to come.
+        var oversleep: Duration
+
+        /// How long a machine's agent has to answer over a connection that was made
+        /// anew, before its tabs, which attach once it answered, attach without it: an
+        /// agent that hangs keeps no session from them.
+        var agentAnswer: Duration
+
+        public init(
+            suspicion: Duration = .seconds(1),
+            answer: Duration = .seconds(3),
+            oversleep: Duration = .seconds(2),
+            agentAnswer: Duration = .seconds(3)
+        ) {
+            self.suspicion = suspicion
+            self.answer = answer
+            self.oversleep = oversleep
+            self.agentAnswer = agentAnswer
         }
     }
 

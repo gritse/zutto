@@ -39,6 +39,16 @@ public nonisolated struct CatalogChanges: Equatable, Sendable {
     /// tabs that wait for it attach again.
     public var reached: CatalogMachine?
 
+    /// The machine nothing comes from, which may not be reached any more
+    /// (`CatalogAction.suspected`): its tabs wait, and keep what they have.
+    public var suspected: CatalogMachine?
+
+    /// The machine that was reached all along, over the connection from before
+    /// (`CatalogAction.reached`): its tabs that wait for it go on as they were, but for
+    /// one whose own connection ended, which attaches again
+    /// (`SessionAttachment.machineWasThere`).
+    public var wasThere: CatalogMachine?
+
     /// What the agent answered the import's `claude_sessions`, or that it will not
     /// any more: the import takes it.
     public var claudeSessions: CatalogClaudeAnswer?

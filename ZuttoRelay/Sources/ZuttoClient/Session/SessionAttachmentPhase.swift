@@ -9,7 +9,8 @@
 /// unattached ──► rejoining ──► attached ◄──► detached
 ///     │           ▲  │             │
 ///     │           │  ▼             │
-///     │       reconnecting ◄───────┘ (on another machine, its connection gone)
+///     │       reconnecting ◄───────┘ (on another machine, its connection gone; back
+///     │             │                 when the machine was there all along)
 ///     │             │
 ///     └─────────────┴──► lost (also from the others)
 /// ```
@@ -38,10 +39,11 @@ public nonisolated enum SessionAttachmentPhase: Equatable, Sendable {
     case detached
 
     /// A tab on another machine whose connection to its session went on the way, with
-    /// nothing said of the session, or whose machine is not reached any more: the
-    /// session is taken to run on, and nothing is ended. It keeps its last screen
-    /// when it had one (`hasView`) and takes no typing, until it attaches again,
-    /// painted anew, once its machine is reached; a tab that keeps failing to attach
+    /// nothing said of the session, or whose machine is not reached any more or is
+    /// suspected not to be: the session is taken to run on, and nothing is ended. It
+    /// keeps its last screen when it had one (`hasView`) and takes no typing, until it
+    /// attaches again, painted anew, once its machine is reached, or goes on as it was
+    /// when that was there all along; a tab that keeps failing to attach
     /// while its machine is reached is `lost` after a limited number of tries.
     case reconnecting(hasView: Bool)
 

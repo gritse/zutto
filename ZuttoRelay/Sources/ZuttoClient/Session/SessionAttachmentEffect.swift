@@ -25,10 +25,15 @@ public nonisolated enum SessionAttachmentEffect: Equatable, Sendable {
     /// ended by it.
     case letGo
 
-    /// Take no more typing in the tab until its session is let go of: its
+    /// Take no more typing in the tab until its session is let go of, or until
+    /// `takeTyping`: its
     /// connection is gone, or may be, and what is typed would be lost or reach the
     /// shell late.
     case refuseTyping
+
+    /// Take typing in the tab again, which `refuseTyping` had stopped: its connection
+    /// was there all along, and stays.
+    case takeTyping
 
     /// Tell the attachment a moment from now that the wait is over
     /// (`SessionAttachment.attachDue`). A tab has one wait: a new one takes the

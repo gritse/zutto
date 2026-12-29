@@ -59,6 +59,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         catalog.machines[machine]?.phase = .connecting
         catalog.machines[machine]?.subscription = nil
         catalog.machines[machine]?.awaitsSnapshot = false
+        catalog.machines[machine]?.way = nil
         changes.effects = (isMadeAnew ? [.disconnect(machine)] : []) + [.connect(machine)]
         changes.retried = true
 
@@ -71,18 +72,46 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         changes.effects = [.connect(machine)]
 
     // A wake tries at once what waits, and the waits grow again from the first for
-    // one being tried too.
+    // one being tried too. They stay short for a while where the app says so.
     case .woke(let machine):
         switch catalog.machines[machine]?.phase {
         case .reconnecting:
             catalog.machines[machine]?.retries = 0
+            catalog.machines[machine]?.quickTries = catalog.quickTriesAfterWake
             changes.effects = [.connect(machine)]
 
         case .connecting:
             catalog.machines[machine]?.retries = 0
+            catalog.machines[machine]?.quickTries = catalog.quickTriesAfterWake
 
-        case .ready, .unreachable, nil:
+        // Its connection may turn out not to have survived.
+        case .ready:
+            catalog.machines[machine]?.quickTries = catalog.quickTriesAfterWake
+
+        case .unreachable, nil:
             break
+        }
+
+    // The phase stays: its agent said nothing yet, and may answer the next moment.
+    case .suspected(let machine):
+        guard machine != .thisMac, catalog.machines[machine] != nil else {
+            return changes
+        }
+
+        catalog.machines[machine]?.way = .suspected
+        changes.suspected = machine
+
+    case .reached(let machine, let isSameConnection):
+        guard machine != .thisMac, catalog.machines[machine] != nil else {
+            return changes
+        }
+
+        catalog.machines[machine]?.way = .open
+
+        if isSameConnection {
+            changes.wasThere = machine
+        } else {
+            changes.reached = machine
         }
 
     case .stayedConnected(let machine):
@@ -99,6 +128,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         // Who shows what may have changed while nobody told.
         known.windows = [:]
+        known.quickTries = 0
 
         // A mirror that was shown stays while the window subscribes again, after a
         // hand-over: the holders run on.
@@ -196,6 +226,8 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             known.phase = .unreachable(trouble)
         }
 
+        // What the trouble says of the machine goes for the connection too.
+        known.way = nil
         known.subscription = nil
         known.awaitsSnapshot = false
         catalog.machines[machine] = known
@@ -234,6 +266,7 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
         known.forgetRetries()
         known.phase = .connecting
+        known.way = nil
         known.subscription = nil
         known.awaitsSnapshot = false
         known.isLeft = true
@@ -346,6 +379,7 @@ private nonisolated func answer(_ reply: CatalogReply, to id: Int, on machine: C
 
         if isDone, known.phase != .ready {
             known.phase = .ready
+            known.way = nil
             known.firstWorkspaceDue = true
             changes.turnedReady = machine
             changes.reached = machine == .thisMac ? nil : machine

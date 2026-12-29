@@ -143,6 +143,46 @@ struct ListedMachineStoreTests {
         #expect(!sessions.calls.contains { if case .rejoin = $0 { true } else { false } })
     }
 
+    /// The Mac slept, and the connection did not survive it: the store's handler looks by
+    /// itself, the tab takes no typing after a second, and a new connection is made. The
+    /// agent answers before, and the tab goes on.
+    @Test(arguments: [true, false])
+    func aSleepHasTheConnectionLookedAt(answersLate: Bool) async throws {
+        let tab = try await attachedTab()
+        let agent = try #require(made.agents.first)
+
+        agent.answersPings = false
+        await waitUntil(timeout: .seconds(30)) { timing.waiting >= 2 }
+
+        timing.elapse(.seconds(600))
+        await waitUntil(timeout: .seconds(30)) { (agent.sent.last?.id ?? 0) < CatalogHandler.pingID }
+        await timePasses { sessions.calls.last == .refuseTyping(tab) }
+
+        #expect(sessions.calls.last == .refuseTyping(tab))
+
+        if answersLate {
+            agent.tell(.status([:], windows: [:]))
+            await waitUntil(timeout: .seconds(30)) { sessions.calls.last == .takeTyping(tab) }
+
+            #expect(sessions.calls.last == .takeTyping(tab))
+            #expect(agent.connects == 1)
+        } else {
+            await timePasses { agent.connects == 2 }
+
+            #expect(agent.givenUpAsDead == 1)
+            #expect(agent.connects == 2)
+        }
+    }
+
+    /// Moves the time on in small steps, each of which the waits take before the next,
+    /// until this is so.
+    private func timePasses(until isSo: () -> Bool) async {
+        for _ in 0..<60 where !isSo() {
+            timing.elapse(.milliseconds(250))
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     /// Switched off, the Mac's connection ends and its handler goes: switched on
     /// again, a new connection is made.
     @Test func aMacSwitchedOffEndsItsConnectionAndOnAgainMakesANewOne() async throws {

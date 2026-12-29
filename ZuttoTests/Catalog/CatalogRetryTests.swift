@@ -18,6 +18,9 @@ struct CatalogRetryTests {
     private static let workspace = CatalogSamples.workspaceID
     private static let other = "8F3A1C02-77E4-4B19-9A2B-3C4D5E6F7083"
 
+    /// How many tries after a wake wait two seconds at most, as the Mac's window has it.
+    private static let quickTries = CatalogState().quickTriesAfterWake
+
     /// The Mac's catalog, followed and ready, with a change on its way.
     private static func following() -> CatalogState {
         var known = MachineCatalog(phase: .ready, mirror: CatalogSamples.catalog(revision: 4))
@@ -197,6 +200,7 @@ struct CatalogRetryTests {
 
         expect(.woke(Self.work), on: &catalog, changes: CatalogChanges(effects: [.connect(Self.work)])) {
             $0.machines[Self.work]?.retries = 0
+            $0.machines[Self.work]?.quickTries = Self.quickTries
         }
     }
 
@@ -209,13 +213,123 @@ struct CatalogRetryTests {
 
         expect(.woke(Self.work), on: &catalog) {
             $0.machines[Self.work]?.retries = 0
+            $0.machines[Self.work]?.quickTries = Self.quickTries
         }
     }
 
-    @Test func aWakeLeavesAMacThatAnswersAsItIs() {
+    @Test func aWakeLeavesAMacThatAnswersAsItIsButForTheTriesToCome() {
         var catalog = Self.following()
 
-        expect(.woke(Self.work), on: &catalog)
+        expect(.woke(Self.work), on: &catalog) {
+            $0.machines[Self.work]?.quickTries = Self.quickTries
+        }
+    }
+
+    /// The network can take a while to be back after a wake: the first waits stay at two
+    /// seconds, and only then grow on.
+    @Test func theFirstWaitsAfterAWakeStayShort() {
+        #expect(Self.waits(afterAWakeOf: CatalogState(machines: Self.following().machines, zutto: "this run", quickTriesAfterWake: 3)) == [
+            .milliseconds(500), .seconds(1), .seconds(2), .seconds(2), .seconds(2), .seconds(2), .seconds(4), .seconds(8), .seconds(16),
+        ])
+    }
+
+    /// An app that says nothing of it, as the phone's, has the waits it always had.
+    @Test func theWaitsAfterAWakeGrowAsEverInAnAppThatSaysNothing() {
+        #expect(Self.waits(afterAWakeOf: CatalogState(machines: Self.following().machines, zutto: "this run", longestWait: .seconds(15))) == [
+            .milliseconds(500), .seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15), .seconds(15), .seconds(15), .seconds(15),
+        ])
+    }
+
+    private static func waits(afterAWakeOf state: CatalogState) -> [Duration] {
+        var catalog = state
+
+        catalogReduce(catalog: &catalog, action: .woke(work))
+
+        return (1...9).flatMap { _ in
+            catalogReduce(catalog: &catalog, action: .unreachable(work, .notReached(""))).effects.compactMap { effect in
+                if case .retryLater(_, let wait) = effect { wait } else { nil }
+            }
+        }
+    }
+
+    /// Once it is connected to, the tries are as before the wake.
+    @Test func aConnectionEndsTheShortWaits() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .woke(Self.work))
+        catalogReduce(catalog: &catalog, action: .connected(Self.work, seed: UUID(), build: .tests))
+
+        #expect(catalog.machines[Self.work]?.quickTries == 0)
+    }
+
+    // MARK: A machine suspected not to be reached
+
+    /// Its tabs wait, and its phase stays, so that its header says nothing.
+    @Test func aSuspicionHasTheTabsWaitAndLeavesThePhase() {
+        var catalog = Self.following()
+
+        expect(.suspected(Self.work), on: &catalog, changes: CatalogChanges(suspected: Self.work)) {
+            $0.machines[Self.work]?.way = .suspected
+        }
+
+        #expect(catalog.machines[Self.work]?.isMachineReached == false)
+    }
+
+    @Test func aMachineThatWasThereHasItsTabsGoOn() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .suspected(Self.work))
+
+        expect(.reached(Self.work, isSameConnection: true), on: &catalog, changes: CatalogChanges(wasThere: Self.work)) {
+            $0.machines[Self.work]?.way = .open
+        }
+
+        #expect(catalog.machines[Self.work]?.isMachineReached == true)
+    }
+
+    /// Over a connection made anew, nothing its tabs had is left, and they attach again.
+    @Test func aMachineReachedOverAnotherConnectionHasItsTabsAttach() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .suspected(Self.work))
+        catalogReduce(catalog: &catalog, action: .unreachable(Self.work, .noReply))
+
+        expect(.reached(Self.work, isSameConnection: false), on: &catalog, changes: CatalogChanges(reached: Self.work)) {
+            $0.machines[Self.work]?.way = .open
+        }
+
+        // Its agent does not answer, and its holders do.
+        #expect(catalog.machines[Self.work]?.isMachineReached == true)
+    }
+
+    /// Given up for its silence with its tabs waiting, the machine is tried at once: that
+    /// try counts, and says what the next trouble goes by.
+    @Test func aSuspectedMachineThatIsGivenUpIsTriedAtOnce() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .suspected(Self.work))
+
+        expect(.unreachable(Self.work, .noReply), on: &catalog, changes: CatalogChanges(effects: [.retryLater(Self.work, after: .zero)])) {
+            $0.machines[Self.work]?.phase = .reconnecting(.noReply)
+            $0.machines[Self.work]?.retries = 1
+            $0.machines[Self.work]?.way = nil
+        }
+
+        expect(.unreachable(Self.work, .notReached("")), on: &catalog, changes: CatalogChanges(
+            effects: [.retryLater(Self.work, after: .seconds(1))],
+            notReached: Self.work
+        )) {
+            $0.machines[Self.work]?.phase = .reconnecting(.notReached(""))
+            $0.machines[Self.work]?.retries = 2
+        }
+    }
+
+    /// This Mac's agent is on this Mac.
+    @Test func thisMacIsNeverSuspected() {
+        var catalog = CatalogState(machines: [.thisMac: MachineCatalog(phase: .ready)])
+
+        expect(.suspected(.thisMac), on: &catalog)
+        expect(.reached(.thisMac, isSameConnection: true), on: &catalog)
     }
 
     @Test func reconnectByThePersonTriesAMacWaitedForAtOnce() {

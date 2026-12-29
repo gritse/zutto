@@ -28,6 +28,9 @@ nonisolated extension WorkspaceTab {
             case .refuseTyping:
                 effects.append(.refuseTyping(id))
 
+            case .takeTyping:
+                effects.append(.takeTyping(id))
+
             case .attachLater:
                 effects.append(.reattachLater(id))
             }

@@ -82,8 +82,11 @@ protocol TerminalSessionManaging: AnyObject {
     func apply(_ config: Config)
 
     /// Has a tab's terminal take no more typing, with a beep for each key, until its
-    /// session is let go of.
+    /// session is let go of, or it is to take typing again (`takeTyping`).
     func refuseTyping(in tab: WorkspaceTab.ID)
+
+    /// Has a tab's terminal take typing again, which was refused for a while.
+    func takeTyping(in tab: WorkspaceTab.ID)
 
     /// Gives the tab's terminal the keyboard, or, while it is not in the window, takes
     /// the keyboard from the terminal that has it.

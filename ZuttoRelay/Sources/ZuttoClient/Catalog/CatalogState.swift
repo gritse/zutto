@@ -21,13 +21,20 @@ public nonisolated struct CatalogState: Equatable, Sendable {
     /// looks at it says less.
     let longestWait: Duration
 
+    /// How many tries of an agent that is not reached wait no longer than two seconds
+    /// after this Mac woke (`CatalogRetry.longestAfterWake`), as its network can take
+    /// a while to be back: none for an app that says nothing.
+    let quickTriesAfterWake: Int
+
     public init(
         machines: [CatalogMachine: MachineCatalog] = [:],
         zutto: String,
-        longestWait: Duration = .seconds(120)
+        longestWait: Duration = .seconds(120),
+        quickTriesAfterWake: Int = 0
     ) {
         self.machines = machines
         self.zutto = zutto
         self.longestWait = longestWait
+        self.quickTriesAfterWake = quickTriesAfterWake
     }
 }

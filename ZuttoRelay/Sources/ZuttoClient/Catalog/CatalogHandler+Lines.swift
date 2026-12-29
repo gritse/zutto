@@ -37,6 +37,7 @@ extension CatalogHandler {
         heard = timing.now
         pingSentAt = nil
         gaveUp = false
+        isFollowing = true
 
         let watch = Task {
             await giveUpWhenUnanswered()
@@ -53,9 +54,15 @@ extension CatalogHandler {
         endWatching()
         watching = [watch, health]
 
+        // One that was stopped leaves alone what a later one has.
         defer {
             watch.cancel()
             health.cancel()
+
+            if !Task.isCancelled {
+                isFollowing = false
+                endWatching()
+            }
         }
 
         var followed = FollowedConnection()
@@ -69,6 +76,7 @@ extension CatalogHandler {
             }
 
             heard = timing.now
+            tellTheCheck(of: line)
             take(line, into: &followed)
         }
 
@@ -94,9 +102,9 @@ extension CatalogHandler {
         case .reply(let reply):
             followed.delivered = true
 
-            // The heartbeat's, which is nobody else's business.
-            guard reply.id != Self.pingID else {
-                pingSentAt = nil
+            // The heartbeat's, or a check's, which is nobody else's business.
+            if let id = reply.id, id <= Self.pingID {
+                pingSentAt = id == Self.pingID ? nil : pingSentAt
 
                 return
             }
@@ -130,12 +138,33 @@ extension CatalogHandler {
     /// or a `ping` longer ago than its answer takes, and sends a `ping` when the agent
     /// said nothing for `times.heartbeat` and nothing asked is on its way: a request
     /// has a limit of its own, and a `ping` behind it would wait for it.
+    ///
+    /// A wait that took far longer than asked says that this Mac slept, or the app stood
+    /// still: what was on its way meanwhile is not late, and the connection is looked
+    /// at instead (`beginCheck`). It is noticed here, as the system tells of a wake
+    /// only a moment after what waited goes on. While such a look is under way, it
+    /// alone says whether the connection is there.
     private func giveUpWhenUnanswered() async {
         let step = min(times.answer, times.pingAnswer, times.heartbeat ?? times.answer) / 4
 
         while !Task.isCancelled {
-            guard (try? await timing.sleep(for: step)) != nil, !Task.isCancelled else {
+            let asked = timing.now
+
+            guard let waited = await wait(step) else {
                 return
+            }
+
+            if waited == .overslept, let limits = times.wakeCheck {
+                // The notice of the wake may have come first, and has it looked at.
+                if checkedAt.map({ $0 <= asked }) ?? true {
+                    beginCheck(within: limits)
+                }
+
+                continue
+            }
+
+            guard check == nil else {
+                continue
             }
 
             let now = timing.now
@@ -144,6 +173,13 @@ extension CatalogHandler {
 
             if isRequestLate || isPingLate {
                 gaveUp = true
+
+                // Its tabs may ride a connection that is gone: they wait until the next
+                // try, which is made at once, says so or not.
+                if times.wakeCheck != nil {
+                    sayItIsSuspected()
+                }
+
                 agent.giveUp()
 
                 return

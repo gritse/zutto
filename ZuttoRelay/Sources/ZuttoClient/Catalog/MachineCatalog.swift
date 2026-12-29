@@ -44,6 +44,24 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
     var retries = 0
     var handOvers = 0
 
+    /// How many more tries wait no longer than `CatalogRetry.longestAfterWake`, as this
+    /// Mac woke and its network may take a moment: none again once the machine is
+    /// connected to.
+    var quickTries = 0
+
+    /// What is known of the way to the machine beside what its agent says, which is the
+    /// phase's: `nil` while nothing is.
+    var way: Way?
+
+    /// What the connection to a machine showed, whatever the machine's agent does.
+    enum Way: Equatable, Sendable {
+        /// Nothing comes over it (`CatalogAction.suspected`).
+        case suspected
+
+        /// It is there (`CatalogAction.reached`), and the agent does not answer over it.
+        case open
+    }
+
     /// The changes asked for and not answered yet, by the request's id.
     public internal(set) var pending: [Int: CatalogRequest] = [:]
 

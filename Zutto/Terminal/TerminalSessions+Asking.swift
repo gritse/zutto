@@ -34,6 +34,10 @@ extension TerminalSessions {
         sessions[tab]?.relayed?.refusesTyping = true
     }
 
+    func takeTyping(in tab: WorkspaceTab.ID) {
+        sessions[tab]?.relayed?.refusesTyping = false
+    }
+
     func clear(_ tab: WorkspaceTab.ID) {
         sessions[tab]?.clear()
     }

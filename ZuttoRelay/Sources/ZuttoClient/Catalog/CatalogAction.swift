@@ -29,6 +29,22 @@ public nonisolated enum CatalogAction: Equatable, Sendable {
     /// tried at once, and the waits grow again from the first.
     case woke(CatalogMachine)
 
+    /// Nothing came over the connection to the machine for longer than it should take:
+    /// after this Mac slept, for a second (`CatalogHandler.WakeCheck`), and
+    /// otherwise once the connection was given up for its silence. The machine may not
+    /// be reached any more, so its tabs wait. `reached` or `unreachable` follows. Only
+    /// a handler with a `wakeCheck` says it.
+    case suspected(CatalogMachine)
+
+    /// The machine is reached, whatever its agent does: something came over the
+    /// connection that was suspected, or the connection was proven, or made anew, and
+    /// the agent there does not answer. Its tabs do not wait for that agent. Only a
+    /// handler with a `wakeCheck` says it.
+    ///
+    /// - Parameter isSameConnection: Whether it is over the connection from before, so
+    ///   that a tab whose own connection rode it goes on with that.
+    case reached(CatalogMachine, isSameConnection: Bool)
+
     /// The connection to the agent stayed for a while (`CatalogHandler.Times.healthy`):
     /// the next one that ends is tried again at once, as a first.
     case stayedConnected(CatalogMachine)
@@ -76,7 +92,7 @@ nonisolated extension CatalogAction {
     /// The machine the action is about.
     public var machine: CatalogMachine {
         switch self {
-        case .retry(let machine), .retryDue(let machine), .woke(let machine), .stayedConnected(let machine), .connected(let machine, _, _, _), .told(let machine, _),
+        case .retry(let machine), .retryDue(let machine), .woke(let machine), .suspected(let machine), .reached(let machine, _), .stayedConnected(let machine), .connected(let machine, _, _, _), .told(let machine, _),
              .replied(let machine, _), .unreachable(let machine, _), .left(let machine), .returned(let machine):
             machine
         }

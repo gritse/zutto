@@ -12,17 +12,32 @@ import ZuttoRelay
 // wait, their last screens dimmed (`TabRelayPhase.reconnecting`), and once it is
 // reached again, its agent answering or saying why not (`MachineCatalog.isMachineReached`),
 // they attach again from what the window has of its catalog, painted anew, under the
-// ids they kept.
+// ids they kept. The tabs of a machine that is suspected not to be reached, as nothing
+// comes from it (`CatalogAction.suspected`), wait as well, and go on as they were when it
+// was there all along.
 
 nonisolated extension WorkspacesState {
     /// The machine is not reached any more: its tabs that are attached wait to attach
     /// again, dimmed and taking no typing. Their connections, which ride the same,
     /// may not have noticed yet. A tab the person detached stays detached.
     mutating func waitForMachine(_ machine: CatalogMachine) -> [WorkspacesEffect] {
+        tellTabs(on: machine) { $0.machineWentAway() }
+    }
+
+    /// Nothing comes from the machine: its tabs that are attached wait, dimmed too, and
+    /// keep their connections until it is known whether it is there.
+    mutating func waitForSuspectedMachine(_ machine: CatalogMachine) -> [WorkspacesEffect] {
+        tellTabs(on: machine) { $0.machineIsSuspected() }
+    }
+
+    private mutating func tellTabs(
+        on machine: CatalogMachine,
+        _ happened: (inout SessionAttachment) -> [SessionAttachmentEffect]
+    ) -> [WorkspacesEffect] {
         var effects: [WorkspacesEffect] = []
 
         for (workspace, tab) in machineTabs(on: machine) {
-            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: nil) { $0.machineWentAway() }.map(WorkspacesEffect.tabs)
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: nil, happened).map(WorkspacesEffect.tabs)
         }
 
         return effects
@@ -34,6 +49,22 @@ nonisolated extension WorkspacesState {
     /// waits to be shown, and is started again then, as any such tab is
     /// (`attachShownTabsOfCatalog`).
     mutating func attachReconnectingTabs(on machine: CatalogMachine) -> [WorkspacesEffect] {
+        tellReconnectingTabs(on: machine) { $0.machineIsBack(sessionRuns: $1) }
+    }
+
+    /// The machine was there all along, over the connection from before: its tabs that
+    /// waited for it go on with the connections and the screens they have, and take
+    /// typing again. One whose own connection ended meanwhile attaches anew.
+    mutating func goOnWithTabs(on machine: CatalogMachine) -> [WorkspacesEffect] {
+        tellReconnectingTabs(on: machine) { $0.machineWasThere(sessionRuns: $1) }
+    }
+
+    /// Tells the tabs of a machine that is reached something of it, each with whether its
+    /// session runs.
+    private mutating func tellReconnectingTabs(
+        on machine: CatalogMachine,
+        _ happened: (inout SessionAttachment, _ sessionRuns: Bool) -> [SessionAttachmentEffect]
+    ) -> [WorkspacesEffect] {
         guard let known = catalog.machines[machine], known.isMachineReached, let view = known.view else {
             return []
         }
@@ -44,7 +75,7 @@ nonisolated extension WorkspacesState {
             let place = host(of: workspaces[workspace])?.place
             let runs = place != nil && sessionRuns(ofTabAt: tab, inWorkspaceAt: workspace, in: view)
 
-            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: place) { $0.machineIsBack(sessionRuns: runs) }.map(WorkspacesEffect.tabs)
+            effects += workspaces[workspace].tellAttachment(ofTabAt: tab, on: place) { happened(&$0, runs) }.map(WorkspacesEffect.tabs)
         }
 
         return effects

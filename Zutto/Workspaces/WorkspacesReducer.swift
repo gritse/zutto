@@ -1478,8 +1478,8 @@ private nonisolated func addWorkspaceWhereSelected(in state: inout WorkspacesSta
 /// started that they have none, frees the tabs another Zutto took whose sessions no
 /// window shows any more, attaches the tabs whose holders were started at the
 /// window's request, asks for a first workspace when the agent turned `ready` with
-/// none, has a machine's tabs wait while it is not reached, and attaches them again
-/// once it is. A tab whose own wait for its holder is over is not a catalog's action
+/// none, has a machine's tabs wait while it is not reached, or is suspected not to be,
+/// and attaches them again once it is, or has them go on when it was there all along. A tab whose own wait for its holder is over is not a catalog's action
 /// (`attachTabWhoseWaitIsOver`).
 private nonisolated func follow(_ changes: CatalogChanges, in state: inout WorkspacesState) -> [WorkspacesEffect] {
     var effects = changes.effects.map(WorkspacesEffect.catalog)
@@ -1518,8 +1518,17 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.waitForMachine(machine)
     }
 
+    if let machine = changes.suspected {
+        effects += state.waitForSuspectedMachine(machine)
+    }
+
     if let machine = changes.reached {
         effects += state.attachReconnectingTabs(on: machine)
+    }
+
+    // One that was only suspected has them go on.
+    if let machine = changes.wasThere {
+        effects += state.goOnWithTabs(on: machine)
     }
 
     return effects

@@ -273,6 +273,65 @@ struct SessionAttachmentTests {
         }
     }
 
+    /// As one that went away, and it keeps its connection.
+    @Test func aSuspectedMachineHasAnAttachedTabWaitAndEveryOtherIsLeftAlone() {
+        for phase in Self.phases {
+            var value = Self.value(phase)
+
+            let effects = value.machineIsSuspected()
+
+            #expect(effects == (phase == .attached ? [.refuseTyping] : []), "from \(phase)")
+            #expect(value.phase == (phase == .attached ? .reconnecting(hasView: true) : phase), "from \(phase)")
+            #expect(value.keepsConnection == (phase == .attached), "from \(phase)")
+            #expect(value.tries == 3, "from \(phase)")
+        }
+    }
+
+    /// The machine was only suspected to be gone: a tab whose connection never ended is
+    /// as it was, with its tries as they were and no new view.
+    @Test func aTabGoesOnWithItsConnectionWhenItsMachineWasThereAllAlong() {
+        var value = Self.value(.attached)
+
+        #expect(value.machineIsSuspected() == [.refuseTyping])
+        #expect(value.keepsConnection)
+        #expect(value.machineWasThere(sessionRuns: true) == [.takeTyping])
+        #expect(value == Self.value(.attached))
+    }
+
+    /// A view its session paints it meanwhile changes nothing of that.
+    @Test func aTabPaintedWhileItsMachineIsSuspectedGoesOnToo() {
+        var value = Self.value(.attached)
+
+        _ = value.machineIsSuspected()
+        value.attached()
+
+        #expect(value.machineWasThere(sessionRuns: true) == [.takeTyping])
+        #expect(value.phase == .attached)
+    }
+
+    /// Its connection ended meanwhile, or had before: only an attach brings it back, and
+    /// one whose session ended waits to be shown. Every other tab is left alone.
+    @Test func aTabWithoutItsConnectionAttachesAnewWhenItsMachineWasThere() {
+        var value = Self.value(.attached)
+
+        _ = value.machineIsSuspected()
+
+        #expect(value.lost(.connectionLost, onAnotherMachine: true, tries: Self.limits) == [])
+        #expect(!value.keepsConnection)
+        #expect(value.machineWasThere(sessionRuns: true) == [.letGo, .attach(takingBack: false)])
+
+        let attaching = Outcome(value: Self.value(.rejoining, tries: 0), effects: [.letGo, .attach(takingBack: false)])
+        let waiting = Outcome(value: Self.value(.unattached, tries: 0), effects: [.letGo])
+
+        check([.reconnecting(hasView: true): attaching, .reconnecting(hasView: false): attaching]) {
+            $0.machineWasThere(sessionRuns: true)
+        }
+
+        check([.reconnecting(hasView: true): waiting, .reconnecting(hasView: false): waiting]) {
+            $0.machineWasThere(sessionRuns: false)
+        }
+    }
+
     @Test func aMachineThatIsBackAttachesTheTabsThatWaitedWithTheirTriesCountedAnew() {
         let attaching = Outcome(value: Self.value(.rejoining, tries: 0), effects: [.letGo, .attach(takingBack: false)])
 

@@ -28,7 +28,8 @@ import ZuttoProtocol
 /// decides whether and when to try again (`CatalogRetry`, `CatalogRetrying`). While it
 /// is connected, a `ping` goes out when it was quiet for a while, and a `ping` left
 /// unanswered gives the connection up (`Times.heartbeat`): a network that went says
-/// nothing by itself.
+/// nothing by itself. After this Mac slept, a handler whose times say so looks at once
+/// whether the connection is still there (`CatalogHandler+Waking`).
 public final class CatalogHandler {
     var onAction: (CatalogAction) -> Void = { _ in }
 
@@ -60,9 +61,25 @@ public final class CatalogHandler {
     /// unanswered.
     var gaveUp = false
 
-    /// The id of the heartbeat's `ping`: below every id the window makes, which count
-    /// up from 1, so that its reply is told apart (a client's own asks take ids below 1).
+    /// The id of the heartbeat's `ping`, and the first of those the handler takes for its
+    /// own, down from it: below every id the window makes, which count up from 1, so
+    /// that a reply to one is told apart (a client's own asks take ids below 1).
     static let pingID = -1
+
+    /// Whether a connection is followed now, and since when one is being made, if one is.
+    var isFollowing = false
+    var tryingSince: ContinuousClock.Instant?
+
+    /// The look at the connection after this Mac slept, while one is under way.
+    var check: Check?
+
+    /// When the last look began, and how many there were: each has a `ping` of its own.
+    var checkedAt: ContinuousClock.Instant?
+    var checks = 0
+
+    /// The wait for the agent to answer over a connection to its machine that was made
+    /// anew (`WakeCheck.agentAnswer`).
+    var awaitingAgent: Task<Void, Never>?
 
     /// What watches the connection that is followed: the heartbeat and the answers,
     /// and the wait for it to count as a good one. Ended with it, and by `stop`.
@@ -101,18 +118,7 @@ public final class CatalogHandler {
                 return
             }
 
-            connection += 1
-
-            let mine = connection
-
-            keeping = Task {
-                await keepConnected()
-
-                // One stopped meanwhile leaves a later one alone.
-                if connection == mine {
-                    keeping = nil
-                }
-            }
+            keep()
 
         case .send(_, let request):
             if let id = request.id {
@@ -130,23 +136,49 @@ public final class CatalogHandler {
         }
     }
 
+    private func keep() {
+        connection += 1
+
+        let mine = connection
+
+        keeping = Task {
+            await keepConnected()
+
+            // One stopped meanwhile leaves a later one alone.
+            if connection == mine {
+                keeping = nil
+            }
+        }
+    }
+
     /// Ends the connection and tries no more, until the window asks again.
     func stop() {
         connection += 1
         keeping?.cancel()
         keeping = nil
-        endWatching()
+        letGo()
         agent.disconnect()
     }
 
-    /// This Mac woke from sleep: a connection that looks open is asked at once
-    /// whether it still is, with the next `ping`.
-    func wake() {
-        heard = timing.now - (times.heartbeat ?? .zero)
+    /// Cuts the try under way short, whose connection to the machine is dead, and makes
+    /// another at once.
+    func tryAnew() {
+        keeping?.cancel()
+        letGo()
+        agent.giveUpAsDead()
+        keep()
+    }
+
+    private func letGo() {
+        isFollowing = false
+        tryingSince = nil
+        awaitingAgent?.cancel()
+        endWatching()
     }
 
     func endWatching() {
         watching.forEach { $0.cancel() }
         watching = []
+        endCheck()
     }
 }

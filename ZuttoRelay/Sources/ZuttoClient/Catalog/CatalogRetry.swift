@@ -9,7 +9,8 @@
 /// | Why | Tried again |
 /// |---|---|
 /// | It hands the catalog over (`retiring`, 75, 76) | after a moment, at most `handOversAtMost` times without a good connection between |
-/// | The machine, the connection or the agent was not reached, or stopped answering | after a wait that grows from half a second to the longest the app says, two minutes unless it says another, and at once when this Mac wakes |
+/// | The machine, the connection or the agent was not reached, or stopped answering | after a wait that grows from half a second to the longest the app says, two minutes unless it says another, and at once when this Mac wakes, after which the first waits stay short where the app says so (`CatalogState.quickTriesAfterWake`) |
+/// | It stopped answering, and its tabs wait for it (`CatalogAction.suspected`) | at once, then as above |
 /// | Zutto is not installed there, the agent is older or newer, or refused | never by itself: the person chooses Reconnect |
 /// | The way to the machine waits for the person (`needsThePerson`) | never by itself: the person tries again once they saw to it |
 ///
@@ -34,6 +35,10 @@ nonisolated enum CatalogRetry: Equatable, Sendable {
     /// that of a window which runs on in the background, where nobody waits for
     /// the machine.
     static let longestWait = Duration.seconds(120)
+
+    /// The longest wait for the first tries after this Mac woke, in an app that has
+    /// such (`CatalogState.quickTriesAfterWake`): its network may be back any moment.
+    static let longestAfterWake = Duration.seconds(2)
 
     /// For how long what was asked and not answered is asked again of a machine that
     /// is tried again by itself: after a longer while it is no longer what the

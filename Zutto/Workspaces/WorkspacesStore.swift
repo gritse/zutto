@@ -182,7 +182,7 @@ final class WorkspacesStore {
             foreground: sessions.terminalForeground(in:),
             pasteboard: clipboard
         )
-        catalogs = CatalogHandlers(agent: agent, build: .ofThisApp, timing: retryTiming, times: catalogTimes)
+        catalogs = CatalogHandlers(agent: agent, build: .ofThisApp, timing: retryTiming, times: catalogTimes, remoteTimes: .listedMachine)
         self.remoteAgents = remoteAgents
         reattaching = TabReattaching(timing: retryTiming, wait: reattachWait)
 
@@ -470,6 +470,9 @@ final class WorkspacesStore {
 
         case .tabs(.refuseTyping(let tab)):
             sessions.refuseTyping(in: tab)
+
+        case .tabs(.takeTyping(let tab)):
+            sessions.takeTyping(in: tab)
 
         case .tabs(.checkDirectoryForNewTab(let tab)):
             send(.tabs(.newTabDirectoryChecked(sessions.currentDirectory(in: tab)), in: tab.workspace))

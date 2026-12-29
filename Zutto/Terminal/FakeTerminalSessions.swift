@@ -20,6 +20,7 @@ final class FakeTerminalSessions: TerminalSessionManaging {
         case apply(Config)
         case focus(WorkspaceTab.ID)
         case refuseTyping(WorkspaceTab.ID)
+        case takeTyping(WorkspaceTab.ID)
         case clear(WorkspaceTab.ID)
         case showContextMenu(WorkspaceTab.ID)
         case enter(WorkspaceTab.ID, command: String)
@@ -133,6 +134,10 @@ final class FakeTerminalSessions: TerminalSessionManaging {
 
     func refuseTyping(in tab: WorkspaceTab.ID) {
         calls.append(.refuseTyping(tab))
+    }
+
+    func takeTyping(in tab: WorkspaceTab.ID) {
+        calls.append(.takeTyping(tab))
     }
 
     func clear(_ tab: WorkspaceTab.ID) {

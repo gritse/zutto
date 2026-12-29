@@ -28,8 +28,12 @@ extension CatalogHandler {
                 return
             }
 
+            tryingSince = timing.now
+
             do throws(CatalogTrouble) {
-                let connection = try await agent.connect()
+                let connection = try await agent.connect(onReached: machineIsReached)
+
+                hasTried()
 
                 // Stopped while it was being made: what was made goes, unsaid.
                 guard !Task.isCancelled else {
@@ -51,6 +55,8 @@ extension CatalogHandler {
                     break
                 }
             } catch {
+                hasTried()
+
                 failed += 1
                 trouble = error
             }
@@ -67,6 +73,40 @@ extension CatalogHandler {
         }
 
         onAction(.unreachable(machine, trouble))
+    }
+
+    /// The try is over. One that was stopped leaves alone what a later one has.
+    private func hasTried() {
+        guard !Task.isCancelled else {
+            return
+        }
+
+        tryingSince = nil
+        awaitingAgent?.cancel()
+    }
+
+    /// The way to the machine is there, and its agent has yet to answer over it. Over the
+    /// connection from before, its tabs go on at once. Over a new one they attach once
+    /// the agent told its catalog, which may have changed meanwhile, and without it
+    /// only when it does not answer in its time.
+    private func machineIsReached(isSameConnection: Bool) {
+        guard let limits = times.wakeCheck, !Task.isCancelled else {
+            return
+        }
+
+        guard !isSameConnection else {
+            sayItIsReached(isSameConnection: true)
+
+            return
+        }
+
+        awaitingAgent = Task {
+            guard (try? await timing.sleep(for: limits.agentAnswer)) != nil, !Task.isCancelled else {
+                return
+            }
+
+            sayItIsReached(isSameConnection: false)
+        }
     }
 
     /// Which agent it is, for the log: the release with the build number, or the one

@@ -126,7 +126,7 @@ nonisolated extension TabState {
 
             // Which attach takes what is typed follows from the state after every
             // action (`MobileState.inputTaker`).
-            case .refuseTyping:
+            case .refuseTyping, .takeTyping:
                 break
 
             case .attachLater:

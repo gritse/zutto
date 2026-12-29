@@ -15,9 +15,13 @@ nonisolated enum ThisZutto {
 }
 
 nonisolated extension CatalogState {
+    /// How many tries after a wake wait two seconds at most: for the first half minute
+    /// or so the person waits in front of the Mac for its network.
+    private static let macsQuickTries = 12
+
     /// The catalogs a window of this run of the app mirrors.
     init(machines: [CatalogMachine: MachineCatalog] = [:]) {
-        self.init(machines: machines, zutto: ThisZutto.id)
+        self.init(machines: machines, zutto: ThisZutto.id, quickTriesAfterWake: Self.macsQuickTries)
     }
 }
 

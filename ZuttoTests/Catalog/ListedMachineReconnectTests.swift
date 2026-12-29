@@ -115,6 +115,73 @@ struct ListedMachineReconnectTests {
         #expect(!back.contains { if case .catalog(.send(M.mac, let request)) = $0 { request.ask == CatalogRequest.restartWord } else { false } })
     }
 
+    /// Nothing comes over the machine's connection: its tab is dimmed and takes no typing at
+    /// once, and its header says nothing. Something comes after all: the tab goes on as
+    /// it was, is not attached anew, and takes typing again.
+    @Test func aTabOfASuspectedMachineIsDimmedAndGoesOnWhenTheMachineWasThere() throws {
+        var (state, tab) = try Self.attached()
+        let before = state.workspaces
+        let suspected = workspacesReduce(state: &state, action: .catalog(.suspected(M.mac)))
+
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
+        #expect(suspected == [.tabs(.refuseTyping(tab))])
+        #expect(state.workspaceNote(for: tab) == .reconnecting(machine: M.work.name))
+        #expect(M.section(state)?.warning == nil)
+
+        let back = workspacesReduce(state: &state, action: .catalog(.reached(M.mac, isSameConnection: true)))
+
+        #expect(back == [.tabs(.takeTyping(tab))])
+        #expect(state.workspaces == before)
+        #expect(state.workspaceNote(for: tab) == nil)
+    }
+
+    /// Its own connection ended while the machine was suspected: it attaches anew.
+    @Test func aTabThatLostItsConnectionMeanwhileAttachesAnewWhenTheMachineWasThere() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.suspected(M.mac)))
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.connectionLost)), in: tab.workspace))
+
+        // Not over a connection that is suspected to be dead.
+        #expect(workspacesReduce(state: &state, action: .reattachDue(tab)) == [])
+
+        let back = workspacesReduce(state: &state, action: .catalog(.reached(M.mac, isSameConnection: true)))
+
+        #expect(Self.phase(of: tab, in: state) == .rejoining)
+        #expect(back.contains(.tabs(.letGoOfSession(tab))))
+        #expect(back.contains { if case .tabs(.attachSession(tab, _, M.work)) = $0 { true } else { false } })
+    }
+
+    /// The machine was given up and its connection made anew: its tab attaches once the
+    /// agent answers, or once it is known that the agent alone does not.
+    @Test func aTabAttachesOverTheNewConnectionThoughTheAgentHangs() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .catalog(.suspected(M.mac)))
+        workspacesReduce(state: &state, action: .catalog(.unreachable(M.mac, .noReply)))
+        workspacesReduce(state: &state, action: .catalog(.retryDue(M.mac)))
+
+        #expect(Self.phase(of: tab, in: state) == .reconnecting(hasView: true))
+
+        let back = workspacesReduce(state: &state, action: .catalog(.reached(M.mac, isSameConnection: false)))
+
+        #expect(Self.phase(of: tab, in: state) == .rejoining)
+        #expect(back.contains { if case .tabs(.attachSession(tab, _, M.work)) = $0 { true } else { false } })
+    }
+
+    /// A tab of this Mac, and one that waits already, are none of a suspicion's.
+    @Test func aSuspicionLeavesEveryOtherTabAlone() throws {
+        var (state, tab) = try Self.attached()
+
+        workspacesReduce(state: &state, action: .tabs(.terminal(tab, .sessionLost(.sessionEnded)), in: tab.workspace))
+
+        let before = state.workspaces
+
+        #expect(workspacesReduce(state: &state, action: .catalog(.suspected(M.mac))) == [])
+        #expect(workspacesReduce(state: &state, action: .catalog(.reached(M.mac, isSameConnection: true))) == [])
+        #expect(state.workspaces == before)
+    }
+
     @Test func aTabWaitingStaysWaitingWhenItsOldConnectionEndsToo() throws {
         var (state, tab) = try Self.attached()
 

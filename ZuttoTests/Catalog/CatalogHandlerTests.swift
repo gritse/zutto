@@ -160,5 +160,8 @@ struct CatalogHandlerTests {
         #expect(times.healthy == .seconds(60))
 
         #expect(CatalogHandler.Times.remoteMachine == CatalogHandler.Times(tries: 1, reconnects: .never, heartbeat: .seconds(5)))
+        #expect(CatalogHandler.Times.remoteMachine.wakeCheck == nil)
+        #expect(times.wakeCheck == nil)
+        #expect(CatalogHandler.Times.listedMachine.wakeCheck == CatalogHandler.WakeCheck(suspicion: .seconds(1), answer: .seconds(3)))
     }
 }

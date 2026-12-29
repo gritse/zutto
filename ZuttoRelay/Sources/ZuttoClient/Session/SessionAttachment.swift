@@ -39,12 +39,23 @@
 /// session refuses.
 public nonisolated struct SessionAttachment: Equatable, Sendable {
     /// Where the tab is with its session and its view.
-    public private(set) var phase: SessionAttachmentPhase
+    public private(set) var phase: SessionAttachmentPhase {
+        didSet {
+            keepsConnection = keepsConnection && phase.isReconnecting
+        }
+    }
 
     /// How often in a row the tab tried again after it could not attach: to a holder
     /// that did not listen yet, a session that said nothing, or a machine that was
     /// not reached. Back to 0 once it is attached, and whenever its tries count anew.
     public private(set) var tries: Int
+
+    /// Whether a tab that waits for its machine still has the connection it had, as far
+    /// as the tab was told: its machine is suspected to be gone (`machineIsSuspected`),
+    /// and it has not ended (`lost`) or been let go of since. Should the machine turn out to
+    /// have been there all along, the tab goes on with it (`machineWasThere`). `false`
+    /// in every other phase.
+    private(set) var keepsConnection = false
 
     public init(phase: SessionAttachmentPhase, tries: Int = 0) {
         self.phase = phase
@@ -226,6 +237,8 @@ public nonisolated struct SessionAttachment: Equatable, Sendable {
 
         switch phase {
         case .reconnecting:
+            keepsConnection = false
+
             return []
 
         case .attached where loss == .connectionLost:
@@ -289,6 +302,34 @@ public nonisolated struct SessionAttachment: Equatable, Sendable {
         phase = .reconnecting(hasView: true)
 
         return [.refuseTyping]
+    }
+
+    /// Nothing comes from the tab's machine, which may not be reached any more, or be
+    /// slow for a moment. An attached tab waits as when the machine went away, and keeps
+    /// its connection in case the machine was there all along (`machineWasThere`).
+    public mutating func machineIsSuspected() -> [SessionAttachmentEffect] {
+        let effects = machineWentAway()
+
+        keepsConnection = keepsConnection || !effects.isEmpty
+
+        return effects
+    }
+
+    /// The tab's machine was there all along, over the connection everything for it
+    /// rides: the suspicion was unfounded. A tab whose own connection never ended is
+    /// attached again as it was, takes typing again, and is painted no new view, as its
+    /// connection went on printing into the one it has. One whose connection did end
+    /// attaches anew, as when the machine is back (`machineIsBack`).
+    ///
+    /// - Parameter sessionRuns: Whether the tab's session runs.
+    public mutating func machineWasThere(sessionRuns: Bool) -> [SessionAttachmentEffect] {
+        guard keepsConnection, phase == .reconnecting(hasView: true) else {
+            return machineIsBack(sessionRuns: sessionRuns)
+        }
+
+        phase = .attached
+
+        return [.takeTyping]
     }
 
     /// The tab's machine is reached again. A tab that waits for it lets go of what it
