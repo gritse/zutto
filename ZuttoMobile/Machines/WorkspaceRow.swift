@@ -29,21 +29,36 @@ struct WorkspaceRow: View {
                 Button { openTab(workspace.tabs[0].id) } label: { label }
                     .contextMenu { menuItems }
             } else {
-                Menu {
-                    Section {
-                        ForEach(workspace.tabs) { tab in
-                            TabMenuItem(tab: tab) { openTab(tab.id) }
-                        }
-                    }
-
-                    menuItems
-                } label: {
-                    label
-                }
+                Menu { tabs } label: { label }
+                    .background { menuToTheEdges }
             }
         }
         .buttonStyle(.plain)
         .modifier(WorkspaceActions(workspace: workspace, prompts: $prompts))
+    }
+
+    /// The same menu once more, unseen behind the row's, for a touch beside the text. A list hands a touch anywhere in a
+    /// row to a button that is in it, and not to a menu, which takes one on its label alone. A larger label would not
+    /// do: the menu opens where its label's edges are.
+    private var menuToTheEdges: some View {
+        Menu { tabs } label: {
+            Color.clear
+                .contentShape(.rect)
+        }
+        // Further than any row goes, in folders too, as only the system knows its room: the row cuts it off.
+        .padding(.vertical, -40)
+        .padding(.horizontal, -200)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var tabs: some View {
+        Section {
+            ForEach(workspace.tabs) { tab in
+                TabMenuItem(tab: tab) { openTab(tab.id) }
+            }
+        }
+
+        menuItems
     }
 
     private var menuItems: some View {
