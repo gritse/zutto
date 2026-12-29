@@ -10,7 +10,7 @@ nonisolated enum PushOrder: Equatable, Sendable {
     case send(PushNeed, phone: String)
 
     /// Stop trying to send this: it does not stand any more, or something more urgent
-    /// does. Nothing is said back.
+    /// does. Only a message that arrived all the same is said back.
     case withdraw(PushNeed, phone: String)
 
     /// Forget the phone, and how it is reached.

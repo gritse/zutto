@@ -114,7 +114,7 @@ nonisolated extension PushDecider {
         case .removed:
             return forget(phone) + [.forget(phone: phone)]
 
-        case .gaveUp:
+        case .refused, .unreachable, .noCertificates:
             break
         }
 

@@ -59,13 +59,14 @@ struct PushDeciderOutcomeTests {
 
     // MARK: How a sending ends
 
-    @Test func whatWasTriedLongEnoughCountsAsTold() {
+    @Test(arguments: [PushOutcome.refused, .unreachable, .noCertificates])
+    func whatWasTriedLongEnoughCountsAsTold(outcome: PushOutcome) {
         var bench = Bench()
         let need = Bench.need(.blocked, 100)
 
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
         #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
-        #expect(bench.take(710, .answered(need, phone: Bench.phone, .gaveUp)) == [])
+        #expect(bench.take(710, .answered(need, phone: Bench.phone, outcome)) == [])
         #expect(bench.pass(2_000) == [])
         #expect(bench.decider.phones[0].told == [Bench.session: ["": ["blocked": Bench.at(100)]]])
 
