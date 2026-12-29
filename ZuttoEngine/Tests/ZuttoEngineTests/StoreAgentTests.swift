@@ -118,6 +118,21 @@ struct StoreAgentTests {
         #expect(AppBuild(info: [:], identifier: nil, commit: nil) == AppBuild(version: "", number: "", reachesDebugAgents: false))
     }
 
+    /// The app that is released reaches the person's own Zuttos, and a Debug build those of Debug builds alone: each by
+    /// the words that the Mac app of the same kind reaches a machine's agent with.
+    @Test(arguments: [
+        ("com.secfolder.Zutto", "/Zutto/", "ZUTTO_AGENT_KIND= "),
+        ("com.secfolder.Zutto.debug", "/Zutto.debug/", "ZUTTO_AGENT_KIND=debug "),
+        ("com.secfolder.Zutto.EngineDemo", "/Zutto/", "ZUTTO_AGENT_KIND= "),
+        ("com.secfolder.Zutto.debug.EngineDemo", "/Zutto.debug/", "ZUTTO_AGENT_KIND=debug "),
+    ])
+    func eachBuildReachesTheAgentsOfItsKind(identifier: String, folderOnAMac: String, kindOnLinux: String) {
+        let agents = AppBuild(info: [:], identifier: identifier, commit: nil).agents
+
+        #expect(AgentCommand.connect(on: .mac, of: agents).line.contains(folderOnAMac))
+        #expect(AgentCommand.connect(on: .linux, of: agents).line.contains(kindOnLinux))
+    }
+
     // MARK: An agent that is not reached
 
     nonisolated struct NotReached: Sendable, CustomTestStringConvertible {

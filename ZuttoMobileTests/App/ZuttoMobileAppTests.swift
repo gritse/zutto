@@ -21,10 +21,10 @@ struct ZuttoMobileAppTests {
         #expect(ZuttoStore.ofThisApp.isMadeUp)
     }
 
-    /// While its screens are drawn, the Debug build reaches the person's own Zuttos.
+    /// It reaches the Zuttos of Debug builds alone, so that no build under test acts on anybody's work.
     @Test func itIsADebugBuild() {
         #expect(Bundle.main.bundleIdentifier == "com.secfolder.Zutto.debug")
-        #expect(!AppBuild(bundle: .main).reachesDebugAgents)
+        #expect(AppBuild(bundle: .main).reachesDebugAgents)
     }
 
     /// The build writes the commit into the app (`commit.sh`), and the engine reads it
