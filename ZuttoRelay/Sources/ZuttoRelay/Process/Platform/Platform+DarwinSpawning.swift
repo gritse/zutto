@@ -45,17 +45,18 @@ nonisolated extension Platform {
 
     /// Starts a short program for what it prints, in a process group of its own
     /// that it leads, so that what it starts can be ended with it: the null device
-    /// on its standard input and error, a pipe's end on its output, the signals
-    /// whoever started it may have changed back as a new program has them, and
-    /// nothing else of this process's.
+    /// on its standard error, and on its input unless it is handed one, a pipe's end
+    /// on its output, the signals whoever started it may have changed back as a new
+    /// program has them, and nothing else of this process's.
     ///
     /// - Parameters:
     ///   - executable: The program's path.
     ///   - arguments: Its arguments, without its own name, which is its path.
     ///   - environment: Its whole environment.
+    ///   - input: The descriptor it reads from, or `nil` for the null device.
     ///   - output: The descriptor it prints to.
     /// - Returns: Its process, or `nil` when it could not be started.
-    public static func spawnForOutput(_ executable: String, arguments: [String], environment: [String: String], output: Int32) -> pid_t? {
+    public static func spawnForOutput(_ executable: String, arguments: [String], environment: [String: String], input: Int32? = nil, output: Int32) -> pid_t? {
         var actions: posix_spawn_file_actions_t?
         var attributes: posix_spawnattr_t?
         let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF
@@ -68,7 +69,12 @@ nonisolated extension Platform {
             posix_spawnattr_destroy(&attributes)
         }
 
-        posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
+        if let input {
+            posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO)
+        } else {
+            posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0)
+        }
+
         posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO)
         posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0)
 

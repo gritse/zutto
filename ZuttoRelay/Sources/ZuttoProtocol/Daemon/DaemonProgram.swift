@@ -26,6 +26,10 @@ public nonisolated enum DaemonProgram {
     /// input and output: how Zutto on another Mac shows a session of this one.
     public static let attachWord = "attach"
 
+    /// The word that has `zutto-session` send one message to a phone, which it is handed on
+    /// its standard input: the agent of a Linux machine starts itself with it.
+    package static let pushWord = "push"
+
     /// The name of the link to the program of the copy that keeps the catalog
     /// (`StableLink`), which `connect` and `attach` are asked through.
     public static let linkName = "zutto-session"

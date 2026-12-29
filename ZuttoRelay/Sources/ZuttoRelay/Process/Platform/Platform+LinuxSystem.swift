@@ -49,6 +49,20 @@ nonisolated extension Platform {
     /// at the version of the bash that reads it.
     static let outdatedBash: String? = nil
 
+    // MARK: Certificates
+
+    /// The files in which the certificates of the authorities can be, by which a server
+    /// is known: those Foundation looks at (`EasyHandle.swift`, `setCARootBundlePath`, at
+    /// `swift-6.4.4-RELEASE`), in its order. A machine that has none of them knows no
+    /// server, and what fails then says the same as for a certificate that is not good.
+    public static let certificateFiles: [String]? = [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/usr/share/ssl/certs/ca-bundle.crt",
+        "/usr/local/share/certs/ca-root-nss.crt",
+        "/etc/ssl/cert.pem",
+    ]
+
     // MARK: The agent
 
     /// Whether `zutto-session` is the agent of this system, which `daemon` and

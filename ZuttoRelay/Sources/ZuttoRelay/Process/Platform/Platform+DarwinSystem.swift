@@ -70,6 +70,12 @@ nonisolated extension Platform {
     /// it is. A bash the person installed is elsewhere.
     static let outdatedBash: String? = "/bin/bash"
 
+    // MARK: Certificates
+
+    /// The files in which the certificates of the authorities can be, by which a server
+    /// is known: none on macOS, which keeps them itself and always has them.
+    public static let certificateFiles: [String]? = nil
+
     // MARK: The agent
 
     /// Whether `zutto-session` is the agent of this system: not on macOS, where the

@@ -38,7 +38,10 @@
 ///   it answers to an app for the system's privacy, and what one a daemon started
 ///   closes of what it inherited all the same (`closeInherited`).
 /// - **Starting a short program for its output** (`spawnForOutput`), in a group of
-///   its own, with nothing of this process's but the pipe it prints to.
+///   its own, with nothing of this process's but the pipe it prints to, and the one it
+///   reads from when it is handed something.
+/// - **Where the certificates of authorities are** (`certificateFiles`), by which a
+///   server is known.
 /// - **A file:** its flush to the disk, and when it last changed.
 /// - **The system's log** (`systemLog`).
 /// - **The bash that comes with the system**, where it is too old for the shell

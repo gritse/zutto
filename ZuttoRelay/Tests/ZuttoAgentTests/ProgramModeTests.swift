@@ -126,6 +126,8 @@ struct ProgramModeTests {
         (["daemon", "--bogus"], .usage),
         (["--version"], .version),
         (["--version", "more"], .session(arguments: ["/usr/bin/zutto-session", "--version", "more"])),
+        (["push"], .push),
+        (["push", "more"], .session(arguments: ["/usr/bin/zutto-session", "push", "more"])),
         (["connect", "--socket", "/t/a", "--catalog", "/t/c"], .connect(socket: "/t/a", catalog: "/t/c")),
         (["connect"], .connect(socket: nil, catalog: nil)),
         (["connect", "--socket", "/t/a"], .usage),
@@ -139,5 +141,10 @@ struct ProgramModeTests {
     ])
     func toolReadsTheAgentsWordsAndLeavesTheRestToTheSession(words: [String], mode: ProgramMode) {
         #expect(ProgramMode(arguments: ["/usr/bin/zutto-session"] + words, reading: .tool) == mode)
+    }
+
+    /// Zutto Agent sends its messages itself, and has no such word.
+    @Test func pushIsNoWordOfTheAppsAgent() {
+        #expect(ProgramMode(arguments: ["Zutto Agent", "push"]) == .usage)
     }
 }

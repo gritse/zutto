@@ -57,6 +57,16 @@ public enum AgentProgram {
             // The session's own `connect`, by the name of the link.
             return await SessionProcess.run(arguments: [DaemonProgram.attachWord, "connect", socket], program: nil, log: .ofTheSession)
 
+        case .push:
+            var input = stat()
+
+            // It is started with a pipe there. By hand it would wait for a message.
+            guard fstat(STDIN_FILENO, &input) == 0, input.st_mode & S_IFMT == S_IFIFO else {
+                return usage(of: system)
+            }
+
+            await PushProgram.run()
+
         case .version:
             SessionProcess.answer(versionText)
 

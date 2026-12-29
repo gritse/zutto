@@ -16,6 +16,7 @@ import ZuttoRelay
 /// | `Zutto Agent session start\|serve\|connect\|end <session>` | A session's program, as `zutto-session` is on Linux |
 /// | `zutto-session connect` | The agent's socket on the standard input and output (`AgentBridge`), asked through the stable link (`StableLink`); on Linux the agent's own places, its daemon started first when nobody keeps its catalog (`AgentStart`) |
 /// | `zutto-session daemon [--ready-fd <descriptor>]` | On Linux: the agent in its own places (`LinuxAgentPlaces`), as `connect` starts it, saying on the descriptor whether it serves the catalog (`AgentReadiness`) |
+/// | `zutto-session push` | Sends the one message to a phone that it is handed on its standard input, and says what came of it (`PushProgram`): the agent of a Linux machine starts it. By hand, with no pipe on its input, it says how it is started |
 /// | `zutto-session --version` | Its version and Zutto Agent's build number it was built with |
 /// | `zutto-session connect --socket <absolute path> --catalog <absolute path>` | The same, for the agent of a daemon on a socket of its own: for tests and by hand |
 /// | `zutto-session attach <absolute path>` | A session's socket on the standard input and output, as `session connect` |
@@ -77,6 +78,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
     /// A session's socket, by its absolute path, on the standard input and output.
     case attach(socket: String)
+
+    /// One message to a phone, from the standard input. The tool's alone.
+    case push
 
     /// The program's version and the build number it was built with, printed.
     case version
@@ -151,6 +155,9 @@ nonisolated enum ProgramMode: Equatable, Sendable {
 
             self = .attach(socket: options[0])
 
+        case DaemonProgram.pushWord where options.isEmpty && reading == .tool:
+            self = .push
+
         case DaemonProgram.versionWord where options.isEmpty:
             self = .version
 
@@ -160,7 +167,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
     }
 
     /// Whether the tool's command line is one of the agent's: `daemon`, `attach`,
-    /// `--version`, and `connect` with nothing or `--socket` after it.
+    /// `push`, `--version`, and `connect` with nothing or `--socket` after it.
     private static func isTheAgents(_ arguments: [String]) -> Bool {
         guard arguments.count >= 2 else {
             return false
@@ -170,7 +177,7 @@ nonisolated enum ProgramMode: Equatable, Sendable {
         case DaemonProgram.daemonWord, DaemonProgram.attachWord:
             return true
 
-        case DaemonProgram.versionWord:
+        case DaemonProgram.versionWord, DaemonProgram.pushWord:
             return arguments.count == 2
 
         case DaemonProgram.connectWord:
