@@ -21,9 +21,20 @@ protocol RemoteConnecting: AnyObject {
     /// Something that rode the connection to the machine got no answer: a command
     /// had to be cut short, or a session said no `hello` in time. The connection may
     /// be one whose network is gone, which `ssh` still keeps. Whoever asks next has
-    /// it made anew and not merely looked at, and a connection that then does not
-    /// answer either is ended.
+    /// it proven and not merely looked at, and a connection that then does not answer
+    /// either is ended, and another made in its place.
     func doubt(_ machine: RemoteMachine)
+
+    /// The connection to the machine is dead, as after this Mac slept and nothing came
+    /// over it any more: whoever asks next has it ended and another made, with nothing
+    /// proven first. One being made is given up and made anew, and whoever waits for
+    /// it gets the new one.
+    func replace(_ machine: RemoteMachine)
+
+    /// Which connection to the machine there is, as a number that is another one for
+    /// each that was made, or `nil` before the first. After `whenOpen`, the same number
+    /// as before says that everything that rode the connection still does.
+    func number(of machine: RemoteMachine) -> Int?
 
     /// Ends the shared connection to the machine, at once, also when it is still
     /// being made: it is ended the moment it is there. The sessions on the machine

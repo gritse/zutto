@@ -46,6 +46,15 @@ final class SSHConnections: RemoteConnecting {
         connections[commands(machine).controlPath.path]?.doubt()
     }
 
+    func replace(_ machine: RemoteMachine) {
+        logger.notice("The connection to \"\(machine.name, privacy: .public)\" is dead, and is made anew")
+        connections[commands(machine).controlPath.path]?.replace()
+    }
+
+    func number(of machine: RemoteMachine) -> Int? {
+        connections[commands(machine).controlPath.path]?.made
+    }
+
     func disconnect(from machine: RemoteMachine) {
         let commands = commands(machine)
 

@@ -51,33 +51,55 @@ public final class RemoteAgentChannel: AgentConnecting {
     /// Not ended by then, nothing is known of it.
     let endLimit: Duration
 
+    /// Whether a connection that was given up ends without a word at once. Otherwise
+    /// its program has `endLimit` to say why, though whoever gave it up knows.
+    private let endsAtOnceWhenGivenUp: Bool
+
     /// The way to the machine.
     let connection: any MachineConnection
 
     private var transport: (any WireTransport)?
 
+    /// How many connections to the agent were asked for, which one was given up last,
+    /// and which of the machine's connections the last one rode
+    /// (`MachineConnection.number`).
+    private var connects = 0
+    private var givenUp: Int?
+    private var rode: Int?
+
     /// - Parameters:
     ///   - name: The machine's name, for the log.
     ///   - connection: The way to the machine, which the agent's program is run on.
     ///   - build: The build kind whose agent is reached.
+    ///   - endsAtOnceWhenGivenUp: Whether a connection that was given up ends without
+    ///     waiting for its program to say why.
     public init(
         name: String,
         kind: RemoteMachineKind,
         connection: any MachineConnection,
         build: SessionBuild,
         helloLimit: Duration = .seconds(60),
-        endLimit: Duration = .seconds(2)
+        endLimit: Duration = .seconds(2),
+        endsAtOnceWhenGivenUp: Bool = false
     ) {
         self.name = name
         self.kind = kind
         self.connection = connection
         self.helloLimit = helloLimit
         self.endLimit = endLimit
+        self.endsAtOnceWhenGivenUp = endsAtOnceWhenGivenUp
         command = .connect(on: kind, of: build)
     }
 
     public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+        try await connect { _ in }
+    }
+
+    public func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
+        connects += 1
+
+        let mine = connects
 
         if let error = await connection.whenOpen() {
             throw Self.trouble(of: error)
@@ -89,6 +111,11 @@ public final class RemoteAgentChannel: AgentConnecting {
         guard !Task.isCancelled else {
             throw .connectionEnded
         }
+
+        let number = connection.number
+
+        onReached(number != nil && number == rode)
+        rode = number
 
         let program: any MachineProgram
 
@@ -115,6 +142,12 @@ public final class RemoteAgentChannel: AgentConnecting {
         } catch {
             transport.close()
 
+            // Given up meanwhile: what its program says is about a connection that was
+            // replaced since, and puts no other in doubt.
+            guard givenUp != mine || !endsAtOnceWhenGivenUp else {
+                throw error
+            }
+
             let trouble = await troubleBeforeHello(error, of: program)
 
             // A Linux machine's agent that is older is said as too old, with where to
@@ -122,12 +155,23 @@ public final class RemoteAgentChannel: AgentConnecting {
             throw kind == .linux && trouble == .olderVersion ? .tooOld : trouble
         }
 
+        // Stopped while the agent answered: another try may have its connection by now.
+        guard !Task.isCancelled else {
+            transport.close()
+
+            throw .connectionEnded
+        }
+
         self.transport = transport
 
         // The lines end with why only when the program's end says something: else the
-        // handler knows best.
+        // handler knows best, as it does of a connection it gave up.
         let lines = AgentLine.lines(of: transport) { [self] in
-            await troubleAtEnd(of: program)
+            guard givenUp != mine || !endsAtOnceWhenGivenUp else {
+                return nil
+            }
+
+            return await troubleAtEnd(of: program)
         }
 
         return ConnectedAgent(greeting: greeting, lines: lines)
@@ -145,7 +189,16 @@ public final class RemoteAgentChannel: AgentConnecting {
     /// The machine's connection it rode answered nothing either: it is in doubt, and
     /// the next try has it proven before it is used (`MachineConnection.doubt`).
     public func giveUp() {
+        givenUp = connects
         connection.doubt()
+        disconnect()
+    }
+
+    /// The machine's connection it rode is dead, or the one being made was begun before
+    /// the sleep: the next try has another made (`MachineConnection.replace`).
+    public func giveUpAsDead() {
+        givenUp = connects
+        connection.replace()
         disconnect()
     }
 

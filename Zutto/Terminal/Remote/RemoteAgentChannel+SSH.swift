@@ -28,7 +28,8 @@ extension RemoteAgentChannel {
             connection: SSHMachineConnection(machine: machine, ssh: ssh, connections: connections, commands: commands),
             build: build,
             helloLimit: helloLimit,
-            endLimit: endLimit
+            endLimit: endLimit,
+            endsAtOnceWhenGivenUp: true
         )
     }
 }

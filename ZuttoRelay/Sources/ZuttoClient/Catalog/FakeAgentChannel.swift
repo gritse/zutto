@@ -67,7 +67,19 @@ public final class FakeAgentChannel: AgentConnecting {
     /// What the agent says of itself in its answer to `hello`.
     var greeting = AgentGreeting()
 
+    /// Whether the machine is said to be reached before the agent answers, and then
+    /// whether over the connection from before: `nil` for a channel that cannot tell.
+    var reaches: Bool?
+
+    /// Whether the agent leaves `hello` unanswered until the test says (`letAnswer`).
+    var waitsForHello = false
+
+    /// How often a connection was given up, and how often as dead.
+    private(set) var givenUp = 0
+    private(set) var givenUpAsDead = 0
+
     private var connectWaiters: [CheckedContinuation<Void, Never>] = []
+    private var helloWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// How often a connection was asked for.
     private(set) var connects = 0
@@ -153,11 +165,23 @@ public final class FakeAgentChannel: AgentConnecting {
     }
 
     public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+        try await connect { _ in }
+    }
+
+    public func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
         connects += 1
 
         if waitsToConnect {
             await withCheckedContinuation { connectWaiters.append($0) }
+        }
+
+        if let reaches {
+            onReached(reaches)
+        }
+
+        if waitsForHello {
+            await withCheckedContinuation { helloWaiters.append($0) }
         }
 
         let next = connections.first ?? nil
@@ -190,11 +214,29 @@ public final class FakeAgentChannel: AgentConnecting {
         end()
     }
 
+    public func giveUp() {
+        givenUp += 1
+        disconnect()
+    }
+
+    public func giveUpAsDead() {
+        givenUpAsDead += 1
+        disconnect()
+    }
+
     /// Lets the connections that wait be made.
     func letConnect() {
         let waiting = connectWaiters
 
         connectWaiters = []
+        waiting.forEach { $0.resume() }
+    }
+
+    /// Lets the agent answer the connections that wait for its `hello`.
+    func letAnswer() {
+        let waiting = helloWaiters
+
+        helloWaiters = []
         waiting.forEach { $0.resume() }
     }
 

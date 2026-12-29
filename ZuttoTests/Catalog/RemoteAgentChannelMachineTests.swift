@@ -241,6 +241,55 @@ struct RemoteAgentChannelMachineTests {
         #expect(lines.all.count == 2)
     }
 
+    /// Whoever gave the connection up knows why: the Mac's channel does not wait for a
+    /// program that rode a dead connection to say how it ended, and what it would say
+    /// puts the connection that is made next in no doubt.
+    @Test func aConnectionGivenUpAsDeadIsReplacedAndEndsAtOnce() async throws {
+        let machine = answering()
+        let channel = RemoteAgentChannel(name: "Work", kind: .mac, connection: machine, build: .tests, endLimit: .seconds(600), endsAtOnceWhenGivenUp: true)
+        let lines = RemoteAgentChannelTests.Lines(try await channel.connect().lines)
+
+        channel.giveUpAsDead()
+
+        await waitUntil(timeout: .seconds(30)) { lines.hasEnded }
+
+        #expect(lines.all == [])
+        #expect(machine.calls == [.whenOpen, .run(.connect(on: .mac, of: .tests)), .replace])
+
+        machine.isNumbered = true
+
+        _ = try await channel.connect()
+
+        #expect(machine.made == 2)
+        #expect(!machine.calls.contains(.doubt))
+
+        channel.disconnect()
+    }
+
+    /// Which connection the machine is reached over is said before its agent answers: the
+    /// first and one made anew are not the one from before, and one that was proven is.
+    /// A way that does not count them never says that it is the same.
+    @Test(arguments: [true, false])
+    func theMachineIsSaidToBeReachedOverTheSameConnectionOrANewOne(isNumbered: Bool) async throws {
+        let machine = answering()
+        let channel = channel(on: machine)
+        var said: [Bool] = []
+
+        machine.isNumbered = isNumbered
+
+        _ = try await channel.connect { said.append($0) }
+
+        channel.giveUp()
+        _ = try await channel.connect { said.append($0) }
+
+        channel.giveUpAsDead()
+        _ = try await channel.connect { said.append($0) }
+
+        #expect(said == [false, isNumbered, false])
+
+        channel.disconnect()
+    }
+
     /// The handler gives a connection up that answers nothing: the machine's
     /// connection is in doubt at once, and the program is let go.
     @Test func aConnectionGivenUpIsInDoubtAndItsProgramLetGo() async throws {

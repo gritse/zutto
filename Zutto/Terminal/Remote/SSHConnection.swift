@@ -24,13 +24,23 @@ import Foundation
 ///
 /// That question is answered on this Mac, and says nothing of the network. A
 /// connection whose network is gone is still there to `ssh`, and everything that
-/// rides it waits in vain. So whoever got no answer over it says so (`doubt`), and
-/// the next try does not ask: it has `ssh` run a command through the connection,
-/// which a dead one does not answer, and what does not answer in time is ended.
+/// rides it waits in vain. So whoever got no answer over it says so, in one of two
+/// words:
+///
+/// - `doubt`: it may be dead. The next try has `ssh` run a command through it, which
+///   a live one answers in a round trip and a dead one does not. One that does not
+///   answer in time (`proofTimeout`) is ended, and the same try makes another.
+/// - `replace`: it is dead, as after this Mac slept and nothing came over it any more.
+///   Nothing is proven, which would only wait for what does not come: the next try
+///   ends it and makes another. A try under way is cut short and made anew, and
+///   everyone who waits for it gets what the new one comes to.
+///
+/// A connection is over before another is made in its place (`endWhatIsThere`): an
+/// `ssh` that finds the old one's socket rides it into its end.
 ///
 /// A try that fails by itself tells everyone who waited why, and ends nothing: a
 /// connection that others ride is theirs. Only a try that had to be cut short ends
-/// what it may have left, which is also how a connection that is there and dead goes.
+/// what it may have left.
 final class SSHConnection {
     /// How long `ssh` has to make the connection. It gives up on a machine that
     /// does not answer after ten seconds by itself (`SSHCommandLine.connectTimeout`):
@@ -40,12 +50,29 @@ final class SSHConnection {
     /// How long `ssh` has to say whether the connection is there.
     static let checkTimeout = Duration.seconds(5)
 
+    /// How long a connection in doubt has to answer a command that goes through it: a
+    /// live one takes a round trip, and only a slow line needs more than a moment.
+    static let proofTimeout = Duration.seconds(10)
+
+    /// How long a connection that is ended has to be gone, asked every `endingLook`,
+    /// before its socket is taken away.
+    static let endingTimeout = Duration.seconds(2)
+    static let endingLook = Duration.milliseconds(50)
+
     let commands: SSHCommandLine
+
+    /// How many connections were made here: which one there is now. The same number
+    /// says that it is the one from before, with everything that rode it.
+    private(set) var made = 0
 
     private let ssh: any SSHRunning
 
     /// The try that is under way, which everyone who asks meanwhile waits for.
     private var trying: Task<SessionLaunchError?, Never>?
+
+    /// What the try under way does now, which is cut short when the connection is to
+    /// be replaced (`replace`), and then begun again.
+    private var attempt: Task<SessionLaunchError?, Never>?
 
     /// Whether the last try left a connection, which the next one asks about first.
     private var wasOpen = false
@@ -57,6 +84,10 @@ final class SSHConnection {
     /// Whether something that rode the connection got no answer: the next try does
     /// not take `ssh`'s word that the connection is there.
     private var isDoubted = false
+
+    /// Whether the connection is dead: the next try ends what is there and makes
+    /// another, asking nothing first.
+    private var isDead = false
 
     init(commands: SSHCommandLine, ssh: any SSHRunning) {
         self.commands = commands
@@ -75,8 +106,19 @@ final class SSHConnection {
         }
 
         let trying = Task {
-            let failure = await open()
+            var failure: SessionLaunchError?
 
+            // Again when the connection was found dead meanwhile, for the same who wait.
+            repeat {
+                let attempt = Task {
+                    await open()
+                }
+
+                self.attempt = attempt
+                failure = await attempt.value
+            } while isDead && !Task.isCancelled
+
+            attempt = nil
             self.trying = nil
             wasOpen = failure == nil
 
@@ -94,10 +136,20 @@ final class SSHConnection {
         return await trying.value
     }
 
-    /// Something that rode the connection got no answer: the next try has it made
-    /// anew, through a command that a dead connection does not answer.
+    /// Something that rode the connection got no answer: the next try has it proven,
+    /// through a command that a dead connection does not answer, and replaced when it
+    /// does not.
     func doubt() {
         isDoubted = true
+    }
+
+    /// The connection is dead: the next try ends it and makes another. A try under way
+    /// began on the dead one, or on a network that went, and is begun again at once.
+    /// Without a try nothing is ended yet: whoever needs the machine asks a moment
+    /// later, and a connection nobody asks for ends by itself.
+    func replace() {
+        isDead = true
+        attempt?.cancel()
     }
 
     /// Ends the connection, at once. While it is still being made there is nothing
@@ -122,39 +174,73 @@ final class SSHConnection {
         isGivenUp = true
         wasOpen = false
         trying?.cancel()
+        attempt?.cancel()
         ssh.spawn(commands.close)
     }
 
     /// Sees that the connection is there: the one from before, when `ssh` says it
-    /// still is, or one that is made now.
+    /// still is and it answers where it was in doubt, or one that is made now.
     private func open() async -> SessionLaunchError? {
         guard commands.controlPath.prepareFolder() else {
+            isDead = false
+
             return .spawn(reason: String(localized: "The folder for ssh's shared connection is not this user's alone."))
         }
 
-        // Asked about on this Mac, unless it is in doubt: then only a command that
-        // goes through it tells.
-        let isTrusted = wasOpen && !isDoubted
+        let wasDead = isDead
+        let wasDoubted = isDoubted
 
+        isDead = false
         isDoubted = false
 
-        if isTrusted, await isStillThere() {
+        if wasDead {
+            await endWhatIsThere()
+
+            return await make()
+        }
+
+        // Asked about on this Mac. One that is there and in doubt has to answer, too.
+        guard wasOpen, await isStillThere() else {
+            return await make()
+        }
+
+        guard wasDoubted else {
             return nil
         }
 
         do throws(ProcessRunError) {
-            let run = try await ssh.run(commands.open, timeout: Self.openTimeout)
+            return failure(of: try await ssh.run(commands.open, timeout: Self.proofTimeout))
+        } catch .timedOut {
+            await endWhatIsThere()
 
-            // `ssh` failed by itself: it left nothing behind, and took a socket
-            // nobody listened on away. Whatever connection others ride is theirs.
-            guard run.status == EXIT_SUCCESS else {
-                return .hostNotReached(reason: RemoteStatus.reason(in: String(decoding: run.errors, as: UTF8.self)))
+            return await make()
+        } catch {
+            return .hostNotReached(reason: error.message)
+        }
+    }
+
+    /// Makes the connection, or finds one there that nothing here made, as by the
+    /// person's login.
+    private func make() async -> SessionLaunchError? {
+        // Cut short meanwhile, as when the app quits: no `ssh` is started for it.
+        guard !Task.isCancelled else {
+            return .hostNotReached(reason: ProcessRunError.cancelled.message)
+        }
+
+        do throws(ProcessRunError) {
+            let failure = failure(of: try await ssh.run(commands.open, timeout: Self.openTimeout))
+
+            if failure == nil {
+                made += 1
+
+                // A doubt that came meanwhile is about the one before, whose riders
+                // say how they ended only now.
+                isDoubted = false
             }
 
-            return nil
+            return failure
         } catch .timedOut {
-            // Cut short in the middle: what it may have left is ended, and so is a
-            // connection that was there and did not answer.
+            // Cut short in the middle: what it may have left is ended.
             ssh.spawn(commands.close)
 
             return .hostNotReached(reason: String(localized: "ssh did not answer in time"))
@@ -163,10 +249,53 @@ final class SSHConnection {
         }
     }
 
+    /// Why an `ssh` that ended by itself did not reach the machine, or `nil` when it
+    /// did. One that failed left nothing behind, and took a socket nobody listened on
+    /// away. Whatever connection others ride is theirs.
+    private func failure(of run: ProcessRun) -> SessionLaunchError? {
+        guard run.status == EXIT_SUCCESS else {
+            return .hostNotReached(reason: RemoteStatus.reason(in: String(decoding: run.errors, as: UTF8.self)))
+        }
+
+        return nil
+    }
+
     /// Whether `ssh` says that the connection it made before is still there.
     private func isStillThere() async -> Bool {
         let run = try? await ssh.run(commands.check, timeout: Self.checkTimeout)
 
         return run?.status == EXIT_SUCCESS
+    }
+
+    /// Ends the connection that is there, if one is, and returns once it is gone: `ssh`
+    /// answers before it took its socket away, and one started meanwhile would ride a
+    /// connection that ends. One that is not gone in time, or does not even answer on
+    /// this Mac, has its socket taken away, so that nothing new finds it.
+    private func endWhatIsThere() async {
+        let deadline = ContinuousClock.now + Self.endingTimeout
+
+        _ = try? await ssh.run(commands.close, timeout: Self.endingTimeout)
+
+        while !Task.isCancelled {
+            do throws(ProcessRunError) {
+                guard try await ssh.run(commands.check, timeout: Self.endingTimeout).status == EXIT_SUCCESS else {
+                    return
+                }
+            } catch .timedOut {
+                break
+            } catch {
+                return
+            }
+
+            guard ContinuousClock.now < deadline else {
+                break
+            }
+
+            try? await Task.sleep(for: Self.endingLook)
+        }
+
+        if !Task.isCancelled {
+            commands.controlPath.removeSocket()
+        }
     }
 }

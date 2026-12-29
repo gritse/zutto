@@ -12,7 +12,8 @@
 ///
 /// It keeps to what `MachineConnection` asks of whoever fills it. A doubt ends
 /// nothing: the next `whenOpen()` proves the connection, and replaces it only when it
-/// does not answer (`answers`), which ends every program that rode it. And it stops
+/// does not answer (`answers`), or was said to be dead, which ends every program that
+/// rode it. And it stops
 /// the test when it is used off the main actor, which the compiler does not check
 /// everywhere.
 @MainActor
@@ -22,6 +23,7 @@ final class FakeMachineConnection: MachineConnection {
         case whenOpen
         case run(AgentCommand)
         case doubt
+        case replace
     }
 
     /// Everything the fake was asked, in order.
@@ -57,6 +59,7 @@ final class FakeMachineConnection: MachineConnection {
     private var riding: [FakeMachineProgram] = []
 
     private var isDoubted = false
+    private var isDead = false
 
     func whenOpen() async -> SessionLaunchError? {
         MainActor.preconditionIsolated("A machine's connection is waited for on the main actor")
@@ -71,11 +74,12 @@ final class FakeMachineConnection: MachineConnection {
 
         if made == 0 {
             made = 1
-        } else if isDoubted, !answers {
-            replace()
+        } else if isDead || (isDoubted && !answers) {
+            makeAnother()
         }
 
         isDoubted = false
+        isDead = false
 
         return nil
     }
@@ -107,9 +111,23 @@ final class FakeMachineConnection: MachineConnection {
         isDoubted = true
     }
 
+    func replace() {
+        MainActor.preconditionIsolated("A machine's connection is replaced on the main actor")
+
+        calls.append(.replace)
+        isDead = true
+    }
+
+    /// Whether the fake counts its connections, as the Mac's way does.
+    var isNumbered = false
+
+    var number: Int? {
+        isNumbered ? made : nil
+    }
+
     /// The connection did not answer: another takes its place, and what rode it ends
     /// as a program whose connection went.
-    private func replace() {
+    private func makeAnother() {
         let gone = riding
 
         riding = []

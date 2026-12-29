@@ -26,6 +26,12 @@ final class FakeSSH: SSHRunning {
     /// When set, `ssh` cannot be run to its end, for this reason.
     var runFailure: ProcessRunError?
 
+    /// Why `ssh` cannot be run to its end with an argument list, or `nil` when it can.
+    var failure: ([String]) -> ProcessRunError? = { _ in nil }
+
+    /// How long each `ssh` that was run to its end had, in order.
+    private(set) var timeouts: [Duration] = []
+
     /// Awaited before a run answers, so that a test can have several wait at once.
     var beforeAnswering: () async -> Void = {}
 
@@ -56,11 +62,12 @@ final class FakeSSH: SSHRunning {
 
     func run(_ arguments: [String], timeout: Duration) async throws(ProcessRunError) -> ProcessRun {
         calls.append(.run(arguments))
+        timeouts.append(timeout)
 
         await beforeAnswering()
 
-        if let runFailure {
-            throw runFailure
+        if let failure = runFailure ?? failure(arguments) {
+            throw failure
         }
 
         return answer(arguments)

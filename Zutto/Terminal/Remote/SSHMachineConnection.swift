@@ -8,7 +8,7 @@ import ZuttoRelay
 
 /// A machine in the list as the Mac reaches it: with the system's `ssh`, over the
 /// shared connection everything for the machine rides (`RemoteConnecting`), which is
-/// what is waited for and put in doubt. A program is an `ssh` of its own that rides
+/// what is waited for, put in doubt and replaced. A program is an `ssh` of its own that rides
 /// it (`SSHCommandLine.agent`).
 final class SSHMachineConnection: MachineConnection {
     private let logger = Logger(subsystem: "com.secfolder.Zutto", category: "Remote")
@@ -39,5 +39,13 @@ final class SSHMachineConnection: MachineConnection {
 
     func doubt() {
         connections.doubt(machine)
+    }
+
+    func replace() {
+        connections.replace(machine)
+    }
+
+    var number: Int? {
+        connections.number(of: machine)
     }
 }

@@ -18,7 +18,8 @@ public protocol MachineConnection: AnyObject {
     /// Waits until the connection to the machine is there, making it when it is not.
     /// The machine's agent and every one of its tabs may ask at once: they wait for
     /// one try, and whoever asks while it is under way gets what it comes to. A
-    /// connection that was put in doubt is proven by the next try (`doubt`).
+    /// connection that was put in doubt is proven by the next try (`doubt`), and one
+    /// that is dead is replaced by it (`replace`).
     ///
     /// - Returns: `nil` once it is there, or why it could not be made.
     func whenOpen() async -> SessionLaunchError?
@@ -45,4 +46,30 @@ public protocol MachineConnection: AnyObject {
     /// A connection that answers is kept, with every program on it. Only one that
     /// does not answer is ended, and `whenOpen()` then says so or makes another.
     func doubt()
+
+    /// The connection is dead: this device slept, and nothing came over it in the time
+    /// an answer has. Proving it would only wait for what does not come, so the next
+    /// try that `whenOpen()` starts ends it, with every program on it, and makes
+    /// another; a try under way, which may hang on the dead one, is made anew, and
+    /// whoever waits for it gets what the new one comes to.
+    ///
+    /// Only an app that asks for a check after a sleep is told so
+    /// (`CatalogHandler.Times.wakeCheck`). One that says nothing else takes it as a
+    /// doubt.
+    func replace()
+
+    /// Which connection there is, as a number that is another one for each that was
+    /// made, or `nil` from a way that does not count them. The same one after
+    /// `whenOpen()` as before says that every program that rode it still does.
+    var number: Int? { get }
+}
+
+extension MachineConnection {
+    public func replace() {
+        doubt()
+    }
+
+    public var number: Int? {
+        nil
+    }
 }

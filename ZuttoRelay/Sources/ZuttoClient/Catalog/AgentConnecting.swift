@@ -20,6 +20,14 @@ public protocol AgentConnecting: AnyObject {
     /// - Throws: Why the agent could not be reached.
     func connect() async throws(CatalogTrouble) -> ConnectedAgent
 
+    /// Connects, and says when the way to the machine is there, before its agent
+    /// answers: an agent that hangs is then told from a machine that is not reached. A
+    /// channel that cannot tell says nothing.
+    ///
+    /// - Parameter onReached: Called once the machine was reached, with whether it is
+    ///   over the connection from before, so that all that rode it still does.
+    func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent
+
     /// Sends a request on the open connection. Without one it goes nowhere: whoever
     /// sends it asks again on the next.
     func send(_ request: CatalogRequest)
@@ -30,6 +38,10 @@ public protocol AgentConnecting: AnyObject {
     /// Ends the open connection because a request or a `ping` went unanswered on it:
     /// what it rode may be gone.
     func giveUp()
+
+    /// Ends the open connection, or the try to make one, because this Mac slept and
+    /// nothing came over it any more: what it rode is dead, and is made anew.
+    func giveUpAsDead()
 
     /// When anything arrived last over what the connection rides, also for others that
     /// ride it, or `nil` from a channel that cannot tell. An answer that waits behind a
@@ -42,8 +54,16 @@ extension AgentConnecting {
         nil
     }
 
+    public func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
+        try await connect()
+    }
+
     public func giveUp() {
         disconnect()
+    }
+
+    public func giveUpAsDead() {
+        giveUp()
     }
 }
 

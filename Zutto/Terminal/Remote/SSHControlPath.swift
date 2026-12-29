@@ -81,6 +81,12 @@ nonisolated struct SSHControlPath: Equatable, Sendable {
         path.replacingOccurrences(of: "%", with: "%%", options: .literal)
     }
 
+    /// Takes the socket away, so that no `ssh` finds the connection that listens on it
+    /// any more. Without one there nothing happens.
+    func removeSocket() {
+        unlink(path)
+    }
+
     /// Makes the folder, for the person alone, and sees that it is that: theirs, a
     /// folder and nobody else's to use. One that is there and is not so is left as
     /// it is, and not used.

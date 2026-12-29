@@ -80,6 +80,16 @@ final class SSHConnectionTests {
         }
     }
 
+    /// `ssh` answers with success, but says that no connection is there once it was
+    /// told to end it.
+    private func answeringLikeASocket() -> ([String]) -> ProcessRun {
+        { [commands, ssh] arguments in
+            let isGone = arguments == commands.check && ssh.runs.contains(commands.close)
+
+            return ProcessRun(status: isGone ? 255 : 0, output: Data(), errors: Data())
+        }
+    }
+
     // MARK: Making the connection
 
     @Test func firstToAskHasTheConnectionMadeInAFolderOfThePersonsAlone() async {
@@ -150,32 +160,154 @@ final class SSHConnectionTests {
 
     /// ssh still keeps a connection whose network is gone, and says that it is
     /// there: asked on this Mac, it knows no better. Whoever got no answer over it
-    /// says so, and the next try does not ask: it runs a command through the
-    /// connection.
-    @Test func connectionInDoubtIsNotAskedAboutButTriedThrough() async {
+    /// says so, and the next try does not leave it at that: it runs a command through
+    /// the connection, with less time to answer than a connection has to be made.
+    @Test func connectionInDoubtIsTriedThroughAndIsTheSameWhenItAnswers() async {
         _ = await whenOpen()
+
+        let number = connections.number(of: Self.playground)
 
         connections.doubt(Self.playground)
 
         #expect(await whenOpen() == nil)
-        #expect(ssh.calls == [.run(commands.open), .run(commands.open)])
+        #expect(ssh.calls == [.run(commands.open), .run(commands.check), .run(commands.open)])
+        #expect(ssh.timeouts == [SSHConnection.openTimeout, SSHConnection.checkTimeout, SSHConnection.proofTimeout])
+        #expect(connections.number(of: Self.playground) == number)
+        #expect(number != nil)
     }
 
-    /// A dead connection does not answer the command either: the try is cut short
-    /// at its limit, and that is what ends the connection. The next try makes one anew.
-    @Test func connectionInDoubtThatDoesNotAnswerIsEnded() async {
+    /// A dead connection does not answer the command either: the proof is cut short at
+    /// its limit, the connection is ended, and the same try makes another.
+    @Test func connectionInDoubtThatDoesNotAnswerIsReplacedByTheSameTry() async {
+        _ = await whenOpen()
+
+        let number = connections.number(of: Self.playground)
+
+        connections.doubt(Self.playground)
+        ssh.failure = { [commands, ssh] arguments in
+            arguments == commands.open && !ssh.runs.contains(commands.close) ? .timedOut : nil
+        }
+        ssh.answer = answeringLikeASocket()
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs == [commands.open, commands.check, commands.open, commands.close, commands.check, commands.open])
+        #expect(ssh.timeouts.last == SSHConnection.openTimeout)
+        #expect(connections.number(of: Self.playground) != number)
+    }
+
+    /// A connection in doubt that is not there any more is made, with the time that
+    /// takes, and not proven.
+    @Test func connectionInDoubtThatIsGoneIsMadeWithItsFullTime() async {
         _ = await whenOpen()
 
         connections.doubt(Self.playground)
-        ssh.runFailure = .timedOut
-
-        #expect(await whenOpen() == .hostNotReached(reason: "ssh did not answer in time"))
-        #expect(ssh.calls == [.run(commands.open), .run(commands.open), .spawn(commands.close)])
-
-        ssh.runFailure = nil
+        ssh.answer = failing(with: 255, saying: "Control socket connect: No such file or directory", but: [commands.open])
 
         #expect(await whenOpen() == nil)
-        #expect(ssh.runs == [commands.open, commands.open, commands.open])
+        #expect(ssh.runs == [commands.open, commands.check, commands.open])
+        #expect(ssh.timeouts.last == SSHConnection.openTimeout)
+    }
+
+    // MARK: A connection that is dead
+
+    /// Nothing is proven, which would only wait: the connection is ended, seen to be
+    /// gone, and only then another is made.
+    @Test func deadConnectionIsEndedBeforeAnotherIsMade() async {
+        _ = await whenOpen()
+
+        let number = connections.number(of: Self.playground)
+        var looks = 0
+
+        connections.replace(Self.playground)
+        ssh.answer = { [commands] arguments in
+            looks += arguments == commands.check ? 1 : 0
+
+            // Its socket is still there at the first look.
+            return ProcessRun(status: arguments == commands.check && looks > 1 ? 255 : 0, output: Data(), errors: Data())
+        }
+
+        #expect(ssh.calls == [.run(commands.open)])
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs == [commands.open, commands.close, commands.check, commands.check, commands.open])
+        #expect(connections.number(of: Self.playground) != number)
+
+        // Once: the new one is asked about as any other.
+        ssh.answer = { _ in ProcessRun(status: 0, output: Data(), errors: Data()) }
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs.last == commands.check)
+    }
+
+    /// One that does not go in its time has its socket taken away: nothing new finds
+    /// it, and another is made all the same.
+    @Test func deadConnectionThatStaysLosesItsSocket() async throws {
+        _ = await whenOpen()
+
+        try Data().write(to: URL(filePath: commands.controlPath.path))
+        connections.replace(Self.playground)
+        ssh.failure = { [commands] in $0 == commands.open ? nil : .timedOut }
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs == [commands.open, commands.close, commands.check, commands.open])
+        #expect(!FileManager.default.fileExists(atPath: commands.controlPath.path))
+    }
+
+    /// A try from before the sleep hangs on the dead connection or on a network that
+    /// went: it is cut short and begun again, and everyone who waited for it gets what
+    /// the new one comes to.
+    @Test func tryUnderWayIsBegunAgainForAllWhoWaitForIt() async {
+        var isHanging = true
+
+        ssh.answer = answeringLikeASocket()
+        ssh.beforeAnswering = {
+            if isHanging {
+                try? await Task.sleep(for: .seconds(600))
+            }
+        }
+        ssh.failure = { _ in Task.isCancelled ? .cancelled : nil }
+
+        let asking = (1...3).map { _ in
+            Task { [connections] in await connections.whenOpen(to: Self.playground) }
+        }
+
+        await waitUntil { ssh.runs == [commands.open] }
+
+        isHanging = false
+        connections.replace(Self.playground)
+
+        for task in asking {
+            #expect(await task.value == nil)
+        }
+
+        #expect(ssh.runs == [commands.open, commands.close, commands.check, commands.open])
+        #expect(connections.number(of: Self.playground) == 1)
+    }
+
+    /// What rode the dead connection says how it ended while another is being made: that
+    /// is no doubt about the new one.
+    @Test func doubtAboutTheConnectionThatWasReplacedIsNotAboutTheNewOne() async {
+        _ = await whenOpen()
+
+        connections.replace(Self.playground)
+        ssh.answer = answeringLikeASocket()
+        ssh.beforeAnswering = { [connections] in connections.doubt(Self.playground) }
+
+        _ = await whenOpen()
+
+        ssh.beforeAnswering = {}
+        ssh.answer = { _ in ProcessRun(status: 0, output: Data(), errors: Data()) }
+
+        #expect(await whenOpen() == nil)
+        #expect(ssh.runs.suffix(2) == [commands.open, commands.check])
+    }
+
+    @Test func replacingTheConnectionOfAMachineThatWasNeverAskedForDoesNothing() async {
+        connections.replace(Self.playground)
+
+        #expect(ssh.calls.isEmpty)
+        #expect(connections.number(of: Self.playground) == nil)
+        #expect(await whenOpen() == nil)
+        #expect(ssh.calls == [.run(commands.open)])
     }
 
     /// The doubt is about one try: a connection that answered is asked about on this
@@ -188,7 +320,7 @@ final class SSHConnectionTests {
         _ = await whenOpen()
 
         #expect(await whenOpen() == nil)
-        #expect(ssh.runs == [commands.open, commands.open, commands.check])
+        #expect(ssh.runs == [commands.open, commands.check, commands.open, commands.check])
     }
 
     /// A try in doubt that fails by itself still ends nothing: a connection that

@@ -13,6 +13,7 @@ final class FakeRemoteConnections: RemoteConnecting {
     enum Call: Equatable {
         case whenOpen(RemoteMachine)
         case doubt(RemoteMachine)
+        case replace(RemoteMachine)
         case disconnect(RemoteMachine)
         case disconnectAll
         case loginCommand(RemoteMachine)
@@ -48,6 +49,19 @@ final class FakeRemoteConnections: RemoteConnecting {
         MainActor.preconditionIsolated("A connection is put in doubt on the main actor")
 
         calls.append(.doubt(machine))
+    }
+
+    func replace(_ machine: RemoteMachine) {
+        MainActor.preconditionIsolated("A connection is replaced on the main actor")
+
+        calls.append(.replace(machine))
+    }
+
+    /// Which connection the fake says there is, by the machine's name.
+    var numbers: [RemoteMachine.ID: Int] = [:]
+
+    func number(of machine: RemoteMachine) -> Int? {
+        numbers[machine.id]
     }
 
     func disconnect(from machine: RemoteMachine) {

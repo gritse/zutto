@@ -10,8 +10,8 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// The Mac's way to a machine, as what it makes of the three things it is asked: the
-/// machine's shared connection waited for and put in doubt, and a program run as an
+/// The Mac's way to a machine, as what it makes of the things it is asked: the
+/// machine's shared connection waited for, put in doubt and replaced, and a program run as an
 /// `ssh` that rides it. `ssh` is a fake that starts nothing.
 @MainActor
 struct SSHMachineConnectionTests {
@@ -24,15 +24,22 @@ struct SSHMachineConnectionTests {
         SSHMachineConnection(machine: Self.mac, ssh: ssh, connections: connections, commands: commands ?? SSHCommandLine(for: Self.mac))
     }
 
-    @Test func theSharedConnectionOfItsMachineIsWaitedForAndPutInDoubt() async {
+    @Test func theSharedConnectionOfItsMachineIsWaitedForPutInDoubtAndReplaced() async {
         let connections = FakeRemoteConnections()
         let connection = connection(ssh: FakeSSH(), connections: connections)
 
         #expect(await connection.whenOpen() == nil)
 
         connection.doubt()
+        connection.replace()
 
-        #expect(connections.calls == [.whenOpen(Self.mac), .doubt(Self.mac)])
+        #expect(connections.calls == [.whenOpen(Self.mac), .doubt(Self.mac), .replace(Self.mac)])
+
+        #expect(connection.number == nil)
+
+        connections.numbers[Self.mac.id] = 2
+
+        #expect(connection.number == 2)
     }
 
     @Test func whyTheSharedConnectionCouldNotBeMadeIsHandedOn() async {
@@ -61,8 +68,8 @@ struct SSHMachineConnectionTests {
     }
 
     /// The Mac keeps to what a doubt means: it ends nothing, and the next to wait for
-    /// the connection has it proven with a command that goes through it, in place of
-    /// asking `ssh` on this Mac whether it is there. One that answers is kept.
+    /// the connection has it proven with a command that goes through it, and does not
+    /// leave it at `ssh`'s word on this Mac that it is there. One that answers is kept.
     @Test func aDoubtEndsNothingAndTheNextWaitProvesTheSharedConnection() async throws {
         let folder = try TemporaryFolder()
         let ssh = FakeSSH()
@@ -82,7 +89,8 @@ struct SSHMachineConnectionTests {
         #expect(ssh.calls.count == 2)
 
         #expect(await connection.whenOpen() == nil)
-        #expect(ssh.runs == [commands.open, commands.check, commands.open])
+        #expect(ssh.runs == [commands.open, commands.check, commands.check, commands.open])
         #expect(ssh.spawns.isEmpty)
+        #expect(connection.number == 1)
     }
 }
