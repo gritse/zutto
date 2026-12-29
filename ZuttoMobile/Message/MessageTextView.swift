@@ -84,6 +84,11 @@ class MessageTextView: UITextView, UITextViewDelegate {
 
         if window != nil {
             onWindow()
+
+            // A cover may have had the whole page out of the window meanwhile.
+            if !owesItself.isEmpty {
+                settle()
+            }
         }
     }
 
@@ -248,7 +253,10 @@ class MessageTextView: UITextView, UITextViewDelegate {
 
     private func owe(_ owed: Owed) {
         owesItself.insert(owed)
+        settle()
+    }
 
+    private func settle() {
         guard settling == nil else {
             return
         }

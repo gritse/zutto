@@ -113,6 +113,61 @@ struct KeyboardUnderSheetTests {
         #expect(!view.isFirstResponder)
     }
 
+    /// The looks end while the field is in no window, and the debt does not.
+    @Test func aFieldThatLeftTheWindowUnderTheSheetIsStillOwedTheKeyboard() async throws {
+        let screen = try HostedScreen(Color.clear)
+        let view = MessageTextView()
+        let field = MessageFieldHandle()
+
+        defer { screen.close() }
+
+        try self.field(view, on: screen)
+        field.holds(view)
+        try await present(over: screen)
+
+        field.takeKeyboard()
+        view.removeFromSuperview()
+        try await wait()
+
+        await dismiss(over: screen)
+        try await wait()
+        #expect(!view.isFirstResponder)
+
+        try self.field(view, on: screen)
+        #expect(await eventually { view.isFirstResponder })
+    }
+
+    /// The rename alert has a field of its own, and Claude Code ends behind it.
+    @Test func theFieldOfAnAlertKeepsTheKeyboard() async throws {
+        let screen = try HostedScreen(Color.clear)
+        let view = CountingTextView()
+        let alert = UIAlertController(title: "Rename Tab", message: nil, preferredStyle: .alert)
+
+        defer { screen.close() }
+
+        try field(view, on: screen)
+        view.write(prose: true)
+        #expect(view.becomeFirstResponder())
+
+        alert.addTextField()
+        screen.window.rootViewController?.present(alert, animated: false)
+
+        let name = try #require(alert.textFields?.first)
+
+        #expect(await eventually { name.window != nil })
+        name.becomeFirstResponder()
+        #expect(await eventually { name.isFirstResponder })
+
+        let before = view.reloads
+
+        view.write(prose: false)
+        try await wait()
+
+        #expect(name.isFirstResponder)
+        #expect(view.reloads == before)
+        await dismiss(over: screen)
+    }
+
     private func surface(in controller: UIViewController?) -> SurfaceController? {
         controller as? SurfaceController ?? controller?.children.lazy.compactMap { surface(in: $0) }.first
     }
