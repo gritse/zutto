@@ -204,6 +204,10 @@ final class PhoneShell: TabShelling {
             onFocus(hasFocus, controller?.isInSightAndUncovered == true)
         }
 
+        session.isBehindSomething = { [weak view] in
+            view?.isBehindAPresentedScreen == true
+        }
+
         controller.host(view)
 
         let grid = view.terminalDimensions

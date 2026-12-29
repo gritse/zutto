@@ -137,6 +137,104 @@ struct KeyboardUnderSheetTests {
         #expect(await eventually { view.isFirstResponder })
     }
 
+    @Observable
+    final class Asking {
+        var isAsking = false
+    }
+
+    /// A page with the question before closing, as the tab's menu asks it.
+    private struct Page<Content: View>: View {
+        @Bindable var asking: Asking
+        let content: Content
+
+        var body: some View {
+            content
+                .confirmationDialog("Close “zsh”?", isPresented: $asking.isAsking, titleVisibility: .visible) {
+                    Button("Close", role: .destructive) {}
+                }
+        }
+    }
+
+    /// What is on the terminal's screen, as VoiceOver reads it.
+    private func text(of view: PhoneTerminalView) -> String {
+        (view as? any UIAccessibilityReadingContent)?.accessibilityPageContent() ?? ""
+    }
+
+    /// Return was to answer the question, and sent the line that was typed to the program.
+    @Test func noKeyReachesTheTerminalBehindAQuestion() async throws {
+        let store = ZuttoStore.preview(.quiet)
+        let tab = try #require(store.machines[0].workspaces?.first?.tabs.first)
+        let terminal = store.terminal(for: tab.id)
+        let asking = Asking()
+        let screen = try HostedScreen(Page(asking: asking, content: TerminalSurface(terminal)))
+
+        defer { screen.close() }
+
+        #expect(await eventually { terminal.takesInput && screen.view(PhoneTerminalView.self)?.window != nil })
+        terminal.isFocused = true
+        #expect(await eventually { screen.view(PhoneTerminalView.self)?.isFirstResponder == true })
+
+        let view = try #require(screen.view(PhoneTerminalView.self))
+
+        let keys: any UIKeyInput = view
+
+        keys.insertText("one")
+        #expect(await eventually { text(of: view).contains("one") })
+
+        asking.isAsking = true
+        #expect(await eventually { screen.presented?.viewIfLoaded?.window != nil })
+
+        // What made the fault: the question leaves the keyboard where it is.
+        #expect(view.isFirstResponder)
+        #expect(screen.presented is UIAlertController)
+
+        keys.insertText("two")
+        keys.insertText("\n")
+        keys.deleteBackward()
+        try await wait()
+
+        #expect(text(of: view).contains("one") && !text(of: view).contains("two"))
+
+        // The person looks at the question: nothing is felt.
+        #expect(terminal.refusedInputs == 0)
+
+        // Without a tap, and from the moment on in which the question goes.
+        asking.isAsking = false
+        #expect(await eventually { !view.isBehindAPresentedScreen })
+        keys.insertText("three")
+
+        #expect(await eventually { text(of: view).contains("onethree") })
+        #expect(view.isFirstResponder)
+    }
+
+    @Test func noLetterReachesTheFieldBehindAQuestion() async throws {
+        let terminal = TabTerminal.preview()
+        let drafts = MessageDrafts.of(terminal)
+        let asking = Asking()
+
+        drafts.write("one", in: terminal.id)
+        drafts.open(terminal.id)
+
+        let bar = MessageBar(terminal: terminal, drafts: drafts).environment(ZuttoStore.preview())
+        let screen = try HostedScreen(Page(asking: asking, content: bar))
+
+        defer { screen.close() }
+
+        #expect(await eventually { screen.view(MessageTextView.self)?.isFirstResponder == true })
+
+        let view = try #require(screen.view(MessageTextView.self))
+        let end = [NSValue(range: NSRange(location: 3, length: 0))]
+
+        asking.isAsking = true
+        #expect(await eventually { screen.presented?.viewIfLoaded?.window != nil })
+        #expect(view.isFirstResponder)
+        #expect(view.delegate?.textView?(view, shouldChangeTextInRanges: end, replacementText: "x") == false)
+
+        asking.isAsking = false
+        #expect(await eventually { !view.isBehindAPresentedScreen })
+        #expect(view.delegate?.textView?(view, shouldChangeTextInRanges: end, replacementText: "x") == true)
+    }
+
     /// The rename alert has a field of its own, and Claude Code ends behind it.
     @Test func theFieldOfAnAlertKeepsTheKeyboard() async throws {
         let screen = try HostedScreen(Color.clear)

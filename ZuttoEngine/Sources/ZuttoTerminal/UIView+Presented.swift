@@ -22,6 +22,17 @@ extension UIView {
 
         return !isDescendant(of: top.view)
     }
+
+    /// Whether a key that reaches the view was meant for what is presented over its screen. A sheet puts the keyboard
+    /// away, and a question before closing does not: the view behind it still gets every key of a hardware keyboard. On
+    /// its way out it counts for nothing, so that whoever types on loses no letter.
+    public var isBehindAPresentedScreen: Bool {
+        guard let first = window?.rootViewController?.presentedViewController, !first.isBeingDismissed else {
+            return false
+        }
+
+        return isUnderAPresentedScreen
+    }
 }
 
 #endif

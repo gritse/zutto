@@ -294,6 +294,29 @@ struct TabSessionTests {
         #expect(client.written.isEmpty)
     }
 
+    /// A question lies over the terminal. What a program asked is answered all the same, and a message that is on its
+    /// way is not cut in two.
+    @Test func aKeyBehindAQuestionIsDroppedWithoutAWord() {
+        var refused = 0
+        var isAsking = true
+
+        session.onRefused = { refused += 1 }
+        session.isBehindSomething = { isAsking }
+
+        type("yes\n")
+        #expect(client.written.isEmpty)
+        #expect(session.unsettled == nil)
+        #expect(refused == 0)
+
+        session.answer(Array("I".utf8)[...])
+        send("deploy")
+        #expect(client.written == "Ideploy\r")
+
+        isAsking = false
+        type("no")
+        #expect(client.written == "Ideploy\rno")
+    }
+
     /// Which ends are the session's word: only after the others does a print that
     /// came too soon count for nothing.
     @Test func whichLossesAreTheSessionsWord() {

@@ -40,6 +40,11 @@ package final class TabSession: ShellRelaying {
     /// by itself, go on.
     var refusesKeys = false
 
+    /// Whether something is presented over the terminal, as a question before its tab is closed: the person looks at
+    /// that, and a Return that was to answer it sent the line to the program. Asked at each key, as nothing tells of
+    /// it. Such a key is dropped without a word, and is not among the refused ones.
+    package var isBehindSomething: () -> Bool = { false }
+
     /// Called for each key or text that was refused.
     var onRefused: () -> Void = {}
 
@@ -218,6 +223,10 @@ package final class TabSession: ShellRelaying {
         // A key that made no bytes, as `ctrl` with a letter that has no control
         // character, is nothing typed: nothing is sent, counted or put in doubt.
         guard !bytes.isEmpty else {
+            return
+        }
+
+        guard isHandingOverAMessage || !isBehindSomething() else {
             return
         }
 
