@@ -54,6 +54,17 @@
             parallelizable = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ZuttoPushTests"
+               BuildableName = "ZuttoPushTests"
+               BlueprintName = "ZuttoPushTests"
+               ReferencedContainer = "container:ZuttoRelay">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "ZuttoAgentTests"
                BuildableName = "ZuttoAgentTests"
                BlueprintName = "ZuttoAgentTests"

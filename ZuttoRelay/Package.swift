@@ -26,7 +26,13 @@ import PackageDescription
 // program's status means. The app links it. It depends on `ZuttoProtocol` alone of
 // these, and is the other target that builds for iOS; it is not built for Linux.
 // `build.sh` looks through both for what their rules forbid and builds them for iOS
-// on a Mac (`--check-ios`), as nothing else does.
+// on a Mac (`--check-ios`), as nothing else does, and `ZuttoPush` with them.
+//
+// `ZuttoPush` is how a message to a phone is sealed by a machine's agent and opened on the
+// phone, and what it says. It depends on none of these and brings no terminal, so that what
+// opens a message on a phone links it alone. It builds for macOS, iOS and Linux: with the
+// system's CryptoKit, and for Linux with swift-crypto, which has the same names and which
+// only the Linux build takes, so that no app has cryptography but the system's.
 //
 // The same manifest builds `zutto-session` for Linux (`build.sh`), which sets
 // `ZUTTO_LINUX_BUILD`. Only then does the package have the program as a target of
@@ -64,6 +70,7 @@ let agentVersion = Context.environment["ZUTTO_AGENT_VERSION"]
 
 var products: [Product] = [
     .library(name: "ZuttoProtocol", targets: ["ZuttoProtocol"]),
+    .library(name: "ZuttoPush", targets: ["ZuttoPush"]),
     .library(name: "ZuttoRelay", targets: ["ZuttoRelay"]),
     .library(name: "ZuttoRelayTestSupport", targets: ["ZuttoRelayTestSupport"]),
     .library(name: "ZuttoAgent", targets: ["ZuttoAgent"]),
@@ -86,6 +93,22 @@ var targets: [Target] = [
     .target(
         name: "ZuttoProtocol",
         dependencies: [swiftTerm],
+        swiftSettings: settings
+    ),
+
+    // A message to a phone, sealed and opened. Each build leaves out the folder that names
+    // the other systems' cryptography.
+    .target(
+        name: "ZuttoPush",
+        dependencies: isLinuxBuild ? [.product(name: "Crypto", package: "swift-crypto")] : [],
+        exclude: isLinuxBuild ? ["Apple"] : ["Linux"],
+        swiftSettings: settings
+    ),
+
+    .testTarget(
+        name: "ZuttoPushTests",
+        dependencies: ["ZuttoPush"] + testing,
+        exclude: ["push-vectors.json"],
         swiftSettings: settings
     ),
 
@@ -181,6 +204,10 @@ if isLinuxBuild {
     products.append(.executable(name: "zutto-session", targets: ["ZuttoSession"]))
 
     dependencies.append(.package(url: "https://github.com/swiftlang/swift-testing", exact: "6.4.4"))
+
+    // The version Xcode's `Package.resolved` has, where the app for iOS brings it
+    // (`build.sh` checks).
+    dependencies.append(.package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"))
 
     // The program has the app's default isolation, as Xcode's target has.
     targets.append(

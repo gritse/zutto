@@ -59,16 +59,29 @@ SWIFT_VERSION=6.4.4
 # Zutto, release.yml's too, has SWIFT_VERSION.
 OLDER_XCODES_SWIFT=6.4.2
 
-# What an app for iOS links too (Package.swift): what both ends say, and what an app
-# that shows sessions does below its screens.
-IOS_TARGETS="ZuttoProtocol ZuttoClient"
+# What an app for iOS links too (Package.swift): what both ends say, what an app that
+# shows sessions does below its screens, and a message to a phone, sealed and opened.
+IOS_TARGETS="ZuttoProtocol ZuttoClient ZuttoPush"
 
 # The modules a file of each may import, and no other: ZuttoClient has the system's
 # log and what both ends say beside ZuttoProtocol's three, and never the session side.
+# ZuttoPush has none of Zutto's, and its cryptography from one file for each system
+# (ios_exports).
 ios_imports() {
     case $1 in
     ZuttoProtocol) echo "Foundation Synchronization SwiftTerm" ;;
     ZuttoClient) echo "Foundation Synchronization SwiftTerm os ZuttoProtocol" ;;
+    ZuttoPush) echo "Foundation" ;;
+    esac
+}
+
+# The files of each that hand a module to every other, and the module, as a pattern of
+# the search's lines: what a system has in the place of another's is named in one file,
+# in a folder the other systems' builds leave out. None for a target without such files.
+ios_exports() {
+    case $1 in
+    ZuttoPush) echo '(Apple/Cryptography\+Exported\.swift:[0-9]+:@_exported import CryptoKit|Linux/Cryptography\+Exported\.swift:[0-9]+:@_exported import Crypto)' ;;
+    *) echo 'none' ;;
     esac
 }
 
@@ -126,7 +139,8 @@ check_ios_text() {
         fail "$target may have no #if: $found"
 
     found=$(grep -rnE --include='*.swift' '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' "$sources" |
-        grep -vE ":[[:space:]]*import (${modules// /|})[[:space:]]*\$" || true)
+        grep -vE ":[[:space:]]*import (${modules// /|})[[:space:]]*\$" |
+        grep -vE "/$(ios_exports "$target")\$" || true)
 
     [ -z "$found" ] ||
         fail "$target imports ${modules// /, } alone: $found"
