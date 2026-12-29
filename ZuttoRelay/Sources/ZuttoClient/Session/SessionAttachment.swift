@@ -34,9 +34,9 @@
 /// One thing an agent tells can mean several of these for a tab. An app says them
 /// in this order, and then `show` for the tabs on screen: `restarted`,
 /// `startRefused`, `unshown` for no window, `unshown` for a session that ended,
-/// `shownElsewhere`, `started`, `machineWentAway`, `machineIsBack`. `shownElsewhere`
-/// comes before `machineIsBack`, or a tab that waits makes one attach that the
-/// session refuses.
+/// `shownElsewhere`, `started`, `machineWentAway`, `machineIsSuspected`,
+/// `machineIsBack`, `machineWasThere`. `shownElsewhere` comes before the last two, or a
+/// tab that waits makes one attach that the session refuses.
 public nonisolated struct SessionAttachment: Equatable, Sendable {
     /// Where the tab is with its session and its view.
     public private(set) var phase: SessionAttachmentPhase {

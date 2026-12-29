@@ -42,14 +42,19 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
 
     switch action {
     case .retry(let machine):
-        guard let phase = catalog.machines[machine]?.phase else {
+        guard let known = catalog.machines[machine] else {
             return changes
         }
+
+        let phase = known.phase
 
         // A machine in the list that is connected is connected to anew: its program may be
         // another by now, which takes the sessions over once it is asked. Its tabs have
         // connections of their own. This Mac's agent says by itself that it hands over.
-        let isMadeAnew = phase == .ready && machine != .thisMac
+        // One whose connection is suspected to be dead, whether it is still looked at or
+        // being proven, is not waited for either: its handler, as it is stopped, has that
+        // connection replaced (`CatalogHandler.stop`).
+        let isMadeAnew = (phase == .ready || known.way == .suspected) && machine != .thisMac
 
         guard isMadeAnew || phase.trouble != nil else {
             return changes
@@ -106,7 +111,14 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             return changes
         }
 
-        catalog.machines[machine]?.way = .open
+        // Of a machine that is `ready`, whose agent answers, its phase says it. Nor has it
+        // a network to wait for any more.
+        if catalog.machines[machine]?.phase == .ready {
+            catalog.machines[machine]?.way = nil
+            catalog.machines[machine]?.quickTries = 0
+        } else {
+            catalog.machines[machine]?.way = .open
+        }
 
         if isSameConnection {
             changes.wasThere = machine
@@ -129,6 +141,11 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
         // Who shows what may have changed while nobody told.
         known.windows = [:]
         known.quickTries = 0
+
+        // It answers over whatever connection was made or proven.
+        if known.way == .suspected {
+            known.way = nil
+        }
 
         // A mirror that was shown stays while the window subscribes again, after a
         // hand-over: the holders run on.
@@ -226,8 +243,13 @@ private nonisolated func reduce(catalog: inout CatalogState, action: CatalogActi
             known.phase = .unreachable(trouble)
         }
 
-        // What the trouble says of the machine goes for the connection too.
-        known.way = nil
+        // What the trouble says of the machine goes for the connection too, but for the
+        // silence that was suspected: the connection is as much in doubt until the next
+        // try.
+        if known.way != .suspected || trouble != .noReply {
+            known.way = nil
+        }
+
         known.subscription = nil
         known.awaitsSnapshot = false
         catalog.machines[machine] = known

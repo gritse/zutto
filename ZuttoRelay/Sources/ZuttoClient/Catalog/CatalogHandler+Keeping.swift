@@ -94,6 +94,8 @@ extension CatalogHandler {
             return
         }
 
+        isInDoubt = false
+
         guard !isSameConnection else {
             sayItIsReached(isSameConnection: true)
 

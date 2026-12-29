@@ -37,6 +37,7 @@ extension CatalogHandler {
         heard = timing.now
         pingSentAt = nil
         gaveUp = false
+        isInDoubt = false
         isFollowing = true
 
         let watch = Task {
@@ -162,7 +163,7 @@ extension CatalogHandler {
             if waited == .overslept, let limits = times.wakeCheck {
                 // The notice of the wake may have come first, and has it looked at.
                 if checkedAt.map({ $0 <= asked }) ?? true {
-                    beginCheck(within: limits)
+                    beginCheck(within: limits, isToldOfTheWake: false)
                 }
 
                 continue
@@ -182,6 +183,7 @@ extension CatalogHandler {
                 // Its tabs may ride a connection that is gone: they wait until the next
                 // try, which is made at once, says so or not.
                 if times.wakeCheck != nil {
+                    isInDoubt = true
                     sayItIsSuspected()
                 }
 

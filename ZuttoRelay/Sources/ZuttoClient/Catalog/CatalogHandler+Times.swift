@@ -42,6 +42,18 @@ extension CatalogHandler {
         /// tabs are told that it may be dead, or `nil` for a handler that does
         /// neither: a wake then only has the next `ping` sent, as this Mac's agent
         /// needs no more and an app says that runs no longer than it is looked at.
+        ///
+        /// An app that hands one in has more to do, or a part of it goes nowhere:
+        ///
+        /// - Its channel to an agent hands on when the machine was reached
+        ///   (`AgentConnecting.connect(onReached:)`) and what is given up as dead
+        ///   (`giveUpAsDead`), and ends such a connection without waiting for its
+        ///   program's word (`RemoteAgentChannel`'s `endsAtOnceWhenGivenUp`).
+        /// - Its way to a machine replaces a connection that is dead, and says which one
+        ///   there is (`MachineConnection.replace`, `number`).
+        /// - Its state tells the machine's tabs of `CatalogChanges.suspected` and
+        ///   `wasThere`, and carries out `SessionAttachmentEffect.takeTyping`.
+        /// - `CatalogState.quickTriesAfterWake`, for a network that comes back late.
         var wakeCheck: WakeCheck?
 
         /// The times of this Mac's agent, on its socket, unless another is said.

@@ -32,7 +32,8 @@ final class AgentChannel: AgentConnecting {
         self.helloLimit = helloLimit
     }
 
-    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+    /// The agent is on this Mac: there is no machine to reach first.
+    func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
 
         let descriptor: Int32

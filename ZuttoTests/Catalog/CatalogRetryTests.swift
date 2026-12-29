@@ -252,6 +252,17 @@ struct CatalogRetryTests {
         }
     }
 
+    /// A connection that survived the sleep has no network to wait for: an outage hours
+    /// later finds the waits as they ever are.
+    @Test func aConnectionThatSurvivedEndsTheShortWaits() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .woke(Self.work))
+        catalogReduce(catalog: &catalog, action: .reached(Self.work, isSameConnection: true))
+
+        #expect(catalog.machines[Self.work]?.quickTries == 0)
+    }
+
     /// Once it is connected to, the tries are as before the wake.
     @Test func aConnectionEndsTheShortWaits() {
         var catalog = Self.following()
@@ -281,7 +292,7 @@ struct CatalogRetryTests {
         catalogReduce(catalog: &catalog, action: .suspected(Self.work))
 
         expect(.reached(Self.work, isSameConnection: true), on: &catalog, changes: CatalogChanges(wasThere: Self.work)) {
-            $0.machines[Self.work]?.way = .open
+            $0.machines[Self.work]?.way = nil
         }
 
         #expect(catalog.machines[Self.work]?.isMachineReached == true)
@@ -312,7 +323,6 @@ struct CatalogRetryTests {
         expect(.unreachable(Self.work, .noReply), on: &catalog, changes: CatalogChanges(effects: [.retryLater(Self.work, after: .zero)])) {
             $0.machines[Self.work]?.phase = .reconnecting(.noReply)
             $0.machines[Self.work]?.retries = 1
-            $0.machines[Self.work]?.way = nil
         }
 
         expect(.unreachable(Self.work, .notReached("")), on: &catalog, changes: CatalogChanges(
@@ -321,7 +331,39 @@ struct CatalogRetryTests {
         )) {
             $0.machines[Self.work]?.phase = .reconnecting(.notReached(""))
             $0.machines[Self.work]?.retries = 2
+            $0.machines[Self.work]?.way = nil
         }
+    }
+
+    /// The person does not wait for the verdict: the machine's handler is stopped, which has
+    /// the connection replaced, and another connects at once. So it is while the
+    /// connection is suspected, and once it was given up and is being proven.
+    @Test(arguments: [true, false])
+    func reconnectByThePersonMakesASuspectedConnectionAnewAtOnce(isGivenUp: Bool) {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .suspected(Self.work))
+
+        if isGivenUp {
+            catalogReduce(catalog: &catalog, action: .unreachable(Self.work, .noReply))
+            catalogReduce(catalog: &catalog, action: .retryDue(Self.work))
+        }
+
+        expect(.retry(Self.work), on: &catalog, changes: CatalogChanges(effects: [.disconnect(Self.work), .connect(Self.work)], retried: true)) {
+            $0.machines[Self.work]?.phase = .connecting
+            $0.machines[Self.work]?.retries = 0
+            $0.machines[Self.work]?.way = nil
+        }
+    }
+
+    /// One that did not answer and was never suspected, as no phone's is, is tried at once
+    /// by the handler it has.
+    @Test func reconnectByThePersonKeepsTheHandlerOfAMachineThatWasNotSuspected() {
+        var catalog = Self.following()
+
+        catalogReduce(catalog: &catalog, action: .unreachable(Self.work, .noReply))
+
+        #expect(catalogReduce(catalog: &catalog, action: .retry(Self.work)).effects == [.connect(Self.work)])
     }
 
     /// This Mac's agent is on this Mac.

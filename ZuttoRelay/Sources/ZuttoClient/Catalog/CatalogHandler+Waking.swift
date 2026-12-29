@@ -22,6 +22,10 @@ extension CatalogHandler {
         /// come before the sleep, and have waited on this Mac to be read.
         var ping: Int
 
+        /// Whether the system told of the wake, and not only a wait that overslept, which
+        /// an app that stood still for a moment has too.
+        var isToldOfTheWake: Bool
+
         /// Whether nothing came for so long that the machine's tabs were told to wait.
         var isSuspected: Bool
 
@@ -51,10 +55,12 @@ extension CatalogHandler {
         }
 
         if isFollowing, check == nil {
-            beginCheck(within: limits)
+            beginCheck(within: limits, isToldOfTheWake: true)
         } else if let tryingSince, tryingSince + limits.oversleep < timing.now {
             tryAnew()
         }
+
+        check?.isToldOfTheWake = true
     }
 
     /// Waits, and says how that went, or `nil` when the task was cancelled.
@@ -75,7 +81,7 @@ extension CatalogHandler {
     /// Looks whether the connection is there, from now on: a `ping` goes out, also while
     /// a request is on its way, and nothing that was sent before counts as late for the
     /// sleep.
-    func beginCheck(within limits: WakeCheck) {
+    func beginCheck(within limits: WakeCheck, isToldOfTheWake: Bool) {
         guard isFollowing, !gaveUp else {
             return
         }
@@ -91,7 +97,12 @@ extension CatalogHandler {
         checks += 1
         logger.notice("This Mac slept, or the app stood still: the connection to \"\(self.machine.remoteName ?? "this Mac", privacy: .public)\" is looked at")
         check?.waiting.cancel()
-        check = Check(ping: ping, isSuspected: check?.isSuspected ?? false, waiting: waitForALine(within: limits))
+        check = Check(
+            ping: ping,
+            isToldOfTheWake: isToldOfTheWake || check?.isToldOfTheWake == true,
+            isSuspected: check?.isSuspected ?? false,
+            waiting: waitForALine(within: limits)
+        )
         agent.send(.ping(id: ping))
     }
 
@@ -106,7 +117,9 @@ extension CatalogHandler {
     }
 
     /// Something came over the connection while it is looked at. Its own answer ends the
-    /// look. Any other line takes a suspicion back, and has the answer waited for anew.
+    /// look, which is always said, as the short waits for a network that is not back yet
+    /// end with it. Any other line takes a suspicion back, and has the answer waited for
+    /// anew.
     func tellTheCheck(of line: AgentLine) {
         guard let check, let limits = times.wakeCheck else {
             return
@@ -121,9 +134,13 @@ extension CatalogHandler {
 
         if case .reply(let reply) = line, reply.id == check.ping {
             self.check = nil
-        } else {
-            self.check = Check(ping: check.ping, isSuspected: false, waiting: waitForALine(within: limits))
+            sayItIsReached(isSameConnection: true)
+
+            return
         }
+
+        self.check?.isSuspected = false
+        self.check?.waiting = waitForALine(within: limits)
 
         if check.isSuspected {
             sayItIsReached(isSameConnection: true)
@@ -149,6 +166,11 @@ extension CatalogHandler {
 
     /// Waits for a line, which cancels it. Nothing for a while is a suspicion, and
     /// nothing for longer gives the connection up as dead.
+    ///
+    /// Not so when a request is on its way and the system told of no wake, which it does
+    /// within a second or so: the app stood still for a moment then, and the agent, which
+    /// answers one request at a time, may be busy with a session it starts. The
+    /// connection is in doubt as ever, and is proven.
     private func waitForALine(within limits: WakeCheck) -> Task<Void, Never> {
         Task {
             for (time, isLast) in [(limits.suspicion, false), (limits.answer - limits.suspicion, true)] {
@@ -158,15 +180,23 @@ extension CatalogHandler {
 
                 // Asleep again: whatever was to come had no chance to.
                 guard waited == .asAsked else {
-                    beginCheck(within: limits)
+                    beginCheck(within: limits, isToldOfTheWake: false)
 
                     return
                 }
 
                 if isLast {
+                    let agentMayBeBusy = check?.isToldOfTheWake == false && !sentAt.isEmpty
+
                     gaveUp = true
+                    isInDoubt = true
                     check = nil
-                    agent.giveUpAsDead()
+
+                    if agentMayBeBusy {
+                        agent.giveUp()
+                    } else {
+                        agent.giveUpAsDead()
+                    }
                 } else if check?.isSuspected == false {
                     check?.isSuspected = true
                     sayItIsSuspected()

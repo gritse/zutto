@@ -91,10 +91,6 @@ public final class RemoteAgentChannel: AgentConnecting {
         command = .connect(on: kind, of: build)
     }
 
-    public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
-        try await connect { _ in }
-    }
-
     public func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
         disconnect()
         connects += 1

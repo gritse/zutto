@@ -46,7 +46,7 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
 
     /// How many more tries wait no longer than `CatalogRetry.longestAfterWake`, as this
     /// Mac woke and its network may take a moment: none again once the machine is
-    /// connected to.
+    /// connected to, or its connection was found to have survived.
     var quickTries = 0
 
     /// What is known of the way to the machine beside what its agent says, which is the

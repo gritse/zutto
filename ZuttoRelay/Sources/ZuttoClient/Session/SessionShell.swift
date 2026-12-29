@@ -100,8 +100,9 @@ public final class SessionShell<View: SessionTerminal> {
     /// Whether nothing reaches the session from the view, or from `type`, as the
     /// tab's connection is gone or may be, which the app says: a key is refused by
     /// the view in its app's way, the Mac's with a beep, and what the view answers
-    /// by itself, a focus report or an answer to a query, is dropped silently. For
-    /// as long as the shell is the tab's: a tab that attaches again lets go of it.
+    /// by itself, a focus report or an answer to a query, is dropped silently. Until
+    /// the tab lets go of the shell, as one that attaches again does, or goes on with
+    /// it, as its connection was there all along.
     public var refusesTyping = false {
         didSet {
             terminal?.refusesTyping = refusesTyping

@@ -60,7 +60,7 @@ struct CatalogWakeTests {
     // MARK: What was on its way through the sleep
 
     /// The `ping` that was on its way had no chance to be answered: it is not late, and
-    /// the connection, which survived, is kept without a word.
+    /// the connection, which survived, is kept, with no suspicion.
     @Test func aPingOnItsWayThroughASleepIsNotLate() async {
         let run = Run()
 
@@ -81,7 +81,9 @@ struct CatalogWakeTests {
         run.timing.elapse(.milliseconds(1250))
         await waitUntil(timeout: .seconds(30)) { run.timing.waiting == 1 }
 
-        #expect(run.said == [.stayedConnected(Self.machine)])
+        #expect(run.said.count == 2)
+        #expect(run.said.contains(.stayedConnected(Self.machine)))
+        #expect(run.said.contains(.reached(Self.machine, isSameConnection: true)))
         #expect(run.agent.givenUp + run.agent.givenUpAsDead == 0)
         #expect(run.handler.isConnecting)
 
@@ -131,7 +133,7 @@ struct CatalogWakeTests {
 
         await waitUntil(timeout: .seconds(30)) { run.handler.check == nil }
 
-        #expect(run.said == [])
+        #expect(run.said == [.reached(Self.machine, isSameConnection: true)])
 
         run.handler.stop()
     }
@@ -307,6 +309,36 @@ struct CatalogWakeTests {
         #expect(run.checks == 0)
     }
 
+    /// An app that stood still for a moment, on a Mac that did not sleep, while the agent is
+    /// busy with what it was asked, as it answers one request at a time: the connection
+    /// is proven, as the tabs that ride it may be well. Told of a wake, it is dead.
+    @Test(arguments: [true, false])
+    func aBusyAgentIsInDoubtOnlyUnlessTheMacSlept(isTold: Bool) async {
+        let run = Run()
+
+        run.agent.answersPings = false
+        run.agent.answersChanges = false
+        await run.connect()
+        run.handler.execute(.send(Self.machine, Self.create))
+        run.timing.elapse(.seconds(10))
+        await waitUntil(timeout: .seconds(30)) { run.checks == 1 }
+        await run.settle(3)
+
+        if isTold {
+            run.handler.wake()
+        }
+
+        run.timing.elapse(.seconds(1))
+        await waitUntil(timeout: .seconds(30)) { run.said == [.suspected(Self.machine)] }
+        await run.settle(3)
+        run.timing.elapse(.seconds(2))
+        await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
+
+        #expect(run.agent.givenUpAsDead == (isTold ? 1 : 0))
+        #expect(run.agent.givenUp == (isTold ? 0 : 1))
+        #expect(run.said.last == .unreachable(Self.machine, .noReply))
+    }
+
     // MARK: Awake, with nothing happening
 
     /// The settings a window tells an agent have an id below 1, as the handler's own
@@ -353,6 +385,68 @@ struct CatalogWakeTests {
         #expect(run.handler.check != nil)
 
         run.handler.stop()
+    }
+
+    // MARK: Reconnecting while the connection may be dead
+
+    /// Where a connection is as its handler is stopped.
+    enum Stage: CaseIterable {
+        case good
+        case lookedAt
+        case suspected
+        case beingProven
+        case proven
+    }
+
+    /// The handler goes as the person reconnects, and nobody is left who would find out:
+    /// the connection is replaced, whether it is looked at and not suspected yet,
+    /// suspected, or given up and being proven. A good one is let be.
+    @Test(arguments: Stage.allCases)
+    func aHandlerThatIsStoppedHasAConnectionThatMayBeDeadReplaced(stage: Stage) async {
+        let run = Run()
+
+        run.agent.answersPings = false
+        await run.connect()
+
+        switch stage {
+        case .good:
+            break
+
+        case .lookedAt, .suspected:
+            run.handler.wake()
+            await run.settle(3)
+
+            if stage == .suspected {
+                run.timing.elapse(.seconds(1))
+                await waitUntil(timeout: .seconds(30)) { run.said == [.suspected(Self.machine)] }
+            }
+
+        case .beingProven, .proven:
+            for _ in 0..<14 where run.handler.isConnecting {
+                run.timing.elapse(.milliseconds(1250))
+                await waitUntil(timeout: .seconds(30)) { run.timing.waiting == 2 || !run.handler.isConnecting }
+            }
+
+            await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
+
+            run.agent.waitsToConnect = stage == .beingProven
+            run.agent.waitsForHello = true
+            run.agent.reaches = true
+            run.handler.execute(.connect(Self.machine))
+            await waitUntil(timeout: .seconds(30)) { run.agent.connects == 2 }
+
+            if stage == .proven {
+                await waitUntil(timeout: .seconds(30)) { run.said.last == .reached(Self.machine, isSameConnection: true) }
+            }
+        }
+
+        run.handler.stop()
+
+        #expect(run.agent.givenUpAsDead == ([.good, .proven].contains(stage) ? 0 : 1))
+
+        run.agent.waitsForHello = false
+        run.agent.letConnect()
+        run.agent.letAnswer()
     }
 
     // MARK: A try under way

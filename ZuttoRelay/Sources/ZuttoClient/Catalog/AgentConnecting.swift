@@ -17,15 +17,12 @@ public protocol AgentConnecting: AnyObject {
     /// from a channel that can tell, with why it ended (`AgentLine.ended`). A
     /// connection that was open is closed first.
     ///
+    /// - Parameter onReached: Called once the machine was reached, before its agent
+    ///   answers, with whether it is over the connection from before, so that all that
+    ///   rode it still does: an agent that hangs is then told from a machine that is
+    ///   not reached. A channel that cannot tell never calls it, and one that is made
+    ///   of another hands it on.
     /// - Throws: Why the agent could not be reached.
-    func connect() async throws(CatalogTrouble) -> ConnectedAgent
-
-    /// Connects, and says when the way to the machine is there, before its agent
-    /// answers: an agent that hangs is then told from a machine that is not reached. A
-    /// channel that cannot tell says nothing.
-    ///
-    /// - Parameter onReached: Called once the machine was reached, with whether it is
-    ///   over the connection from before, so that all that rode it still does.
     func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent
 
     /// Sends a request on the open connection. Without one it goes nowhere: whoever
@@ -54,8 +51,9 @@ extension AgentConnecting {
         nil
     }
 
-    public func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
-        try await connect()
+    /// Connects, for one who does not ask when the machine was reached.
+    public func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+        try await connect { _ in }
     }
 
     public func giveUp() {

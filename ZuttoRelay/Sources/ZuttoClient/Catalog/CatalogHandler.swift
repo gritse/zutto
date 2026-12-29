@@ -72,6 +72,10 @@ public final class CatalogHandler {
     /// The look at the connection after this Mac slept, while one is under way.
     var check: Check?
 
+    /// Whether the connection to the machine was given up for its silence, with its tabs
+    /// waiting, and was not seen to be there since: it is being proven or made anew.
+    var isInDoubt = false
+
     /// When the last look began, and how many there were: each has a `ping` of its own.
     var checkedAt: ContinuousClock.Instant?
     var checks = 0
@@ -150,13 +154,23 @@ public final class CatalogHandler {
         }
     }
 
-    /// Ends the connection and tries no more, until the window asks again.
+    /// Ends the connection and tries no more, until the window asks again. One that may be
+    /// dead, as it is being looked at after a sleep, proven or made anew, is replaced:
+    /// nobody is left to find it out, and the person's Reconnect asks for a connection
+    /// that works, now.
     func stop() {
+        let mayBeDead = check != nil || isInDoubt
+
         connection += 1
         keeping?.cancel()
         keeping = nil
         letGo()
-        agent.disconnect()
+
+        if mayBeDead {
+            agent.giveUpAsDead()
+        } else {
+            agent.disconnect()
+        }
     }
 
     /// Cuts the try under way short, whose connection to the machine is dead, and makes

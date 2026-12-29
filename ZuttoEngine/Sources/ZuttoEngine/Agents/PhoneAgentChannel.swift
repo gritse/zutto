@@ -42,11 +42,11 @@ final class PhoneAgentChannel: AgentConnecting {
         )
     }
 
-    func connect() async throws(CatalogTrouble) -> ConnectedAgent {
+    func connect(onReached: (_ isSameConnection: Bool) -> Void) async throws(CatalogTrouble) -> ConnectedAgent {
         stoodBy = nil
 
         do throws(CatalogTrouble) {
-            return try await channel.connect()
+            return try await channel.connect(onReached: onReached)
         } catch {
             if case .notReached = error {
                 stoodBy = asker.stoodBy
