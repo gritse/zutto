@@ -23,6 +23,9 @@ import Foundation
 /// Whatever the action did, the workspace and tabs selected afterwards are noted, for
 /// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
 ///
+/// Whatever the action did, the sheet or alert that is up afterwards is noted, and stays
+/// up while there is something for it: see `followSheets()`.
+///
 /// Whatever the action did, the time the person spends in the directory in front
 /// counts for the recent directories: see `followDirectoryInFront`.
 ///
@@ -91,6 +94,9 @@ nonisolated func workspacesReduce(
     })
 
     effects = state.followClipboards(settingsBefore: clipboardBefore, readsBefore: readsBefore, moved: moved) + effects
+
+    // After the clipboards, whose question is one of the sheets.
+    state.followSheets()
 
     let asked = followingMoves(askingBefore, in: effects)
 

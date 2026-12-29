@@ -30,21 +30,9 @@ nonisolated extension WorkspacesState {
     }
 
     /// Whether the person can be asked for a directory on this Mac now: a workspace can
-    /// be made here, and the window has no other sheet or alert up, behind which the
-    /// panel would be lost. The clipboard's sheet, the machines' question and a new
-    /// folder's name wait for the panel in turn.
+    /// be made here, and the window shows no other sheet or alert.
     var canChooseDirectory: Bool {
-        takesAWorkspace(on: .thisMac) && !recentDirectories.isChoosing && !hasSheetOrAlert
-    }
-
-    /// Whether the window has a sheet or an alert up, but for the panel: each that
-    /// `WindowView` presents, and the question before closing.
-    private var hasSheetOrAlert: Bool {
-        let asks = closing.confirmation != nil || newFolderPrompt != nil || claudeImportSheet != nil || clipboardSheet != nil
-            || ownRemotesQuestion != nil || ghosttyImport != .idle || claudeSkill != .idle
-        let tells = configOpenFailure != nil || remotes.writeFailure != nil || agentUpdateNoticeToShow != nil
-
-        return asks || tells
+        takesAWorkspace(on: .thisMac) && !isAskingSomething
     }
 
     /// Looks where the shells started that were asked for in a listed directory. One that

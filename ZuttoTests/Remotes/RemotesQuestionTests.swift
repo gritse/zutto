@@ -198,8 +198,8 @@ struct RemotesQuestionTests {
     @Test func questionWaitsForWhatElseTheWindowAsks() {
         var state = window()
 
-        workspacesReduce(state: &state, action: .machine(.machine("Work"), .disable))
         state.closing.confirmation = CloseConfirmation(target: .workspace(1), processNames: ["top"])
+        workspacesReduce(state: &state, action: .machine(.machine("Work"), .disable))
 
         #expect(state.ownRemotesQuestion == nil)
 

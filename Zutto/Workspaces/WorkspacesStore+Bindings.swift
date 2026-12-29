@@ -5,7 +5,8 @@
 
 // Parts of the state as properties, so a view can bind to them with `$store.property`.
 // Reading one reads its part of the state, and is observed on its own; writing one
-// sends an action.
+// sends an action. A sheet that waits for another (`WorkspacesState.sheetToShow`) is
+// dismissed only while it is the one that is up, so that nothing is answered unseen.
 
 extension WorkspacesStore {
     /// The row of the selected workspace. No other row is ever selected.
@@ -183,7 +184,7 @@ extension WorkspacesStore {
             observed(\.agentUpdateNoticeToShow, as: \.agentUpdateNotice)
         }
         set {
-            if newValue == nil {
+            if newValue == nil, state.sheetToShow == .agentUpdate {
                 send(.agentUpdateNoticeDismissed)
             }
         }
@@ -196,7 +197,7 @@ extension WorkspacesStore {
             observed(\.ownRemotesQuestion, as: \.ownRemotesQuestion)
         }
         set {
-            if newValue == nil {
+            if newValue == nil, state.sheetToShow == .machinesQuestion {
                 send(.remotes(.changeDeclined))
             }
         }
@@ -206,10 +207,10 @@ extension WorkspacesStore {
     /// Clearing it puts the failure away.
     var remotesWriteFailure: String? {
         get {
-            observed(\.remotes.writeFailure, as: \.remotesWriteFailure)
+            observed(\.machinesFailureToShow, as: \.remotesWriteFailure)
         }
         set {
-            if newValue == nil {
+            if newValue == nil, state.sheetToShow == .machinesFailure {
                 send(.remotes(.writeFailureDismissed))
             }
         }
@@ -219,10 +220,10 @@ extension WorkspacesStore {
     /// Clearing it puts the failure away.
     var configOpenFailure: String? {
         get {
-            observed(\.configOpenFailure, as: \.configOpenFailure)
+            observed(\.configFailureToShow, as: \.configOpenFailure)
         }
         set {
-            if newValue == nil {
+            if newValue == nil, state.sheetToShow == .configFailure {
                 send(.config(.openFailureDismissed))
             }
         }
@@ -250,7 +251,7 @@ extension WorkspacesStore {
             observed(\.claudeImportSheet, as: \.claudeImportSheet).map(ClaudeImportSheetItem.init)
         }
         set {
-            if newValue == nil {
+            if newValue == nil, state.sheetToShow == .claudeImport {
                 send(.claudeImport(.cancelled))
             }
         }

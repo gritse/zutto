@@ -23,7 +23,8 @@ Zutto/
 │                   whether the window is the key window and whether it is in the
 │                   Dock, which of the app's windows is in front (`FrontWindow`,
 │                   `OtherWindowWatch`), whether the window is light
-│                   or dark, and whether the Mac is (`SystemAppearance`)
+│                   or dark, whether the Mac is (`SystemAppearance`), and the window's sheets
+│                   and alerts, one at a time in an order (`WindowSheet`, `SheetUp`)
 ├── Workspaces/     the window's state: model, state, action, effect, reducer, store, the parts
 │                   of the state the views read and bind to, what was selected before (the
 │                   window's and each workspace's), what the person does to one

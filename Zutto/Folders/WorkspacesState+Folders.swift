@@ -52,11 +52,11 @@ nonisolated extension WorkspacesState {
     }
 
     /// Puts up the question for a new folder's name, in a group that takes a folder
-    /// now, with the workspace to go into it or none. One is up at a time: a second
-    /// would take the first one's place, and its workspace. None is while the panel for a
-    /// directory is, which has the window.
+    /// now, with the workspace to go into it or none. Not while the window shows
+    /// another sheet, nor this one: a second would take the first one's place, and its
+    /// workspace.
     mutating func askForNewFolderName(in section: SidebarSection.ID, moving workspace: Workspace.ID?) {
-        guard newFolderPrompt == nil, !recentDirectories.isChoosing, takesNewFolders(in: section) else {
+        guard !isAskingSomething, takesNewFolders(in: section) else {
             return
         }
 

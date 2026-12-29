@@ -104,6 +104,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// none, as while this one is in the Dock and no other is open.
     var frontWindow: FrontWindow? = .own
 
+    /// The sheet or alert the window has up. Kept in step by `followSheets()`; what is
+    /// shown is `sheetToShow`.
+    var sheetUp = SheetUp()
+
     /// Where the window is with closing: the question that is open, and whether the app
     /// is on its way out.
     var closing = ClosingState()
@@ -161,11 +165,11 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// the settings it was told.
     var updates = UpdatesState()
 
-    /// The import whose sheet is on screen. On a first launch that also offers Ghostty's
-    /// settings, the settings are asked about first, and the sheet waits for the answer.
+    /// The import whose sheet is on screen (`sheetToShow`). On a first launch that also
+    /// offers Ghostty's settings, the settings are asked about first.
     /// An import that still asks whether there is anything to offer has no sheet.
     var claudeImportSheet: ClaudeImport? {
-        guard var claudeImport, claudeImport.hasSheet, ghosttyImport != .offered else {
+        guard var claudeImport, sheetToShow == .claudeImport else {
             return nil
         }
 

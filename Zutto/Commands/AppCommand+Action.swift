@@ -133,11 +133,12 @@ nonisolated extension AppCommand {
         let relay = tabs.first { $0.id == selected }?.relay
 
         return switch self {
-        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openSettings, .openConfig, .configureWithClaude: true
+        case .newTab, .closeTab, .closeWindow, .toggleSidebar, .reloadConfig, .openSettings, .openConfig: true
         case .newWorkspace: state.canAddWorkspace
-        // A second question would take the first one's place, and its workspace.
-        case .newFolder: state.newFolderPrompt == nil && !state.recentDirectories.isChoosing && state.takesNewFolders(in: state.newFolderSection)
-        case .importClaudeSessions: state.claudeImport?.hasSheet != true && state.claudeImportUnavailable == nil
+        // Each opens a sheet, and the window shows one at a time.
+        case .newFolder: !state.isAskingSomething && state.takesNewFolders(in: state.newFolderSection)
+        case .importClaudeSessions: !state.isAskingSomething && state.claudeImportUnavailable == nil
+        case .configureWithClaude: !state.isAskingSomething
         case .closeOtherTabs: state.selectedWorkspace?.canCloseOtherTabs ?? false
         case .closeTabsToTheRight: state.selectedWorkspace?.canCloseTabsToTheRight ?? false
         case .closeWorkspace: state.selectedWorkspace != nil

@@ -83,6 +83,26 @@ struct WorkspacesClipboardTests {
         #expect(state.clipboardSheet?.shownText == "secret")
     }
 
+    /// The person may be reading the sheet: a notice that is due meanwhile waits.
+    @Test func sheetStaysWhenAnotherIsDueMeanwhile() {
+        var state = Self.window()
+
+        workspacesReduce(state: &state, action: Self.read())
+        workspacesReduce(state: &state, action: .tabs(.goToTab(1), in: 1))
+        workspacesReduce(state: &state, action: .clipboard(.looked(Self.asking, number: 1, text: "secret", isConcealed: false)))
+
+        state.agentUpdateNotice = AgentUpdateNotice(machines: [AgentUpdateNotice.Machine(name: "Work", kind: .mac)])
+        state.agentUpdateNoticeIsDue = true
+
+        #expect(state.clipboardSheet != nil)
+        #expect(state.agentUpdateNoticeToShow == nil)
+
+        workspacesReduce(state: &state, action: .clipboard(.answered(Self.asking, number: 1, .deny)))
+
+        #expect(state.clipboardSheet == nil)
+        #expect(state.agentUpdateNoticeToShow != nil)
+    }
+
     @Test func tabThatWaitsForItsMacShowsNoSheet() {
         var state = Self.window()
 

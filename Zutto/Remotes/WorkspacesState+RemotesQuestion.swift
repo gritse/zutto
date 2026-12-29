@@ -59,16 +59,10 @@ nonisolated extension WorkspacesState {
         }
     }
 
-    /// The question in Zutto's own window. It waits for what else the window asks, behind
-    /// which it would be lost.
+    /// The question in Zutto's own window. It waits for what else the window asks
+    /// (`sheetToShow`).
     var ownRemotesQuestion: RemotesQuestion? {
-        guard let question = remotes.question, !question.isInSettings,
-              closing.confirmation == nil, clipboardSheet == nil, claudeImportSheet == nil, newFolderPrompt == nil,
-              !recentDirectories.isChoosing else {
-            return nil
-        }
-
-        return question
+        sheetToShow == .machinesQuestion ? remotes.question : nil
     }
 
     /// The question in the settings window.

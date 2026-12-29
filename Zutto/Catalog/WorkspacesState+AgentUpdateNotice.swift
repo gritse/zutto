@@ -29,7 +29,7 @@ nonisolated extension WorkspacesState {
 
     /// The alert as the window shows it: once it is due, until it is put away.
     var agentUpdateNoticeToShow: AgentUpdateNotice? {
-        agentUpdateNoticeIsDue ? agentUpdateNotice : nil
+        sheetToShow == .agentUpdate ? agentUpdateNotice : nil
     }
 
     /// Makes the alert due, for good, once no machine in the list that is switched on

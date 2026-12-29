@@ -53,6 +53,6 @@ nonisolated extension WorkspacesState {
             return false
         }
 
-        return closing.confirmation == nil && clipboardSheet == nil && workspace.selectedSearch == nil
+        return !isAskingSomething && workspace.selectedSearch == nil
     }
 }

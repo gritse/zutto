@@ -154,10 +154,9 @@ nonisolated extension WorkspacesState {
     }
 
     /// What the clipboard's sheet is presented from, with its tab's label and machine.
-    /// It waits while the import's sheet or the panel for a directory is on screen, which
-    /// has the window.
+    /// It waits while the window shows another sheet (`sheetToShow`).
     var clipboardSheet: ClipboardSheetItem? {
-        guard claudeImportSheet == nil, !recentDirectories.isChoosing, let shown = clipboardQuestionShown, let workspace = selectedWorkspace else {
+        guard sheetToShow == .clipboard, let shown = clipboardQuestionShown, let workspace = selectedWorkspace else {
             return nil
         }
 
