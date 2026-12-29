@@ -45,7 +45,12 @@ struct PaneView: View {
             send(.pointerMoved)
         })
         .contextMenu {
-            PaneContextMenu(menu: pane.menu, send: send)
+            PaneContextMenu(
+                menu: pane.menu,
+                clickedPicture: terminal?.clickedPicture,
+                copyPicture: { NSPasteboard.general.setPicture($0) },
+                send: send
+            )
         }
         .overlay {
             if pane.isDimmed {

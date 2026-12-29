@@ -33,6 +33,7 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     }
     var imagesPasted: ((ImagePasteTrigger, ImagePasteOrigin) -> Void)?
     var clipboardAsked: ((ClipboardAsk) -> Void)?
+    let clickedPicture = ClickedPicture()
 
     private var pointerAfterDrag = PointerAfterDrag()
 
@@ -83,6 +84,18 @@ final class ZuttoTerminalView: LocalProcessTerminalView, TabTerminal {
     /// Never asked: SwiftTerm asks the read with its selection, above.
     override func clipboardRead(source: TerminalView) -> Data? {
         nil
+    }
+
+    /// The context menu is opened with the picture under the pointer.
+    override func rightMouseDown(with event: NSEvent) {
+        guard mayOpenContextMenu(with: event) else {
+            super.rightMouseDown(with: event)
+            return
+        }
+
+        openContextMenu(with: event) {
+            super.rightMouseDown(with: event)
+        }
     }
 
     override func contextMenuKeyDown(_ event: NSEvent) {

@@ -44,4 +44,7 @@ protocol TabTerminal: TerminalView {
     /// view reads, writes and answers nothing itself: the window decides, and types
     /// a read's reply into the tab. `nil` drops what is asked.
     var clipboardAsked: ((ClipboardAsk) -> Void)? { get set }
+
+    /// The picture that the pane's context menu, while it is open, was opened on.
+    var clickedPicture: ClickedPicture { get }
 }
