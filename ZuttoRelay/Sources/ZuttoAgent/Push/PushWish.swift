@@ -1,0 +1,90 @@
+//
+//  PushWish.swift
+//  Zutto Agent
+//
+
+/// What one phone asked to be told, and what it was told already: all the agent keeps of it
+/// between two runs to decide by (`PushDecider`). How the phone is reached is not in it.
+nonisolated struct PushWish: Equatable, Sendable {
+    /// What a phone was told: of each session, by the record and the state, when the state
+    /// that was told began.
+    typealias Told = [String: [String: [String: Int]]]
+
+    /// The seconds a wait can have, and the one of a phone that says none.
+    static let delays = 0...600
+    static let usualDelay = 10
+
+    /// The phone's id for this machine.
+    let phone: String
+
+    /// The states it wants to be told of, by their names. One that is not known here does
+    /// nothing, and is kept for an agent that knows it.
+    private(set) var states: [String]
+
+    /// How long a state has to last before it is told, in seconds.
+    private(set) var delay: Int
+
+    /// When the phone began to want each state, in milliseconds since 1970: only what
+    /// began later is told, or a state that is switched on would bring a message for
+    /// every tab that went into it last week.
+    var since: [String: Int]
+
+    /// What it was told, or was tried to be told for as long as is tried. It is the
+    /// phone's own: what one phone was told, another with a longer wait was not yet.
+    var told: Told
+
+    /// Since when the server has known no way to the phone, without a message that
+    /// arrived between, or `nil`.
+    var missingSince: Int?
+
+    init(
+        phone: String,
+        states: [String],
+        delay: Int?,
+        since: [String: Int],
+        told: Told = [:],
+        missingSince: Int? = nil
+    ) {
+        self.phone = phone
+        self.states = states
+        self.delay = Self.bounded(delay)
+        self.since = since
+        self.told = told
+        self.missingSince = missingSince
+    }
+
+    /// A phone that asks for the first time: what stands already is not told.
+    init(phone: String, states: [String], delay: Int?, at now: Int) {
+        self.init(phone: phone, states: states, delay: delay, since: Dictionary(states.map { ($0, now) }) { first, _ in first })
+    }
+
+    /// Takes what the phone asks for now in place of what it asked for before. A state it
+    /// wanted already keeps its beginning, and one that is new begins now. A phone that
+    /// asks is there: the server knows a way to it, or is about to.
+    mutating func change(to states: [String], delay: Int?, at now: Int) {
+        since = Dictionary(states.map { ($0, since[$0] ?? now) }) { first, _ in first }
+        self.states = states
+        self.delay = Self.bounded(delay)
+        missingSince = nil
+    }
+
+    /// Whether the phone wants to be told this, and was not yet. What it was told is
+    /// compared for the same moment, never for a later one, so that a clock that was set
+    /// back hides nothing.
+    func wants(_ need: PushNeed) -> Bool {
+        guard states.contains(need.state.rawValue), let since = since[need.state.rawValue] else {
+            return false
+        }
+
+        return need.began > since && told[need.session]?[need.record]?[need.state.rawValue] != need.began
+    }
+
+    /// Notes that the phone was told, or is not tried to be told any more.
+    mutating func note(_ need: PushNeed) {
+        told[need.session, default: [:]][need.record, default: [:]][need.state.rawValue] = need.began
+    }
+
+    private static func bounded(_ delay: Int?) -> Int {
+        min(max(delay ?? usualDelay, delays.lowerBound), delays.upperBound)
+    }
+}

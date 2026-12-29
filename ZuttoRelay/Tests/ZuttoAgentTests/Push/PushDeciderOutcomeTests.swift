@@ -1,0 +1,297 @@
+//
+//  PushDeciderOutcomeTests.swift
+//  ZuttoAgentTests
+//
+
+import Testing
+import ZuttoRelay
+@testable import ZuttoAgent
+
+/// What a program finished at or failed with, how a sending ends, and what is the same after
+/// the agent started again, its watch was lost or its clock was set back.
+struct PushDeciderOutcomeTests {
+    private typealias Bench = PushDeciderBench
+
+    // MARK: Done and error
+
+    /// A program may go on to `idle` by itself, and what it finished is still news.
+    @Test func doneStandsWhileTheProgramIsIdle() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.hear(100, "done", ["working": 90, "done": 100]) == [])
+        #expect(bench.hear(105, "idle", ["working": 90, "done": 100, "idle": 105]) == [])
+        #expect(bench.pass(110) == [Bench.send(.done, 100)])
+    }
+
+    @Test func doneIsDroppedWhenTheProgramWorksOrIsBlocked() {
+        for state in ["working", "blocked"] {
+            var bench = Bench(wanting: ["done", "error"])
+
+            #expect(bench.hear(100, "done", ["working": 90, "done": 100]) == [])
+            #expect(bench.hear(105, state, ["working": 90, "done": 100].merging([state: 105]) { $1 }) == [])
+            #expect(bench.next == nil)
+            #expect(bench.pass(200) == [])
+        }
+    }
+
+    /// As Escape at a question does it: `idle` with an older `done` behind it is no news.
+    @Test func idleAfterWorkThatWasStoppedTellsNothing() {
+        var bench = Bench(wanting: ["done"])
+        let times = ["done": 41.295, "working": 74.278, "blocked": 74.324, "idle": 86.342]
+
+        #expect(bench.hear(86.444, "idle", times) == [])
+        #expect(bench.pass(500) == [])
+
+        // Nor when all of it was heard as one step.
+        bench = Bench(wanting: ["done"])
+        #expect(bench.hear(41.4, "done", ["working": 13.368, "done": 41.295]) == [])
+        #expect(bench.hear(86.444, "idle", times) == [])
+        #expect(bench.pass(500) == [])
+    }
+
+    @Test func errorStandsAsDoneDoes() {
+        var bench = Bench(wanting: ["error"])
+
+        #expect(bench.hear(100, "error", ["working": 90, "error": 100]) == [])
+        #expect(bench.hear(101, "idle", ["working": 90, "error": 100, "idle": 101]) == [])
+        #expect(bench.pass(110) == [Bench.send(.error, 100)])
+    }
+
+    // MARK: How a sending ends
+
+    @Test func whatWasTriedLongEnoughCountsAsTold() {
+        var bench = Bench()
+        let need = Bench.need(.blocked, 100)
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(710, .answered(need, phone: Bench.phone, .gaveUp)) == [])
+        #expect(bench.pass(2_000) == [])
+        #expect(bench.decider.phones[0].told == [Bench.session: ["": ["blocked": Bench.at(100)]]])
+
+        // The next need is tried at once: nothing arrived that a pause would follow.
+        #expect(bench.hear(2_001, "blocked", ["blocked": 1_990]) == [Bench.send(.blocked, 1_990)])
+    }
+
+    @Test func phoneThatTookTheMachineOffIsForgotten() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.hear(100, "blocked", ["blocked": 100], session: Bench.otherSession) == [])
+        #expect(bench.pass(110).count == 2)
+        #expect(bench.take(111, .answered(Bench.need(.blocked, 100), phone: Bench.phone, .removed)) == [
+            .withdraw(Bench.need(.blocked, 100, session: Bench.otherSession), phone: Bench.phone),
+            .forget(phone: Bench.phone),
+        ])
+        #expect(bench.decider.phones.isEmpty)
+    }
+
+    /// The server knows no way to it for now: the phone is kept, each need is tried once, and
+    /// after thirty days with nothing else it is forgotten.
+    @Test func phoneThatIsUnknownForThirtyDaysIsForgotten() {
+        let day = 24.0 * 3_600
+        var bench = Bench(delay: 0)
+
+        for (began, isForgotten) in [(100, false), (100 + 29 * day, false), (100 + 30 * day, true)] {
+            #expect(bench.hear(began, "blocked", ["blocked": began]) == [Bench.send(.blocked, began)])
+
+            let orders = bench.take(began, .answered(Bench.need(.blocked, began), phone: Bench.phone, .unknownAddress))
+
+            #expect(orders == (isForgotten ? [.forget(phone: Bench.phone)] : []))
+            #expect(bench.pass(began + 60) == [])
+        }
+
+        #expect(bench.decider.phones.isEmpty)
+    }
+
+    @Test func messageThatArrivesOrAPhoneThatAsksEndsTheThirtyDays() {
+        var bench = Bench(delay: 0)
+        let unknown = PushHappening.answered(Bench.need(.blocked, 100), phone: Bench.phone, .unknownAddress)
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(101, unknown) == [])
+        #expect(bench.decider.phones[0].missingSince == Bench.at(101))
+        #expect(bench.take(102, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 0)) == [])
+        #expect(bench.decider.phones[0].missingSince == nil)
+
+        #expect(bench.take(103, unknown) == [])
+        #expect(bench.hear(200, "blocked", ["blocked": 200]) == [Bench.send(.blocked, 200)])
+        #expect(bench.take(201, Bench.sent(.blocked, 200)) == [])
+        #expect(bench.decider.phones[0].missingSince == nil)
+    }
+
+    /// What was withdrawn while the server took it did arrive.
+    @Test func withdrawnMessageThatArrivedCountsAsTold() {
+        var bench = Bench(wanting: ["blocked", "done"], delay: 0)
+        let done = Bench.record("", "done", ["done": 100])
+        let task = Bench.record("task", "blocked", ["blocked": 110])
+
+        #expect(bench.take(100, .reported(session: Bench.session, records: [done])) == [Bench.send(.done, 100)])
+        #expect(bench.take(110, .reported(session: Bench.session, records: [done, task])).count == 2)
+        #expect(bench.take(111, Bench.sent(.done, 100)) == [])
+        #expect(bench.take(112, Bench.sent(.blocked, 110, record: "task")) == [])
+        #expect(bench.pass(500) == [])
+    }
+
+    // MARK: The agent starts again
+
+    /// A need that was held for hours, as somebody was at the Mac, is not lost with the agent.
+    @Test func needHeldForHoursOutlivesTheAgent() {
+        var bench = Bench()
+
+        #expect(bench.take(95, .present(zutto: "a", seconds: 600)) == [])
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+
+        for minute in 1...600 {
+            #expect(bench.take(95 + Double(minute) * 60, .present(zutto: "a", seconds: 150)) == [])
+        }
+
+        // The next agent knows what was kept, and nobody has told it yet who is there.
+        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+
+        #expect(bench.pass(36_100) == [])
+        #expect(bench.take(36_101, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(36_102, "blocked", ["blocked": 100]) == [])
+        #expect(bench.take(36_200, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
+    }
+
+    @Test func whatWasToldIsNotToldAgainAfterAStart() {
+        var bench = Bench(wanting: ["blocked", "done"], delay: 0)
+
+        #expect(bench.hear(100, "done", ["working": 90, "done": 100]) == [Bench.send(.done, 100)])
+        #expect(bench.take(101, Bench.sent(.done, 100)) == [])
+
+        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+
+        #expect(bench.hear(200, "idle", ["working": 90, "done": 100, "idle": 150]) == [])
+        #expect(bench.pass(1_000) == [])
+    }
+
+    /// The restart falls into the wait: nothing of it is lost, and nothing waits anew.
+    @Test func waitGoesOnOverAStart() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+
+        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+
+        #expect(bench.hear(104, "blocked", ["blocked": 100]) == [])
+        #expect(bench.next == 110)
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+    }
+
+    /// What a phone was told of sessions that are gone is not kept for good.
+    @Test func whatWasToldGoesWithTheSessionAndTheRecord() {
+        var bench = Bench(delay: 0)
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(100, Bench.sent(.blocked, 100)) == [])
+
+        #expect(PushDecider(phones: bench.decider.phones, sessions: [Bench.otherSession]).phones[0].told.isEmpty)
+        #expect(bench.take(101, .reported(session: Bench.session, records: [])) == [])
+        #expect(bench.decider.phones[0].told.isEmpty)
+    }
+
+    // MARK: Holders that say no times, and lost watches
+
+    /// A holder from before 0.1.9: how long the first state it says has lasted is not known.
+    @Test func recordWithoutTimesCountsFromAChangeTheAgentSaw() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", nil) == [])
+        #expect(bench.pass(200) == [])
+        #expect(bench.decider.waiting == 1)
+        #expect(bench.hear(300, "working", nil) == [])
+        #expect(bench.hear(400, "blocked", nil) == [])
+        #expect(bench.pass(410) == [Bench.send(.blocked, 400)])
+    }
+
+    @Test func lostWatchHasEverythingWait() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.take(105, .watchLost(session: Bench.session)) == [])
+        #expect(bench.next == nil)
+        #expect(bench.pass(200) == [])
+        #expect(bench.hear(300, "blocked", ["blocked": 100]) == [Bench.send(.blocked, 100)])
+    }
+
+    /// What is being sent goes on while the watch is lost, and is withdrawn once the next one
+    /// says that it ended.
+    @Test func lostWatchLeavesASendingAlone() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(111, .watchLost(session: Bench.session)) == [])
+        #expect(bench.hear(120, "working", ["blocked": 100, "working": 115]) == [Bench.withdraw(.blocked, 100)])
+    }
+
+    /// The next watch of an older holder says the state without the time the last one took.
+    @Test func nextWatchOfAnOlderHolderKeepsTheTime() {
+        var bench = Bench()
+
+        #expect(bench.hear(90, "working", nil) == [])
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.take(105, .watchLost(session: Bench.session)) == [])
+        #expect(bench.hear(106, "blocked", nil) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(111, Bench.sent(.blocked, 100)) == [])
+        #expect(bench.pass(500) == [])
+    }
+
+    // MARK: A clock that is set back
+
+    @Test func clockSetBackHidesNothingAndRepeatsNothing() {
+        var bench = Bench(delay: 0)
+
+        #expect(bench.hear(10_000, "blocked", ["blocked": 10_000]) == [Bench.send(.blocked, 10_000)])
+        #expect(bench.take(10_000, Bench.sent(.blocked, 10_000)) == [])
+
+        // An hour back: the same question is not told again, and the next one, whose time
+        // is an earlier one, is.
+        #expect(bench.pass(6_400) == [])
+        #expect(bench.hear(6_500, "blocked", ["working": 6_450, "blocked": 6_500]) == [Bench.send(.blocked, 6_500)])
+    }
+
+    @Test func clockSetBackInTheWaitDoesNotMakeItLonger() {
+        var bench = Bench()
+
+        #expect(bench.hear(10_000, "blocked", ["blocked": 10_000]) == [])
+        #expect(bench.pass(6_400) == [])
+        #expect(bench.next == 6_410)
+        #expect(bench.pass(6_410) == [Bench.send(.blocked, 10_000)])
+    }
+
+    @Test func clockSetBackKeepsNobodyPresentForLonger() {
+        var bench = Bench(delay: 0)
+
+        #expect(bench.take(10_000, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(10_001, "blocked", ["blocked": 10_001]) == [])
+        #expect(bench.pass(6_400) == [])
+        #expect(bench.next == 6_550)
+        #expect(bench.pass(6_550) == [Bench.send(.blocked, 10_001)])
+    }
+
+    /// A phone that asked by the clock as it was is told what begins by the clock as it is,
+    /// and still not what stood before it asked.
+    @Test func clockSetBackBeforeThePhonesWishBeginsTheWishNow() {
+        var bench = Bench(wanting: [])
+
+        #expect(bench.hear(9_000, "blocked", ["blocked": 9_000]) == [])
+        #expect(bench.take(10_000, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 0)) == [])
+        #expect(bench.pass(6_400) == [])
+        #expect(bench.pass(6_500) == [])
+        #expect(bench.hear(6_600, "blocked", ["working": 6_550, "blocked": 6_600]) == [Bench.send(.blocked, 6_600)])
+    }
+
+    /// `done` stands though the work before it has a later time by the clock as it was.
+    @Test func doneAfterAClockSetBackStandsWhileIdle() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.hear(10_000, "working", ["working": 10_000]) == [])
+        #expect(bench.hear(6_400, "done", ["working": 10_000, "done": 6_400]) == [])
+        #expect(bench.hear(6_405, "idle", ["working": 10_000, "done": 6_400, "idle": 6_405]) == [])
+        #expect(bench.pass(6_410) == [Bench.send(.done, 6_400)])
+    }
+}
