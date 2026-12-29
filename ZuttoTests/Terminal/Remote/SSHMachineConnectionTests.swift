@@ -89,7 +89,7 @@ struct SSHMachineConnectionTests {
         #expect(ssh.calls.count == 2)
 
         #expect(await connection.whenOpen() == nil)
-        #expect(ssh.runs == [commands.open, commands.check, commands.check, commands.open])
+        #expect(ssh.runs == [commands.open, commands.check, commands.check, commands.prove])
         #expect(ssh.spawns.isEmpty)
         #expect(connection.number == 1)
     }

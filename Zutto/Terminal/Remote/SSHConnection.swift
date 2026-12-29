@@ -27,9 +27,11 @@ import Foundation
 /// rides it waits in vain. So whoever got no answer over it says so, in one of two
 /// words:
 ///
-/// - `doubt`: it may be dead. The next try has `ssh` run a command through it, which
-///   a live one answers in a round trip and a dead one does not. One that does not
-///   answer in time (`proofTimeout`) is ended, and the same try makes another.
+/// - `doubt`: it may be dead. The next try has `ssh` run a command through it and
+///   nothing else (`SSHCommandLine.prove`), which a live one answers in a round trip
+///   and a dead one does not. One that does not answer in time (`proofTimeout`) is
+///   ended, and the same try makes another, as it does when the connection went
+///   meanwhile.
 /// - `replace`: it is dead, as after this Mac slept and nothing came over it any more.
 ///   Nothing is proven, which would only wait for what does not come: the next try
 ///   ends it and makes another. A try under way is cut short and made anew, and
@@ -55,7 +57,7 @@ final class SSHConnection {
     static let proofTimeout = Duration.seconds(10)
 
     /// How long a connection that is ended has to be gone, asked every `endingLook`,
-    /// before its socket is taken away.
+    /// before the process that keeps it is killed.
     static let endingTimeout = Duration.seconds(2)
     static let endingLook = Duration.milliseconds(50)
 
@@ -108,15 +110,23 @@ final class SSHConnection {
         let trying = Task {
             var failure: SessionLaunchError?
 
-            // Again when the connection was found dead meanwhile, for the same who wait.
+            // Again when the connection was found dead meanwhile, for the same who wait,
+            // but not when nobody wants it any more.
             repeat {
+                // The app quit before the try began: no `ssh` is left behind.
+                guard !Task.isCancelled else {
+                    failure = .hostNotReached(reason: ProcessRunError.cancelled.message)
+
+                    break
+                }
+
                 let attempt = Task {
                     await open()
                 }
 
                 self.attempt = attempt
                 failure = await attempt.value
-            } while isDead && !Task.isCancelled
+            } while isDead && !isGivenUp
 
             attempt = nil
             self.trying = nil
@@ -209,7 +219,14 @@ final class SSHConnection {
         }
 
         do throws(ProcessRunError) {
-            return failure(of: try await ssh.run(commands.open, timeout: Self.proofTimeout))
+            // Without an answer the connection went, before the proof or in its middle.
+            // One that others ride all the same is found by the `ssh` that would make
+            // another, and nothing of it is ended.
+            guard saysTheMachineAnswered(try await ssh.run(commands.prove, timeout: Self.proofTimeout)) else {
+                return await make()
+            }
+
+            return nil
         } catch .timedOut {
             await endWhatIsThere()
 
@@ -217,6 +234,12 @@ final class SSHConnection {
         } catch {
             return .hostNotReached(reason: error.message)
         }
+    }
+
+    /// Whether what came of the proof is the machine's word: how the command ended there,
+    /// or that it takes no further session, which it says over a connection that is well.
+    private func saysTheMachineAnswered(_ run: ProcessRun) -> Bool {
+        run.status != RemoteStatus.sshFailed || RemoteStatus.isSessionRefused(String(decoding: run.errors, as: UTF8.self))
     }
 
     /// Makes the connection, or finds one there that nothing here made, as by the
@@ -270,7 +293,7 @@ final class SSHConnection {
     /// Ends the connection that is there, if one is, and returns once it is gone: `ssh`
     /// answers before it took its socket away, and one started meanwhile would ride a
     /// connection that ends. One that is not gone in time, or does not even answer on
-    /// this Mac, has its socket taken away, so that nothing new finds it.
+    /// this Mac, is killed.
     private func endWhatIsThere() async {
         let deadline = ContinuousClock.now + Self.endingTimeout
 
@@ -295,7 +318,7 @@ final class SSHConnection {
         }
 
         if !Task.isCancelled {
-            commands.controlPath.removeSocket()
+            commands.controlPath.endKeeper()
         }
     }
 }

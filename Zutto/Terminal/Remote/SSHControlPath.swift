@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import ZuttoRelay
 
 /// Where the socket of the one connection to a machine is, through which `ssh` runs
 /// every command for that machine's tabs.
@@ -81,10 +82,40 @@ nonisolated struct SSHControlPath: Equatable, Sendable {
         path.replacingOccurrences(of: "%", with: "%%", options: .literal)
     }
 
-    /// Takes the socket away, so that no `ssh` finds the connection that listens on it
-    /// any more. Without one there nothing happens.
-    func removeSocket() {
+    /// Ends the `ssh` that listens on the socket, without asking it, and takes the socket
+    /// away. For one that does not go when it is told: left alone with its socket taken
+    /// away, it would take the next one's from the same path once it ends after all.
+    /// Killed, it takes nothing away. Without one there nothing happens.
+    func endKeeper() {
+        if let keeper {
+            kill(keeper, SIGKILL)
+        }
+
         unlink(path)
+    }
+
+    /// The process of this user's that listens on the socket, as the system has it, or
+    /// `nil` when none does. It is asked of nobody, so one that hangs is found too.
+    var keeper: pid_t? {
+        guard let descriptor = try? SessionSocket.connect(to: path) else {
+            return nil
+        }
+
+        defer {
+            close(descriptor)
+        }
+
+        var pid: pid_t = 0
+        var size = socklen_t(MemoryLayout<pid_t>.size)
+        var uid: uid_t = 0
+        var gid: gid_t = 0
+
+        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &size) == 0,
+              getpeereid(descriptor, &uid, &gid) == 0, uid == getuid(), pid > 0, pid != getpid() else {
+            return nil
+        }
+
+        return pid
     }
 
     /// Makes the folder, for the person alone, and sees that it is that: theirs, a

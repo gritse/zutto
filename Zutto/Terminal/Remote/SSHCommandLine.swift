@@ -17,6 +17,7 @@ import ZuttoRelay
 ///           -o ForkAfterAuthentication=no -T -a -x -e none
 /// alive:    -o ServerAliveInterval=15 -o ServerAliveCountMax=3
 /// open:     common alive -o ControlMaster=auto -o ControlPersist=600 -- <destination> true
+/// prove:    common alive -o ControlMaster=no -o ProxyCommand=/usr/bin/false -- <destination> true
 /// agent:    common alive -o ControlMaster=no -- <destination> A connect
 /// attach:   common alive -o ControlMaster=no -- <destination> A attach '<socket>'
 /// close:    -S P -O exit -- <destination>
@@ -31,7 +32,8 @@ import ZuttoRelay
 /// - **One connection per machine.** Only `open` makes it (`ControlMaster=auto`), and
 ///   it stays for ten minutes after its last use (`ControlPersist`), unless the
 ///   machine is given up or the app quits, which end it. The others ride it, and fall
-///   back to a connection of their own when it is not there.
+///   back to a connection of their own when it is not there, but for `prove`, which
+///   says whether it is, and so may reach the machine no other way.
 /// - **Nothing is ever asked** of the person by these (`BatchMode=yes`): a password,
 ///   a passphrase or a new host key makes `ssh` fail, and the person answers it in
 ///   a terminal, with the line `login` gives.
@@ -104,6 +106,14 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
     /// Makes the shared connection, or finds it there, and runs nothing but `true`.
     var open: [String] {
         common + alive + ["-o", "ControlMaster=auto", "-o", "ControlPersist=\(Self.persistence)", "--", destination.text, "true"]
+    }
+
+    /// Runs nothing but `true` through the shared connection, and through no other. An
+    /// `ssh` that finds no connection to ride, or loses it, makes one of its own, and
+    /// would say that all is well: this one is given a program for its way that ends at
+    /// once, which only a connection of its own would use.
+    var prove: [String] {
+        common + alive + ["-o", "ControlMaster=no", "-o", "ProxyCommand=/usr/bin/false", "--", destination.text, "true"]
     }
 
     /// Ends the shared connection, and with it every command that rides it.

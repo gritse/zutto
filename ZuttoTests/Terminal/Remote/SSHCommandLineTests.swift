@@ -40,6 +40,14 @@ struct SSHCommandLineTests {
         ])
     }
 
+    /// It rides the shared connection or fails: a connection of its own, which `ssh` makes
+    /// where it finds none, would go through a program that ends at once.
+    @Test func proveRunsNothingThroughTheSharedConnectionAlone() throws {
+        #expect(try commands().prove == Self.common + Self.alive + [
+            "-o", "ControlMaster=no", "-o", "ProxyCommand=/usr/bin/false", "--", "playground", "true",
+        ])
+    }
+
     /// `sh` is handed one word whatever the login shell, which looks on the `PATH`
     /// and then in `~/.local/bin`, checks that the program can be run, and runs it; a
     /// Debug Zutto reaches an agent of its own kind, and a Release one says the
@@ -211,7 +219,7 @@ struct SSHCommandLineTests {
         let commands = try commands(to: destination)
 
         let all = [
-            commands.open, commands.close, commands.check,
+            commands.open, commands.prove, commands.close, commands.check,
             commands.connectAgent(of: .release), commands.attach("/tmp/s", of: .release),
         ]
 

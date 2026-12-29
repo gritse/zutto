@@ -7,7 +7,7 @@ import Foundation
 
 nonisolated extension RemoteStatus {
     /// Whether `ssh` said the machine refused one more session on the shared connection.
-    static func isSessionRefused(_ said: String) -> Bool {
+    public static func isSessionRefused(_ said: String) -> Bool {
         said.contains("Session open refused by peer")
     }
 
