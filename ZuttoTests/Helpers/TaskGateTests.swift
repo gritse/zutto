@@ -66,10 +66,12 @@ struct TaskGateTests {
         #expect(held.started == [1, 2, 3])
         #expect(gate.inside == 2)
 
-        for number in [1, 3, 4, 5] {
-            await waitUntil(timeout: .seconds(60)) { held.started.contains(number) }
-
+        // One leaves at a time, and the next has come in before another does: two that
+        // leave together let two in, and nothing says which of those starts first.
+        for (number, started) in [(1, 4), (3, 5), (4, 5), (5, 5)] {
             held.letGo(number)
+
+            await waitUntil(timeout: .seconds(60)) { held.started.count == started }
         }
 
         for task in tasks {
