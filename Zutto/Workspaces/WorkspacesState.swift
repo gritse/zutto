@@ -137,6 +137,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// The remote machines the person listed, and whether the list could be read.
     var remotes = RemotesState()
 
+    /// The directories the person worked in lately, where a new workspace can start.
+    var recentDirectories = RecentDirectoriesState()
+
     /// Whether Zutto's daemon, which keeps this Mac's catalog, can be used, as far
     /// as it was found out, and why not.
     var daemon = DaemonStanding.unknown

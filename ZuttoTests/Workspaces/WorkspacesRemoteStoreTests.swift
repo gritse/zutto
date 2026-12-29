@@ -32,6 +32,7 @@ struct WorkspacesRemoteStoreTests {
             configLoader: FixedConfigLoader(config: .inAppView),
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
+            recentDirectories: InMemoryRecentDirectoriesStore(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

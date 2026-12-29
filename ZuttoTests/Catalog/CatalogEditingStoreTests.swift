@@ -31,6 +31,7 @@ struct CatalogEditingStoreTests {
             configLoader: FixedConfigLoader(config: Config(values: ["background-sessions": ["true"]])),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
+            recentDirectories: InMemoryRecentDirectoriesStore(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

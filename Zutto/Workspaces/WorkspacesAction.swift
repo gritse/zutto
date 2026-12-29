@@ -97,6 +97,11 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The list of remote machines was read, or could not be.
     case remotes(RemotesAction)
 
+    // MARK: Recent directories
+
+    /// The recent directories were read, or the person was in one for long enough.
+    case recentDirectories(RecentDirectoriesAction)
+
     // MARK: Background sessions
 
     /// Something happened to what the window knows of Zutto's daemon: it was found

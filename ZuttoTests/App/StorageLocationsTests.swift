@@ -23,6 +23,7 @@ struct StorageLocationsTests {
 
         #expect(StorageLocations.standard.configDirectory.path == home + "/.config/zutto")
         #expect(StorageLocations.standard.layoutFile.path == home + "/Library/Application Support/Zutto/layout.json")
+        #expect(StorageLocations.standard.recentDirectoriesFile.path == home + "/Library/Application Support/Zutto/recent-directories.json")
     }
 
     @Test func variableMovesTheConfigAndTheLayoutIntoItsFolder() {
@@ -30,6 +31,7 @@ struct StorageLocationsTests {
 
         #expect(locations.configDirectory.path == "/tmp/zutto-scratch")
         #expect(locations.layoutFile.path == "/tmp/zutto-scratch/layout.json")
+        #expect(locations.recentDirectoriesFile.path == "/tmp/zutto-scratch/recent-directories.json")
     }
 
     @Test func folderWithATrailingSlashIsTheSameFolder() {

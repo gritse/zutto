@@ -6,7 +6,7 @@
 import Foundation
 
 /// Where the app keeps its files: the settings and the remote machines it reads, and
-/// the layout it saves.
+/// the layout and the recent directories it saves.
 ///
 /// They are the person's own places, unless the `ZUTTO_HOME` environment variable
 /// names a folder. Then everything is read and written under that folder, so a launch
@@ -31,7 +31,7 @@ nonisolated struct StorageLocations: Equatable, Sendable {
 
 nonisolated extension StorageLocations {
     /// Everything in one folder: `config`, `themes` and `remotes.json` at its top,
-    /// `layout.json` beside them.
+    /// `layout.json` and `recent-directories.json` beside them.
     init(home: URL) {
         self.init(configDirectory: home, layoutFile: home.appending(path: "layout.json"))
     }
@@ -52,6 +52,11 @@ nonisolated extension StorageLocations {
 }
 
 nonisolated extension StorageLocations {
+    /// The file the recent directories are kept in between launches, beside the layout.
+    var recentDirectoriesFile: URL {
+        layoutFile.deletingLastPathComponent().appending(path: "recent-directories.json")
+    }
+
     /// The folder the scripts of the shell integration are written under for the old
     /// view's shells, beside the layout: a session's shell has them from its agent.
     var shellScriptsFolder: URL {

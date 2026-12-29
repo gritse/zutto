@@ -32,6 +32,7 @@ final class SettingsStoreTests {
             configLoader: FileConfigLoader(directory: folder.url),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
+            recentDirectories: InMemoryRecentDirectoriesStore(),
             sounds: sounds,
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

@@ -19,6 +19,7 @@ struct UpdatesStoreTests {
             configLoader: configLoader,
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
+            recentDirectories: InMemoryRecentDirectoriesStore(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

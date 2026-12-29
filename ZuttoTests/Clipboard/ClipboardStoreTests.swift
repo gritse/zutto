@@ -22,6 +22,7 @@ struct ClipboardStoreTests {
             configLoader: FixedConfigLoader(config: .inAppView(values)),
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
+            recentDirectories: InMemoryRecentDirectoriesStore(),
             sounds: sounds,
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

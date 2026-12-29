@@ -50,6 +50,7 @@ final class WorkspacesStore {
     /// Where Zutto's skill for Claude Code goes, as the offer names it.
     let claudeSkillFolder: String
     private let remotes: RemotesHandler
+    private let recentDirectories: RecentDirectoriesHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
 
@@ -72,6 +73,8 @@ final class WorkspacesStore {
     ///   - configLoader: Where the settings are read from.
     ///   - layoutStore: Where the layout is kept between launches.
     ///   - layoutSaves: What decides when a layout that changed is saved.
+    ///   - recentDirectories: Where the directories the person worked in lately are
+    ///     kept between launches.
     ///   - sounds: What plays the sound of a tab that asks for attention.
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
@@ -96,8 +99,8 @@ final class WorkspacesStore {
     ///   - catalogTimes: How long and how often the agent is tried. Tests shorten it.
     ///   - reattachWait: How long a tab waits before it attaches again to a holder
     ///     that did not listen yet. Tests shorten it.
-    ///   - retryTiming: What the window's retries wait on, and what says this Mac
-    ///     woke. Tests play it.
+    ///   - retryTiming: What the window's retries and the time in a directory wait on,
+    ///     and what says this Mac woke. Tests play it.
     ///   - claudeSessionDelay: How long after Claude Code's last report its session is
     ///     asked for. Tests shorten it.
     ///   - searchDelay: How long after the last keystroke in a find bar the terminal is
@@ -111,7 +114,7 @@ final class WorkspacesStore {
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
-    /// None of the sixteen services, from `sessions` to `updates`, has a default, so
+    /// None of the seventeen services, from `sessions` to `updates`, has a default, so
     /// that no test or preview starts a shell, reaches the person's real config or
     /// layout, makes a sound, shows an alert, quits the app, copies settings, runs
     /// Claude Code, reads the person's list of machines, connects to one, asks the
@@ -125,6 +128,7 @@ final class WorkspacesStore {
         configLoader: any ConfigLoading,
         layoutStore: any LayoutStoring,
         layoutSaves: any LayoutSaveScheduling,
+        recentDirectories: any RecentDirectoriesStoring,
         sounds: any SoundPlaying,
         closeQuestions: any CloseQuestionAsking,
         app: any AppTerminating,
@@ -164,6 +168,7 @@ final class WorkspacesStore {
         )
         claudeSkillFolder = claudeSkillInstaller.skillFolder
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
+        self.recentDirectories = RecentDirectoriesHandler(store: recentDirectories, timing: retryTiming)
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         imagePaste = ImagePasteHandler(
             connections: remoteConnections,
@@ -213,6 +218,10 @@ final class WorkspacesStore {
 
         remotes.onAction = { [weak self] action in
             self?.send(.remotes(action))
+        }
+
+        self.recentDirectories.onAction = { [weak self] action in
+            self?.send(.recentDirectories(action))
         }
 
         self.daemon.onAction = { [weak self] action in
@@ -504,6 +513,9 @@ final class WorkspacesStore {
 
         case .remotes(let effect):
             remotes.execute(effect)
+
+        case .recentDirectories(let effect):
+            recentDirectories.execute(effect)
 
         case .daemon(let effect):
             daemon.execute(effect)

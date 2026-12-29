@@ -7,7 +7,8 @@
 ///
 /// A machine is known by its name: no two in the list share one, and a workspace that
 /// is kept between launches remembers its machine by it. Changing a machine's
-/// destination in the file keeps it the same machine. Renaming it makes it another.
+/// destination in the file keeps it the same machine. Renaming it makes it another, but
+/// for the recent directories, which follow it (`RecentDirectoriesState.followMachines`).
 nonisolated struct RemoteMachine: Equatable, Sendable, Identifiable {
     /// What the machine is called, as the person wrote it, with no blanks around it
     /// and nothing at its start or its end that shows nothing.

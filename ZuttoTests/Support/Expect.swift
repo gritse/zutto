@@ -148,6 +148,29 @@ func expect(
     #expect(result.imported == expectedImports, sourceLocation: sourceLocation)
 }
 
+/// Applies one action to the recent directories and checks everything it did.
+///
+/// - Parameters:
+///   - effects: Every effect the action must return, in order.
+///   - changes: Turns the recent directories before the action into those expected after
+///     it. Left out, the action must change nothing.
+func expect(
+    _ action: RecentDirectoriesAction,
+    on recents: inout RecentDirectoriesState,
+    effects expected: [RecentDirectoriesEffect] = [],
+    sourceLocation: SourceLocation = #_sourceLocation,
+    changes: (inout RecentDirectoriesState) -> Void = { _ in }
+) {
+    var expectedRecents = recents
+
+    changes(&expectedRecents)
+
+    let effects = recentDirectoriesReduce(recents: &recents, action: action)
+
+    #expect(recents == expectedRecents, sourceLocation: sourceLocation)
+    #expect(effects == expected, sourceLocation: sourceLocation)
+}
+
 /// Applies one action to the search of a tab and checks everything it did.
 ///
 /// - Parameters:

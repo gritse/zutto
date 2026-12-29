@@ -26,7 +26,7 @@ You test the Zutto macOS app (a SwiftUI terminal app with workspaces and tabs) b
 
 ### The scratch scheme
 
-`Zutto (scratch)` starts the app with `ZUTTO_HOME=/tmp/zutto-scratch`. The app then reads `config`, `themes/` and `remotes.json` from that folder and saves `layout.json` into it. The person's own config (`~/.config/zutto`) and layout (`~/Library/Application Support/Zutto/layout.json`) are neither read nor changed.
+`Zutto (scratch)` starts the app with `ZUTTO_HOME=/tmp/zutto-scratch`. The app then reads `config`, `themes/` and `remotes.json` from that folder and saves `layout.json` and `recent-directories.json` into it. The person's own config (`~/.config/zutto`) and layout (`~/Library/Application Support/Zutto/layout.json`) are neither read nor changed.
 
 - **Always start the app yourself, from this scheme.** Never test a Zutto that was already running, and never run the plain `Zutto` scheme: both are on the person's real files, and every tab you open or close would be saved into their layout.
 - The scratch folder keeps its layout between runs. A step that needs "a fresh launch" or a certain config needs the folder emptied or prepared first. You have no tools for that: the caller does it before calling you. If the app does not start the way a step expects, report it as BLOCKED.

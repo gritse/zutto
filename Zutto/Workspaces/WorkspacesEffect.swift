@@ -32,6 +32,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of knowing the remote machines.
     case remotes(RemotesEffect)
 
+    /// A side effect of listing the directories the person worked in lately.
+    case recentDirectories(RecentDirectoriesEffect)
+
     /// A side effect of knowing where Zutto's daemon stands.
     case daemon(DaemonEffect)
 

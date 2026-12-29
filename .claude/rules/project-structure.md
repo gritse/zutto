@@ -262,6 +262,10 @@ Zutto/
 │                   loader, fake, and the state, action, effect and reducer for reading them,
 │                   with the handler that carries the effects out, and what the sidebar
 │                   tells of a file that is wrong: the notice, its button and its popover
+├── RecentDirectories/  the directories the person worked in lately: one of them, the state,
+│                   action, effect and reducer, which directory is in front, which is a home
+│                   folder, the handler with the clock, the time spent in each, the file's
+│                   format and error, the store protocol, file store and fake
 ├── GhosttyImport/  the offer, made once, to copy the person's Ghostty settings: phase, action,
 │                   effect, reducer, the handler that carries the effects out, the importer
 │                   protocol, file importer with what it writes, fake, the filter that

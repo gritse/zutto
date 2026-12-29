@@ -23,6 +23,9 @@ import Foundation
 /// Whatever the action did, the workspace and tabs selected afterwards are noted, for
 /// the selection to return to when the selected one closes: see `noteSelections(movedBy:)`.
 ///
+/// Whatever the action did, the time the person spends in the directory in front
+/// counts for the recent directories: see `followDirectoryInFront`.
+///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
 /// yet, is attached: see `attachShownTabsOfCatalog`.
 ///
@@ -79,6 +82,7 @@ nonisolated func workspacesReduce(
     attendToTabsInSight(in: &state)
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
+    effects += state.followDirectoryInFront()
 
     // First, so that a reply reaches a session before the action's own effects end it
     // or let go of it.
@@ -263,8 +267,9 @@ private nonisolated func reduce(
         // daemon is looked at before any tab asks it for a session, so that one an
         // update of the app left behind is replaced first. The copies of the agent
         // that are of no use any more are taken away at every launch, whatever this
-        // one uses.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions))]
+        // one uses. The recent directories are read after the machines, as those of
+        // a machine that is not listed any more go.
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)), .recentDirectories(.load)]
 
     case .endEverythingRequested:
         return state.requestEndingEverything()
@@ -492,11 +497,24 @@ private nonisolated func reduce(
         return state.changeMachines(edit, isInSettings: true)
 
     case .remotes(let action):
+        let before = state.remotes.machines
         let changes = remotesReduce(remotes: &state.remotes, action: action)
 
         state.withdrawOutdatedRemotesQuestion()
 
-        return changes.effects.map(WorkspacesEffect.remotes) + follow((changes.gone, changes.back), in: &state)
+        let recents = state.recentDirectories.followMachines(from: before, to: state.remotes)
+
+        return changes.effects.map(WorkspacesEffect.remotes)
+            + follow((changes.gone, changes.back), in: &state)
+            + recents.map(WorkspacesEffect.recentDirectories)
+
+    case .recentDirectories(let action):
+        let effects = recentDirectoriesReduce(recents: &state.recentDirectories, action: action)
+
+        // What was read may be on a machine that is not listed any more.
+        let followed = state.recentDirectories.followMachines(from: state.remotes.machines, to: state.remotes)
+
+        return (effects + followed).map(WorkspacesEffect.recentDirectories)
 
     case .ghosttyImport(let action):
         let result = ghosttyImportReduce(phase: &state.ghosttyImport, action: action)

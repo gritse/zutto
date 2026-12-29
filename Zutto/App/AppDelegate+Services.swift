@@ -38,6 +38,12 @@ extension AppDelegate {
         ProcessInfo.processInfo.isRunningTests ? InMemoryLayoutStore() : FileLayoutStore(file: file)
     }
 
+    /// Where the directories the person worked in lately are kept between launches. A
+    /// launch that hosts the unit tests neither reads nor changes the person's.
+    static func makeRecentDirectoriesStore(file: URL) -> any RecentDirectoriesStoring {
+        ProcessInfo.processInfo.isRunningTests ? InMemoryRecentDirectoriesStore() : FileRecentDirectoriesStore(file: file)
+    }
+
     /// Where the scripts of the shell integration are written for the shells of the old
     /// view, which the app starts itself. A launch that hosts the unit tests writes none.
     static func shellScriptsFolder(in locations: StorageLocations) -> String? {

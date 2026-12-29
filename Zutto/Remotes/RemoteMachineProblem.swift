@@ -28,6 +28,15 @@ nonisolated enum RemoteMachineProblem: Equatable, Sendable {
     /// A machine named as an earlier one in the list is. The earlier one was kept.
     case duplicateName(String)
 
+    /// Whether a machine the person wrote is missing from the list because of it, under
+    /// a name that nothing else in the list has.
+    var leavesOutAMachine: Bool {
+        switch self {
+        case .unreadableEntry, .badDestination: true
+        case .unknownField, .duplicateName: false
+        }
+    }
+
     /// What was left out, in words that follow "Ignored in remotes.json:", in the log
     /// and where the window lists them.
     var message: String {
