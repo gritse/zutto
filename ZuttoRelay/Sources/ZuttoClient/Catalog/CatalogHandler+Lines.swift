@@ -150,19 +150,29 @@ extension CatalogHandler {
     /// at instead (`beginCheck`). It is noticed here, as the system tells of a wake
     /// only a moment after what waited goes on. While such a look is under way, it
     /// alone says whether the connection is there.
+    ///
+    /// Each turn reads the time once, and tells by that one reading both how long it is
+    /// since the turn before and whether anything is late. So a sleep is seen wherever
+    /// in a turn it falls: with a reading for each, one that fell between the two made
+    /// everything late with no sleep to be seen.
     private func giveUpWhenUnanswered() async {
         let step = min(times.answer, times.pingAnswer, times.heartbeat ?? times.answer) / 4
 
-        while !Task.isCancelled {
-            let asked = timing.now
+        var last = timing.now
 
-            guard let waited = await wait(step) else {
+        while !Task.isCancelled {
+            guard (try? await timing.sleep(for: step)) != nil, !Task.isCancelled else {
                 return
             }
 
-            if waited == .overslept, let limits = times.wakeCheck {
+            let now = timing.now
+            let before = last
+
+            last = now
+
+            if let limits = times.wakeCheck, now - before > step + limits.oversleep {
                 // The notice of the wake may have come first, and has it looked at.
-                if checkedAt.map({ $0 <= asked }) ?? true {
+                if checkedAt.map({ $0 <= before }) ?? true {
                     beginCheck(within: limits, isToldOfTheWake: false)
                 }
 
@@ -173,7 +183,6 @@ extension CatalogHandler {
                 continue
             }
 
-            let now = timing.now
             let isRequestLate = sentAt.values.min().map { isLate($0, times.answer, at: now) } ?? false
             let isPingLate = pingSentAt.map { isLate($0, times.pingAnswer, at: now) } ?? false
 

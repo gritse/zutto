@@ -33,12 +33,6 @@ extension CatalogHandler {
         var waiting: Task<Void, Never>
     }
 
-    /// How a wait went: as long as asked, or far longer, as this Mac slept meanwhile.
-    enum Waited {
-        case asAsked
-        case overslept
-    }
-
     /// This Mac woke from sleep: a connection that looks open is asked at once
     /// whether it still is, with the next `ping`, or with a look at it of its own for a
     /// machine whose times have one. A look under way, begun as the handler noticed the
@@ -61,21 +55,6 @@ extension CatalogHandler {
         }
 
         check?.isToldOfTheWake = true
-    }
-
-    /// Waits, and says how that went, or `nil` when the task was cancelled.
-    func wait(_ time: Duration) async -> Waited? {
-        let asked = timing.now
-
-        guard (try? await timing.sleep(for: time)) != nil, !Task.isCancelled else {
-            return nil
-        }
-
-        guard let limits = times.wakeCheck, timing.now - asked > time + limits.oversleep else {
-            return .asAsked
-        }
-
-        return .overslept
     }
 
     /// Looks whether the connection is there, from now on: a `ping` goes out, also while
@@ -173,13 +152,20 @@ extension CatalogHandler {
     /// connection is in doubt as ever, and is proven.
     private func waitForALine(within limits: WakeCheck) -> Task<Void, Never> {
         Task {
+            var last = timing.now
+
             for (time, isLast) in [(limits.suspicion, false), (limits.answer - limits.suspicion, true)] {
-                guard let waited = await wait(time) else {
+                guard (try? await timing.sleep(for: time)) != nil, !Task.isCancelled else {
                     return
                 }
 
+                let now = timing.now
+                let before = last
+
+                last = now
+
                 // Asleep again: whatever was to come had no chance to.
-                guard waited == .asAsked else {
+                guard now - before <= time + limits.oversleep else {
                     beginCheck(within: limits, isToldOfTheWake: false)
 
                     return

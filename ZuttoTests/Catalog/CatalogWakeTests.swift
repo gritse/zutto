@@ -120,6 +120,72 @@ struct CatalogWakeTests {
         #expect(run.said.last == .unreachable(Self.machine, .noReply))
     }
 
+    /// Time in which the Mac falls asleep as somebody reads the clock: nothing that reads
+    /// it twice may take what lies between for time awake.
+    private final class SleepingAtAReading: RetryTiming {
+        var onWake: () -> Void = {}
+
+        let awake = FakeRetryTiming()
+
+        /// How many readings are left until the Mac sleeps, or `nil` for none.
+        var readingsLeft: Int?
+
+        var now: ContinuousClock.Instant {
+            if let left = readingsLeft {
+                readingsLeft = left > 1 ? left - 1 : nil
+
+                if left == 1 {
+                    awake.elapse(.seconds(20))
+                }
+            }
+
+            return awake.now
+        }
+
+        func sleep(for wait: Duration) async throws {
+            try await awake.sleep(for: wait)
+        }
+    }
+
+    /// The Mac sleeps with a `ping` on its way, at any moment of what the handler does:
+    /// between any two readings of the clock. The `ping` is never late for it.
+    @Test(arguments: 1...6)
+    func aPingIsNotLateWhereverTheSleepFalls(reading: Int) async {
+        let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
+        let timing = SleepingAtAReading()
+        let handler = CatalogHandler(agent: agent, build: .tests, times: .listedMachine, timing: timing, machine: Self.machine)
+        var actions: [CatalogAction] = []
+
+        handler.onAction = { actions.append($0) }
+        agent.answersPings = false
+        handler.execute(.connect(Self.machine))
+        await waitUntil(timeout: .seconds(30)) { timing.awake.waiting == 2 }
+
+        // Quiet for five seconds, and then a `ping` that is not answered. It is not late yet
+        // at the last of the readings, a turn having one at least.
+        for _ in 0..<5 {
+            timing.awake.elapse(.milliseconds(1250))
+            await waitUntil(timeout: .seconds(30)) { timing.awake.waiting == 2 }
+        }
+
+        #expect(agent.sent == [.ping(id: CatalogHandler.pingID)])
+
+        agent.answersPings = true
+        timing.readingsLeft = reading
+
+        for _ in 0..<12 {
+            timing.awake.elapse(.milliseconds(1250))
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(timing.readingsLeft == nil)
+        #expect(agent.connects == 1)
+        #expect(agent.givenUp + agent.givenUpAsDead == 0)
+        #expect(!actions.contains(.suspected(Self.machine)))
+
+        handler.stop()
+    }
+
     // MARK: Noticing the sleep
 
     /// The notice of the wake comes before any wait went on: the look begins at once.
