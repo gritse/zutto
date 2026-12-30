@@ -23,6 +23,17 @@ struct RootScreen: View {
     /// Whether the sheet that is up, or was last, is for a new machine.
     @State private var isAdding: Bool
 
+    /// Whether the sheet that goes is closed for a notification: the person did not say that
+    /// they do not want what they typed.
+    @State private var isClosedForNotification = false
+
+    /// How the list begins, and how often a notification had it begin anew.
+    @State private var start = ListStart.lastTab
+    @State private var beginnings = 0
+
+    /// Whether the person is told that the tab they came for was closed.
+    @State private var tabWasClosed = false
+
     init(sheet: MachineSheet? = nil) {
         _sheet = State(initialValue: sheet)
         _isAdding = State(initialValue: sheet?.isNew == true)
@@ -35,15 +46,28 @@ struct RootScreen: View {
             } else if store.showsWelcome, !store.isDemo {
                 WelcomeScreen(addMachine: { add() }, tryDemo: { shown?.tryDemo() }, about: { sheet = .about })
             } else {
-                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() }, notifications: { sheet = .notifications }, about: { sheet = .about })
+                // Made anew it takes along whatever the person had open over it.
+                MachinesScreen(
+                    start: start,
+                    open: { sheet = .open($0) },
+                    edit: { sheet = .edit($0) },
+                    add: { add() },
+                    notifications: { sheet = .notifications },
+                    about: { sheet = .about },
+                    tabWasClosed: { tabWasClosed = true }
+                )
+                .id(beginnings)
             }
+        }
+        .onChange(of: store.notificationTarget, initial: true) {
+            show(store.notificationTarget)
         }
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
             await pictures.tidy(in: store)
         }
         .modifier(PicturesWhileAway(pictures: pictures))
         .modifier(NewMachineOffer {
-            if sheet == nil {
+            if sheet == nil, store.notificationTarget == nil, start == .lastTab {
                 add()
             }
         })
@@ -56,7 +80,25 @@ struct RootScreen: View {
             case .about: AboutSheet()
             }
         }
+        .modifier(ClosedTabAlert(tabWasClosed: $tabWasClosed))
         .modifier(FailureAlert())
+    }
+
+    /// Shows what the notification that was tapped leads to, in place of whatever is open.
+    private func show(_ target: NotificationTarget?) {
+        switch target {
+        case nil, .awaited: return
+        case .tab(let tab): start = .tab(tab)
+        case .closedTab, .list, .notifications: start = .list
+        }
+
+        let next: MachineSheet? = target == .notifications ? .notifications : nil
+
+        beginnings += 1
+        isClosedForNotification = sheet != nil && sheet?.id != next?.id
+        sheet = next
+        tabWasClosed = target == .closedTab
+        store.showedNotificationTarget()
     }
 
     private func add() {
@@ -65,12 +107,20 @@ struct RootScreen: View {
     }
 
     /// A form that was closed is not wanted, nor is a machine that is still only being tried
-    /// then. A form that came while another sheet was up is offered now.
+    /// then. A form that came while another sheet was up is offered now. One that was closed for
+    /// a notification is kept, and is offered with "Add Machine" and at the next start.
     private func sheetClosed() {
+        let isWanted = isClosedForNotification
+
+        isClosedForNotification = false
+
         if isAdding {
             isAdding = false
-            store.newMachineForm = nil
-        } else if store.newMachineForm != nil {
+
+            if !isWanted {
+                store.newMachineForm = nil
+            }
+        } else if !isWanted, store.newMachineForm != nil {
             add()
         }
 

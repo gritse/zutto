@@ -22,9 +22,14 @@ final class FailureHold {
         holders.remove(holder)
     }
 
+    /// Whether something is open that a notice has to wait for.
+    var isHeld: Bool {
+        !holders.isEmpty
+    }
+
     /// What is said of the changes that failed: nothing while something is open. The engine
     /// keeps them until they are put away.
     func shown(_ failed: FailedChanges?) -> FailedChanges? {
-        holders.isEmpty ? failed : nil
+        isHeld ? nil : failed
     }
 }

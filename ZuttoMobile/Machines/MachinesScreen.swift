@@ -15,14 +15,23 @@ struct MachinesScreen: View {
     @Environment(TerminalPictures.self) private var pictures
     @Environment(MessageDrafts.self) private var drafts
 
+    /// What it begins with. Whoever wants another beginning makes the screen anew (`id`).
+    private let start: ListStart
+
     let open: (Machine) -> Void
     let edit: (Machine) -> Void
     let add: () -> Void
     let notifications: () -> Void
     let about: () -> Void
 
+    /// Called when the tab a notification led to turns out to be closed.
+    private let tabWasClosed: () -> Void
+
     /// The tab whose terminal is open.
-    @State private var path: [WorkspaceTab.ID] = []
+    @State private var path: [WorkspaceTab.ID]
+
+    /// The tab a notification led to.
+    @State private var awaited: AwaitedTab
 
     /// The tab that is shown, for the next run (`TerminalScreen` says it, too).
     @SceneStorage(OpenTab.key) private var openTab = ""
@@ -48,6 +57,33 @@ struct MachinesScreen: View {
     @State private var isNamingFolder = false
 
     @State private var unreached = UnreachedMachines()
+
+    init(
+        start: ListStart = .lastTab,
+        open: @escaping (Machine) -> Void,
+        edit: @escaping (Machine) -> Void,
+        add: @escaping () -> Void,
+        notifications: @escaping () -> Void,
+        about: @escaping () -> Void,
+        tabWasClosed: @escaping () -> Void = {}
+    ) {
+        self.start = start
+        self.open = open
+        self.edit = edit
+        self.add = add
+        self.notifications = notifications
+        self.about = about
+        self.tabWasClosed = tabWasClosed
+
+        var tab: WorkspaceTab.ID?
+
+        if case .tab(let id) = start {
+            tab = id
+        }
+
+        _path = State(initialValue: tab.map { [$0] } ?? [])
+        _awaited = State(initialValue: AwaitedTab(tab))
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -89,7 +125,9 @@ struct MachinesScreen: View {
             .navigationTitle(editMode.isEditing ? Text("\(selected.count) Selected") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WorkspaceTab.ID.self) { id in
+                // Another tab in its place is another screen: it keeps the tab it began with.
                 TerminalScreen(id: id, pictures: pictures, drafts: drafts)
+                    .id(id)
             }
             .toolbar {
                 if isEditing {
@@ -120,6 +158,11 @@ struct MachinesScreen: View {
         .renameAlert(title: "New Folder", name: "", prompt: ZuttoStore.newFolderName, button: "Create", isPresented: $isNamingFolder) { name in
             makeFolder(named: name)
         }
+        .onChange(of: awaitedCover, initial: true) {
+            if awaited.look(at: awaitedCover?.cover, isOpen: awaitedCover?.isOpen == true) {
+                tabWasClosed()
+            }
+        }
         .onAppear {
             if store.keepsUnfinished {
                 collapsed = keptCollapsed
@@ -148,9 +191,20 @@ struct MachinesScreen: View {
         }
     }
 
-    /// Opens the tab that was shown when the app ended, if it is in its machine's list.
+    /// What covers the tab that is awaited, and whether it is open.
+    private struct AwaitedCover: Equatable {
+        let cover: TerminalCover?
+        let isOpen: Bool
+    }
+
+    private var awaitedCover: AwaitedCover? {
+        awaited.id.map { AwaitedCover(cover: store.terminal(for: $0).cover, isOpen: path == [$0]) }
+    }
+
+    /// Opens the tab that was shown when the app ended, if it is in its machine's list, and
+    /// nothing else is to be opened.
     private func openLastTab() {
-        guard store.keepsUnfinished, path.isEmpty, let tab = WorkspaceTab.ID(rawValue: openTab), store.tab(tab) != nil else {
+        guard start == .lastTab, store.notificationTarget == nil, store.keepsUnfinished, path.isEmpty, let tab = WorkspaceTab.ID(rawValue: openTab), store.tab(tab) != nil else {
             openTab = path.first?.rawValue ?? ""
 
             return

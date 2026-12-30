@@ -102,6 +102,15 @@ final class NotificationsUITests: XCTestCase {
         app.row("attic.local").awaited()
     }
 
+    /// The app starts for it: the first screen has the tab, and the way back leads to the list.
+    func testANotificationThatWasTappedOpensItsTab() {
+        let app = XCUIApplication.launched(on: "notificationTapped")
+
+        app.textViews["Terminal"].awaited()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.row("Studio").awaited()
+    }
+
     func testTheDemoSaysThatItSendsNothing() {
         let app = XCUIApplication.launched(on: "firstLaunch")
 
