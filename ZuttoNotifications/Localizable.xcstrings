@@ -1,0 +1,30 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A tab" : {
+      "comment" : "In place of the name of a tab that has none."
+    },
+    "Failed." : {
+      "comment" : "A notification under the name of a tab: the program in it failed."
+    },
+    "Finished." : {
+      "comment" : "A notification under the name of a tab: the program in it finished."
+    },
+    "Needs you." : {
+      "comment" : "A notification under the name of a tab: the program in it waits for the person's answer."
+    },
+    "Needs you. %lld more tabs there do, too." : {
+      "comment" : "A notification under the name of a tab. Only for two or more: that many other tabs of the same machine wait for the person as well."
+    },
+    "Needs you. 1 more tab there does, too." : {
+      "comment" : "A notification under the name of a tab: one other tab of the same machine waits for the person as well."
+    },
+    "Notifications from this machine arrive." : {
+      "comment" : "The notification a person asked for, to see that one arrives. Its title is the name of the machine."
+    },
+    "There is news." : {
+      "comment" : "A notification under the name of a tab: something happened there that this version of the app has no word for."
+    }
+  },
+  "version" : "1.0"
+}

@@ -7,8 +7,9 @@
 # It has four parts, and stops at the first thing that is wrong:
 #
 #   1. Without Xcode, on a Mac or on Linux: the rules of the app's SSH package,
-#      ZuttoSSH, of its engine, ZuttoEngine, and of the engine's test app,
-#      ZuttoEngineDemo, that no build holds, looked for as text in their files; what
+#      ZuttoSSH, of its engine, ZuttoEngine, of the extension that opens a message to
+#      the phone, ZuttoNotifications, and of the engine's test app, ZuttoEngineDemo,
+#      that no build holds, looked for as text in their files; what
 #      build.sh reads of the project's file and compares with the package (build.sh
 #      --check-project); what the project says of the app's own target and of the test
 #      app's; and that the project's Package.resolved names every package of ZuttoSSH
@@ -28,6 +29,12 @@
 #      the scheme's test action passes that argument, so that the tests the app hosts
 #      never run on the real store; and the target's identifiers, version, build
 #      number, its answer on encryption and schemes are as the project's rules say.
+#
+#      Of the extension: it links and imports ZuttoPush alone, reads one keychain item and
+#      writes one file, reaches no network, waits for nothing and logs nothing. And this
+#      phone's key for the machines stays out of its reach: the app's own access group is
+#      the first of its entitlements, where the key lies, and the extension is in the
+#      shared one alone. The parts with Xcode read the same from the built app.
 #   2. Builds ZuttoSSH for the Mac, a warning in it being an error, and runs all of its
 #      tests there: those against a server inside the test, and those against the
 #      Mac's own /usr/sbin/sshd, which each test starts as the current user on a free
@@ -91,6 +98,9 @@ schemes=Zutto.xcodeproj/xcshareddata/xcschemes
 app=ZuttoMobile
 tests=ZuttoMobileTests
 ui_tests=ZuttoMobileUITests
+
+# The app's extension, which opens a message to the phone while the app is not running.
+notifications=ZuttoNotifications
 
 # The app's SSH package, the only place that knows an SSH library.
 ssh=ZuttoSSH
@@ -206,8 +216,8 @@ check_text() {
     found=$(found_in 'volume(Available|Total)Capacity|systemFreeSize|systemSize|statv?fs|getattrlist|activeInputModes' "$app" "$engine/Sources" "$ssh/Sources")
     refuse "the app asks neither for the disk's space nor for the active keyboards: a use needs a reason in PrivacyInfo.xcprivacy" "$found"
 
-    found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit)|URLSession|WKWebView' "$app")
-    refuse "the keychain and the network are $engine's, and no screen's" "$found"
+    found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit|UserNotifications)|URLSession|WKWebView' "$app")
+    refuse "the keychain, the network and the notifications are $engine's, and no screen's" "$found"
 
     # A picture or a file that is attached is copied and made smaller before the engine keeps it.
     found=$(found_in 'FileManager|FileHandle|\.write\(to:' "$app" | grep -v "^$app/Message/AttachmentMaker.swift:" || true)
@@ -257,6 +267,45 @@ check_text() {
 
     [ "$(found_in 'ZuttoStore\.demo\(\)' "$app/Demo/ShownStore.swift" | grep -c .)" = 1 ] ||
         fail "$app/Demo/ShownStore.swift does not make the store of the demo in one place"
+}
+
+# The rules of the extension that no build holds. It has the keys that open the machines'
+# messages and runs while the phone is locked, so it is as small as it can be: it opens one
+# message, at once, and reaches nothing else.
+check_notifications_text() {
+    local found
+
+    [ -d "$notifications" ] ||
+        fail "$notifications is not in $repository"
+
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' "$notifications")
+    found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*import (Foundation|UserNotifications|ZuttoPush)[[:space:]]*$' |
+        grep -vE "^$notifications/SharedKeys\.swift:[0-9]+:import Security[[:space:]]*\$" || true)
+    refuse "$notifications imports ZuttoPush alone of Zutto's code, and Security in SharedKeys.swift alone" "$found"
+
+    # It reads one item, and writes and deletes none.
+    found=$(found_in 'SecItem|kSec' "$notifications" | grep -v "^$notifications/SharedKeys.swift:" || true)
+    refuse "the keychain is read in $notifications/SharedKeys.swift alone" "$found"
+
+    found=$(found_in 'SecItem(Add|Update|Delete)' "$notifications")
+    refuse "$notifications changes nothing in the keychain" "$found"
+
+    # Without a group it would look for the item among everything it reaches.
+    [ -n "$(found_in 'kSecAttrAccessGroup: group' "$notifications/SharedKeys.swift")" ] ||
+        fail "$notifications/SharedKeys.swift does not name the access group it reads from"
+
+    found=$(found_in 'FileManager|FileHandle|\.write\(to:|contentsOf:' "$notifications" | grep -v "^$notifications/SeenFile.swift:" || true)
+    refuse "files are read and written in $notifications/SeenFile.swift alone" "$found"
+
+    found=$(found_in 'URLSession|URLRequest|CFSocket|CFStream|NWConnection|UserDefaults' "$notifications")
+    refuse "$notifications reaches no network, and keeps nothing in the user defaults" "$found"
+
+    # It hands the notification over in the same turn, whatever happens.
+    found=$(found_in '(^|[^A-Za-z0-9_])(await|async|Task|DispatchQueue|DispatchSemaphore|Thread|Timer|sleep|usleep|fatalError|preconditionFailure|try!)([^A-Za-z0-9_]|$)' "$notifications" | grep -vE ':[0-9]+:[[:space:]]*//' || true)
+    refuse "$notifications waits for nothing and gives up at nothing" "$found"
+
+    found=$(found_in '(^|[^A-Za-z0-9_])(print|debugPrint|dump|NSLog|os_log|Logger)\(' "$notifications")
+    refuse "$notifications writes no log and prints nothing: it knows what a message says" "$found"
 }
 
 # What is built into the app that others made, besides the packages, and the packages the
@@ -544,6 +593,74 @@ setting() {
     target_block "$target" | { grep -F "\"$name\": " || true; } | sed 's/^[^:]*: "\(.*\)",$/\1/' | head -1
 }
 
+# The access groups a file of entitlements names, in its order, one a line.
+access_groups() {
+    awk '
+        /<key>keychain-access-groups<\/key>/ { named = 1; next }
+        named && /<\/array>/ { exit }
+        named && match($0, /<string>.*<\/string>/) { print substr($0, RSTART + 8, RLENGTH - 17) }
+    ' "$1"
+}
+
+# The keys of a file of entitlements, one a line.
+entitled_to() {
+    sed -n 's/.*<key>\(.*\)<\/key>.*/\1/p' "$1"
+}
+
+# This phone's key for logging in to the machines names no access group, as in every app
+# from before there were two, and so lies in the first one the app names. That has to be the
+# app's own: in the other it would be the extension's to read, which opens what strangers
+# send. And the extension is in the shared group alone.
+check_entitlements() {
+    local own='$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)'
+    local shared='$(AppIdentifierPrefix)$(ZUTTO_PUSH_GROUP)'
+    local target file config group identifier
+
+    for target in ZuttoMobile "$demo" "$notifications"; do
+        file=$target/$target.entitlements
+
+        [ "$(setting "$target" CODE_SIGN_ENTITLEMENTS)" = "$file" ] && [ -f "$file" ] ||
+            fail "the $target target is not signed with $file"
+
+        [ "$(setting "$target" INFOPLIST_FILE)" = "$target/Info.plist" ] && grep -qF "<string>$shared</string>" "$target/Info.plist" ||
+            fail "$target/Info.plist does not say the access group that app and extension share (ZuttoPushGroup)"
+    done
+
+    for target in ZuttoMobile "$demo"; do
+        [ "$(access_groups "$target/$target.entitlements")" = "$own
+$shared" ] ||
+            fail "$target/$target.entitlements names other access groups than the app's own first and then the shared one: this phone's key lies in the first, and may not lie where the extension reads. It names:
+$(access_groups "$target/$target.entitlements")"
+    done
+
+    [ "$(access_groups "$notifications/$notifications.entitlements")" = "$shared" ] &&
+        [ "$(entitled_to "$notifications/$notifications.entitlements")" = keychain-access-groups ] ||
+        fail "$notifications/$notifications.entitlements entitles the extension to more than the access group it shares with the app"
+
+    [ "$(entitled_to ZuttoMobile/ZuttoMobile.entitlements | tr '\n' ' ')" = 'aps-environment keychain-access-groups ' ] ||
+        fail "ZuttoMobile/ZuttoMobile.entitlements entitles the app to something else than messages and its access groups"
+
+    # Each build has a group of its own, as it has an identifier of its own: a Debug build
+    # would take the registration of the person's app for one that nobody wants, and end it.
+    for config in Debug Release; do
+        identifier=$(setting ZuttoMobile "PRODUCT_BUNDLE_IDENTIFIER[config=$config]")
+        group=$(setting ZuttoMobile "ZUTTO_PUSH_GROUP[config=$config]")
+
+        [ "$group" = "$identifier.push" ] ||
+            fail "the shared access group of the app's $config build is '$group', not $identifier.push"
+
+        [ "$(setting "$notifications" "ZUTTO_PUSH_GROUP[config=$config]")" = "$group" ] ||
+            fail "the $notifications target's shared access group in a $config build is not the app's, '$group': it would find no key"
+
+        # The system runs an extension only under its app's identifier.
+        [ "$(setting "$notifications" "PRODUCT_BUNDLE_IDENTIFIER[config=$config]")" = "$identifier.Notifications" ] ||
+            fail "the $notifications target's $config identifier is not $identifier.Notifications"
+    done
+
+    [ "$(setting "$demo" ZUTTO_PUSH_GROUP)" = '$(PRODUCT_BUNDLE_IDENTIFIER).push' ] ||
+        fail "the $demo target shares no access group of its own: it would end the registration of the app beside it"
+}
+
 # The names of the project's targets, one a line.
 target_names() {
     sed -n '/^  "targets": \[$/,$p' "$project" | sed -n 's/^      "name": "\(.*\)",$/\1/p'
@@ -575,7 +692,7 @@ dependencies_of() {
 # Whether a target is one of the app for iOS.
 is_ios() {
     case $1 in
-    ZuttoMobile | ZuttoMobileTests | "$ui_tests" | "$demo" | "$demo_tests" | "$demo_ui_tests") return 0 ;;
+    ZuttoMobile | ZuttoMobileTests | "$ui_tests" | "$notifications" | "$demo" | "$demo_tests" | "$demo_ui_tests") return 0 ;;
     *) return 1 ;;
     esac
 }
@@ -585,7 +702,7 @@ is_ios() {
 # folder that is a member of a target of the app for iOS. Each entry of the tree is read
 # whole, whether it is written on one line or on many.
 foreign_members() {
-    awk -v names="$(target_names | tr '\n' '|')" -v ios="ZuttoMobile|ZuttoMobileTests|$ui_tests|$demo|$demo_tests|$demo_ui_tests" '
+    awk -v names="$(target_names | tr '\n' '|')" -v ios="ZuttoMobile|ZuttoMobileTests|$ui_tests|$notifications|$demo|$demo_tests|$demo_ui_tests" '
         function judge(entry,    path, count, list, i, other) {
             if (!match(entry, /"path": "[^"]*"/)) return
 
@@ -648,6 +765,15 @@ check_project() {
 
     build_number=$number
 
+    # App Store Connect refuses an extension with another number than its app's.
+    [ "$(setting "$notifications" CURRENT_PROJECT_VERSION)" = "$number" ] ||
+        fail "the $notifications target's CURRENT_PROJECT_VERSION is '$(setting "$notifications" CURRENT_PROJECT_VERSION)', and the app's is $number: the two rise together"
+
+    [ -z "$(setting "$notifications" MARKETING_VERSION)" ] ||
+        fail "the $notifications target has a MARKETING_VERSION of its own"
+
+    check_entitlements
+
     # The app has the Mac app's identifiers, a debug build's with `debug` in it, by which
     # the library tells that it reaches the debug agents alone.
     for name in 'PRODUCT_BUNDLE_IDENTIFIER[config=Debug]' 'PRODUCT_BUNDLE_IDENTIFIER[config=Release]'; do
@@ -676,6 +802,9 @@ check_project() {
     for name in SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD SUPPORTS_MACCATALYST SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD; do
         [ "$(setting ZuttoMobile "$name")" = NO ] ||
             fail "$name of the ZuttoMobile target is '$(setting ZuttoMobile "$name")', not NO: the iOS app has the Mac app's identifiers, and is offered on the iPhone alone"
+
+        [ "$(setting "$notifications" "$name")" = NO ] ||
+            fail "$name of the $notifications target is not NO, as the app's is"
     done
 
     # Shared code comes from the two libraries that build for iOS: no product that does
@@ -729,6 +858,17 @@ $found"
     [ -z "$found" ] ||
         fail "the ZuttoMobileTests target links a library of Zutto's, which the tests get through the app that hosts them, and would have in their process twice:
 $found"
+
+    # The extension opens messages, and has nothing in it that it does not need for that:
+    # no terminal, no connection, nothing of the engine's.
+    found=$(target_block "$notifications" | sed -n 's/.*"product-name": "\(.*\)",$/\1/p')
+
+    [ "$found" = ZuttoPush ] ||
+        fail "the $notifications target links ZuttoPush and nothing else, and links:
+$found"
+
+    [ "$(dependencies_of ZuttoMobile)" = "$notifications" ] ||
+        fail "the ZuttoMobile target does not depend on $notifications alone, which it brings"
 
     for name in "$ui_tests" "$demo_tests" "$demo_ui_tests"; do
         [ -z "$(target_block "$name" | grep '"product-name"' || true)" ] ||
@@ -994,6 +1134,7 @@ warn_of_the_policy() {
 }
 
 check_text
+check_notifications_text
 check_licenses
 check_ssh_text
 check_engine_text
@@ -1027,6 +1168,14 @@ check_what_is_in_it() {
     # swift-crypto hands on the system's own, and brings a library for other systems.
     ! grep -qiE 'boringssl|CCrypto' "$symbols" ||
         fail "$built has cryptography that is not the system's: its answer on encryption (ITSAppUsesNonExemptEncryption) rests on having none"
+
+    # The same of the extension, which has nothing else of the app's in it either.
+    nm -j "$built/PlugIns/$notifications.appex/$notifications" > "$symbols.appex" 2> /dev/null &&
+        grep -q CryptoKit "$symbols.appex" && grep -q ZuttoPush "$symbols.appex" ||
+        fail "the symbols of $built/PlugIns/$notifications.appex cannot be read"
+
+    ! grep -qiE 'boringssl|CCrypto|NIOSSH|SwiftTerm|Zutto(Engine|Client|Protocol|SSH)' "$symbols.appex" ||
+        fail "$notifications.appex has more in it than what opens a message: $(grep -oiE 'boringssl|CCrypto|NIOSSH|SwiftTerm|Zutto(Engine|Client|Protocol|SSH)' "$symbols.appex" | sort -u | tr '\n' ' ')"
 
     # The previews' recorded screen of Claude Code is for whoever draws the app, and no part of it.
     # Looked for in the program itself: `strings` leaves out a text that begins with another letter
@@ -1095,6 +1244,52 @@ xcode() {
     fi
 }
 
+# What the extension in a built app says of itself, compared with the app.
+check_built_extension() {
+    local built=$1 identifier=$2
+    local extension=$1/PlugIns/$notifications.appex
+    local said group
+
+    [ -d "$extension" ] ||
+        fail "$built does not have $notifications.appex in its PlugIns: no message would be opened"
+
+    said=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$extension/Info.plist")
+    [ "$said" = "$identifier.Notifications" ] ||
+        fail "$extension is '$said', not $identifier.Notifications"
+
+    said="$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$extension/Info.plist") $(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$extension/Info.plist")"
+    [ "$said" = "$version $build_number" ] ||
+        fail "$extension says '$said', and the app is $version $build_number"
+
+    said=$(/usr/libexec/PlistBuddy -c "Print NSExtension:NSExtensionPrincipalClass" "$extension/Info.plist")
+    [ "$said" = "$notifications.NotificationService" ] ||
+        fail "$extension begins with '$said', not $notifications.NotificationService"
+
+    group=$(/usr/libexec/PlistBuddy -c "Print ZuttoPushGroup" "$extension/Info.plist")
+
+    case $group in
+    *"$identifier.push") ;;
+    *) fail "$extension says the shared access group '$group'" ;;
+    esac
+
+    [ "$(/usr/libexec/PlistBuddy -c "Print ZuttoPushGroup" "$built/Info.plist")" = "$group" ] ||
+        fail "$built and its extension say different shared access groups"
+
+    # Only a signed build has its entitlements in it, and in the Simulator they are in the
+    # program itself.
+    case $built in
+    *-iphonesimulator/*)
+        said=$(access_groups <(xcrun segedit "$built/ZuttoMobile" -extract __TEXT __entitlements - | tr -d '\000') | tr '\n' ' ')
+        [ "$said" = "${group%.push} $group " ] ||
+            fail "$built is signed for the access groups '$said', and not for the app's own first and then the shared one: this phone's key would lie where the extension reads"
+
+        said=$(access_groups <(xcrun segedit "$extension/$notifications" -extract __TEXT __entitlements - | tr -d '\000') | tr '\n' ' ')
+        [ "$said" = "$group " ] ||
+            fail "$extension is signed for the access groups '$said', and not for the shared one alone"
+        ;;
+    esac
+}
+
 # What a built app says of itself, compared with the project and the checkout.
 check_built() {
     local built=$1 identifier=$2
@@ -1120,7 +1315,9 @@ check_built() {
     [ "$said" = "$(expected_commit)" ] ||
         fail "$built says commit '$said', and this checkout is at '$(expected_commit)'"
 
-    for file in check.sh commit.sh; do
+    check_built_extension "$built" "$identifier"
+
+    for file in check.sh commit.sh ZuttoMobile.entitlements; do
         [ ! -e "$built/$file" ] ||
             fail "$built has $file in it: the ZuttoMobile folder's entry in project.xcproj excludes it from the target"
     done

@@ -14,7 +14,7 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct DemoApartTests {
-    /// Everything the app keeps: each file with its size and when it was written, and the keychain's two
+    /// Everything the app keeps: each file with its size and when it was written, and the keychain's
     /// items.
     private struct Kept: Equatable {
         var files: [String: String] = [:]
@@ -42,8 +42,10 @@ struct DemoApartTests {
             }
         }
 
-        for item in [KeychainItem.phoneKey, .installation] {
-            if case .found(let data) = await SystemKeychain().read(item) {
+        let keychain = SystemKeychain(sharedGroup: Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String)
+
+        for item in KeychainItem.allCases {
+            if case .found(let data) = await keychain.read(item) {
                 kept.items[item] = .found(data)
             } else {
                 kept.items[item] = .nothing
@@ -74,7 +76,10 @@ struct DemoApartTests {
 
         let before = await Self.kept()
 
-        #expect(before.items.values.allSatisfy { $0 != .nothing })
+        // Nobody wants to be told anything in the test app, so there is nothing for an extension.
+        #expect(before.items[.phoneKey] != .nothing)
+        #expect(before.items[.installation] != .nothing)
+        #expect(before.items[.push] == .nothing)
 
         try await useADemo()
         try await Task.sleep(for: .seconds(1))

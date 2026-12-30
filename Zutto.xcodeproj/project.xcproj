@@ -140,15 +140,45 @@
         {
           "target": "ZuttoMobile",
           "exclusions": [
+            "Info.plist",
             "check.sh",
             "commit.sh",
           ],
         },
       ],
     },
+    {
+      "kind": "folder",
+      "path": "ZuttoNotifications",
+      "target-membership": [
+        "ZuttoNotifications",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "ZuttoNotifications",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "ZuttoMobileTests", "target-membership": [ "ZuttoMobileTests" ] },
     { "kind": "folder", "path": "ZuttoMobileUITests", "target-membership": [ "ZuttoMobileUITests" ] },
-    { "kind": "folder", "path": "ZuttoEngineDemo", "target-membership": [ "ZuttoEngineDemo" ] },
+    {
+      "kind": "folder",
+      "path": "ZuttoEngineDemo",
+      "target-membership": [
+        "ZuttoEngineDemo",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "ZuttoEngineDemo",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "ZuttoEngineDemoTests", "target-membership": [ "ZuttoEngineDemoTests" ] },
     { "kind": "folder", "path": "ZuttoEngineDemoUITests", "target-membership": [ "ZuttoEngineDemoUITests" ] },
     {
@@ -163,6 +193,7 @@
         { "path": "<PRODUCTS>/SidebarOutlineDemo.app", "id": "69733E8130B6A000000E9CE1", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/SidebarOutlineUITests.xctest", "id": "69733E8330B6A000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoMobile.app", "id": "69733EA130B6C000000E9CE1", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/ZuttoNotifications.appex", "id": "69733EA730B6C000000E9CE1", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "ZuttoMobile/copy/Embed ZuttoNotifications", "remove-headers-on-copy": true } ] },
         { "path": "<PRODUCTS>/ZuttoMobileTests.xctest", "id": "69733EA330B6C000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoMobileUITests.xctest", "id": "69733EA530B6C000000E9CE1", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/ZuttoEngineDemo.app", "id": "69733EC130B6E000000E9CE1", "type": "wrapper.application", "index": false },
@@ -415,10 +446,18 @@
       "id": "69733EA030B6C000000E9CE1",
       "product": "Products/ZuttoMobile.app",
       "product-type": "application",
+      "dependencies": [
+        "ZuttoNotifications",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed ZuttoNotifications",
+          "bundle-base-path": "plugins-directory",
+        },
         {
           "kind": "script",
           "name": "Say the commit",
@@ -441,10 +480,12 @@
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CODE_SIGN_ENTITLEMENTS": "ZuttoMobile/ZuttoMobile.entitlements",
         "CURRENT_PROJECT_VERSION": "5",
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "ZuttoMobile/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Zutto",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
         "INFOPLIST_KEY_NSCameraUsageDescription": "Zutto takes a photo when you add one to a message.",
@@ -470,6 +511,52 @@
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_STRICT_CONCURRENCY": "complete",
         "TARGETED_DEVICE_FAMILY": "1",
+        "ZUTTO_PUSH_GROUP[config=Debug]": "com.secfolder.Zutto.debug.push",
+        "ZUTTO_PUSH_GROUP[config=Release]": "com.secfolder.Zutto.push",
+      },
+    }, {
+      "name": "ZuttoNotifications",
+      "id": "69733EA630B6C000000E9CE1",
+      "product": "Products/ZuttoNotifications.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "ZuttoPush",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "APPLICATION_EXTENSION_API_ONLY": "YES",
+        "CODE_SIGN_ENTITLEMENTS": "ZuttoNotifications/ZuttoNotifications.entitlements",
+        "CURRENT_PROJECT_VERSION": "5",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "ZuttoNotifications/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Zutto",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER[config=Debug]": "com.secfolder.Zutto.debug.Notifications",
+        "PRODUCT_BUNDLE_IDENTIFIER[config=Release]": "com.secfolder.Zutto.Notifications",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "iphoneos",
+        "SKIP_INSTALL": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SUPPORTS_MACCATALYST": "NO",
+        "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_STRICT_CONCURRENCY": "complete",
+        "TARGETED_DEVICE_FAMILY": "1",
+        "ZUTTO_PUSH_GROUP[config=Debug]": "com.secfolder.Zutto.debug.push",
+        "ZUTTO_PUSH_GROUP[config=Release]": "com.secfolder.Zutto.push",
       },
     }, {
       "name": "ZuttoMobileTests",
@@ -547,9 +634,11 @@
         },
       ],
       "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS": "ZuttoEngineDemo/ZuttoEngineDemo.entitlements",
         "CURRENT_PROJECT_VERSION": "1",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "ZuttoEngineDemo/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName[config=Debug]": "Engine Demo",
         "INFOPLIST_KEY_CFBundleDisplayName[config=Release]": "Demo Release",
         "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Engine Demo connects to the machines you add, which may be on this network.",
@@ -574,6 +663,7 @@
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_STRICT_CONCURRENCY": "complete",
         "TARGETED_DEVICE_FAMILY": "1",
+        "ZUTTO_PUSH_GROUP": "$(PRODUCT_BUNDLE_IDENTIFIER).push",
       },
     }, {
       "name": "ZuttoEngineDemoTests",

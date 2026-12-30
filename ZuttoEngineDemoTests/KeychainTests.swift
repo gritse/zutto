@@ -19,8 +19,18 @@ final class KeychainTests {
     private let service = "ZuttoEngineDemoTests-\(UUID().uuidString)"
     private let keychain: SystemKeychain
 
-    init() {
-        keychain = SystemKeychain(service: service)
+    /// The access group that an app shares with its extension, by its full name, as the
+    /// app's Info.plist says it, and the app's own.
+    private let sharedGroup: String
+    private let ownGroup: String
+
+    init() throws {
+        sharedGroup = try #require(Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String)
+        ownGroup = String(sharedGroup.dropLast(".push".count))
+        keychain = SystemKeychain(service: service, sharedGroup: sharedGroup)
+
+        try #require(ownGroup.hasSuffix(Bundle.main.bundleIdentifier ?? "none"))
+        try #require(sharedGroup.hasSuffix(".push"))
     }
 
     deinit {
@@ -67,6 +77,88 @@ final class KeychainTests {
         #expect(attributes[kSecAttrAccessible as String] as? String == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
         #expect(attributes[kSecAttrSynchronizable as String] as? Bool != true)
     }
+
+    // MARK: Out of the extension's reach
+
+    /// The extension opens what strangers send. What logs in to the machines never lies
+    /// where it reads: an item that names no access group goes into the app's first, which
+    /// has to be its own.
+    @Test(arguments: [KeychainItem.phoneKey, .installation])
+    func whatIsTheAppsOwnLiesInTheAppsOwnGroup(item: KeychainItem) async throws {
+        #expect(await keychain.write(Data("new".utf8), as: item))
+        #expect(attributes(of: item)?[kSecAttrAccessGroup as String] as? String == ownGroup)
+
+        // Replaced, it stays there.
+        #expect(await keychain.write(Data("newer".utf8), as: item))
+        #expect(attributes(of: item)?[kSecAttrAccessGroup as String] as? String == ownGroup)
+
+        // Whoever is in the shared group alone finds nothing.
+        #expect(count(of: item, in: sharedGroup) == 0)
+        #expect(count(of: item, in: ownGroup) == 1)
+    }
+
+    /// An app from before there were two groups had its identifier's alone, and wrote its
+    /// items into it.
+    @Test(arguments: [KeychainItem.phoneKey, .installation])
+    func anItemFromBeforeIsStillFoundAndReplacedWhereItIs(item: KeychainItem) async {
+        let status = SecItemAdd([
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: item.rawValue,
+            kSecAttrAccessGroup: ownGroup,
+            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecUseDataProtectionKeychain: true,
+            kSecValueData: Data("from before".utf8),
+        ] as CFDictionary, nil)
+
+        #expect(status == errSecSuccess)
+        #expect(await keychain.read(item) == .found(Data("from before".utf8)))
+        #expect(await keychain.write(Data("new".utf8), as: item))
+        #expect(await keychain.read(item) == .found(Data("new".utf8)))
+        #expect(count(of: item, in: ownGroup) == 1)
+        #expect(count(of: item, in: sharedGroup) == 0)
+    }
+
+    /// Messages come to a locked phone, once it was unlocked since it started.
+    @Test func whatTheExtensionNeedsLiesInTheSharedGroupAndIsReadableWhileLocked() async throws {
+        #expect(await keychain.read(.push) == .missing)
+        #expect(await keychain.write(Data("keys".utf8), as: .push))
+        #expect(await keychain.read(.push) == .found(Data("keys".utf8)))
+
+        let attributes = try #require(attributes(of: .push))
+
+        #expect(attributes[kSecAttrAccessGroup as String] as? String == sharedGroup)
+        #expect(attributes[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        #expect(attributes[kSecAttrSynchronizable as String] as? Bool != true)
+        #expect(count(of: .push, in: ownGroup) == 0)
+    }
+
+    /// Without a shared group nothing lands elsewhere instead.
+    @Test func anAppWithoutASharedGroupKeepsNothingForTheExtension() async {
+        let alone = SystemKeychain(service: service)
+
+        #expect(await !alone.write(Data("keys".utf8), as: .push))
+        #expect(await alone.read(.push) == .closed)
+        #expect(attributes(of: .push) == nil)
+    }
+
+    private func count(of item: KeychainItem, in group: String) -> Int {
+        var found: CFTypeRef?
+
+        SecItemCopyMatching([
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: item.rawValue,
+            kSecAttrAccessGroup: group,
+            kSecUseDataProtectionKeychain: true,
+            kSecReturnAttributes: true,
+            kSecMatchLimit: kSecMatchLimitAll,
+        ] as CFDictionary, &found)
+
+        return (found as? [[String: Any]])?.count ?? 0
+    }
+
+    // MARK: This phone's key
 
     @Test func thisDevicesKeyIsOfItsKindAndNoOtherKindIsUsedInItsPlace() async throws {
         let keys = DeviceKeys()
