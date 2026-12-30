@@ -35,6 +35,13 @@ public final class PreviewDirector {
         #endif
     }
 
+    /// The person taps a notification that a tab needs them, once notifications are on; the tab need not be there.
+    public func tapNotification(about tab: WorkspaceTab.ID) {
+        #if DEBUG
+        world.tapNotification(about: tab)
+        #endif
+    }
+
     /// Another Zutto closes a tab.
     public func close(_ tab: WorkspaceTab.ID) {
         #if DEBUG

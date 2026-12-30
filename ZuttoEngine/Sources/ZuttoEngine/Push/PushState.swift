@@ -92,6 +92,23 @@ nonisolated struct PushState: Equatable, Sendable {
     /// How many messages the person asked for, which numbers them.
     var tests = 0
 
+    // MARK: What the person taps and looks at
+
+    /// The notification that was tapped, until it is known what it leads to, and the one that
+    /// was tapped last.
+    var tap: PushTap?
+    var lastTap: PushTap?
+
+    /// What it leads to, until a screen shows it.
+    var target: NotificationTarget?
+
+    /// The tab it leads to, while its machine's list is from before and has no such tab: it may
+    /// have been opened since, so that list does not say that it is gone.
+    var expected: WorkspaceTab.ID?
+
+    /// The tab the person looks at, whose notification was taken away.
+    var watched: WorkspaceTab.ID?
+
     // MARK: What is seen
 
     /// Whether there is no network at all.

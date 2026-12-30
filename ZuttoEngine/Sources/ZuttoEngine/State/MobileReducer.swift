@@ -30,6 +30,9 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     effects += state.settleChanges()
     state.changes.showWhatFailed()
 
+    // The tab a notification led to is in its machine's list by now, or is not.
+    state.followExpectedTab()
+
     // After everything that can leave the open tab waiting, it is shown: one that
     // can attach does.
     effects += state.followOpenTab()

@@ -37,6 +37,7 @@ nonisolated struct Shown: Equatable, Sendable {
     var needsYou: [Machine.ID: Int] = [:]
 
     var notifications = Notifications()
+    var notificationTarget: NotificationTarget?
 
     /// The changes that failed and are not put away, as the one value a notice shows.
     var failed: FailedChanges?
@@ -148,6 +149,7 @@ nonisolated struct ShownMaker: Sendable {
         let tellers = state.push.isOn ? state.tellers(sameAs: sameAs) : [:]
 
         shown.notifications = Notifications(state, tellers: tellers, isDemo: isDemo)
+        shown.notificationTarget = state.push.target
 
         if state.push.isOn {
             shown.needsYou = Self.needsYou(shown, sameAs: sameAs, tellers: tellers)

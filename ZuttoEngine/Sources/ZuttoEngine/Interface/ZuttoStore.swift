@@ -51,6 +51,9 @@ public final class ZuttoStore {
     /// Being told what happens on the machines while the app is closed: for the screen about it.
     public internal(set) var notifications = Notifications()
 
+    /// What the notification that was tapped leads to, until `showedNotificationTarget()`; `nil` when none was.
+    public internal(set) var notificationTarget: NotificationTarget?
+
     /// Counted up whenever a workspace or a tab comes or goes: whoever looks an id up reads it, and is told then.
     var listChanges = 0
 

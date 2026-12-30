@@ -17,6 +17,8 @@ final class NoNotifications: NotificationAsking, PushTokenAsking {
 
     func takeAllAway() {}
 
+    func takeAway(_ name: String) {}
+
     func show(number: Int) {}
 
     func askForToken() {}

@@ -31,7 +31,7 @@ struct PreviewSceneTests {
     /// The scenes are all here: a scene that is added has a test, or this fails.
     @Test
     func everySceneHasItsTest() {
-        #expect(PreviewScene.allCases.count == 22)
+        #expect(PreviewScene.allCases.count == 23)
     }
 
     @Test
@@ -105,6 +105,16 @@ struct PreviewSceneTests {
 
         store.turnNotifications(on: false)
         #expect(store.notifications == Notifications())
+    }
+
+    @Test
+    func notificationTappedLeadsToItsTab() async throws {
+        let store = ZuttoStore.preview(.notificationTapped)
+        let tab = try #require(store.tabsWithNews.first).id
+
+        #expect(await eventually { store.notificationTarget == .tab(tab) })
+        store.showedNotificationTarget()
+        #expect(store.notificationTarget == nil)
     }
 
     @Test

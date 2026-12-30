@@ -115,6 +115,9 @@ final class PushHandler {
         case .noteUnknownAddress(let machine, let at):
             report(.unknownAddress(machine, at: at, now: timing.now))
 
+        case .takeNoticeAway(let name):
+            notifications.takeAway(name)
+
         case .register(let registration, let device):
             ask(theServer: { await $0.register(registration, as: device) })
 

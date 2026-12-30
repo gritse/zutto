@@ -61,6 +61,10 @@ nonisolated enum PushAction: Equatable, Sendable {
     case testArrived(Machine.ID)
     case testOver(Machine.ID, number: Int)
 
+    /// The person tapped a notification, and a screen shows what it leads to.
+    case tapped(PushTap)
+    case showedTarget
+
     /// A machine's agent says that the server did not know this phone's address when it
     /// last had a message for it, by the machine's clock; and the moment it said so.
     case unknownAddress(Machine.ID, at: Int, now: ContinuousClock.Instant)

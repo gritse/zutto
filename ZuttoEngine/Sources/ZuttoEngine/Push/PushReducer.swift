@@ -188,6 +188,18 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
 
         push.told[phone.uuidString] = PushFile.Told(at: now, mark: mark)
 
+    case .tapped(let tap):
+        if tap != push.lastTap {
+            push.lastTap = tap
+            push.tap = tap
+        }
+
+    // Not one that was tapped meanwhile, and is still to be found out.
+    case .showedTarget:
+        if push.target != .awaited {
+            push.target = nil
+        }
+
     // Only one the agent took this phone's word for, and one at a time: a second one on one
     // connection is refused.
     case .test(let machine):

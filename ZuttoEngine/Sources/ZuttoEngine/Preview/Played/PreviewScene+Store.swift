@@ -94,6 +94,17 @@ extension PreviewScene {
 
             return store
 
+        case .notificationTapped:
+            let store = ZuttoStore.preview([Self.machinesThatTell[0], Self.machinesThatTell[2]])
+
+            store.turnNotifications(on: true)
+
+            if let tab = store.tabsWithNews.first {
+                store.director?.tapNotification(about: tab.id)
+            }
+
+            return store
+
         case .messageInEndedTab:
             let store = ZuttoStore.preview(Self.everydayMachines)
 

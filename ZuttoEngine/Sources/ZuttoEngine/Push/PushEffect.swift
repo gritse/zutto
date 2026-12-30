@@ -39,6 +39,9 @@ nonisolated enum PushEffect: Equatable, Sendable {
     /// Say when it was that a machine's agent took this phone (`PushAction.told`).
     case noteTold(phone: UUID, mark: String)
 
+    /// Take the notification of this name away, if it is still there.
+    case takeNoticeAway(String)
+
     /// Have what the app knows be in the numbers it shares with the extension, and the sum on
     /// its icon.
     case count(PushNumbers)

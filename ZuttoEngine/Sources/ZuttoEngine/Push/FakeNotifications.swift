@@ -28,6 +28,9 @@ final class FakeNotifications: NotificationAsking, PushTokenAsking {
     private(set) var tokensGivenUp = 0
     private(set) var takenAway = 0
 
+    /// The names of those that were taken away one by one, in order.
+    private(set) var takenAwayByName: [String] = []
+
     /// Every number the icon got, in order.
     private(set) var numbers: [Int] = []
 
@@ -49,6 +52,10 @@ final class FakeNotifications: NotificationAsking, PushTokenAsking {
 
     func takeAllAway() {
         takenAway += 1
+    }
+
+    func takeAway(_ name: String) {
+        takenAwayByName.append(name)
     }
 
     func show(number: Int) {

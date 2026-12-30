@@ -40,12 +40,27 @@ extension ZuttoStore {
     ///
     /// - Parameter payload: What it came with (`userInfo`).
     public func arrived(notification payload: [AnyHashable: Any]) -> NotificationShowing {
-        guard let (machine, content) = state.message(in: payload), content.kind == .test else {
-            return .banner
+        let envelope = PushEnvelope(payload)
+
+        if let (machine, content) = envelope.flatMap(state.message), content.kind == .test {
+            send(.push(.testArrived(machine)))
         }
 
-        send(.push(.testArrived(machine)))
+        return state.showing(of: envelope)
+    }
 
-        return .bannerWithSound
+    /// The person tapped a notification: for the app's delegate, and for the scene the app started with, where the system
+    /// tells of the same tap first. What it leads to is in `notificationTarget` then.
+    ///
+    /// - Parameters:
+    ///   - payload: What it came with (`userInfo`).
+    ///   - date: When the notification arrived.
+    public func tapped(notification payload: [AnyHashable: Any], from date: Date) {
+        send(.push(.tapped(PushTap(envelope: PushEnvelope(payload), arrived: date))))
+    }
+
+    /// A screen shows what the notification led to.
+    public func showedNotificationTarget() {
+        send(.push(.showedTarget))
     }
 }

@@ -27,6 +27,11 @@ nonisolated struct PushKept<Value: Equatable & Sendable>: Equatable, Sendable {
     /// Whether the last writing failed: it is tried again when the app is in front.
     var hasFailed = false
 
+    /// Whether it is not known yet what is there.
+    var isAwaited: Bool {
+        reading == .awaited || reading == .underWay
+    }
+
     /// Has this written, unless it is there, or something is being written, or that failed.
     ///
     /// - Returns: Whether it is to be written now.

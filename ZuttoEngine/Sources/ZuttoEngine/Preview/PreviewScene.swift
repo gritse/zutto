@@ -74,6 +74,9 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
     /// The same machines, on a phone whose person lets the app show no notifications.
     case notificationsDenied
 
+    /// Two machines, and a notification about a tab of the first that the person has just tapped.
+    case notificationTapped
+
     /// The everyday list, with a message that was left unsent in the tab that has ended, "zsh" of "Old site".
     case messageInEndedTab
 }

@@ -41,7 +41,7 @@ nonisolated extension MobileState {
             return facts
         }
 
-        facts.isListKnown = true
+        facts.isListKnown = id != push.expected
         facts.isMachineReached = known.isMachineReached
         facts.canBeAsked = takesChanges(id.machine)
 

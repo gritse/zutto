@@ -56,6 +56,10 @@ final class SystemNotifications: NotificationAsking {
         center.removeAllDeliveredNotifications()
     }
 
+    func takeAway(_ name: String) {
+        center.removeDeliveredNotifications(withIdentifiers: [name])
+    }
+
     func show(number: Int) {
         center.setBadgeCount(number)
     }

@@ -14,14 +14,17 @@ nonisolated extension MobileState {
     /// Has the keys, the server, the number on the icon and the machines' agents follow the
     /// machines, whatever happened to any of them.
     mutating func followPush() -> [MobileEffect] {
-        push.follow(machines.isRead ? machines.saved : nil, isThere: isThere).map(MobileEffect.push) + followAgents()
+        followTap()
+
+        return push.follow(machines.isRead ? machines.saved : nil, isThere: isThere).map(MobileEffect.push)
+            + followWatchedTab().map(MobileEffect.push)
+            + followAgents()
     }
 
-    /// The message in what a notification came with, and the machine it is from; `nil` for one
+    /// The message a notification came with, and the machine it is from; `nil` for one
     /// that does not open.
-    func message(in payload: [AnyHashable: Any]) -> (machine: Machine.ID, content: PushContent)? {
-        guard let envelope = PushEnvelope(payload),
-              let machine = push.shared.machine(phone: envelope.phone),
+    func message(in envelope: PushEnvelope) -> (machine: Machine.ID, content: PushContent)? {
+        guard let machine = push.shared.machine(phone: envelope.phone),
               let keys = machine.keys,
               let content = try? PushContent(opening: envelope.body, with: keys) else {
             return nil

@@ -255,13 +255,13 @@ struct PlayedPush {
         case .readKeys, .writeKeys: .keys
         case .askPermission, .lookAtPermission: .permission
         case .askForToken: .token
-        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold: nil
+        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold, .takeNoticeAway: nil
         }
     }
 
     private mutating func perform(_ effect: PushEffect) -> [PushAction] {
         switch effect {
-        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken:
+        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway:
             return []
 
         case .noteTold(let phone, let mark):

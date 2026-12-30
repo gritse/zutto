@@ -80,6 +80,10 @@ final class Showing {
             store.notifications = next.notifications
         }
 
+        if next.notificationTarget != shown.notificationTarget {
+            store.notificationTarget = next.notificationTarget
+        }
+
         if next.failed != shown.failed {
             store.failed = next.failed
         }
