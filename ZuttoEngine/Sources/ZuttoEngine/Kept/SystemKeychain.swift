@@ -13,8 +13,11 @@ internal import ZuttoPush
 ///
 /// - `phone-key` and `installation` are the app's own, and readable only while the phone is
 ///   unlocked. **They lie in the app's own access group, by its name**, and are looked for
-///   there alone: in the other this phone's key would lie where the extension reads. An older
-///   app named none, and its items lie in the same group, as its only one.
+///   there first: in the other this phone's key would lie where the extension reads. An older
+///   app named none, and its items lie in the same group, as its only one. **One that is not
+///   there is looked for once more wherever the app reaches**, before anybody makes another: if
+///   the name the app says were not the group it is signed for, every machine would refuse a
+///   new key.
 /// - `push` and `waiting` lie in the group that app and extension share, and are readable once
 ///   the phone was unlocked since it started, as messages come to a locked phone.
 nonisolated struct SystemKeychain: KeychainKeeping {
@@ -38,9 +41,25 @@ nonisolated struct SystemKeychain: KeychainKeeping {
 
     @concurrent
     func read(_ item: KeychainItem) async -> Kept<Data> {
-        guard var query = query(for: item) else {
-            return .closed
+        let named = query(for: item).map { look(for: item, $0) } ?? .closed
+
+        guard named.found == nil, !item.isShared else {
+            return named
         }
+
+        // In any group the app is in.
+        let anywhere = look(for: item, query(named: item))
+
+        if anywhere.found != nil {
+            EngineLog.kept.fault("The keychain has \(item.rawValue, privacy: .public) in another group than the app says is its own (ZuttoOwnGroup)")
+        }
+
+        // Only a group that is the app's can be said to have none: whoever hears that makes one.
+        return named == .missing || anywhere.found != nil ? anywhere : .closed
+    }
+
+    private func look(for item: KeychainItem, _ query: [CFString: Any]) -> Kept<Data> {
+        var query = query
 
         query[kSecReturnData] = true
         query[kSecMatchLimit] = kSecMatchLimitOne
@@ -91,17 +110,20 @@ nonisolated struct SystemKeychain: KeychainKeeping {
     }
 
     /// - Returns: `nil` in an app that does not say the group the item belongs into: nothing is
-    ///   looked for or kept anywhere else instead.
+    ///   kept anywhere else instead.
     private func query(for item: KeychainItem) -> [CFString: Any]? {
         guard let group = item.isShared ? sharedGroup : ownGroup else {
             return nil
         }
 
-        return [
+        return query(named: item).merging([kSecAttrAccessGroup: group]) { _, new in new }
+    }
+
+    private func query(named item: KeychainItem) -> [CFString: Any] {
+        [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: item.rawValue,
-            kSecAttrAccessGroup: group,
             kSecUseDataProtectionKeychain: true,
         ]
     }

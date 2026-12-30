@@ -118,6 +118,19 @@ final class KeychainTests {
         #expect(count(of: item, in: sharedGroup) == 0)
     }
 
+    /// The name the app says were not the group it is signed for, or it said none: the key it
+    /// has is found all the same, and where there is none nobody hears that one is to be made.
+    @Test(arguments: [KeychainItem.phoneKey, .installation], [nil, "ABCDE12345.somebody.else"])
+    func aWrongNameLosesNoKey(item: KeychainItem, wrong: String?) async {
+        let misled = SystemKeychain(service: service, sharedGroup: sharedGroup, ownGroup: wrong)
+
+        #expect(await misled.read(item) == .closed)
+        #expect(await !misled.write(Data("another".utf8), as: item))
+
+        #expect(await keychain.write(Data("kept".utf8), as: item))
+        #expect(await misled.read(item) == .found(Data("kept".utf8)))
+    }
+
     /// Messages come to a locked phone, once it was unlocked since it started.
     @Test(arguments: [KeychainItem.push, .waiting])
     func whatTheExtensionNeedsLiesInTheSharedGroupAndIsReadableWhileLocked(item: KeychainItem) async throws {
