@@ -71,6 +71,7 @@ let package = Package(
             dependencies: [
                 .product(name: "ZuttoClient", package: "ZuttoRelay"),
                 .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
+                .product(name: "ZuttoPush", package: "ZuttoRelay"),
                 .product(name: "ZuttoSSH", package: "ZuttoSSH"),
             ],
             resources: [.process("Resources")],
@@ -100,6 +101,7 @@ let package = Package(
                 "ZuttoEngine",
                 .product(name: "ZuttoClient", package: "ZuttoRelay"),
                 .product(name: "ZuttoProtocol", package: "ZuttoRelay"),
+                .product(name: "ZuttoPush", package: "ZuttoRelay"),
                 .product(name: "ZuttoSSH", package: "ZuttoSSH"),
             ],
             resources: [.copy("Golden"), .copy("Listing")],

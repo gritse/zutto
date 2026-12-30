@@ -185,7 +185,7 @@ check_text() {
     # app and its tests import the engine's two libraries and nothing below them, so
     # that no screen meets SSH, a protocol or the terminal library, as the engine's
     # test app does not.
-    found=$(found_in "$(import_of 'Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$app" "$tests")
+    found=$(found_in "$(import_of 'Zutto(Client|Protocol|Push|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$app" "$tests")
     refuse "the app imports $engine and ZuttoTerminal alone of Zutto's code" "$found"
 
     # The session side and the agent's program do not build for iOS.
@@ -373,7 +373,7 @@ check_engine_text() {
     grep -q 'enableUpcomingFeature("InternalImportsByDefault")' "$engine/Package.swift" ||
         fail "$engine/Package.swift no longer enables InternalImportsByDefault, which keeps the shared libraries' types out of the engine's interface"
 
-    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*(public|package)[[:space:]]+import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?(Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO)' "$engine/Sources")
+    found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*(public|package)[[:space:]]+import[[:space:]]+((struct|class|enum|protocol|typealias|func|let|var)[[:space:]]+)?(Zutto(Client|Protocol|Push|SSH|Relay|Agent)|SwiftTerm|NIO)' "$engine/Sources")
 
     # But for one file, and only within the package: the session of an attach, which
     # the engine hands its other library, is the shared library's session side, and
@@ -428,6 +428,12 @@ $files"
     found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/Kept/" || true)
     refuse "the keychain and the Secure Enclave are named in $engine's Kept alone" "$found"
 
+    # One place speaks to anything but the person's machines: to the server that passes
+    # their messages on, which is told nothing of a machine but an address made for it.
+    found=$(found_in 'URLSession|URLRequest\(|(^|[^A-Za-z])NWConnection|CFStream|CFSocket' "$engine/Sources")
+    found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/Push/PushServer.swift:" || true)
+    refuse "the push server is asked in $engine's Push/PushServer.swift alone, and nothing else is reached but through $ssh" "$found"
+
     found=$(found_in 'UserDefaults|@AppStorage' "$engine/Sources")
     refuse "$engine keeps nothing in the user defaults" "$found"
 
@@ -472,7 +478,7 @@ $files"
     found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played/PlayedScreen.swift" "$engine/Sources/$engine/Preview/Played/RecordedProgram.swift" || true)
     refuse "the recorded screens of $engine's previews, one of which looks like Claude Code's, are inside #if DEBUG" "$found"
 
-    found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|URLSession|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -v 'FakeSSHConnector()' || true)
+    found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|URLSession|PushServer\(|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -vE 'Fake(SSHConnector|PushServer)\(\)' || true)
     refuse "$engine's Preview names nothing of the phone's own: what it plays reaches neither the keychain nor a network" "$found"
 
     found=$(outside_debug 'KeptFolder' "$(find "$engine/Sources/$engine/Preview" -name '*.swift' | LC_ALL=C sort)")
@@ -511,7 +517,7 @@ $found"
 
     # The test app uses the engine as an app does: of Zutto's code it imports the
     # engine's two libraries, and nothing below them.
-    found=$(found_in "$(import_of 'Zutto(Client|Protocol|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$demo" "$demo_tests" "$demo_ui_tests")
+    found=$(found_in "$(import_of 'Zutto(Client|Protocol|Push|SSH|Relay|Agent)|SwiftTerm|NIO[A-Za-z0-9_]*')" "$demo" "$demo_tests" "$demo_ui_tests")
     refuse "$demo imports $engine and ZuttoTerminal alone of Zutto's code" "$found"
 
     found=$(found_in 'ZuttoRelay|ZuttoAgent' "$demo" "$demo_tests" "$demo_ui_tests")
@@ -712,13 +718,13 @@ $found"
         fail "the $demo target links more than $engine and ZuttoTerminal:
 $found"
 
-    found=$(target_block ZuttoMobile | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol)|$ssh|SwiftTerm" || true)
+    found=$(target_block ZuttoMobile | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol|Push)|$ssh|SwiftTerm" || true)
 
     [ -z "$found" ] ||
         fail "the ZuttoMobile target links what is below its engine, which it gets with $engine and ZuttoTerminal:
 $found"
 
-    found=$(target_block ZuttoMobileTests | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol)|$ssh|$engine|ZuttoTerminal|SwiftTerm" || true)
+    found=$(target_block ZuttoMobileTests | sed -n 's/.*"product-name": "\(.*\)",$/\1/p' | grep -xE "Zutto(Client|Protocol|Push)|$ssh|$engine|ZuttoTerminal|SwiftTerm" || true)
 
     [ -z "$found" ] ||
         fail "the ZuttoMobileTests target links a library of Zutto's, which the tests get through the app that hosts them, and would have in their process twice:

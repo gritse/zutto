@@ -11,5 +11,6 @@ nonisolated enum EngineLog {
     static let machines = Logger(subsystem: "com.secfolder.Zutto", category: "Machines")
     static let connections = Logger(subsystem: "com.secfolder.Zutto", category: "Connections")
     static let kept = Logger(subsystem: "com.secfolder.Zutto", category: "Kept")
+    static let push = Logger(subsystem: "com.secfolder.Zutto", category: "Push")
     static let tabs = Logger(subsystem: "com.secfolder.Zutto", category: "Tabs")
 }
