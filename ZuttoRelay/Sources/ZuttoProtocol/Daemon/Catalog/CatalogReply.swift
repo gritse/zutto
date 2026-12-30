@@ -20,8 +20,8 @@ import Foundation
 /// Every field can be missing: an agent of another version says what it knows, and
 /// what a Zutto does not know is skipped. `status` is 0, 64 for a request that is
 /// not known or cannot be read, 65 for one that does not fit the catalog, or 74 for
-/// a change the agent could not write to the catalog's file, which it then did not
-/// make.
+/// a change the agent could not write to the catalog's file, or to one beside it, which
+/// it then did not make.
 public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// The request's `id`.
     public var id: Int?
@@ -53,6 +53,10 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
     /// In the answer to `claude_sessions`: the Claude Code sessions that run on the
     /// agent's Mac outside its catalog, at most `CatalogLimits.claudeSessions`.
     public var claudeSessions: [CatalogClaudeSession]?
+
+    /// In the answer to `push_subscribe` and `push_test` (0.1.12): how the last message to
+    /// the phone went.
+    public var push: CatalogPushReport?
 
     /// In the answer to `hello`: what the daemon speaks on its per-build socket
     /// (`DaemonReply.daemon`), which build of Zutto Agent it runs, its process and
@@ -168,6 +172,15 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         return reply
     }
 
+    /// The answer to `push_subscribe` and `push_test`.
+    public static func push(id: Int?, _ report: CatalogPushReport, revision: Int) -> CatalogReply {
+        var reply = done(id: id, revision: revision)
+
+        reply.push = report
+
+        return reply
+    }
+
     /// The answer to what cannot be read, or asks for something the agent does not
     /// know.
     public static func refused(id: Int?, _ message: String? = nil) -> CatalogReply {
@@ -182,8 +195,8 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
 
     /// The answer to a change that was not made, because the catalog's file could
     /// not be written.
-    public static func cannotWrite(id: Int?) -> CatalogReply {
-        CatalogReply(id: id, status: cannotWriteStatus, message: "the catalog's file could not be written")
+    public static func cannotWrite(id: Int?, _ message: String = "the catalog's file could not be written") -> CatalogReply {
+        CatalogReply(id: id, status: cannotWriteStatus, message: message)
     }
 
     /// The answer to a change that was not made, because the agent hands the
@@ -203,6 +216,7 @@ public nonisolated struct CatalogReply: Codable, Equatable, Sendable {
         case folders
         case order
         case claudeSessions = "claude_sessions"
+        case push
         case daemon
         case build
         case pid

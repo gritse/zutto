@@ -22,6 +22,9 @@ public nonisolated extension CatalogRequest {
     static let settingsWord = "settings"
     static let claudeSessionsWord = "claude_sessions"
     static let splitWord = "split"
+    static let pushSubscribeWord = "push_subscribe"
+    static let pushUnsubscribeWord = "push_unsubscribe"
+    static let pushTestWord = "push_test"
 
     /// The fields of a workspace's look that `set` puts back to none (`clear`).
     static let iconField = "icon"
@@ -181,6 +184,35 @@ public nonisolated extension CatalogRequest {
         var request = CatalogRequest(ask: closeWord, id: id)
 
         request.folder = folder
+
+        return request
+    }
+
+    /// Has a phone told when a program needs the person, from now on, in place of what it
+    /// asked before.
+    static func pushSubscribe(id: Int, _ push: CatalogPush) -> CatalogRequest {
+        var request = CatalogRequest(ask: pushSubscribeWord, id: id)
+
+        request.push = push
+
+        return request
+    }
+
+    /// Has a phone told nothing any more.
+    static func pushUnsubscribe(id: Int, phone: String) -> CatalogRequest {
+        var request = CatalogRequest(ask: pushUnsubscribeWord, id: id)
+
+        request.push = CatalogPush(phone: phone)
+
+        return request
+    }
+
+    /// Has a message sent to a phone at once, for the person to see that one arrives. It is
+    /// answered once it went, or did not.
+    static func pushTest(id: Int, phone: String) -> CatalogRequest {
+        var request = CatalogRequest(ask: pushTestWord, id: id)
+
+        request.push = CatalogPush(phone: phone)
 
         return request
     }

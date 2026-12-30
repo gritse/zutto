@@ -119,7 +119,38 @@ struct CatalogRequestExamplesTests {
         (#"{"ask":"move","folder":"\#(f)","id":31,"index":2,"workspace":"\#(w)"}"#, .move(id: 31, workspace: w, into: f, to: 2)),
         (#"{"ask":"move","folder":"","id":32,"index":3,"workspace":"\#(w)"}"#, .move(id: 32, workspace: w, into: nil, to: 3)),
         (#"{"ask":"move","id":33,"index":1,"workspace":"\#(w)"}"#, .move(id: 33, workspace: w, to: 1)),
+        // What a phone is told, from 0.1.12: all of how it is reached and what it wants, none
+        // of the states for one that wants nothing now, nothing any more, and a message at once.
+        (
+            #"{"ask":"push_subscribe","id":37,"push":{"address":"AAEC","delay":10,"endpoint":"https://push.zutto.sh/v1/push","key":"BAEC","name":"iPhone","phone":"\#(c)","scheme":"hpke-p384-psk","secret":"AwQF","states":["blocked"]}}"#,
+            .pushSubscribe(id: 37, Self.push)
+        ),
+        (#"{"ask":"push_unsubscribe","id":38,"push":{"phone":"\#(c)"}}"#, .pushUnsubscribe(id: 38, phone: c)),
+        (#"{"ask":"push_test","id":39,"push":{"phone":"\#(c)"}}"#, .pushTest(id: 39, phone: c)),
     ]
+
+    private static var push: CatalogPush {
+        CatalogPush(
+            phone: c,
+            name: "iPhone",
+            endpoint: "https://push.zutto.sh/v1/push",
+            address: "AAEC",
+            scheme: CatalogPush.hpkeP384,
+            key: "BAEC",
+            secret: "AwQF",
+            states: ["blocked"],
+            delay: 10
+        )
+    }
+
+    /// What a phone hands over is secret, and ends in no log by being printed.
+    @Test func whatAPhoneHandsOverIsNotPrinted() {
+        let printed = "\(Self.push) \(String(reflecting: Self.push)) \(CatalogRequest.pushSubscribe(id: 1, Self.push))"
+
+        for secret in ["AAEC", "BAEC", "AwQF"] {
+            #expect(!printed.contains(secret))
+        }
+    }
 
     @Test(arguments: requests.indices)
     func requestIsReadAndWrittenAsDocumented(index: Int) {
@@ -169,6 +200,12 @@ struct CatalogRequestExamplesTests {
         ),
         (#"{"id":21,"message":"claude was not found on this Mac","status":69}"#, CatalogReply(id: 21, status: 69, message: "claude was not found on this Mac")),
         (#"{"id":21,"message":"claude did not list its sessions","status":75}"#, CatalogReply(id: 21, status: 75, message: "claude did not list its sessions")),
+        // How the last message to a phone went, or that there was none.
+        (
+            #"{"id":39,"push":{"last":{"at":1798570000000,"result":"sent"}},"revision":2,"status":0}"#,
+            .push(id: 39, CatalogPushReport(last: CatalogPushReport.Last(at: 1_798_570_000_000, result: "sent")), revision: 2)
+        ),
+        (#"{"id":37,"push":{},"revision":2,"status":0}"#, .push(id: 37, CatalogPushReport(), revision: 2)),
     ]
 
     /// The sample catalog with the sample split, which names a session it does not

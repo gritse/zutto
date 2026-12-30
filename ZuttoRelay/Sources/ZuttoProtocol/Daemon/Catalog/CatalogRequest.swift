@@ -138,6 +138,10 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `settings`: what the Zutto on the agent's Mac tells of its settings.
     public var settings: CatalogSettings?
 
+    /// With `push_subscribe`, `push_unsubscribe` and `push_test` (0.1.12): the phone that is
+    /// asked about, and how it is told. An agent from before them answers 64.
+    public var push: CatalogPush?
+
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
         self.id = id
@@ -171,5 +175,6 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case resume
         case outdated
         case settings
+        case push
     }
 }
