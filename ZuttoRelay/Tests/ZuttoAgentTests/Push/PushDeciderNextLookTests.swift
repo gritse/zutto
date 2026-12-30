@@ -45,16 +45,18 @@ struct PushDeciderNextLookTests {
             watchedOrders += watched.pass(now)
 
             if let next = asked.next, next <= now {
+                let phones = asked.decider.phones
                 let orders = asked.pass(now)
 
                 // It never asks to be asked for nothing.
-                #expect(!orders.isEmpty || !happenings.isEmpty, "second \(second)")
+                #expect(!orders.isEmpty || asked.decider.phones != phones || !happenings.isEmpty, "second \(second)")
                 askedOrders += orders
             }
 
             #expect(asked.next.map { $0 > now } ?? true, "second \(second)")
 
             #expect(askedOrders == watchedOrders, "second \(second)")
+            #expect(asked.decider.phones == watched.decider.phones, "second \(second)")
 
             // Every message arrives at once.
             for case .send(let need, let phone) in askedOrders {

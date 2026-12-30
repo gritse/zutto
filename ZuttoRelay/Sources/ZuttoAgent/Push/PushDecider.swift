@@ -18,11 +18,12 @@
 /// | It begins again | It is another need, told anew |
 /// | The wait is over and nobody is at the Mac | It is sent |
 /// | The wait is over and somebody is at the Mac | It is held, and sent once they left, if it still stands |
-/// | Somebody comes back while it is tried | It is withdrawn, and held |
+/// | The same of something that finished (`done`) | It counts as told: they saw it, and ten tabs that finished meanwhile are no news when they leave |
+/// | Somebody comes back while it is tried, or held for another reason | It is withdrawn, and held, or counts as told, as above |
 /// | The server took it, or it was tried long enough | It counts as told |
 /// | The way to the phone changes | What is being sent is withdrawn, and sent the new way |
 /// | The agent starts again | What the phone was told is kept: whatever stands and is not in it goes on, however old |
-/// | The agent's first half a minute | Somebody counts as being at the Mac: it does not know yet who is there, and would send all that was held |
+/// | The agent's first half a minute | Everything is held, also what finished: it does not know yet who is there, and would send all that was held |
 /// | The machine wakes | As at a start: whoever opened its lid sees the tabs before a Zutto can say that they are there |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
 /// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |

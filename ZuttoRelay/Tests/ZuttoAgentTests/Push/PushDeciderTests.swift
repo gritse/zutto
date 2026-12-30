@@ -185,6 +185,134 @@ struct PushDeciderTests {
         #expect(bench.pass(60_030) == [Bench.send(.blocked, 100)])
     }
 
+    // What finished while somebody was there.
+
+    /// Ten tabs that finished under the person's eyes are no news when they leave; a question
+    /// and a failure are.
+    @Test func whatFinishedUnderTheirEyesIsNotTold() {
+        for (state, isTold) in [("done", false), ("error", true), ("blocked", true)] {
+            var bench = Bench(wanting: ["blocked", "error", "done"])
+
+            #expect(bench.take(90, .present(zutto: "a", seconds: 150)) == [])
+            #expect(bench.hear(100, state, ["working": 95, state: 100]) == [])
+
+            // For what finished it is looked at when its wait is over, and for the rest when
+            // they left.
+            #expect(bench.next == (isTold ? 240 : 110))
+            #expect(bench.pass(110) == [])
+            #expect(bench.decider.phones[0].told.isEmpty == isTold)
+
+            let left = bench.take(120, .present(zutto: "a", seconds: 0))
+
+            #expect(left.count == (isTold ? 1 : 0))
+            #expect(bench.pass(1_000) == [])
+        }
+    }
+
+    /// It finished as they were about to leave: they were gone when its wait was over.
+    @Test func whatFinishedAsTheyLeftIsTold() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.take(90, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.take(105, .present(zutto: "a", seconds: 0)) == [])
+        #expect(bench.pass(110) == [Bench.send(.done, 100)])
+    }
+
+    /// Their Zutto was killed, and its word ran out before the wait was over.
+    @Test func whatFinishedAsTheirWordRanOutIsTold() {
+        var bench = Bench(wanting: ["done"], delay: 60)
+
+        #expect(bench.take(90, .present(zutto: "a", seconds: 30)) == [])
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.next == 160)
+        #expect(bench.pass(160) == [Bench.send(.done, 100)])
+    }
+
+    /// A turn that finishes after they left is another one.
+    @Test func whatFinishesNextIsTold() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.take(90, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.pass(110) == [])
+        #expect(bench.take(120, .present(zutto: "a", seconds: 0)) == [])
+        #expect(bench.hear(130, "working", ["working": 130, "done": 100]) == [])
+        #expect(bench.hear(200, "done", ["working": 130, "done": 200]) == [])
+        #expect(bench.pass(210) == [Bench.send(.done, 200)])
+    }
+
+    /// Each phone by its own wait, and one that does not want it has nothing noted: when it
+    /// wants it later, that begins then.
+    @Test func whatFinishedIsNotedForThePhonesThatWantIt() {
+        var bench = Bench(wanting: ["blocked"])
+
+        #expect(bench.subscribe(0, ["done"], delay: 60, phone: Bench.otherPhone) == [])
+        #expect(bench.take(90, .present(zutto: "a", seconds: 600)) == [])
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.pass(110) == [])
+        #expect(bench.decider.phones.map(\.told.isEmpty) == [true, true])
+        #expect(bench.pass(160) == [])
+        #expect(bench.decider.phones.map(\.told.isEmpty) == [true, false])
+
+        #expect(bench.subscribe(200, ["blocked", "done"]) == [])
+        #expect(bench.take(300, .present(zutto: "a", seconds: 0)) == [])
+        #expect(bench.pass(1_000) == [])
+    }
+
+    /// Nobody is known to have seen anything in the half a minute after a start or a wake: what
+    /// finished waits. Once a Zutto says that somebody is there, they see it.
+    @Test func whatFinishedWaitsAfterAStartAndAWake() {
+        for isStart in [true, false] {
+            var bench = Bench(wanting: ["done"])
+
+            #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+
+            if isStart {
+                bench.startAgain(105)
+                #expect(bench.hear(105, "done", ["working": 95, "done": 100]) == [])
+            } else {
+                #expect(bench.take(105, .woke) == [])
+            }
+
+            #expect(bench.pass(120) == [])
+            #expect(bench.decider.phones[0].told.isEmpty)
+
+            var seen = bench
+
+            #expect(seen.take(125, .present(zutto: "a", seconds: 150)) == [])
+            #expect(!seen.decider.phones[0].told.isEmpty)
+            #expect(seen.take(130, .present(zutto: "a", seconds: 0)) == [])
+            #expect(seen.pass(1_000) == [])
+
+            #expect(bench.pass(135) == [Bench.send(.done, 100)])
+        }
+    }
+
+    /// An update of the agent while they sit there, and then they leave.
+    @Test func whatFinishedUnderTheirEyesIsNotToldByTheNextAgent() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.take(90, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.pass(110) == [])
+        bench.startAgain(120)
+        #expect(bench.hear(121, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.pass(150) == [])
+        #expect(bench.pass(1_000) == [])
+    }
+
+    /// Somebody comes back while the phone is about to be told.
+    @Test func whatFinishedAndIsTriedCountsAsToldOnceTheyAreBack() {
+        var bench = Bench(wanting: ["done"])
+
+        #expect(bench.hear(100, "done", ["working": 95, "done": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.done, 100)])
+        #expect(bench.take(115, .present(zutto: "a", seconds: 150)) == [Bench.withdraw(.done, 100)])
+        #expect(bench.take(120, .present(zutto: "a", seconds: 0)) == [])
+        #expect(bench.pass(1_000) == [])
+    }
+
     @Test func oneOfTwoZuttosIsEnough() {
         var bench = Bench()
 

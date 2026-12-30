@@ -25,7 +25,12 @@ nonisolated extension PushDecider {
 
     /// Decides anew about every phone and session, and when to be asked again: at the first
     /// moment at which there is something to do, should nothing happen until then.
+    ///
+    /// What finished is no news to somebody who was there: a `done` whose wait is over while a
+    /// Zutto says so counts as told. In the half a minute after a start and a wake nobody said
+    /// so, and it only waits, as everything else does.
     mutating func look(at now: Int) -> [PushOrder] {
+        let seenUntil = presences.filter { $0.key != Self.start && $0.value.until > now }.map(\.value.until).max()
         let leaves = presences.values.map(\.until).filter { $0 > now }.max()
         var orders: [PushOrder] = []
         var next: [Int] = []
@@ -37,10 +42,19 @@ nonisolated extension PushDecider {
 
             let needs = session.isWatched ? Self.needs(of: id, in: session) : []
 
-            for phone in phones {
+            for index in phones.indices {
+                let phone = phones[index]
                 let pair = Pair(phone: phone.phone, session: id)
                 var wanted = needs.filter { phone.wants($0.0) }.map { need, standing in
                     (need: need, due: min(standing.began, standing.heard) + phone.delay * 1_000)
+                }
+
+                if seenUntil != nil {
+                    for (need, due) in wanted where need.state == .done && due <= now {
+                        phones[index].note(need)
+                    }
+
+                    wanted.removeAll { $0.need.state == .done && $0.due <= now }
                 }
 
                 if let current = underWay[pair] {
@@ -66,7 +80,13 @@ nonisolated extension PushDecider {
                     wanted.removeAll { !$0.need.state.comes(before: first.state) }
                 }
 
-                next += wanted.map { max($0.due, free) }
+                next += wanted.map { need, due in
+                    if need.state == .done, let seenUntil, due < seenUntil {
+                        return due
+                    }
+
+                    return max(due, free)
+                }
             }
         }
 
