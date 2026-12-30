@@ -19,6 +19,10 @@ final class FakeKeptFiles: KeptFiling {
     /// Whether that is not handed out.
     var isLookClosed = false
 
+    /// Whether the person wants to be told, as it is kept, and whether that is not handed out.
+    var push: Data?
+    var isPushClosed = false
+
     /// What was set aside, in the order it was.
     private(set) var setAside: [(file: KeptFile, data: Data)] = []
 
@@ -69,6 +73,22 @@ final class FakeKeptFiles: KeptFiling {
         }
 
         look = data
+    }
+
+    func readPush() throws -> Data? {
+        guard !isPushClosed else {
+            throw Failure()
+        }
+
+        return push
+    }
+
+    func writePush(_ data: Data) throws {
+        guard !failsToWrite else {
+            throw Failure()
+        }
+
+        push = data
     }
 
     func setAside(_ file: KeptFile) throws {

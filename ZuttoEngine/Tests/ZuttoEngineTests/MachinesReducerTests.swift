@@ -298,6 +298,7 @@ struct MachinesReducerTests {
 
         expected.records = listed.records
         expected.hosts = listed.hosts
+        expected.isRead = true
 
         #expect(machines == expected)
         #expect(machines.storage == .ready)
@@ -308,8 +309,11 @@ struct MachinesReducerTests {
     @Test func filesThatAreNotThereAreAnEmptyListThatIsReady() {
         var machines = MachinesState()
         let reduced = reduce(&machines, .filesRead(machines: .missing, hosts: .missing))
+        var expected = MachinesState()
 
-        #expect(machines == MachinesState())
+        expected.isRead = true
+
+        #expect(machines == expected)
         #expect(machines.storage == .ready)
         #expect(reduced.effects.isEmpty)
         #expect(reduced.changes == MachineChanges())

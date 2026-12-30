@@ -1,0 +1,178 @@
+//
+//  PushReducer.swift
+//  ZuttoEngine
+//
+
+internal import ZuttoPush
+
+/// Applies an action to what tells this phone of its machines. What has to be done for it is
+/// mostly not decided here but in `PushState.follow`, which runs after every action.
+nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushEffect] {
+    switch action {
+    case .fileRead(let file):
+        push.file.reading = .done
+
+        switch file {
+        case .found(let file):
+            push.file.value = file
+            push.isOn = file.on
+            push.states = file.states
+            push.registered = file.registered
+            push.isPermissionStale = true
+
+        // As if it said that nobody is to be told: nothing is written for it.
+        case .missing:
+            push.file.value = PushFile()
+
+        case .closed:
+            push.file.reading = .awaited
+
+        case .unreadable(let isFromANewerApp):
+            push.file.reading = isFromANewerApp ? .fromANewerApp : .done
+        }
+
+    case .keysRead(let keys):
+        push.keys.reading = .done
+
+        switch keys {
+        case .found(let shared):
+            push.keys.value = shared
+            push.shared = shared
+
+            // Whoever turned it on before this was read gets another registration, as one
+            // that was turned off does.
+            if push.file.reading == .done, push.file.value?.on != true {
+                push.endRegistration()
+            }
+
+        case .missing:
+            push.keys.value = PushShared()
+
+        case .closed:
+            push.keys.reading = .awaited
+
+        // Broken, it is as good as none, and is written over.
+        case .unreadable(let isFromANewerApp):
+            push.keys.reading = isFromANewerApp ? .fromANewerApp : .done
+        }
+
+    case .fileWritten(let succeeded):
+        push.file.wrote(succeeded: succeeded)
+
+    case .keysWritten(let succeeded):
+        push.keys.wrote(succeeded: succeeded)
+
+    case .turn(on: true):
+        guard !push.isOn, push.file.reading == .done, push.keys.reading != .fromANewerApp else {
+            break
+        }
+
+        push.isOn = true
+        push.stop = nil
+        push.failures = 0
+        push.wrongSecrets = 0
+        push.takenAddresses = 0
+        push.asking = .person
+        push.isPermissionStale = false
+
+        return [.askPermission]
+
+    // What the person sees stops at once: the token given up, nothing that is sent is shown,
+    // whatever the server knows. Telling it can wait for a network.
+    case .turn(on: false):
+        guard push.isOn else {
+            break
+        }
+
+        push.isOn = false
+        push.endRegistration()
+        push.token = nil
+        push.hasAskedForToken = false
+        push.unknown = [:]
+
+        return [.giveUpToken, .takeNoticesAway]
+
+    case .tell(let states):
+        push.states = states
+
+    case .permission(let permission, let now):
+        let asked = push.asking
+        let before = push.permission
+
+        push.asking = nil
+        push.permission = permission
+
+        guard push.isOn else {
+            break
+        }
+
+        if push.registered?.isOver(at: now) == true {
+            push.isOwed = true
+        }
+
+        // Allowed again: nobody told the server meanwhile, and Apple may give another token.
+        if permission == .allowed, before == .denied {
+            push.isOwed = true
+            push.token = nil
+            push.hasAskedForToken = false
+        }
+
+        // The app ended while the person was being asked.
+        if permission == .notAsked, asked == .system {
+            push.asking = .person
+
+            return [.askPermission]
+        }
+
+    // One that comes when nobody is to be told any more is given up already.
+    case .token(let token):
+        if push.isOn, let token {
+            push.token = token
+        }
+
+    case .made(let made):
+        push.isMaking = false
+
+        if push.isOn {
+            push.take(made)
+        }
+
+    case .answered(let answer, let now):
+        guard let request = push.request else {
+            break
+        }
+
+        push.request = nil
+
+        switch request {
+        case .register(let registration, let device): return push.take(answer, to: registration, as: device, at: now)
+        case .end(let device): return push.take(answer, toEnding: device)
+        }
+
+    case .waited(let number):
+        if push.pause?.number == number {
+            push.pause = nil
+        }
+
+    case .endAgain(let device):
+        push.endingAgain.remove(device)
+
+    case .unknownAddress(let machine, let at, let now):
+        guard push.isOn, push.unknown[machine] != at else {
+            break
+        }
+
+        // One that comes too soon is not noted, so that it counts when it is said again.
+        if let healed = push.healed, now - healed < PushState.healsAfter {
+            break
+        }
+
+        push.unknown[machine] = at
+        push.healed = now
+        push.isOwed = true
+        push.token = nil
+        push.hasAskedForToken = false
+    }
+
+    return []
+}

@@ -1,0 +1,38 @@
+//
+//  PushEffect.swift
+//  ZuttoEngine
+//
+
+internal import Foundation
+internal import ZuttoPush
+
+/// The side effects of telling this phone of its machines.
+nonisolated enum PushEffect: Equatable, Sendable {
+    case readFile
+    case writeFile(PushFile)
+    case readKeys
+    case writeKeys(PushShared)
+
+    /// Make what is random. The answer, `made`, comes before anything else happens.
+    case make(PushMaking)
+
+    /// Ask the person whether the app may show notifications, or only look.
+    case askPermission
+    case lookAtPermission
+
+    case askForToken
+    case giveUpToken
+
+    /// Take away the app's notifications that are still shown.
+    case takeNoticesAway
+
+    /// Tell the server of this phone, or that it is no more. One at a time.
+    case register(PushRegistration, PushShared.Device)
+    case end(PushShared.Device)
+
+    /// Wait before the next request, in place of any other such wait.
+    case wait(Int, Duration)
+
+    /// Wait before a registration, by its id, is ended once more.
+    case waitToEndAgain(UUID, Duration)
+}

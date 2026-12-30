@@ -26,7 +26,9 @@ nonisolated func machinesReduce(
         machines.note(records, of: .machines)
         machines.note(hosts, of: .knownHosts)
 
-        if machines.unreadable.isEmpty {
+        machines.isRead = machines.unreadable.isEmpty
+
+        if machines.isRead {
             machines.records = records.found ?? []
             machines.hosts = hosts.found ?? []
         } else {

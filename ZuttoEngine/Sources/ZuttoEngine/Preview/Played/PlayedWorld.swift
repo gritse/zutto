@@ -196,6 +196,9 @@ final class PlayedWorld {
             timing: timing,
             background: FakeBackgroundTime(),
             network: FakeNetworkWatch(),
+            pushServer: FakePushServer(),
+            pushApp: PushApp(identifier: "made up", environment: .sandbox),
+            notifications: NoNotifications(),
             tabClients: tabs,
             tabTimes: tabTimes,
 

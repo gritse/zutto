@@ -42,6 +42,15 @@ struct EngineServices {
     /// What says that the phone's network changed.
     var network: any NetworkWatching
 
+    /// The server that passes messages of the machines on to this phone.
+    var pushServer: any PushServing
+
+    /// What that server is told this app is.
+    var pushApp: PushApp
+
+    /// The system's notifications of this app, and Apple's token for it.
+    var notifications: any NotificationAsking & PushTokenAsking
+
     /// What makes each attach's client, or `nil` for the real one, on the machines'
     /// connections.
     var tabClients: (any TabClientMaking)?
@@ -60,7 +69,8 @@ struct EngineServices {
     /// Makes the id of a new machine, and the installation's.
     var makeID: () -> UUID
 
-    /// The moment a new key is made, whose day it is named after.
+    /// The time by the phone's clock: the day a new key is named after, and when the
+    /// server was told of this phone.
     var today: () -> Date
 
     /// Where the phone is, which says what day that is.
@@ -107,6 +117,9 @@ extension EngineServices {
             timing: SystemTiming(),
             background: background,
             network: network,
+            pushServer: FakePushServer(),
+            pushApp: PushApp(identifier: "a test", environment: .sandbox),
+            notifications: NoNotifications(),
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,

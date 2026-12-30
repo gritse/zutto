@@ -3,3 +3,4 @@ never edited: a format that changes gets a new number and a new file here, and t
 tests go on reading the old ones.
 
 The key in `phone-key-1.json` was made for this file and logs in nowhere.
+Those in `push-keys-1.json` were made for tests, too, and reach nobody.

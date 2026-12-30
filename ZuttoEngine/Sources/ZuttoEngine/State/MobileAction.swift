@@ -37,6 +37,9 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// What the surfaces, the person and the open tab's session say.
     case tab(TabAction)
 
+    /// What telling this phone of its machines came to.
+    case push(PushAction)
+
     /// What the person asks to change on a machine.
     case change(ChangeAction)
 

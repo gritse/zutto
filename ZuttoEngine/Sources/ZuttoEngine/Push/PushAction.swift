@@ -1,0 +1,47 @@
+//
+//  PushAction.swift
+//  ZuttoEngine
+//
+
+internal import Foundation
+internal import ZuttoPush
+
+/// Everything that can happen to what tells this phone of its machines. Times are in
+/// milliseconds since 1970, by the phone's clock.
+nonisolated enum PushAction: Equatable, Sendable {
+    /// `push.json` was read, and what app and extension share.
+    case fileRead(Kept<PushFile>)
+    case keysRead(Kept<PushShared>)
+
+    /// Each was written, or was not.
+    case fileWritten(succeeded: Bool)
+    case keysWritten(succeeded: Bool)
+
+    /// The person wants to be told, or no more.
+    case turn(on: Bool)
+
+    /// Of which states of a program.
+    case tell(of: [String])
+
+    /// What the system says the person allows, after they were asked or by itself.
+    case permission(PushPermission, at: Int)
+
+    /// Apple's token as hex, or that it gives none now.
+    case token(String?)
+
+    /// What was asked for was made.
+    case made(PushMade)
+
+    /// What the server answered to the one request that is under way.
+    case answered(PushServerAnswer, at: Int)
+
+    /// A wait before the next request is over, by its number.
+    case waited(Int)
+
+    /// A registration that was ended may be ended once more, by its id.
+    case endAgain(UUID)
+
+    /// A machine's agent says that the server did not know this phone's address when it
+    /// last had a message for it, by the machine's clock; and the moment it said so.
+    case unknownAddress(Machine.ID, at: Int, now: ContinuousClock.Instant)
+}

@@ -35,6 +35,13 @@ final class Bench {
     let background = FakeBackgroundTime()
     let network = FakeNetworkWatch()
 
+    /// What tells this phone of its machines: the server, and the system.
+    let pushServer = FakePushServer()
+    let notifications = FakeNotifications()
+
+    /// The time by the phone's clock.
+    var today = Date(timeIntervalSince1970: 1_798_070_400)
+
     /// The terminal's library, played: the shells the open tab was given.
     let terminals = FakeTerminals()
 
@@ -67,13 +74,16 @@ final class Bench {
             timing: timing,
             background: background,
             network: network,
+            pushServer: pushServer,
+            pushApp: PushApp(identifier: "com.secfolder.Zutto.debug", environment: .sandbox),
+            notifications: notifications,
             tabClients: tabClients,
             makeID: { [self] in
                 ids += 1
 
                 return Self.id(ids)
             },
-            today: { Date(timeIntervalSince1970: 1_798_070_400) },
+            today: { [self] in today },
             timeZone: .gmt,
             deviceName: "Test iPhone",
             build: AppBuild(version: "0.1.9", number: "1", commit: "b37838e9", reachesDebugAgents: true),

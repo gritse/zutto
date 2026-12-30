@@ -121,6 +121,9 @@ public final class ZuttoStore {
 
     @ObservationIgnored private let kept: KeptHandler
 
+    /// What carries out what telling this phone of its machines asks for.
+    @ObservationIgnored let push: PushHandler
+
     /// What keeps how the terminals look. It tells an observer itself.
     @ObservationIgnored private let look: LookKeeper
 
@@ -205,6 +208,15 @@ public final class ZuttoStore {
             proof: services.times.proof
         )
 
+        push = PushHandler(
+            files: services.files,
+            keychain: services.keychain,
+            server: services.pushServer,
+            notifications: services.notifications,
+            timing: services.timing,
+            now: services.today
+        )
+
         sender = MessageSender(connections: connections, tabs: tabs, timing: services.timing)
 
         messages = Messages(makeID: services.makeID, files: services.unfinished.messageFiles)
@@ -225,6 +237,12 @@ public final class ZuttoStore {
             messages.letGo()
             unfinished.changed()
         }
+
+        push.onAction = { [weak self] action in
+            self?.send(.push(action))
+        }
+
+        state.push.app = services.pushApp
 
         lists.onAction = { [weak self] action in
             self?.send(action)
@@ -331,6 +349,7 @@ public final class ZuttoStore {
     /// waits for the keychain is let go.
     isolated deinit {
         kept.stop()
+        push.stop()
         unfinished.stop()
         sender.stop()
         tabs.stop()
@@ -429,6 +448,7 @@ public final class ZuttoStore {
     /// Returns once nothing is asked of the keychain any more. For tests.
     func whenTheKeychainIsQuiet() async {
         await kept.whenQuiet()
+        await push.whenQuiet()
     }
 
     /// An id for a new machine.
@@ -519,6 +539,7 @@ public final class ZuttoStore {
             case .presence(.giveBackBackgroundTime): background.end()
             case .presence(.tellOfTheNetwork): timing.onWake()
             case .tab(let effect): tabs.execute(effect)
+            case .push(let effect): push.execute(effect)
             case .askSoon(let machine): askSoon(machine)
             }
         }

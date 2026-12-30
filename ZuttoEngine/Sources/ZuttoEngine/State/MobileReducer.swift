@@ -34,6 +34,9 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     // can attach does.
     effects += state.followOpenTab()
 
+    // Whatever the action was, a machine may have come, gone, or be reached otherwise.
+    effects += state.followPush()
+
     // Which attach takes what is typed follows from the whole state: the tab, the
     // app being there, and its machine's link.
     if state.inputTaker != taker {
@@ -49,10 +52,10 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
 private nonisolated func reduce(state: inout MobileState, action: MobileAction) -> [MobileEffect] {
     switch action {
     case .launched:
-        return state.machines.reading().map(MobileEffect.machines)
+        return state.machines.reading().map(MobileEffect.machines) + state.push.read().map(MobileEffect.push)
 
     case .becameActive(let now):
-        let reading = state.machines.readingAgain().map(MobileEffect.machines)
+        let reading = state.machines.readingAgain().map(MobileEffect.machines) + state.push.arrive().map(MobileEffect.push)
 
         // A screen that held the lists and was not told how its drag ended holds
         // them no longer: a drag that still goes on says so at its next update.
@@ -106,6 +109,8 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         guard state.presence == .there else {
             return []
         }
+
+        state.push.tryAgainNow()
 
         return state.take(state.connections.followNetwork(at: now, machines: state.machines)) + [.presence(.tellOfTheNetwork)]
 
@@ -224,6 +229,9 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         }
 
         return result
+
+    case .push(let action):
+        return pushReduce(push: &state.push, action: action).map(MobileEffect.push)
 
     case .change(let action):
         // What the person changes themselves is shown at once, whoever holds the lists.

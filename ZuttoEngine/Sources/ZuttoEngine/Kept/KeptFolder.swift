@@ -43,7 +43,16 @@ struct KeptFolder: KeptFiling {
         try write(data, named: Self.lookName, options: .atomic)
     }
 
+    func readPush() throws -> Data? {
+        try read(named: Self.pushName)
+    }
+
+    func writePush(_ data: Data) throws {
+        try write(data, named: Self.pushName, options: .atomic)
+    }
+
     private static let lookName = "look.json"
+    private static let pushName = "push.json"
 
     private static func listName(of machine: Machine.ID) -> String {
         "list-\(machine.rawValue).json"

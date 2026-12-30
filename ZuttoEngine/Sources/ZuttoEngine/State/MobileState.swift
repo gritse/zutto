@@ -43,6 +43,9 @@ nonisolated struct MobileState: Equatable, Sendable {
     /// of it failed.
     var changes = ChangesState()
 
+    /// What tells this phone of its machines while the app is not running.
+    var push = PushState()
+
     /// Whether the lists are held as they are, as a screen asks while a row is
     /// dragged: nothing comes, goes or moves in them, and everything else is taken
     /// and shown as ever. Let go when the person changes something themselves, when

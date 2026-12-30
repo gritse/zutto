@@ -1,0 +1,202 @@
+//
+//  PushState+Following.swift
+//  ZuttoEngine
+//
+
+internal import ZuttoPush
+
+// What is to be done, by what the state says and nothing else.
+
+nonisolated extension PushState {
+    /// Reads what is kept, as the store is made.
+    mutating func read() -> [PushEffect] {
+        var effects: [PushEffect] = []
+
+        if file.reading == .awaited {
+            file.reading = .underWay
+            effects.append(.readFile)
+        }
+
+        if keys.reading == .awaited {
+            keys.reading = .underWay
+            effects.append(.readKeys)
+        }
+
+        return effects
+    }
+
+    /// The app is in front: what failed or was not handed out before is tried again, and
+    /// the person may have changed in the system's Settings what they allow.
+    mutating func arrive() -> [PushEffect] {
+        file.hasFailed = false
+        keys.hasFailed = false
+        isPermissionStale = true
+        tryAgainNow()
+
+        return read()
+    }
+
+    /// The network is another one, or the app is back: whoever was not reached may be now.
+    mutating func tryAgainNow() {
+        failures = 0
+
+        if token == nil {
+            hasAskedForToken = false
+        }
+
+        if pause?.isTheServers == false {
+            pause = nil
+        }
+    }
+
+    /// Whatever there is to do now, after any action.
+    ///
+    /// - Parameters:
+    ///   - machines: The saved machines, or `nil` while their list was not read: one that
+    ///     cannot be read has no machine either, and would have every key thrown away.
+    ///   - isThere: Whether the app is in front. Nothing is asked of anybody while it is not.
+    mutating func follow(_ machines: [MachineRecord]?, isThere: Bool) -> [PushEffect] {
+        guard isRead, !isMaking else {
+            return []
+        }
+
+        // A registration nobody is known to want: the app was deleted and is here again, or
+        // it ended between the two writings.
+        if !isOn, shared.device != nil {
+            endRegistration()
+        }
+
+        if isOn, let machines {
+            let making = follow(machines)
+
+            guard making.isNothing else {
+                isMaking = true
+
+                return [.make(making)]
+            }
+        }
+
+        return keep() + (isThere ? ask() + tell(isListKnown: machines != nil) : [])
+    }
+
+    /// Has the machines that are saved be the ones there are keys for, and no others: the
+    /// first ones, as many as the server takes.
+    ///
+    /// - Returns: What has to be made for that.
+    private mutating func follow(_ records: [MachineRecord]) -> PushMaking {
+        var making = PushMaking()
+        var machines: [PushShared.Machine] = []
+        var reached: [Machine.ID: Reached] = [:]
+
+        for record in records.prefix(Self.limit) {
+            let isElsewhere = self.reached[record.id].map { $0 != Reached(record) } ?? false
+
+            reached[record.id] = Reached(record)
+
+            if !isElsewhere, var machine = shared.machines.first(where: { $0.machine == record.id.rawValue }) {
+                machine.name = record.name
+                machines.append(machine)
+            } else {
+                making.machines.append(record.id)
+            }
+        }
+
+        self.reached = reached
+        shared.machines = machines
+        making.device = shared.device == nil
+
+        // An address belongs to the registration it was first used with.
+        if making.device || needsAddresses {
+            making.addresses = machines.map { Machine.ID(rawValue: $0.machine) }
+        }
+
+        return making
+    }
+
+    /// Takes what was made. The machines are put in order at the next `follow`.
+    mutating func take(_ made: PushMade) {
+        if let device = made.device {
+            shared.device = device
+            registered = nil
+            stored = nil
+        }
+
+        for (id, address) in made.addresses {
+            if let index = shared.machines.firstIndex(where: { $0.machine == id.rawValue }) {
+                shared.machines[index].address = address
+            }
+        }
+
+        shared.machines += made.machines
+        needsAddresses = false
+    }
+
+    /// Writes what changed. "On" is written only once there are keys: if the app ends
+    /// between the two, a registration without an "on" is ended at the next start, and
+    /// nothing is on without keys. "Off" is written first.
+    private mutating func keep() -> [PushEffect] {
+        var effects: [PushEffect] = []
+        let said = PushFile(on: isOn, states: states, registered: registered)
+
+        if !isOn || (areKeysKept && shared.device != nil), file.write(said) {
+            effects.append(.writeFile(said))
+        }
+
+        if keys.write(shared) {
+            effects.append(.writeKeys(shared))
+        }
+
+        return effects
+    }
+
+    /// Asks the system what the person allows, and Apple for the token.
+    private mutating func ask() -> [PushEffect] {
+        guard isOn, asking == nil else {
+            return []
+        }
+
+        if isPermissionStale || permission == nil {
+            isPermissionStale = false
+            asking = .system
+
+            return [.lookAtPermission]
+        }
+
+        guard permission == .allowed, token == nil, !hasAskedForToken, areKeysKept else {
+            return []
+        }
+
+        hasAskedForToken = true
+
+        return [.askForToken]
+    }
+
+    /// Tells the server what it does not know yet, one thing at a time: first who this phone
+    /// is, then which registration it is no more.
+    private mutating func tell(isListKnown: Bool) -> [PushEffect] {
+        guard request == nil, pause == nil, areKeysKept else {
+            return []
+        }
+
+        if isOn, isListKnown, permission == .allowed, stop == nil, let token, let device = shared.device {
+            let registration = PushRegistration(app: app, token: token, machines: shared.machines)
+
+            if isOwed || (registration != stored && registration.mark != registered?.body) {
+                isOwed = false
+                request = .register(registration, device)
+
+                return [.register(registration, device)]
+            }
+
+            stored = registration
+        }
+
+        guard let device = shared.leaving.first(where: { !givenUp.contains($0.id) && !endingAgain.contains($0.id) }) else {
+            return []
+        }
+
+        request = .end(device)
+
+        return [.end(device)]
+    }
+}

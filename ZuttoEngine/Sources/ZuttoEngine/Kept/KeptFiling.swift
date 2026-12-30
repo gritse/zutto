@@ -34,4 +34,11 @@ protocol KeptFiling {
 
     /// Writes how the terminals look whole, in place of what is there.
     func writeLook(_ data: Data) throws
+
+    /// The bytes of whether the person wants to be told of what happens on the machines
+    /// (`PushFile`), or `nil` when nobody said so.
+    func readPush() throws -> Data?
+
+    /// Writes that whole, in place of what is there.
+    func writePush(_ data: Data) throws
 }

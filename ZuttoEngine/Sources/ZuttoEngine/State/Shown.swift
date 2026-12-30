@@ -71,7 +71,7 @@ nonisolated struct ShownMaker: Sendable {
     mutating func make(_ state: MobileState) -> (shown: Shown, made: Set<Machine.ID>) {
         var shown = Shown()
         var made: Set<Machine.ID> = []
-        var firstWith: [String: Machine.ID] = [:]
+        let sameAs = state.sameAs
         var counted: Set<String> = []
         var parts: [Part] = []
 
@@ -104,20 +104,8 @@ nonisolated struct ShownMaker: Sendable {
                 made.insert(record.id)
             }
 
-            // One machine under two names: each later one names the first that is listed with the catalog,
-            // whichever of them is reached. An agent that said no id for its catalog names none.
-            var sameAs: Machine.ID?
-
-            if let catalog = machine.list?.catalog, !catalog.isEmpty {
-                sameAs = firstWith[catalog]
-
-                if sameAs == nil {
-                    firstWith[catalog] = record.id
-                }
-            }
-
-            if machine.sameAs != sameAs {
-                machine.sameAs = sameAs
+            if machine.sameAs != sameAs[record.id] {
+                machine.sameAs = sameAs[record.id]
                 made.insert(record.id)
             }
 

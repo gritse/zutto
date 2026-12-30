@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import ZuttoEngine
+import ZuttoPush
 import ZuttoSSH
 
 /// The formats of what is kept, against the golden files: what was written once is
@@ -95,6 +96,45 @@ struct KeptFormatTests {
     @Test func theInstallationsIdIsReadAndWrittenAsTheGoldenOne() throws {
         #expect(KeptFormat.reading(Golden.installation, as: KeptInstallation.self) == .found(KeptInstallation(id: Golden.installationID)))
         #expect(try KeptFormat.bytes(of: KeptInstallation(id: Golden.installationID)) == Golden.installation)
+    }
+
+    @Test func whoWantsToBeToldIsReadAndWrittenAsTheGoldenOne() throws {
+        let file = PushFile(
+            on: true,
+            states: ["blocked", "error"],
+            registered: PushFile.Registered(at: 1_798_570_000_000, body: "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU", refreshAfter: 86_400)
+        )
+
+        #expect(KeptFormat.reading(Golden.push, as: PushFile.self) == .found(file))
+        #expect(try KeptFormat.bytes(of: file) == Golden.push)
+        #expect(try KeptFormat.bytes(of: PushFile()) == bytes(#"{"format":1,"on":false,"states":["blocked"]}"# + "\n"))
+    }
+
+    @Test func whatAppAndExtensionShareIsReadAndWrittenAsTheGoldenOne() throws {
+        guard case .found(let shared) = KeptFormat.reading(Golden.shared, as: PushShared.self) else {
+            Issue.record("the golden item is not read")
+
+            return
+        }
+
+        let phone = try #require(UUID(uuidString: "2BC6B56C-B398-40EF-99D6-A42880978A87"))
+        let machine = try #require(shared.machine(phone: phone))
+
+        #expect(shared.device?.id.uuidString == "7C9E6679-7425-40DE-944B-E07FC1F90AE7")
+        #expect(shared.leaving.map(\.id.uuidString) == ["1F0A6679-7425-40DE-944B-E07FC1F90AE7"])
+        #expect(machine.machine == Golden.records[0].id.rawValue)
+        #expect(machine.name == "Workshop")
+        #expect(machine.keys != nil)
+
+        // The extension reads the same bytes by itself.
+        #expect(PushShared(reading: Golden.shared) == shared)
+        #expect(try KeptFormat.bytes(of: shared) == Golden.shared)
+    }
+
+    @Test func whatIsSharedHasTheNameTheExtensionKnows() {
+        #expect(KeychainItem.push.rawValue == PushShared.account)
+        #expect(SystemKeychain().service == PushShared.service)
+        #expect(KeptFormat.current == PushShared.format)
     }
 
     @Test func anEmptyListIsWrittenWithItsFormat() throws {

@@ -23,11 +23,13 @@ extension EngineServices {
     /// the network and the system's time, for the app its bundle says it is.
     static func live(deviceName: String, background: any BackgroundTiming) -> EngineServices {
         let build = AppBuild(bundle: .main)
+        let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
+        let isSimulator = ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil
 
         return EngineServices(
             files: KeptFolder.standard,
             unfinished: KeptFolder.standard,
-            keychain: SystemKeychain(),
+            keychain: SystemKeychain(sharedGroup: Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String),
             keys: DeviceKeys(),
             ssh: SSHConnector(),
             limits: SSHLimits(),
@@ -35,6 +37,12 @@ extension EngineServices {
             timing: SystemTiming(),
             background: background,
             network: SystemNetworkWatch(),
+            pushServer: PushServer(),
+            pushApp: PushApp(
+                identifier: Bundle.main.bundleIdentifier ?? "",
+                environment: PushEnvironment(profile: profile.flatMap { try? Data(contentsOf: $0) }, isSimulator: isSimulator)
+            ),
+            notifications: NoNotifications(),
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,

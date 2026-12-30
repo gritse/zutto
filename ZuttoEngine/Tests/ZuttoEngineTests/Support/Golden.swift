@@ -16,6 +16,9 @@ enum Golden {
 
     static let unfinished = file("unfinished-1.json")
 
+    static let push = file("push-1.json")
+    static let shared = file("push-keys-1.json")
+
     static let records = [
         MachineRecord(
             id: Machine.ID(rawValue: "5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E"),

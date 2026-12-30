@@ -21,6 +21,10 @@ nonisolated struct MachinesState: Equatable, Sendable {
     /// no machine and no host key is shown, and nothing is written.
     var unreadable: [KeptFile: Unreadable] = [:]
 
+    /// Whether the list was read in this run, so that a machine that is not in it is not
+    /// there.
+    var isRead = false
+
     /// The files that do not say what is shown, as their last writing failed.
     var unsaved: Set<KeptFile> = []
 
