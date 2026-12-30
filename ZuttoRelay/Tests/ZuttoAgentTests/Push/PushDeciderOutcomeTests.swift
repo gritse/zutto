@@ -208,6 +208,48 @@ struct PushDeciderOutcomeTests {
         #expect(bench.next == nil)
     }
 
+    /// Nothing is told to one that will be forgotten, and what waited is once it asks.
+    @Test func silentPhoneIsToldNothingUntilItAsks() {
+        var bench = Bench()
+        let late = 60 * Self.day
+
+        #expect(bench.hear(late + 100, "blocked", ["blocked": late + 100]) == [])
+        #expect(bench.pass(late + 110) == [])
+        #expect(bench.pass(late + 1_000) == [])
+
+        var asked = bench
+
+        #expect(asked.subscribe(late + 1_100, ["blocked", "done"]) == [Bench.send(.blocked, late + 100)])
+        #expect(asked.pass(late + 4_000) == [])
+
+        #expect(bench.pass(late + 100 + 3_600) == [.forget(phone: Bench.phone)])
+    }
+
+    /// The machine started with a clock a year ahead: the question is told once that is right.
+    @Test func questionWaitsForAClockThatIsSetRight() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(365 * Self.day) == [])
+        #expect(bench.pass(200) == [Bench.send(.blocked, 100)])
+    }
+
+    /// The hour begins anew at a wake, which a clock that jumps ahead looks like, and at a
+    /// start.
+    @Test func hourBeginsAnewAtAWakeAndAStart() {
+        let late = 60 * Self.day
+        var bench = Bench()
+
+        #expect(bench.pass(late) == [])
+        #expect(bench.take(late + 3_000, .woke) == [])
+        #expect(bench.pass(late + 3_600) == [])
+        #expect(bench.next == late + 6_600)
+        bench.startAgain(late + 6_000)
+        #expect(bench.pass(late + 6_000) == [])
+        #expect(bench.pass(late + 9_599) == [])
+        #expect(bench.pass(late + 9_600) == [.forget(phone: Bench.phone)])
+    }
+
     @Test func phoneThatAsksInTimeIsKept() {
         var bench = Bench()
 

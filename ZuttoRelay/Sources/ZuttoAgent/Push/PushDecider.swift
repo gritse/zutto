@@ -27,7 +27,7 @@
 /// | The agent's first half a minute | Everything is held, also what finished: it does not know yet who is there, and would send all that was held |
 /// | The machine wakes | As at a start: whoever opened its lid sees the tabs before a Zutto can say that they are there |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
-/// | A phone has not asked to be told for 60 days | It is forgotten |
+/// | A phone has not asked to be told for 60 days | Everything is held for an hour, and then it is forgotten |
 /// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |
 ///
 /// A session counts only when the program's own record is there. A task's record counts
@@ -112,7 +112,8 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// phone and the state: for the sessions that were not heard yet.
     var sinceBefore: [String: [String: Int]] = [:]
 
-    /// Since when a phone has not asked for too long, while there is one.
+    /// Since when a phone has not asked for too long, while there is one, in this run and since
+    /// the machine last woke.
     var silentSince: Int?
 
     /// - Parameters:
@@ -184,6 +185,9 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
         case .woke:
             note(presence: Self.presenceAtStart, of: Self.start, at: now)
+
+            // The clock may just have gone ahead, which looks the same.
+            silentSince = nil
 
         case .answered(let need, let phone, let outcome):
             orders += take(outcome, of: need, for: phone, at: now)

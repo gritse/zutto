@@ -48,6 +48,9 @@ nonisolated extension PushDecider {
                     (need: need, due: min(standing.began, standing.heard) + phone.delay * 1_000)
                 }
 
+                // One that has not asked for too long is told nothing until it did, or is forgotten.
+                let holds = [leaves, isSilent(phone, at: now) ? silentSince.map { $0 + Self.askedLimitStands } : nil].compactMap(\.self).max()
+
                 if let lastInput {
                     for (need, _) in wanted where need.state == .done && need.began < lastInput {
                         phones[index].note(need)
@@ -61,7 +64,7 @@ nonisolated extension PushDecider {
                     let stands = session.isWatched ? wanted.contains { $0.need == current } : phone.wants(current)
                     let overtaking = wanted.filter { $0.need.state.comes(before: current.state) }
 
-                    if stands, leaves == nil, !overtaking.contains(where: { $0.due <= now }) {
+                    if stands, holds == nil, !overtaking.contains(where: { $0.due <= now }) {
                         next += overtaking.map(\.due)
 
                         continue
@@ -71,7 +74,7 @@ nonisolated extension PushDecider {
                     orders.append(.withdraw(current, phone: phone.phone))
                 }
 
-                let free = max(sentAt[pair].map { $0 + Self.pause } ?? now, leaves ?? now)
+                let free = max(sentAt[pair].map { $0 + Self.pause } ?? now, holds ?? now)
 
                 if free <= now, let first = wanted.filter({ $0.due <= now }).map(\.need).min(by: Self.comes) {
                     underWay[pair] = first
