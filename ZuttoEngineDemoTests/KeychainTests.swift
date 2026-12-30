@@ -119,17 +119,18 @@ final class KeychainTests {
     }
 
     /// Messages come to a locked phone, once it was unlocked since it started.
-    @Test func whatTheExtensionNeedsLiesInTheSharedGroupAndIsReadableWhileLocked() async throws {
-        #expect(await keychain.read(.push) == .missing)
-        #expect(await keychain.write(Data("keys".utf8), as: .push))
-        #expect(await keychain.read(.push) == .found(Data("keys".utf8)))
+    @Test(arguments: [KeychainItem.push, .waiting])
+    func whatTheExtensionNeedsLiesInTheSharedGroupAndIsReadableWhileLocked(item: KeychainItem) async throws {
+        #expect(await keychain.read(item) == .missing)
+        #expect(await keychain.write(Data("keys".utf8), as: item))
+        #expect(await keychain.read(item) == .found(Data("keys".utf8)))
 
-        let attributes = try #require(attributes(of: .push))
+        let attributes = try #require(attributes(of: item))
 
         #expect(attributes[kSecAttrAccessGroup as String] as? String == sharedGroup)
         #expect(attributes[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
         #expect(attributes[kSecAttrSynchronizable as String] as? Bool != true)
-        #expect(count(of: .push, in: ownGroup) == 0)
+        #expect(count(of: item, in: ownGroup) == 0)
     }
 
     /// An app that does not say a group has nothing land elsewhere instead.
