@@ -34,15 +34,21 @@ extension PushDesk {
             return .notApplicable(id: request.id, "\(PushPhone.most) phones are told already")
         }
 
+        let isReachedAnew = before.map(phone.isReachedOtherwise) ?? false
         let happening = PushHappening.subscribed(
             phone: phone.id,
             states: request.push?.states ?? [],
             delay: request.push?.delay,
-            isReachedAnew: before.map(phone.isReachedOtherwise) ?? false
+            isReachedAnew: isReachedAnew
         )
 
         guard change(happening, phones: phones.merging([phone.id: phone]) { _, new in new }) else {
             return .cannotWrite(id: request.id, Self.unwritten)
+        }
+
+        // How the last message went was of the way before.
+        if isReachedAnew {
+            last[phone.id] = nil
         }
 
         if before != phone {
@@ -60,6 +66,10 @@ extension PushDesk {
             id = try PushPhone.id(in: request.push)
         } catch {
             return .notApplicable(id: request.id, error.message)
+        }
+
+        guard !isFileLeftAlone else {
+            return .cannotWrite(id: request.id, Self.unwritten)
         }
 
         guard phones[id] != nil else {
@@ -93,9 +103,10 @@ extension PushDesk {
             return .notApplicable(id: request.id, "the phone is not known: it has to ask to be told first")
         }
 
-        let outcome = await tried(PushContent(testAt: now), to: phone)
+        let outcome = await tried(PushContent(testAt: now, secret: phone.secret), to: phone)
 
-        guard !isClosed else {
+        // Whoever asked may be gone, and then it is not known what came of it either.
+        guard !isClosed, !Task.isCancelled else {
             return .handingOver(id: request.id)
         }
 
@@ -133,6 +144,9 @@ extension PushDesk {
         case .later(_, let why):
             log.notice("The message the phone \(name(of: phone.id)) asked for did not go: \(why)")
 
+            return .unreachable
+
+        case nil where Task.isCancelled:
             return .unreachable
 
         case nil:

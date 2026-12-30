@@ -37,13 +37,21 @@ nonisolated struct PushWish: Equatable, Sendable {
     /// arrived between, or `nil`.
     var missingSince: Int?
 
+    /// When it last asked to be told, to a day: a phone asks at each connection, and the
+    /// file is not written for each. `nil` for one kept before this was.
+    var asked: Int?
+
+    /// How much later than the last a phone asks for it to be noted anew.
+    static let askedStep = 24 * 3_600_000
+
     init(
         phone: String,
         states: [String],
         delay: Int?,
         since: [String: Int],
         told: Told = [:],
-        missingSince: Int? = nil
+        missingSince: Int? = nil,
+        asked: Int? = nil
     ) {
         self.phone = phone
         self.states = states
@@ -51,11 +59,12 @@ nonisolated struct PushWish: Equatable, Sendable {
         self.since = since
         self.told = told
         self.missingSince = missingSince
+        self.asked = asked
     }
 
     /// A phone that asks for the first time: what stands already is not told.
     init(phone: String, states: [String], delay: Int?, at now: Int) {
-        self.init(phone: phone, states: states, delay: delay, since: Dictionary(states.map { ($0, now) }) { first, _ in first })
+        self.init(phone: phone, states: states, delay: delay, since: Dictionary(states.map { ($0, now) }) { first, _ in first }, asked: now)
     }
 
     /// Takes what the phone asks for now in place of what it asked for before. A state it
@@ -66,6 +75,10 @@ nonisolated struct PushWish: Equatable, Sendable {
         self.states = states
         self.delay = Self.bounded(delay)
         missingSince = nil
+
+        if asked.map({ now - $0 >= Self.askedStep }) ?? true {
+            asked = now
+        }
     }
 
     /// Whether the phone wants to be told this, and was not yet. What it was told is

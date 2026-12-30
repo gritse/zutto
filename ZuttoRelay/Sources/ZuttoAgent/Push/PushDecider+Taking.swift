@@ -55,6 +55,18 @@ nonisolated extension PushDecider {
         return withdraw { $0.phone == phone }
     }
 
+    /// Forgets the phones that have not asked to be told for too long (`askedLimit`). One that
+    /// was kept without the moment it asked is not one of them.
+    mutating func forgetWhoStoppedAsking(at now: Int) -> [PushOrder] {
+        guard let askedLimit else {
+            return []
+        }
+
+        let silent = phones.filter { $0.asked.map { now - $0 >= askedLimit } ?? false }.map(\.phone)
+
+        return silent.flatMap { forget($0) + [.forget(phone: $0)] }
+    }
+
     /// Stops what is being sent of these.
     mutating func withdraw(where isMeant: (Pair) -> Bool) -> [PushOrder] {
         let stopped = underWay.filter { isMeant($0.key) }.sorted { ($0.key.phone, $0.key.session) < ($1.key.phone, $1.key.session) }

@@ -71,7 +71,7 @@ nonisolated extension PushContent {
     }
 
     /// The message the person asked for, to see that one arrives. Each has a name of its own.
-    init(testAt now: Int) {
-        self.init(id: String(PushSecret.random().text.prefix(22)), at: now, kind: .test)
+    init(testAt now: Int, secret: PushSecret) {
+        self.init(id: secret.messageID(session: "", record: "", state: PushKind.test.rawValue, began: now), at: now, kind: .test)
     }
 }

@@ -179,6 +179,38 @@ struct PushDeciderOutcomeTests {
         #expect(bench.take(31, .answered(nil, phone: Bench.phone, .removed)) == [])
     }
 
+    // MARK: A phone that does not ask any more
+
+    private static let day = 24 * 3_600.0
+
+    /// It asks at each connection, and the file is not written for each.
+    @Test func whenAPhoneLastAskedIsKeptToADay() {
+        var bench = Bench()
+
+        #expect(bench.decider.phones[0].asked == Bench.at(0))
+        _ = bench.subscribe(100, ["blocked", "done"])
+        #expect(bench.decider.phones[0].asked == Bench.at(0))
+        _ = bench.subscribe(Self.day, ["blocked"])
+        #expect(bench.decider.phones[0].asked == Bench.at(Self.day))
+    }
+
+    /// The rule is there and not in force.
+    @Test func phoneThatStoppedAskingIsKeptUntilThatIsDecided() {
+        var bench = Bench()
+
+        #expect(PushDecider.askedLimit == nil)
+        #expect(bench.pass(1_000 * Self.day) == [])
+
+        bench.decider.askedLimit = 60 * 24 * 3_600_000
+        #expect(bench.decider.phones.count == 1)
+        #expect(bench.pass(1_001 * Self.day) == [.forget(phone: Bench.phone)])
+        #expect(bench.decider.phones.isEmpty)
+
+        _ = bench.subscribe(1_002 * Self.day, ["blocked"])
+        #expect(bench.pass(1_061 * Self.day) == [])
+        #expect(bench.pass(1_062 * Self.day) == [.forget(phone: Bench.phone)])
+    }
+
     // MARK: The agent starts again
 
     /// A need that was held for hours, as somebody was at the Mac, is not lost with the agent.

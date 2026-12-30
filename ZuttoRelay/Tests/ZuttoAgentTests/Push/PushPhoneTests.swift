@@ -99,6 +99,14 @@ struct PushPhoneTests {
         }
     }
 
+    @Test func phoneIsNotPrinted() throws {
+        let phone = try PushPhone(PushPhoneBench().push())
+
+        #expect("\(phone) \(String(reflecting: phone)) \([phone])".contains("PushPhone"))
+        #expect(!"\(phone) \(String(reflecting: phone)) \([phone])".contains(phone.address))
+        #expect(Mirror(reflecting: phone).children.isEmpty)
+    }
+
     @Test func anotherWayIsOneThatChangesWhereOrHowItGoes() throws {
         let bench = PushPhoneBench()
         let phone = try PushPhone(bench.push())

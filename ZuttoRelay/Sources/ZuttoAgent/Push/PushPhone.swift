@@ -8,8 +8,9 @@ import ZuttoPush
 import ZuttoRelay
 
 /// A phone as this machine reaches it: what it handed over, looked through. What it wants to
-/// be told is not in it (`PushWish`).
-nonisolated struct PushPhone: Equatable, Sendable {
+/// be told is not in it (`PushWish`). Printed or written to a log, it says nothing of itself,
+/// as its address, key and secret are nobody's business.
+nonisolated struct PushPhone: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     /// Why what a phone handed over is not taken, in words for the phone's log: which field
     /// is wrong, and never what is in it.
     struct Refusal: Error, Equatable {
@@ -88,6 +89,18 @@ nonisolated struct PushPhone: Equatable, Sendable {
         self.key = key
         self.secret = secret
         self.recipient = recipient
+    }
+
+    var description: String {
+        "PushPhone"
+    }
+
+    var debugDescription: String {
+        description
+    }
+
+    var customMirror: Mirror {
+        Mirror(self, children: [])
     }
 
     /// The phone a request names.

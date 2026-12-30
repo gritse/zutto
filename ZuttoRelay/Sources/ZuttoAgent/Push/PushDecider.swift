@@ -44,6 +44,10 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// How long a phone the server knows no way to is kept.
     static let missingLimit = 30 * 24 * 3_600_000
 
+    /// After how long without asking to be told a phone is forgotten, as one whose key for
+    /// this machine was taken away can never ask again: never, until that is decided.
+    static let askedLimit: Int? = nil
+
     /// How many Zuttos can say that somebody is there, and for how long each time.
     static let mostZuttos = 16
     static let longestPresence = 600
@@ -95,6 +99,9 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// Since when each phone wanted a state by a clock that was set back since, by the
     /// phone and the state: for the sessions that were not heard yet.
     var sinceBefore: [String: [String: Int]] = [:]
+
+    /// `Self.askedLimit`, but in a test.
+    var askedLimit = Self.askedLimit
 
     /// - Parameters:
     ///   - phones: What was kept.
@@ -166,6 +173,6 @@ nonisolated struct PushDecider: Equatable, Sendable {
             break
         }
 
-        return orders + look(at: now)
+        return orders + forgetWhoStoppedAsking(at: now) + look(at: now)
     }
 }

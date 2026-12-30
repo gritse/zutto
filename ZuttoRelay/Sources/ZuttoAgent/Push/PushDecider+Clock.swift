@@ -25,6 +25,10 @@ nonisolated extension PushDecider {
                 phones[index].missingSince = now
             }
 
+            if let asked = phones[index].asked, asked > now {
+                phones[index].asked = now
+            }
+
             for (state, since) in phones[index].since where since > now {
                 for (id, session) in sessions {
                     note(whatStoodIn: id, session, of: state, before: since, for: index)

@@ -192,4 +192,17 @@ struct PlatformTests {
 
         #expect(abs(now - before) < 3_600_000)
     }
+
+    /// Neither end goes to a program that is started meanwhile: whoever reads the pipe would
+    /// wait for that program's end.
+    @Test func pipeIsKeptFromProgramsThatAreStarted() throws {
+        var ends: [Int32] = [-1, -1]
+
+        #expect(Platform.pipe(&ends))
+
+        for end in ends {
+            #expect(fcntl(end, F_GETFD) & FD_CLOEXEC != 0)
+            Platform.close(end)
+        }
+    }
 }

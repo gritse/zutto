@@ -24,14 +24,15 @@ import ZuttoRelay
 ///
 /// A phone and a session have one sending at a time, with a token of its own. What a sending
 /// says counts while its token is the current one, so that one that was withdrawn says
-/// nothing of the one in its place; that it arrived counts as well while nothing took its
-/// place.
+/// nothing of the one in its place; that it arrived counts as well, unless the one in its
+/// place is about the same need, which then says it itself.
 ///
 /// What a phone asks is in `PushDesk+Asking.swift`.
 @MainActor
 final class PushDesk {
     /// A sending on its way.
     private struct Sending {
+        let need: PushNeed
         let token: Int
         let task: Task<Void, Never>
     }
@@ -60,8 +61,9 @@ final class PushDesk {
     let clock: @Sendable () -> Int?
     let log: SessionLog
 
-    /// Whether the file is a later agent's: it is left alone, and no phone is taken.
-    private let isFileLeftAlone: Bool
+    /// Whether the file is a later agent's, or could not be opened: it is left alone, and no
+    /// phone is taken.
+    let isFileLeftAlone: Bool
 
     /// Whether the file has not what is kept, as it could not be written.
     private var isFileBehind = false
@@ -94,6 +96,10 @@ final class PushDesk {
 
         case .later(let format):
             log.error("The phones in \(file.place.push) are a later agent's, of format \(format): none is told anything, and the file is left as it is")
+            isFileLeftAlone = true
+
+        case .closed(let error):
+            log.error("The phones in \(file.place.push) cannot be opened: \(String(cString: strerror(error))). None is told anything, and the file is left as it is")
             isFileLeftAlone = true
 
         case .unreadable:
@@ -229,7 +235,7 @@ final class PushDesk {
         let token = tokens
 
         sendings[pair]?.task.cancel()
-        sendings[pair] = Sending(token: token, task: Task { [weak self, sending, log] in
+        sendings[pair] = Sending(need: need, token: token, task: Task { [weak self, sending, log] in
             var outcome: PushOutcome? = .refused
 
             if let sealed {
@@ -237,16 +243,18 @@ final class PushDesk {
             }
 
             if let outcome {
-                self?.ended(need, to: pair, token: token, outcome)
+                self?.ended(need, to: pair, as: phone, token: token, outcome)
             }
         })
     }
 
     /// Takes how a sending ended.
-    private func ended(_ need: PushNeed, to pair: PushDecider.Pair, token: Int, _ outcome: PushOutcome) {
+    ///
+    /// - Parameter sentTo: How the phone was reached as it was sent.
+    private func ended(_ need: PushNeed, to pair: PushDecider.Pair, as sentTo: PushPhone, token: Int, _ outcome: PushOutcome) {
         let isCurrent = sendings[pair]?.token == token
 
-        guard !isClosed, isCurrent || (outcome == .sent && sendings[pair] == nil), let now = clock() else {
+        guard !isClosed, isCurrent || (outcome == .sent && sendings[pair]?.need != need), let now = clock() else {
             return
         }
 
@@ -254,7 +262,7 @@ final class PushDesk {
             sendings[pair] = nil
         }
 
-        if phones[pair.phone] != nil {
+        if let phone = phones[pair.phone], !phone.isReachedOtherwise(than: sentTo) {
             last[pair.phone] = CatalogPushReport.Last(at: now, result: outcome.rawValue)
         }
 

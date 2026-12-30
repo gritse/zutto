@@ -9,8 +9,8 @@ import ZuttoRelay
 /// The phones in their file (`CatalogPlace.push`), with what each wants and what it was told.
 ///
 /// ```
-/// {"format":1,"phones":[{"address":"…","delay":10,"endpoint":"https://…","key":"…","missing_since":1798570000000,
-///   "name":"iPhone","phone":"5C0D…","scheme":"hpke-p384-psk","secret":"…","since":{"blocked":1798569000000},
+/// {"format":1,"phones":[{"address":"…","asked":1798569000000,"delay":10,"endpoint":"https://…","key":"…",
+///   "missing_since":1798570000000,"name":"iPhone","phone":"5C0D…","scheme":"hpke-p384-psk","secret":"…","since":{"blocked":1798569000000},
 ///   "states":["blocked"],"told":{"<session>":{"<record>":{"blocked":1798569990000}}}}]}
 /// ```
 ///
@@ -18,7 +18,12 @@ import ZuttoRelay
 /// start, as who has an address can send the phone something, and always whole. A file of a
 /// later format is never written over, as a newer agent's phones would be lost to an older
 /// one. One that cannot be read is no phones and is written anew with the next change: each
-/// phone asks again when it connects.
+/// phone asks again when it connects. One that is there and cannot be opened is left alone
+/// as well: what is in it is not known.
+///
+/// It grows by fields, without another `format`: an agent that does not know one leaves it
+/// out when it writes. `format` rises only when an agent from before would take the rest for
+/// something it is not.
 nonisolated struct PushFile: Sendable {
     /// The format this agent writes and the only one it reads.
     static let format = 1
@@ -30,7 +35,10 @@ nonisolated struct PushFile: Sendable {
         /// It is of a later format, which this agent leaves as it is.
         case later(Int)
 
-        /// It is there and cannot be read.
+        /// It is there and cannot be opened, for this error of the system's.
+        case closed(Int32)
+
+        /// It was opened, and makes no sense.
         case unreadable
     }
 
@@ -64,11 +72,13 @@ nonisolated struct PushFile: Sendable {
         var since: [String: Int]?
         var told: PushWish.Told?
         var missingSince: Int?
+        var asked: Int?
 
         enum CodingKeys: String, CodingKey {
             case since
             case told
             case missingSince = "missing_since"
+            case asked
         }
     }
 
@@ -76,8 +86,14 @@ nonisolated struct PushFile: Sendable {
 
     /// What the file has: nothing where there is none.
     func read() -> Contents {
-        guard let data = FileManager.default.contents(atPath: file.place.push) else {
-            return .phones([])
+        let descriptor = open(file.place.push, O_RDONLY | O_CLOEXEC)
+
+        guard descriptor >= 0 else {
+            return errno == ENOENT ? .phones([]) : .closed(errno)
+        }
+
+        guard let data = try? FileHandle(fileDescriptor: descriptor, closeOnDealloc: true).readToEnd() ?? Data() else {
+            return .closed(EIO)
         }
 
         struct Format: Decodable {
@@ -109,7 +125,8 @@ nonisolated struct PushFile: Sendable {
                 delay: entry.push.delay,
                 since: entry.kept.since ?? [:],
                 told: entry.kept.told ?? [:],
-                missingSince: entry.kept.missingSince
+                missingSince: entry.kept.missingSince,
+                asked: entry.kept.asked
             )
 
             return (phone, wish)
@@ -123,7 +140,7 @@ nonisolated struct PushFile: Sendable {
         let entries = phones.map { phone, wish in
             Entry(
                 push: phone.handed(wanting: wish),
-                kept: Kept(since: wish.since, told: wish.told.isEmpty ? nil : wish.told, missingSince: wish.missingSince)
+                kept: Kept(since: wish.since, told: wish.told.isEmpty ? nil : wish.told, missingSince: wish.missingSince, asked: wish.asked)
             )
         }
         let encoder = JSONEncoder()

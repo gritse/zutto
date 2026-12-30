@@ -168,6 +168,7 @@ struct PushDeskTests {
         let desk = Self.desk(in: folder, clock: clock)
 
         #expect(subscribe(to: desk).status == CatalogReply.cannotWriteStatus)
+        #expect(desk.unsubscribe(.pushUnsubscribe(id: 2, phone: bench.id), revision: 5).status == CatalogReply.cannotWriteStatus)
         #expect(try String(contentsOf: folder.url.appending(path: "push.json"), encoding: .utf8) == later)
     }
 
@@ -259,6 +260,57 @@ struct PushDeskTests {
         #expect(subscribe().push?.last?.result == "sent")
     }
 
+    /// It arrived though it was withdrawn, and another need is told by then: both count.
+    @Test func lateArrivalCountsBesideAMessageAboutAnotherNeed() async throws {
+        subscribe()
+        block(5)
+        await waitUntil { held.sent.count == 1 }
+        block(40)
+        await waitUntil { held.sent.count == 2 }
+        held.answer(0, .taken)
+        await waitUntil { desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(5) }
+        held.answer(1, .taken)
+        await waitUntil { desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40) }
+        #expect(held.sent.count == 2)
+        #expect(desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40))
+    }
+
+    /// How the last one went was of the address before.
+    @Test func anotherAddressHasNoLastMessageYet() async {
+        var again = bench
+
+        again.address = Data(repeating: 9, count: 32).base64URL
+        subscribe()
+        block(5)
+        await waitUntil { held.sent.count == 1 }
+        held.answer(0, .unknownAddress)
+        await waitUntil { result() == "unknown_address" }
+        #expect(subscribe(again.push()).push == CatalogPushReport())
+    }
+
+    // MARK: The wait
+
+    /// Nothing happens but that time passes, by the real clock: the desk asks the decider again
+    /// by itself.
+    @Test func waitEndsByItself() async throws {
+        let folder = try TemporaryFolder()
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], log: .none)
+        let sending = FakePushSending(.taken)
+
+        desk.subject = self.desk.subject
+        desk.sending = sending
+        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        #expect(subscribe(bench.push(delay: 1), to: desk).status == SessionExitStatus.done)
+
+        let now = try #require(Platform.wallClockMilliseconds())
+
+        desk.take(.reported(session: Self.session, records: [CatalogProgramStatus(id: "", state: "blocked", app: "claude", entered: ["blocked": now + 1])]))
+        #expect(sending.sent.isEmpty)
+        await waitUntil(timeout: .seconds(20)) { !sending.sent.isEmpty }
+        #expect(sending.sent.count == 1)
+        desk.close()
+    }
+
     // MARK: A message the person asked for
 
     @Test func testIsSentAtOnceAndAnsweredWithWhatCameOfIt() async throws {
@@ -288,6 +340,7 @@ struct PushDeskTests {
             #expect(reply.push?.last?.result == result)
             #expect(sending.sent.count == 1)
             #expect(try bench.opened(sending.sent[0]).kind == .test)
+            #expect(try bench.opened(sending.sent[0]).id == bench.keys.secret.messageID(session: "", record: "", state: "test", began: at(0)))
         }
 
         #expect(desk.decider.phones[0].missingSince == nil)

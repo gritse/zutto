@@ -29,7 +29,7 @@ struct PushFileTests {
         let one = PushPhoneBench()
         let other = PushPhoneBench()
         let wishes = [
-            PushWish(phone: one.id, states: ["blocked", "later"], delay: 60, since: ["blocked": 5, "later": 7], told: ["s": ["": ["blocked": 9]]], missingSince: 11),
+            PushWish(phone: one.id, states: ["blocked", "later"], delay: 60, since: ["blocked": 5, "later": 7], told: ["s": ["": ["blocked": 9]]], missingSince: 11, asked: 12),
             PushWish(phone: other.id, states: [], delay: nil, since: [:]),
         ]
         let phones = try [PushPhone(one.push()), PushPhone(other.push())]
@@ -84,6 +84,27 @@ struct PushFileTests {
 
                 continue
             }
+        }
+    }
+
+    /// What cannot be opened is not known, and not taken for nothing: only a file that is not
+    /// there is.
+    @Test func whatCannotBeOpenedIsNotNoPhones() throws {
+        try FileManager.default.createDirectory(atPath: file.file.place.push, withIntermediateDirectories: false)
+
+        guard case .closed = file.read() else {
+            Issue.record("a folder in the file's place is read")
+
+            return
+        }
+
+        try FileManager.default.removeItem(atPath: file.file.place.push)
+        try FileManager.default.createSymbolicLink(atPath: file.file.place.push, withDestinationPath: "push.json")
+
+        guard case .closed(ELOOP) = file.read() else {
+            Issue.record("a link to itself is read")
+
+            return
         }
     }
 
