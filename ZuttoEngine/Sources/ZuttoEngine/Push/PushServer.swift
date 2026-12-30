@@ -26,6 +26,17 @@ nonisolated final class PushServer: PushServing {
     init(root: URL = PushHost.root, protocols: [AnyClass] = []) {
         self.root = root
 
+        let configuration = Self.configuration
+
+        if !protocols.isEmpty {
+            configuration.protocolClasses = protocols
+        }
+
+        session = URLSession(configuration: configuration)
+    }
+
+    /// A session that keeps nothing.
+    static var configuration: URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
 
         configuration.httpCookieStorage = nil
@@ -37,11 +48,7 @@ nonisolated final class PushServer: PushServing {
         configuration.timeoutIntervalForResource = Self.limit
         configuration.httpAdditionalHeaders = ["User-Agent": "Zutto", "Accept": "application/json, application/problem+json", "Accept-Language": "en"]
 
-        if !protocols.isEmpty {
-            configuration.protocolClasses = protocols
-        }
-
-        session = URLSession(configuration: configuration)
+        return configuration
     }
 
     deinit {

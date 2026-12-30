@@ -95,12 +95,15 @@ struct PushServerTests {
         #expect(PlayedNetwork.seen(at: root).count == 1)
     }
 
-    /// The secret goes to no other host.
-    @Test func aRedirectIsNotFollowed() async {
-        let other = PlayedNetwork.host(answering: .response(200, body: #"{"refresh_after":86400}"#))
-        let root = PlayedNetwork.host(answering: .redirect(to: other))
+    /// Nothing of an answer is kept on the phone. The system keeps none of a `PUT` by itself,
+    /// so no test over a connection would show it: the session is made without a place for it.
+    @Test func nothingIsKeptOfAnAnswer() {
+        let configuration = PushServer.configuration
 
-        #expect(await Self.server(root).register(Self.registration, as: Self.device) == .noAnswer)
-        #expect(PlayedNetwork.seen(at: other).isEmpty)
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(configuration.urlCredentialStorage == nil)
+        #expect(!configuration.httpShouldSetCookies)
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
     }
 }

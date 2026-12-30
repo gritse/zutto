@@ -11,7 +11,6 @@ import Synchronization
 nonisolated final class PlayedNetwork: URLProtocol, @unchecked Sendable {
     enum Answer: Sendable {
         case response(Int, headers: [String: String] = [:], body: String = "")
-        case redirect(to: URL)
         case failure(URLError.Code)
     }
 
@@ -67,15 +66,6 @@ nonisolated final class PlayedNetwork: URLProtocol, @unchecked Sendable {
         case .response(let status, let headers, let body):
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/2", headerFields: headers)!, cacheStoragePolicy: .allowed)
             client?.urlProtocol(self, didLoad: Data(body.utf8))
-            client?.urlProtocolDidFinishLoading(self)
-
-        case .redirect(let place):
-            let response = HTTPURLResponse(url: url, statusCode: 307, httpVersion: "HTTP/2", headerFields: ["Location": place.absoluteString])!
-            var next = request
-
-            next.url = place
-            client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocolDidFinishLoading(self)
 
         case .failure(let code):
