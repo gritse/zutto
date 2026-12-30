@@ -165,6 +165,41 @@ struct CatalogPushTests {
         }
     }
 
+    /// A message that is asked for waits for a server, and its connection does not: an app
+    /// takes one whose `ping` is not answered for dead.
+    @Test func connectionReadsOnWhileATestIsOnItsWay() async throws {
+        let served = try await served()
+        let held = HeldPushSending()
+
+        served.keeper.desk.sending = held
+        #expect(await served.peer.ask(.pushSubscribe(id: 3, served.bench.push()))?.status == SessionExitStatus.done)
+        served.peer.send(.pushTest(id: 4, phone: served.bench.id))
+        await waitUntil { held.sent.count == 1 }
+
+        #expect(await served.peer.ask(.ping(id: 5))?.status == SessionExitStatus.done)
+        #expect(await served.peer.ask(.pushTest(id: 6, phone: served.bench.id))?.status == CatalogReply.notApplicableStatus)
+        #expect(!served.peer.replies.contains { $0.id == 4 })
+        #expect(held.sent.count == 1)
+
+        held.answer(0, .taken)
+        await waitUntil { served.peer.replies.contains { $0.id == 4 } }
+        #expect(served.peer.replies.first { $0.id == 4 }?.push?.last?.result == "sent")
+
+        // And another one after it.
+        served.peer.send(.pushTest(id: 7, phone: served.bench.id))
+        await waitUntil { held.sent.count == 2 }
+        #expect(held.sent.count == 2)
+
+        // Who asked is gone before the answer: nothing is noted of it.
+        served.peer.close()
+        await waitUntil { served.daemon.catalog.connections.isEmpty }
+        held.answer(1, .removed)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(served.keeper.desk.decider.phones.count == 1)
+
+        await served.daemon.end()
+    }
+
     /// Why no version of the protocol is raised for it: an agent that does not know an `ask`
     /// says so with the request's id, whatever else is in the line, and the connection goes on.
     @Test func agentThatDoesNotKnowAnAskSaysSoAndGoesOn() async throws {

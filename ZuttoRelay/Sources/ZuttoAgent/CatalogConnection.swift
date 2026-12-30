@@ -14,7 +14,9 @@ import ZuttoRelay
 /// but for the hand-over's `hello`, after which only `retire` and `ping` are taken.
 /// After the hello a line may have up to `DaemonLineReader.longLength` bytes; a
 /// longer one closes the connection, and so does sending much more than is
-/// answered. Its requests are answered in order, each before the next is read. A
+/// answered. Its requests are answered in order, each before the next is read, but for
+/// `push_test`, which waits for a server and is answered when that is through: who asks
+/// takes a connection on which its `ping` is not answered meanwhile for a dead one. A
 /// line that is no request is refused, and the connection goes on. A newer agent
 /// asks on it to take the catalog over (`retire`, `DaemonCatalog+Retiring.swift`). Events are sent
 /// on it between the replies once it subscribed (`CatalogKeeper`).
@@ -39,6 +41,10 @@ final class CatalogConnection: CatalogSubscriber {
     /// protocol in common with this agent: only `retire` and `ping` are taken from
     /// it, and anything else is refused (`CatalogConnection+Greeting.swift`).
     var handsOverOnly = false
+
+    /// The message a phone asked for and waits to hear of (`push_test`), while it is on its
+    /// way.
+    private var testing: Task<Void, Never>?
 
     /// - Parameter hello: What `hello` is answered with, but the request's `id`.
     init(_ transport: any WireTransport, keeper: CatalogKeeper, hello: CatalogReply) {
@@ -70,6 +76,7 @@ final class CatalogConnection: CatalogSubscriber {
     ///   - backlog: How many bytes the asker may send that were not read yet.
     func serve(helloTime: Duration, backlog: Int) async {
         defer {
+            testing?.cancel()
             keeper.unsubscribe(self)
             transport.close()
         }
@@ -137,6 +144,12 @@ final class CatalogConnection: CatalogSubscriber {
             return true
         }
 
+        guard request.ask != CatalogRequest.pushTestWord else {
+            test(request)
+
+            return true
+        }
+
         guard request.ask == CatalogRequest.retireWord, let retire else {
             send(await keeper.answer(request, from: self))
 
@@ -155,6 +168,30 @@ final class CatalogConnection: CatalogSubscriber {
         whenRetired?()
 
         return false
+    }
+
+    /// Has a message sent that a phone asked for, one at a time, and answers once it went,
+    /// or did not, while the connection reads on. It ends with the connection.
+    private func test(_ request: CatalogRequest) {
+        guard testing == nil else {
+            send(.notApplicable(id: request.id, "a message that was asked for is on its way already"))
+
+            return
+        }
+
+        testing = Task { [weak self, keeper] in
+            guard let self else {
+                return
+            }
+
+            let reply = await keeper.answer(request, from: self)
+
+            testing = nil
+
+            if !Task.isCancelled {
+                send(reply)
+            }
+        }
     }
 
     func send(_ reply: CatalogReply) {
