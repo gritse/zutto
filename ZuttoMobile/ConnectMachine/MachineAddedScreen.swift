@@ -21,6 +21,7 @@ struct MachineAddedScreen: View {
     let addAnother: () -> Void
 
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         // On an iPhone that lies on its side the last lines were under the buttons, and nothing said so.
@@ -28,7 +29,8 @@ struct MachineAddedScreen: View {
 
         ScrollView {
             VStack(spacing: isLow ? 4 : 16) {
-                ConnectedSymbol(size: isLow ? 40 : 88)
+                // The largest text needs the room, or the last line stands on the edge of the buttons.
+                ConnectedSymbol(size: isLow ? 40 : textSize.isAccessibilitySize ? 56 : 88)
                     .accessibilityHidden(true)
 
                 Text("Connected")
