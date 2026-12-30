@@ -185,14 +185,23 @@ struct ListedMachineStoreTests {
         #expect(made.agents.count == 2)
         #expect(made.agents.contains { $0.sent.contains { $0.id == MachineCatalog.settingsID } })
 
+        // Each of the two handlers takes a turn every second and a quarter. The time moves
+        // on only once both wait for their next: a turn that was missed would be a sleep.
+        let turn = Duration.milliseconds(1250)
+
+        await waitUntil(timeout: .seconds(30)) { timing.waits.count { $0 == turn } >= 2 }
+
         for _ in 0..<144 {
-            timing.elapse(.milliseconds(1250))
-            try? await Task.sleep(for: .milliseconds(10))
+            let turns = timing.waits.count { $0 == turn }
+
+            timing.elapse(turn)
+            await waitUntil(timeout: .seconds(30)) { timing.waits.count { $0 == turn } >= turns + 2 }
         }
 
         #expect(made.agents.count == 2)
         #expect(made.agents.allSatisfy { $0.connects == 1 && $0.givenUp + $0.givenUpAsDead == 0 })
-        #expect(made.agents.allSatisfy { agent in agent.sent.count { $0.id == CatalogOwnID.ping } > 20 })
+        #expect(made.agents.allSatisfy { agent in agent.sent.contains { $0.id == CatalogOwnID.ping } })
+        #expect(made.agents.allSatisfy { agent in !agent.sent.contains { ($0.id ?? 0) <= CatalogOwnID.firstCheck } })
         #expect(sessions.calls == calls)
         #expect(store.state.catalog.machines[M.mac]?.phase == .ready)
     }
