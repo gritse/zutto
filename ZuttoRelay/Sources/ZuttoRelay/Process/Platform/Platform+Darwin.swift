@@ -27,6 +27,18 @@ nonisolated extension Platform {
         Darwin.close(descriptor)
     }
 
+    /// Makes a pipe whose ends no program that is started gets, and says whether it could:
+    /// `ends` has the one to read from first. On macOS they are marked right after, which
+    /// leaves a moment, but every program is started with
+    /// `POSIX_SPAWN_CLOEXEC_DEFAULT`.
+    public static func pipe(_ ends: inout [Int32]) -> Bool {
+        guard Darwin.pipe(&ends) == 0 else {
+            return false
+        }
+
+        return ends.allSatisfy { DescriptorFlags.setCloseOnExec($0) }
+    }
+
     /// The next connection that waits on a listening socket, or -1.
     static func accept(_ listening: Int32) -> Int32 {
         Darwin.accept(listening, nil, nil)

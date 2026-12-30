@@ -127,6 +127,16 @@ struct PushSenderTests {
         }
     }
 
+    /// A byte now and then keeps nobody waiting: a try has a limit of its own.
+    @Test func serverThatDripsIsGivenUp() async throws {
+        try await Self.run(.dripping, limit: 1) { sender, server in
+            let began = ContinuousClock.now
+
+            #expect(await sender.send(.sample(for: server.endpoint)) == .later(after: nil, why: "404, which is not the server's own answer"))
+            #expect(ContinuousClock.now - began < .seconds(15))
+        }
+    }
+
     /// An answer without an end is not read to it, and is not taken for a problem.
     @Test func endlessAnswerIsCutShort() async throws {
         try await Self.run(.endless) { sender, server in

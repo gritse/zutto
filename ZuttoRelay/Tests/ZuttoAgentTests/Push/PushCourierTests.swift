@@ -131,6 +131,18 @@ struct PushCourierTests {
         #expect(sending.sent.count == 1)
     }
 
+    /// What the server says of a way to the phone that was given up says nothing of the phone.
+    @Test(arguments: [PushAnswer.removed, .unknownAddress, .refused("invalid"), .noCertificates, later])
+    func cancelledDeliverySaysNothingElse(answer: PushAnswer) async {
+        let delivery = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+
+            return await PushCourier(sending: FakePushSending(answer), log: .none).deliver(.sample())
+        }
+
+        #expect(await delivery.value == nil)
+    }
+
     /// The server took it in the moment it was withdrawn: it did arrive.
     @Test func cancelledDeliveryThatArrivedSaysSo() async {
         let delivery = Task {

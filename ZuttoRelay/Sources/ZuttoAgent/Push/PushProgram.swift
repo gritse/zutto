@@ -10,6 +10,9 @@ import ZuttoRelay
 /// message from its standard input, one line of JSON (`PushMessage`), tries once,
 /// and prints what came of it, a `PushAnswer` as JSON.
 ///
+/// Whoever starts it is the same file, so that the two lines are no protocol between two
+/// versions: they may change with any.
+///
 /// It leaves with `_exit` and with its session still there: letting go of one that spoke
 /// HTTPS ends the process on Linux (`PushSender`), and so could what runs at an ordinary
 /// exit.
@@ -18,6 +21,11 @@ nonisolated enum PushProgram {
     static let inputLimit = 16 << 10
 
     static func run(certificates: [String]? = Platform.certificateFiles) async -> Never {
+        // It has a phone's address in its memory, which a crash would leave on the disk.
+        var nothing = rlimit()
+
+        setrlimit(RLIMIT_CORE, &nothing)
+
         // It is started from the file its agent runs, whose name the system would show.
         Platform.nameThisProcess(SessionProgram.toolName)
 

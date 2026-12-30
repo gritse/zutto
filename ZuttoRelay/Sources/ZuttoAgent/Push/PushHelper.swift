@@ -14,6 +14,9 @@ import ZuttoRelay
 /// every user of the machine can read. It has a limit of time and is killed with whatever it
 /// started when that is over or the try is broken off (`ProgramOutput`). It ends without
 /// saying how, crashes among it, when it prints no answer.
+///
+/// It is started from the one file this process runs, and from no other: what the two say to
+/// each other is no protocol, and a file at the same path can be another version's by now.
 nonisolated struct PushHelper: PushSending {
     /// How long the program may take: longer than the try it makes.
     static let limit = Duration.seconds(30)
@@ -25,20 +28,19 @@ nonisolated struct PushHelper: PushSending {
     /// The most that is read of what it prints.
     private static let outputLimit = 4 << 10
 
-    /// The files the program can be started from, in the order they are tried.
-    private let executables: [String]
+    private let executable: String
     private let words: [String]
     private let environment: [String: String]
     private let limit: Duration
     private let turns = PushTurns(Self.mostAtOnce)
 
     init(
-        executables: [String],
+        executable: String,
         words: [String] = [DaemonProgram.pushWord],
         environment: [String: String] = ProcessInfo.processInfo.environment,
         limit: Duration = PushHelper.limit
     ) {
-        self.executables = executables
+        self.executable = executable
         self.words = words
         self.environment = environment
         self.limit = limit
@@ -63,29 +65,25 @@ nonisolated struct PushHelper: PushSending {
             return .refused("unwritable")
         }
 
-        for executable in executables {
-            let ran = await ProgramOutput.run(
-                executable,
-                arguments: words,
-                environment: environment,
-                line: line,
-                within: limit,
-                limit: Self.outputLimit
-            )
+        let ran = await ProgramOutput.run(
+            executable,
+            arguments: words,
+            environment: environment,
+            line: line,
+            within: limit,
+            limit: Self.outputLimit
+        )
 
-            switch ran {
-            case .notStarted:
-                continue
+        switch ran {
+        case .notStarted:
+            return .later(after: nil, why: "the helper could not be started")
 
-            case .cutShort:
-                return .later(after: nil, why: "the helper gave no answer in time")
+        case .cutShort:
+            return .later(after: nil, why: "the helper gave no answer in time")
 
-            case .printed(let printed):
-                return (try? JSONDecoder().decode(PushAnswer.self, from: printed))
-                    ?? .later(after: nil, why: printed.isEmpty ? "the helper ended without an answer" : "the helper's answer cannot be read")
-            }
+        case .printed(let printed):
+            return (try? JSONDecoder().decode(PushAnswer.self, from: printed))
+                ?? .later(after: nil, why: printed.isEmpty ? "the helper ended without an answer" : "the helper's answer cannot be read")
         }
-
-        return .later(after: nil, why: "the helper could not be started")
     }
 }

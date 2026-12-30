@@ -62,6 +62,14 @@ nonisolated extension Platform {
         systemClose(descriptor)
     }
 
+    /// Makes a pipe whose ends no program that is started gets, and says whether it could:
+    /// `ends` has the one to read from first. They are so from the first moment (`pipe2`), as
+    /// another thread may start a program at any: it would hold the end that is written to,
+    /// and whoever reads the pipe would wait for that program's end.
+    public static func pipe(_ ends: inout [Int32]) -> Bool {
+        pipe2(&ends, O_CLOEXEC) == 0
+    }
+
     /// The next connection that waits on a listening socket, or -1. It is closed
     /// when a program is started from the moment it is there.
     static func accept(_ listening: Int32) -> Int32 {

@@ -14,6 +14,7 @@
 ///   `close`, `accept`, `connect`, `bind` and `listen`. Inside a type that has a
 ///   `close()` of its own the plain name means that one, so the call is asked for
 ///   here.
+/// - **A pipe** no program gets that is started meanwhile.
 /// - **A socket:** making one, an empty address, who is at the other end of a
 ///   connection, whether something listens at a path, and writing to one whose
 ///   reader is gone without a signal.

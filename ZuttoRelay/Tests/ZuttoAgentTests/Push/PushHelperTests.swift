@@ -21,7 +21,7 @@ struct PushHelperTests {
         try ("#!/bin/sh\n" + script + "\n").write(toFile: path, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
 
-        return PushHelper(executables: [path], environment: ["PATH": "/usr/bin:/bin"], limit: limit)
+        return PushHelper(executable: path, environment: ["PATH": "/usr/bin:/bin"], limit: limit)
     }
 
     private static func later(_ why: String) -> PushAnswer {
@@ -114,24 +114,25 @@ struct PushHelperTests {
         }
     }
 
-    @Test func nextFileIsTriedOnlyWhereTheFirstCannotBeStarted() async throws {
+    @Test func programThatIsNotThereIsWorthAnotherTry() async {
+        #expect(await PushHelper(executable: "/nowhere/zutto-session").send(.sample()) == Self.later("the helper could not be started"))
+    }
+
+    /// Two that are started at one time hold nothing of each other's: one that hangs does not
+    /// keep the other's answer back.
+    @Test func programsStartedTogetherHoldNothingOfEachOther() async throws {
         let folder = try TemporaryFolder()
-        let good = try Self.helper("printf '{\"taken\":{}}'", in: folder)
-        let path = folder.url.path + "/helper"
+        let quickFolder = try TemporaryFolder()
+        let hanging = try Self.helper("sleep 600", in: folder)
+        let quick = try Self.helper("printf '{\"taken\":{}}'", in: quickFolder, limit: .seconds(20))
 
-        #expect(await good.send(.sample()) == .taken)
-        #expect(await PushHelper(executables: ["/nowhere/zutto-session", path]).send(.sample()) == .taken)
-        #expect(await PushHelper(executables: ["/nowhere/zutto-session"]).send(.sample()) == Self.later("the helper could not be started"))
+        for _ in 0..<10 {
+            let stuck = Task { await hanging.send(.sample()) }
 
-        // One that was started may have sent it.
-        let crashing = try TemporaryFolder()
-
-        _ = try Self.helper("exit 1", in: crashing)
-
-        #expect(
-            await PushHelper(executables: [crashing.url.path + "/helper", path]).send(.sample())
-                == Self.later("the helper ended without an answer")
-        )
+            #expect(await quick.send(.sample()) == .taken)
+            stuck.cancel()
+            _ = await stuck.value
+        }
     }
 
     /// After a restart every tab can have something to tell.
@@ -162,7 +163,7 @@ struct PushHelperTests {
     // MARK: The real program
 
     private static func realHelper() throws -> PushHelper {
-        PushHelper(executables: [try SessionSandbox.toolPath()])
+        PushHelper(executable: try SessionSandbox.toolPath())
     }
 
     @Test func toolSendsTheMessage() async throws {

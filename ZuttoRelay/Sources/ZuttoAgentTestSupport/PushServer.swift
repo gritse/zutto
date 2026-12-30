@@ -23,6 +23,9 @@ nonisolated final class PushServer: Sendable {
         /// Closes the connection without a word.
         case hangUp
 
+        /// Answers, and then sends one byte of the body every now and then.
+        case dripping
+
         /// Answers with a body that does not end.
         case endless
 
@@ -185,6 +188,13 @@ nonisolated final class PushServer: Sendable {
 
         case .hangUp:
             break
+
+        case .dripping:
+            Self.write("HTTP/1.1 404 Said\r\nContent-Type: application/problem+json\r\nConnection: close\r\n\r\n", to: connection)
+
+            while Self.write(" ", to: connection) {
+                usleep(50_000)
+            }
 
         case .endless:
             Self.write("HTTP/1.1 404 Said\r\nContent-Type: application/problem+json\r\nConnection: close\r\n\r\n", to: connection)

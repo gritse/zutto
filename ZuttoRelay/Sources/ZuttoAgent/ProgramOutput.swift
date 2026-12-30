@@ -123,21 +123,18 @@ nonisolated enum ProgramOutput {
         var output: [Int32] = [0, 0]
         var input: [Int32] = []
 
-        guard pipe(&output) == 0 else {
+        guard Platform.pipe(&output) else {
             return nil
         }
 
         if takesInput {
             input = [0, 0]
 
-            guard pipe(&input) == 0 else {
+            guard Platform.pipe(&input) else {
                 output.forEach { _ = close($0) }
 
                 return nil
             }
-
-            // No program that is started meanwhile holds the end that is written to.
-            DescriptorFlags.setCloseOnExec(input[1])
         }
 
         let pid = Platform.spawnForOutput(

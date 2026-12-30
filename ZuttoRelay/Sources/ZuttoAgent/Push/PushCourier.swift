@@ -13,8 +13,9 @@ nonisolated struct PushCourier<Time: Clock>: Sendable where Time.Duration == Dur
     let clock: Time
     let log: SessionLog
 
-    /// - Returns: How it ended, or `nil` when it was cancelled before it did: a message that
-    ///   the server took in that moment is said as sent.
+    /// - Returns: How it ended, or `nil` when it was cancelled before it did. Of one that was
+    ///   cancelled only that it arrived is still said: anything else is about a way to the
+    ///   phone that may not be its own any more.
     func deliver(_ message: PushMessage) async -> PushOutcome? {
         let began = clock.now
         var tries = 0
@@ -23,6 +24,10 @@ nonisolated struct PushCourier<Time: Clock>: Sendable where Time.Duration == Dur
             let answer = await sending.send(message)
 
             tries += 1
+
+            guard answer == .taken || !Task.isCancelled else {
+                return nil
+            }
 
             let said: Int?
 
@@ -47,10 +52,6 @@ nonisolated struct PushCourier<Time: Clock>: Sendable where Time.Duration == Dur
                 return .noCertificates
 
             case .later(let after, let why):
-                guard !Task.isCancelled else {
-                    return nil
-                }
-
                 log.notice("A message to a phone was not taken, try \(tries): \(why)")
                 said = after
             }
@@ -68,8 +69,10 @@ nonisolated struct PushCourier<Time: Clock>: Sendable where Time.Duration == Dur
     }
 }
 
-nonisolated extension PushCourier where Time == ContinuousClock {
+nonisolated extension PushCourier where Time == SuspendingClock {
+    /// By the time the machine is awake: one that slept through the ten minutes did not try
+    /// for ten minutes.
     init(sending: any PushSending, log: SessionLog) {
-        self.init(sending: sending, clock: ContinuousClock(), log: log)
+        self.init(sending: sending, clock: SuspendingClock(), log: log)
     }
 }
