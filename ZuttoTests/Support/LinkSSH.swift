@@ -195,6 +195,9 @@ final class LinkSSH: SSHRunning {
         calls.append(.spawn(arguments))
     }
 
+    /// No test has a connection that hangs here.
+    func kill(_ pid: Int32) {}
+
     /// Ends the programs a test had stay, once it has seen what it came for.
     func endWhatStays() {
         for child in bridged where SystemByHand.isAlive(child.pid) {

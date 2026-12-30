@@ -14,6 +14,7 @@ final class FakeSSH: SSHRunning {
         case runReading([String], input: Data)
         case bridge([String])
         case spawn([String])
+        case kill(Int32)
     }
 
     /// Everything the fake was asked, in order.
@@ -93,5 +94,9 @@ final class FakeSSH: SSHRunning {
 
     func spawn(_ arguments: [String]) {
         calls.append(.spawn(arguments))
+    }
+
+    func kill(_ pid: Int32) {
+        calls.append(.kill(pid))
     }
 }

@@ -32,4 +32,9 @@ protocol SSHRunning: AnyObject {
     /// ends. It has nothing to read and nowhere to print, and outlives the app, which
     /// is what makes it usable while the app quits.
     func spawn(_ arguments: [String])
+
+    /// Kills the `ssh` with this process id, which it cannot refuse and after which it
+    /// does nothing more. A process that is no `ssh` is left alone: the id may be
+    /// another program's by now.
+    func kill(_ pid: Int32)
 }

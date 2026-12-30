@@ -94,4 +94,18 @@ final class SystemSSH: SSHRunning {
 
         spawned[process.processIdentifier] = process
     }
+
+    func kill(_ pid: Int32) {
+        var path = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+        let length = pid > 0 ? proc_pidpath(pid, &path, UInt32(path.count)) : 0
+
+        guard length > 0, String(decoding: path.prefix(Int(length)), as: UTF8.self) == Self.executable.path else {
+            logger.error("Process \(pid) is no ssh any more, and is left alone")
+
+            return
+        }
+
+        Darwin.kill(pid, SIGKILL)
+        logger.notice("ssh, process \(pid), did not end when it was told to, and was killed")
+    }
 }

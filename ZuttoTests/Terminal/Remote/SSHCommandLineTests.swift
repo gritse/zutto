@@ -40,6 +40,13 @@ struct SSHCommandLineTests {
         ])
     }
 
+    @Test func keeperIsTheProcessThatSSHNames() {
+        #expect(SSHCommandLine.keeper(in: "Master running (pid=70985)\r\n") == 70985)
+        #expect(SSHCommandLine.keeper(in: "Control socket connect(/tmp/s): No such file or directory") == nil)
+        #expect(SSHCommandLine.keeper(in: "Master running (pid=99999999999)") == nil)
+        #expect(SSHCommandLine.keeper(in: "") == nil)
+    }
+
     /// It rides the shared connection or fails: a connection of its own, which `ssh` makes
     /// where it finds none, would go through a program that ends at once.
     @Test func proveRunsNothingThroughTheSharedConnectionAlone() throws {

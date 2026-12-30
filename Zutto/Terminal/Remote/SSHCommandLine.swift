@@ -127,6 +127,13 @@ nonisolated struct SSHCommandLine: Equatable, Sendable {
         ["-S", controlPath.argument, "-O", "check", "--", destination.text]
     }
 
+    /// The process that keeps the shared connection, as `ssh` names it when it was asked
+    /// whether the connection is there (`check`): "Master running (pid=4711)". `nil` for
+    /// anything else.
+    static func keeper(in said: String) -> Int32? {
+        said.firstMatch(of: /\(pid=(\d+)\)/).flatMap { Int32($0.1) }
+    }
+
     /// The line a person enters in a terminal to log in to the machine: `ssh` may
     /// ask them there for a password, a passphrase or about the machine's key, and
     /// leaves the shared connection behind for the tabs.

@@ -69,6 +69,11 @@ final class SSHConnection {
 
     private let ssh: any SSHRunning
 
+    /// The `ssh` that keeps the connection there is now, by its process id, once it said
+    /// so itself (`SSHCommandLine.keeper`). The system would name the one that made the
+    /// socket, which ended when the connection was there.
+    private var keeper: Int32?
+
     /// The try that is under way, which everyone who asks meanwhile waits for.
     private var trying: Task<SessionLaunchError?, Never>?
 
@@ -255,6 +260,7 @@ final class SSHConnection {
 
             if failure == nil {
                 made += 1
+                keeper = nil
 
                 // A doubt that came meanwhile is about the one before, whose riders
                 // say how they ended only now.
@@ -285,15 +291,28 @@ final class SSHConnection {
 
     /// Whether `ssh` says that the connection it made before is still there.
     private func isStillThere() async -> Bool {
-        let run = try? await ssh.run(commands.check, timeout: Self.checkTimeout)
+        await (try? isThere(within: Self.checkTimeout)) ?? false
+    }
 
-        return run?.status == EXIT_SUCCESS
+    /// Asks `ssh` on this Mac whether the connection is there, which says who keeps it.
+    private func isThere(within timeout: Duration) async throws(ProcessRunError) -> Bool {
+        let run = try await ssh.run(commands.check, timeout: timeout)
+
+        guard run.status == EXIT_SUCCESS else {
+            return false
+        }
+
+        keeper = SSHCommandLine.keeper(in: String(decoding: run.errors, as: UTF8.self)) ?? keeper
+
+        return true
     }
 
     /// Ends the connection that is there, if one is, and returns once it is gone: `ssh`
     /// answers before it took its socket away, and one started meanwhile would ride a
     /// connection that ends. One that is not gone in time, or does not even answer on
-    /// this Mac, is killed.
+    /// this Mac, is killed: left alone, it would take the next one's socket, which has
+    /// the same path, away once it ends after all. Nobody knows who it is when it hangs
+    /// before anybody asked `ssh` for it. Its socket is taken away all the same.
     private func endWhatIsThere() async {
         let deadline = ContinuousClock.now + Self.endingTimeout
 
@@ -301,7 +320,7 @@ final class SSHConnection {
 
         while !Task.isCancelled {
             do throws(ProcessRunError) {
-                guard try await ssh.run(commands.check, timeout: Self.endingTimeout).status == EXIT_SUCCESS else {
+                guard try await isThere(within: Self.endingTimeout) else {
                     return
                 }
             } catch .timedOut {
@@ -317,8 +336,14 @@ final class SSHConnection {
             try? await Task.sleep(for: Self.endingLook)
         }
 
-        if !Task.isCancelled {
-            commands.controlPath.endKeeper()
+        guard !Task.isCancelled else {
+            return
         }
+
+        if let keeper {
+            ssh.kill(keeper)
+        }
+
+        commands.controlPath.removeSocket()
     }
 }

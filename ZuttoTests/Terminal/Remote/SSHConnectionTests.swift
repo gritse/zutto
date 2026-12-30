@@ -291,42 +291,28 @@ final class SSHConnectionTests {
         #expect(!FileManager.default.fileExists(atPath: commands.controlPath.path))
     }
 
-    /// One that hangs is killed, whoever it is that listens: it cannot take the next one's
-    /// socket away any more, which has the same path.
-    @Test func deadConnectionThatHangsIsKilled() async throws {
-        let folder = try TemporaryFolder.short()
-        let path = SSHControlPath(folder: folder.url.path + "/s", name: "0")
-        let commands = SSHCommandLine(controlPath: path, destination: Self.playground.destination)
-        let connections = SSHConnections(ssh: ssh) { _ in commands }
-        let listener = Process()
+    /// One that hangs is killed, by the process id `ssh` gave when it was asked for the
+    /// connection last: it cannot take the next one's socket away any more, which has
+    /// the same path. Whoever kept an earlier connection is nobody's business.
+    @Test func deadConnectionThatHangsIsKilled() async {
+        _ = await whenOpen()
 
-        #expect(await connections.whenOpen(to: Self.playground) == nil)
-
-        listener.executableURL = URL(filePath: "/usr/bin/nc")
-        listener.arguments = ["-lkU", path.path]
-        listener.standardInput = FileHandle.nullDevice
-        listener.standardOutput = FileHandle.nullDevice
-        listener.standardError = FileHandle.nullDevice
-        try listener.run()
-
-        defer {
-            listener.terminate()
+        ssh.answer = { [commands] in
+            ProcessRun(status: 0, output: Data(), errors: Data($0 == commands.check ? "Master running (pid=4711)\r\n".utf8 : "".utf8))
         }
 
-        await waitUntil(timeout: .seconds(30)) { path.keeper == listener.processIdentifier }
-
-        #expect(path.keeper == listener.processIdentifier)
+        _ = await whenOpen()
 
         connections.replace(Self.playground)
-        ssh.failure = { $0 == commands.open ? nil : .timedOut }
+        ssh.failure = { [commands] in $0 == commands.open ? nil : .timedOut }
 
-        #expect(await connections.whenOpen(to: Self.playground) == nil)
+        #expect(await whenOpen() == nil)
+        #expect(ssh.calls.suffix(4) == [.run(commands.close), .run(commands.check), .kill(4711), .run(commands.open)])
 
-        await waitUntil(timeout: .seconds(30)) { !listener.isRunning }
+        connections.replace(Self.playground)
 
-        #expect(!listener.isRunning)
-        #expect(SocketByHand.mode(of: path.path) == nil)
-        #expect(path.keeper == nil)
+        #expect(await whenOpen() == nil)
+        #expect(ssh.calls.suffix(3) == [.run(commands.close), .run(commands.check), .run(commands.open)])
     }
 
     /// Switched off while its dead connection is made anew: no other is made for nobody.
