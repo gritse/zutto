@@ -26,6 +26,7 @@
 /// | The agent's first half a minute | Everything is held, also what finished: it does not know yet who is there, and would send all that was held |
 /// | The machine wakes | As at a start: whoever opened its lid sees the tabs before a Zutto can say that they are there |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
+/// | A phone has not asked to be told for 60 days | It is forgotten |
 /// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |
 ///
 /// A session counts only when the program's own record is there. A task's record counts
@@ -46,9 +47,13 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// How long a phone the server knows no way to is kept.
     static let missingLimit = 30 * 24 * 3_600_000
 
-    /// After how long without asking to be told a phone is forgotten, as one whose key for
-    /// this machine was taken away can never ask again: never, until that is decided.
-    static let askedLimit: Int? = nil
+    /// After how long without asking to be told a phone is forgotten. It asks at each
+    /// connection, and one whose key for this machine was taken away can never ask again.
+    static let askedLimit = 60 * 24 * 3_600_000
+
+    /// How long that has to stand before it counts, so that a clock that went far ahead for a
+    /// moment forgets nobody (`forgetWhoStoppedAsking`).
+    static let askedLimitStands = 3_600_000
 
     /// How many Zuttos can say that somebody is there, and for how long each time.
     static let mostZuttos = 16
@@ -103,8 +108,8 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// phone and the state: for the sessions that were not heard yet.
     var sinceBefore: [String: [String: Int]] = [:]
 
-    /// `Self.askedLimit`, but in a test.
-    var askedLimit = Self.askedLimit
+    /// Since when a phone has not asked for too long, while there is one.
+    var silentSince: Int?
 
     /// - Parameters:
     ///   - phones: What was kept.
@@ -179,6 +184,12 @@ nonisolated struct PushDecider: Equatable, Sendable {
             break
         }
 
-        return orders + forgetWhoStoppedAsking(at: now) + look(at: now)
+        orders += forgetWhoStoppedAsking(at: now) + look(at: now)
+
+        if let silentSince {
+            nextLook = min(nextLook ?? .max, silentSince + Self.askedLimitStands)
+        }
+
+        return orders
     }
 }

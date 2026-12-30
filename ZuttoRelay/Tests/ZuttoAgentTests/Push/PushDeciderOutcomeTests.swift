@@ -194,21 +194,60 @@ struct PushDeciderOutcomeTests {
         #expect(bench.decider.phones[0].asked == Bench.at(Self.day))
     }
 
-    /// The rule is there and not in force.
-    @Test func phoneThatStoppedAskingIsKeptUntilThatIsDecided() {
+    /// One whose key was taken away can never ask again. The hour is that of a clock that went
+    /// ahead for a moment.
+    @Test func phoneThatHasNotAskedForSixtyDaysIsForgotten() {
         var bench = Bench()
 
-        #expect(PushDecider.askedLimit == nil)
-        #expect(bench.pass(1_000 * Self.day) == [])
-
-        bench.decider.askedLimit = 60 * 24 * 3_600_000
-        #expect(bench.decider.phones.count == 1)
-        #expect(bench.pass(1_001 * Self.day) == [.forget(phone: Bench.phone)])
+        #expect(bench.pass(59.9 * Self.day) == [])
+        #expect(bench.next == nil)
+        #expect(bench.pass(60 * Self.day) == [])
+        #expect(bench.next == 60 * Self.day + 3_600)
+        #expect(bench.pass(60 * Self.day + 3_600) == [.forget(phone: Bench.phone)])
         #expect(bench.decider.phones.isEmpty)
+        #expect(bench.next == nil)
+    }
 
-        _ = bench.subscribe(1_002 * Self.day, ["blocked"])
-        #expect(bench.pass(1_061 * Self.day) == [])
-        #expect(bench.pass(1_062 * Self.day) == [.forget(phone: Bench.phone)])
+    @Test func phoneThatAsksInTimeIsKept() {
+        var bench = Bench()
+
+        _ = bench.subscribe(0, ["blocked"], phone: Bench.otherPhone)
+        #expect(bench.pass(60 * Self.day) == [])
+        #expect(bench.subscribe(60 * Self.day + 60, ["blocked", "done"]) == [])
+        #expect(bench.pass(60 * Self.day + 3_600) == [.forget(phone: Bench.otherPhone)])
+        #expect(bench.decider.phones.map(\.phone) == [Bench.phone])
+        #expect(bench.pass(119 * Self.day) == [])
+        #expect(bench.decider.phones.count == 1)
+    }
+
+    /// A clock that is a year ahead when the machine starts, or years behind, and is set right.
+    @Test func clockThatIsWrongForAWhileForgetsNobody() {
+        var bench = Bench()
+
+        #expect(bench.pass(365 * Self.day) == [])
+        #expect(bench.pass(365 * Self.day + 600) == [])
+        #expect(bench.pass(700) == [])
+        #expect(bench.next == nil)
+        #expect(bench.pass(5_000) == [])
+
+        #expect(bench.pass(-3_000 * Self.day) == [])
+        #expect(bench.subscribe(-3_000 * Self.day + 60, ["blocked", "done"]) == [])
+        #expect(bench.pass(6_000) == [])
+        #expect(bench.pass(12_000) == [])
+        #expect(bench.decider.phones.map(\.asked) == [Bench.at(0)])
+    }
+
+    /// Kept without the moment it asked: it counts from the first start that notes it.
+    @Test func phoneWithoutTheMomentItAskedCountsFromNow() {
+        var bench = Bench()
+
+        bench.decider.phones[0].asked = nil
+        bench.startAgain(100)
+        #expect(bench.pass(100) == [])
+        #expect(bench.decider.phones[0].asked == Bench.at(100))
+        bench.startAgain(10 * Self.day)
+        #expect(bench.pass(10 * Self.day) == [])
+        #expect(bench.decider.phones[0].asked == Bench.at(100))
     }
 
     // MARK: The agent starts again

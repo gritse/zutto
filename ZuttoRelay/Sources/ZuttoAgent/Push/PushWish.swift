@@ -38,7 +38,8 @@ nonisolated struct PushWish: Equatable, Sendable {
     var missingSince: Int?
 
     /// When it last asked to be told, to a day: a phone asks at each connection, and the
-    /// file is not written for each. `nil` for one kept before this was.
+    /// file is not written for each. It never goes back, whatever the clock does. `nil` for one
+    /// kept without it.
     var asked: Int?
 
     /// How much later than the last a phone asks for it to be noted anew.

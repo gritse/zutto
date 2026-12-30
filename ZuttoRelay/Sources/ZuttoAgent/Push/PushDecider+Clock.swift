@@ -11,6 +11,9 @@ nonisolated extension PushDecider {
     /// here on is wanted, and could seem to begin before any moment that is set for it now.
     /// What stands already and began before the wish, by the clock as it was, is noted as told
     /// instead, and so is it of a session that was not heard yet once it is.
+    ///
+    /// When a phone last asked stays as it is: a machine that starts with a clock of long ago
+    /// would have every phone silent for years once that is set right.
     mutating func followClock(_ now: Int) {
         for (zutto, presence) in presences where presence.until - now > presence.length {
             presences[zutto]?.until = now + presence.length
@@ -23,10 +26,6 @@ nonisolated extension PushDecider {
         for index in phones.indices {
             if let since = phones[index].missingSince, since > now {
                 phones[index].missingSince = now
-            }
-
-            if let asked = phones[index].asked, asked > now {
-                phones[index].asked = now
             }
 
             for (state, since) in phones[index].since where since > now {

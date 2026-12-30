@@ -155,7 +155,7 @@ final class PushDesk {
 
         // A phone that is gone is out of the file with its wish.
         for case .forget(let phone) in orders {
-            log.notice("The phone \(name(of: phone)) took this machine off, or was not known for thirty days: it is told nothing any more")
+            log.notice("The phone \(name(of: phone)) took this machine off, was not known for thirty days or did not ask for sixty: it is told nothing any more")
             phones[phone] = nil
             last[phone] = nil
         }

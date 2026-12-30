@@ -55,14 +55,34 @@ nonisolated extension PushDecider {
         return withdraw { $0.phone == phone }
     }
 
-    /// Forgets the phones that have not asked to be told for too long (`askedLimit`). One that
-    /// was kept without the moment it asked is not one of them.
+    /// Forgets the phones that have not asked to be told for too long (`askedLimit`), once that
+    /// has stood for an hour: a machine that starts with a clock far ahead has it set right by
+    /// then. One whose clock stays wrong forgets them, and each is known again when it next
+    /// connects. A phone that was kept without the moment it asked begins to count now.
     mutating func forgetWhoStoppedAsking(at now: Int) -> [PushOrder] {
-        guard let askedLimit else {
+        for index in phones.indices where phones[index].asked == nil {
+            phones[index].asked = now
+        }
+
+        let silent = phones.filter { $0.asked.map { now - $0 >= Self.askedLimit } ?? false }.map(\.phone)
+
+        guard !silent.isEmpty else {
+            silentSince = nil
+
             return []
         }
 
-        let silent = phones.filter { $0.asked.map { now - $0 >= askedLimit } ?? false }.map(\.phone)
+        guard let since = silentSince, since <= now else {
+            silentSince = now
+
+            return []
+        }
+
+        guard now - since >= Self.askedLimitStands else {
+            return []
+        }
+
+        silentSince = nil
 
         return silent.flatMap { forget($0) + [.forget(phone: $0)] }
     }
