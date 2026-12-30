@@ -20,6 +20,18 @@ public nonisolated enum CatalogOwnID {
     /// it is sent, waited for and answered as any request of the window's.
     public static let settings = -2
 
+    /// What a phone asks an agent of the messages it is to be sent (`push_subscribe`,
+    /// `push_unsubscribe`, `push_test`). The app's for iOS, whose reducer takes the replies
+    /// before anybody else sees them; each is sent once at a time.
+    public static let pushSubscribe = -4
+    public static let pushUnsubscribe = -5
+    public static let pushTest = -6
+
+    /// Whether an id is one of a phone's about its messages.
+    public static func isAboutPush(_ id: Int) -> Bool {
+        [pushSubscribe, pushUnsubscribe, pushTest].contains(id)
+    }
+
     /// The `ping` of the first look at a connection after a sleep
     /// (`CatalogHandler.beginCheck`). Each later look of the same handler takes the next
     /// one down, so everything from here down is the looks', and nobody else's. It leaves

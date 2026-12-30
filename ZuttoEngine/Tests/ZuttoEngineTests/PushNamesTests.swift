@@ -156,7 +156,7 @@ struct PushNamesTests {
         play.reply(Self.away.id)
         play.connect(Self.home.id, catalog: "C")
         play.reply(Self.home.id)
-        play.told = [(Self.away.id, .pushUnsubscribe(id: PushRequestID.unsubscribe, phone: Self.phones(play)[0]))]
+        play.told = [(Self.away.id, .pushUnsubscribe(id: CatalogOwnID.pushUnsubscribe, phone: Self.phones(play)[0]))]
         play.reply(Self.away.id)
 
         #expect(play.words(to: Self.home.id) == [Self.subscribe])

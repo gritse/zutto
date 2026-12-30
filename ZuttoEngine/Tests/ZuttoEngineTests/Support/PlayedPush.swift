@@ -201,7 +201,7 @@ struct PlayedPush {
                 case .push(let effect):
                     waiting += carryOut(effect).map(MobileAction.push)
 
-                case .catalog(.send(let machine, let request)) where request.id.map(PushRequestID.isOne) == true:
+                case .catalog(.send(let machine, let request)) where request.id.map(CatalogOwnID.isAboutPush) == true:
                     told.append((Machine.ID(machine)!, request))
 
                 default:

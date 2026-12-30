@@ -141,7 +141,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
     case .catalog(let action):
         // An answer about this phone's messages is nobody else's business.
-        if case .replied(let machine, let reply) = action, let id = reply.id, PushRequestID.isOne(id) {
+        if case .replied(let machine, let reply) = action, let id = reply.id, CatalogOwnID.isAboutPush(id) {
             return state.takePushReply(reply, of: machine)
         }
 

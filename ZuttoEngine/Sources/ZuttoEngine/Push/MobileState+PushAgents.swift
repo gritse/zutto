@@ -57,7 +57,7 @@ nonisolated extension MobileState {
 
             if agent.test?.isSent == false, case .tell(let phone, _, _) = agent.told {
                 agent.test?.isSent = true
-                effects.append(.catalog(.send(record.id.catalog, .pushTest(id: PushRequestID.test, phone: phone.uuidString))))
+                effects.append(.catalog(.send(record.id.catalog, .pushTest(id: CatalogOwnID.pushTest, phone: phone.uuidString))))
             }
 
             // Turned off, an agent is done with once it was told, or cannot be.
@@ -117,8 +117,8 @@ nonisolated extension MobileState {
 
     private func request(for word: PushAgent.Word, to id: Machine.ID) -> CatalogRequest? {
         switch word {
-        case .tell: subscription(of: id).map { .pushSubscribe(id: PushRequestID.subscribe, $0) }
-        case .tellNoMore(let phone): .pushUnsubscribe(id: PushRequestID.unsubscribe, phone: phone.uuidString)
+        case .tell: subscription(of: id).map { .pushSubscribe(id: CatalogOwnID.pushSubscribe, $0) }
+        case .tellNoMore(let phone): .pushUnsubscribe(id: CatalogOwnID.pushUnsubscribe, phone: phone.uuidString)
         }
     }
 
@@ -139,7 +139,7 @@ nonisolated extension MobileState {
             effects.append(.noteUnknownAddress(id, at: at))
         }
 
-        guard reply.id != PushRequestID.test else {
+        guard reply.id != CatalogOwnID.pushTest else {
             // The message may be here already.
             guard agent.test?.stage == .asked, let number = agent.test?.number else {
                 return effects.map(MobileEffect.push)

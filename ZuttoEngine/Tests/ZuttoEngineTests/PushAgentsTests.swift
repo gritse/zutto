@@ -60,7 +60,7 @@ struct PushAgentsTests {
         let machine = play.shared.machines[0]
 
         #expect(play.words(to: Self.one.id) == [Self.subscribe])
-        #expect(request.id == PushRequestID.subscribe)
+        #expect(request.id == CatalogOwnID.pushSubscribe)
         #expect(push.phone == machine.phone.uuidString)
         #expect(push.address == machine.address.text)
         #expect(push.endpoint == "https://push.zutto.sh/v1/push")
@@ -125,6 +125,26 @@ struct PushAgentsTests {
 
         #expect(play.told.count == 2)
         #expect(play.told.last?.request.push?.address == play.shared.machines[0].address.text)
+    }
+
+    /// A reply taken for another's leaves its own request waiting, and has a good connection given
+    /// up: no two askers have one id, and the looks after a sleep, which count down, begin below
+    /// all others.
+    @Test func theIdsAreNobodyElses() {
+        let ids = [CatalogOwnID.pushSubscribe, CatalogOwnID.pushUnsubscribe, CatalogOwnID.pushTest]
+        let others = [CatalogOwnID.presence, CatalogOwnID.ping, CatalogOwnID.settings]
+
+        #expect(Set(ids + others).count == 6)
+        #expect((ids + others).allSatisfy { $0 > CatalogOwnID.firstCheck && $0 < 1 })
+        #expect(ids.allSatisfy(CatalogOwnID.isAboutPush))
+        #expect(!(others + [CatalogOwnID.firstCheck, 1]).contains(where: CatalogOwnID.isAboutPush))
+    }
+
+    /// Each goes by its answer, so a connection that gives none is given up for it.
+    @Test func eachRequestIsWaitedFor() {
+        #expect(CatalogRequest.pushSubscribe(id: 1, CatalogPush(phone: "p")).isWaitedFor)
+        #expect(CatalogRequest.pushUnsubscribe(id: 1, phone: "p").isWaitedFor)
+        #expect(CatalogRequest.pushTest(id: 1, phone: "p").isWaitedFor)
     }
 
     // MARK: Telling no more
@@ -246,7 +266,7 @@ struct PushAgentsTests {
         var play = Self.told()
         let before = play.state
 
-        for id in [PushRequestID.subscribe, PushRequestID.unsubscribe, PushRequestID.test] {
+        for id in [CatalogOwnID.pushSubscribe, CatalogOwnID.pushUnsubscribe, CatalogOwnID.pushTest] {
             play.send(.catalog(.replied(Self.one.id.catalog, .refused(id: id, "no"))))
         }
 
