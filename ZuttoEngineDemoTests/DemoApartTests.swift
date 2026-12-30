@@ -42,7 +42,7 @@ struct DemoApartTests {
             }
         }
 
-        let keychain = SystemKeychain(sharedGroup: Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String)
+        let keychain = SystemKeychain.ofThisApp
 
         for item in KeychainItem.allCases {
             if case .found(let data) = await keychain.read(item) {

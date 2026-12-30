@@ -613,10 +613,10 @@ entitled_to() {
     sed -n 's/.*<key>\(.*\)<\/key>.*/\1/p' "$1"
 }
 
-# This phone's key for logging in to the machines names no access group, as in every app
-# from before there were two, and so lies in the first one the app names. That has to be the
-# app's own: in the other it would be the extension's to read, which opens what strangers
-# send. And the extension is in the shared group alone.
+# This phone's key for logging in to the machines lies in the app's own access group: in the
+# other it would be the extension's to read, which opens what strangers send. The engine names
+# that group each time (SystemKeychain), and the app's own stands first all the same: whatever
+# names none lands in the first. And the extension is in the shared group alone.
 check_entitlements() {
     local own='$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)'
     local shared='$(AppIdentifierPrefix)$(ZUTTO_PUSH_GROUP)'
@@ -647,7 +647,14 @@ $found"
             fail "$target/Info.plist does not say the access group that app and extension share (ZuttoPushGroup)"
     done
 
+    # The extension does not even know the other one's name.
+    ! grep -q ZuttoOwnGroup "$notifications/Info.plist" ||
+        fail "$notifications/Info.plist says the app's own access group, which is none of the extension's business"
+
     for target in ZuttoMobile "$demo"; do
+        [ "$(grep -A1 '<key>ZuttoOwnGroup</key>' "$target/Info.plist" | sed -n 's/.*<string>\(.*\)<\/string>.*/\1/p')" = "$own" ] ||
+            fail "$target/Info.plist does not say the app's own access group (ZuttoOwnGroup): it would find none of its keys"
+
         [ "$(access_groups "$target/$target.entitlements")" = "$own
 $shared" ] ||
             fail "$target/$target.entitlements names other access groups than the app's own first and then the shared one: this phone's key lies in the first, and may not lie where the extension reads. It names:
@@ -1302,6 +1309,9 @@ check_built_extension() {
 
     [ "$(/usr/libexec/PlistBuddy -c "Print ZuttoPushGroup" "$built/Info.plist")" = "$group" ] ||
         fail "$built and its extension say different shared access groups"
+
+    [ "$(/usr/libexec/PlistBuddy -c "Print ZuttoOwnGroup" "$built/Info.plist")" = "${group%.push}" ] ||
+        fail "$built does not say its own access group as the one it is entitled to: it would find none of its keys"
 
     # Only a signed build has its entitlements in it, and in the Simulator they are in the
     # program itself.

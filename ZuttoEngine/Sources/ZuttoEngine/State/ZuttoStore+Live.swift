@@ -29,7 +29,7 @@ extension EngineServices {
         return EngineServices(
             files: KeptFolder.standard,
             unfinished: KeptFolder.standard,
-            keychain: SystemKeychain(sharedGroup: Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String),
+            keychain: SystemKeychain.ofThisApp,
             keys: DeviceKeys(),
             ssh: SSHConnector(),
             limits: SSHLimits(),

@@ -26,11 +26,11 @@ final class KeychainTests {
 
     init() throws {
         sharedGroup = try #require(Bundle.main.object(forInfoDictionaryKey: "ZuttoPushGroup") as? String)
-        ownGroup = String(sharedGroup.dropLast(".push".count))
-        keychain = SystemKeychain(service: service, sharedGroup: sharedGroup)
+        ownGroup = try #require(Bundle.main.object(forInfoDictionaryKey: "ZuttoOwnGroup") as? String)
+        keychain = SystemKeychain(service: service, sharedGroup: sharedGroup, ownGroup: ownGroup)
 
         try #require(ownGroup.hasSuffix(Bundle.main.bundleIdentifier ?? "none"))
-        try #require(sharedGroup.hasSuffix(".push"))
+        try #require(sharedGroup == ownGroup + ".push")
     }
 
     deinit {
@@ -81,8 +81,7 @@ final class KeychainTests {
     // MARK: Out of the extension's reach
 
     /// The extension opens what strangers send. What logs in to the machines never lies
-    /// where it reads: an item that names no access group goes into the app's first, which
-    /// has to be its own.
+    /// where it reads.
     @Test(arguments: [KeychainItem.phoneKey, .installation])
     func whatIsTheAppsOwnLiesInTheAppsOwnGroup(item: KeychainItem) async throws {
         #expect(await keychain.write(Data("new".utf8), as: item))
@@ -97,8 +96,8 @@ final class KeychainTests {
         #expect(count(of: item, in: ownGroup) == 1)
     }
 
-    /// An app from before there were two groups had its identifier's alone, and wrote its
-    /// items into it.
+    /// An app from before there were two groups had its identifier's alone, named none, and so
+    /// wrote its items into it.
     @Test(arguments: [KeychainItem.phoneKey, .installation])
     func anItemFromBeforeIsStillFoundAndReplacedWhereItIs(item: KeychainItem) async {
         let status = SecItemAdd([
@@ -133,13 +132,14 @@ final class KeychainTests {
         #expect(count(of: .push, in: ownGroup) == 0)
     }
 
-    /// Without a shared group nothing lands elsewhere instead.
-    @Test func anAppWithoutASharedGroupKeepsNothingForTheExtension() async {
+    /// An app that does not say a group has nothing land elsewhere instead.
+    @Test(arguments: KeychainItem.allCases)
+    func withoutItsGroupAnItemIsNotKept(item: KeychainItem) async {
         let alone = SystemKeychain(service: service)
 
-        #expect(await !alone.write(Data("keys".utf8), as: .push))
-        #expect(await alone.read(.push) == .closed)
-        #expect(attributes(of: .push) == nil)
+        #expect(await !alone.write(Data("keys".utf8), as: item))
+        #expect(await alone.read(item) == .closed)
+        #expect(attributes(of: item) == nil)
     }
 
     private func count(of item: KeychainItem, in group: String) -> Int {
