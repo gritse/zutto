@@ -154,4 +154,30 @@ struct TerminalScreen: View {
     TabScreen(id: store.tabsWithNews[0].id).environment(store)
 }
 
+// sample: notifications
+import SwiftUI
+import ZuttoEngine
+
+struct NotificationsPage: View {
+    @Environment(ZuttoStore.self) private var store
+
+    var body: some View {
+        List {
+            Toggle("When a Tab Needs You", isOn: Binding { store.notifications.isOn } set: { store.turnNotifications(on: $0) })
+                .disabled(!store.notifications.canChange)
+
+            ForEach(store.notifications.machines) { machine in
+                LabeledContent(machine.name) {
+                    Button("Test") { store.testNotifications(from: machine.id) }
+                        .disabled(!machine.canTest)
+                }
+            }
+        }
+    }
+}
+
+#Preview("Notifications") {
+    NotificationsPage().environment(ZuttoStore.preview(.notifications))
+}
+
 // sample: end

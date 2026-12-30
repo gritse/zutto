@@ -53,7 +53,7 @@ struct TabLine: View {
 
 `workspaces` is every workspace in one flat list; `machine.items` has the person's folders too.
 
-`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a move, closing, a machine added and its host key trusted). The scenes: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.refusing`, `.unreadableList`, `.notSaved`, `.keyUnusable`, `.quiet`, `.noWorkspaces`, `.messageInEndedTab`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
+`ZuttoStore.preview()` is **the real engine over played machines**: nothing is read, kept or connected, and everything works in it (a new tab, a move, closing, a machine added and its host key trusted). The scenes: `.everyday` (the default), `.firstLaunch`, `.connecting`, `.hostKeyUnknown`, `.hostKeyChanged`, `.loginRefused`, `.notReached`, `.olderZutto`, `.troubles`, `.crowded`, `.longNames`, `.needsYou`, `.failedChange`, `.refusing`, `.unreadableList`, `.notSaved`, `.keyUnusable`, `.quiet`, `.noWorkspaces`, `.messageInEndedTab`, `.notifications`, `.notificationsDenied`, `.notificationTapped`. Or put one together, and have its `director` make things happen as another Zutto, a program or the network would:
 
 <!-- sample: own-data -->
 ```swift
@@ -176,6 +176,40 @@ struct TerminalScreen: View {
 ```
 
 `import ZuttoTerminal` only where the terminal is shown, and in the entry file. In sight a `TerminalSurface` attaches its tab; popped, it lets go. `TabTerminal.preview(_:cover:hasPicture:…)` is a made-up terminal that echoes what is typed, for a screen that takes the terminal and not the id.
+
+## Notifications
+
+`store.notifications` is one value with everything the screen shows: whether they are on, the first `problem` that keeps them from coming, and each machine with its `state` and the `test` that was asked for. `turnNotifications(on:)` asks the person for permission, tells the push server and each machine's Zutto, and puts the number of tabs that need the person on the icon; `notify(ofFailed:ofFinished:)` adds the other two kinds.
+
+<!-- sample: notifications -->
+```swift
+import SwiftUI
+import ZuttoEngine
+
+struct NotificationsPage: View {
+    @Environment(ZuttoStore.self) private var store
+
+    var body: some View {
+        List {
+            Toggle("When a Tab Needs You", isOn: Binding { store.notifications.isOn } set: { store.turnNotifications(on: $0) })
+                .disabled(!store.notifications.canChange)
+
+            ForEach(store.notifications.machines) { machine in
+                LabeledContent(machine.name) {
+                    Button("Test") { store.testNotifications(from: machine.id) }
+                        .disabled(!machine.canTest)
+                }
+            }
+        }
+    }
+}
+
+#Preview("Notifications") {
+    NotificationsPage().environment(ZuttoStore.preview(.notifications))
+}
+```
+
+What the system tells an app's delegate alone goes into the store: `took(notificationToken:)`, `arrived(notification:)`, which answers what to show while the app is in front, and `tapped(notification:from:)`. What a tap leads to is then in `notificationTarget`, until `showedNotificationTarget()`; copy `AppDelegate`, `ShownStore` and `RootScreen` from `ZuttoMobile/`. Say `isUnderASheet(_:)` whenever one of your sheets comes or goes: a message about the open tab is shown only while the person cannot see the tab.
 
 ## Where the model code is
 

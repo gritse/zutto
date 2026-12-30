@@ -23,7 +23,8 @@
 #      links nothing else of it; it names neither ZuttoRelay nor ZuttoAgent; it prints
 #      nothing, keeps nothing in the user defaults, and touches neither the keychain nor
 #      the network, and files in one place alone; every package that is built into it has
-#      its license in it, and its privacy manifest is there; it takes the
+#      its license in it; its privacy manifest is there and says that a device's id is
+#      collected and nothing else, and the extension uses nothing that needs one; it takes the
 #      argument -preview, which starts it on made-up data, and only in a Debug build;
 #      its entry file makes a made-up store nowhere but there;
 #      the scheme's test action passes that argument, so that the tests the app hosts
@@ -308,6 +309,10 @@ check_notifications_text() {
     [ -n "$found" ] ||
         fail "$notifications/SharedItem.swift does not name the access group it reads from"
 
+    # It has no privacy manifest, as it needs none: Apple wants a reason for each of these.
+    found=$(found_in 'UserDefaults|@AppStorage|(creation|modification|contentModification)Date|attributesOfItem|systemUptime|mach_absolute_time|volume(Available|Total)Capacity|systemFreeSize|systemSize|statv?fs|getattrlist|activeInputModes' "$notifications" ZuttoRelay/Sources/ZuttoPush)
+    refuse "$notifications uses no interface that Apple wants a reason for: a use needs a privacy manifest of its own" "$found"
+
     found=$(found_in 'FileManager|FileHandle|\.write\(to:|contentsOf:' "$notifications" | grep -v "^$notifications/SeenFile.swift:" || true)
     refuse "files are read and written in $notifications/SeenFile.swift alone" "$found"
 
@@ -369,6 +374,15 @@ check_licenses() {
 
     [ -s "$app/PrivacyInfo.xcprivacy" ] ||
         fail "$app has no PrivacyInfo.xcprivacy: App Store Connect refuses an app that uses certain interfaces and does not say why"
+
+    # What is collected is what the push server keeps, and is told to Apple and to the person
+    # in the same words: a device's id, for the app to work, of nobody by name.
+    [ "$(collected_data "$app/PrivacyInfo.xcprivacy")" = "NSPrivacyCollectedDataTypeDeviceID linked=false tracking=false NSPrivacyCollectedDataTypePurposeAppFunctionality" ] ||
+        fail "$app/PrivacyInfo.xcprivacy says that something else is collected than a device's id, not linked, without tracking, for the app to work. The privacy policy and the answers in App Store Connect have to say the same. It says:
+$(collected_data "$app/PrivacyInfo.xcprivacy")"
+
+    [ "$(grep -A1 '<key>NSPrivacyTracking</key>' "$app/PrivacyInfo.xcprivacy" | tail -1 | tr -d '[:space:]')" = '<false/>' ] ||
+        fail "$app/PrivacyInfo.xcprivacy says that the app tracks people"
 }
 
 # The rules of the SSH package that no build holds, or that hold the build to them.
@@ -623,6 +637,16 @@ access_groups() {
         named && /<\/array>/ { exit }
         named && match($0, /<string>.*<\/string>/) { print substr($0, RSTART + 8, RLENGTH - 17) }
     ' "$1"
+}
+
+# What a privacy manifest says is collected, a kind a line: its name, whether it is linked to
+# the person, whether it is for tracking, and what for.
+collected_data() {
+    tr -d '\n\t' < "$1" |
+        sed -e 's/.*<key>NSPrivacyCollectedDataTypes<\/key>//' -e 's/<key>NSPrivacyAccessedAPITypes<\/key>.*//' -e 's/<\/dict>/&\
+/g' |
+        sed -n 's/.*<key>NSPrivacyCollectedDataType<\/key><string>\([^<]*\)<\/string><key>NSPrivacyCollectedDataTypeLinked<\/key><\([a-z]*\)\/><key>NSPrivacyCollectedDataTypeTracking<\/key><\([a-z]*\)\/><key>NSPrivacyCollectedDataTypePurposes<\/key><array>\(.*\)<\/array><\/dict>.*/\1 linked=\2 tracking=\3 \4/p' |
+        sed -e 's/<\/string><string>/ /g' -e 's/<[^>]*>//g'
 }
 
 # The keys of a file of entitlements, one a line.
