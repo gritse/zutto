@@ -46,8 +46,8 @@ public final class CatalogHandler {
     /// What the ids the window makes start from, the same for every connection.
     let seed = UUID()
 
-    /// When each request on its way was sent, by its id: what tells a connection that
-    /// answers nothing any more.
+    /// When each request on its way that is waited for (`CatalogRequest.isWaitedFor`) was
+    /// sent, by its id: what tells a connection that answers nothing any more.
     var sentAt: [Int: ContinuousClock.Instant] = [:]
 
     /// When the agent last sent a line on the connection: a `ping` goes out once it
@@ -124,7 +124,7 @@ public final class CatalogHandler {
             keep()
 
         case .send(_, let request):
-            if let id = request.id {
+            if let id = request.id, request.isWaitedFor {
                 sentAt[id] = timing.now
             }
 
@@ -193,5 +193,25 @@ public final class CatalogHandler {
         watching.forEach { $0.cancel() }
         watching = []
         endCheck()
+    }
+}
+
+nonisolated extension CatalogRequest {
+    /// Whether an answer to it is waited for. While one is, no heartbeat goes out behind
+    /// it, a missing answer gives the connection up only after `Times.answer`, and an
+    /// agent that says nothing after a sleep may be busy with it.
+    ///
+    /// Not so for a word that is only told, which has all of this:
+    ///
+    /// - No answer to it, whether done, refused or none, changes anything for anybody.
+    /// - It is said again by itself, so one that is lost costs nothing.
+    /// - The agent answers it at once, so a `ping` behind it is not kept waiting.
+    ///
+    /// Then the connection is watched as if it had not been sent: a network that goes is
+    /// noticed as soon. Who is at the Mac is the one such word. What a phone asks of its
+    /// messages (`push_subscribe`, `push_unsubscribe`, `push_test`) is none: it goes by the
+    /// answers. Nor are a window's settings, which are said once.
+    var isWaitedFor: Bool {
+        ask != Self.presenceWord
     }
 }
