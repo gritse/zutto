@@ -145,7 +145,8 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
             break
         }
 
-        push.isAppleSilent = token == nil
+        // An app that has a token already is reached by that one.
+        push.isAppleSilent = token == nil && push.token == nil
 
         if let token {
             push.token = token

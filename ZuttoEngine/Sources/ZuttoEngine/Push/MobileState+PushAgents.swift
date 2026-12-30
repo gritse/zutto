@@ -20,12 +20,16 @@ nonisolated extension MobileState {
     /// | The machine | What its agent is told |
     /// |---|---|
     /// | Is to tell this phone | `push_subscribe` |
-    /// | Is a second name of one that took this phone under a name before | `push_unsubscribe`: it may have been told under this one too, and would ring twice for good |
-    /// | Is a second name, and the first is connected and has not answered | Nothing yet |
-    /// | Is a second name, and the first was never told, as it was not reached | `push_subscribe`, with the keys of its own: never those of the first, as whoever answers at this name would get them |
+    /// | Is a second name, and one before it is connected and took this phone on this connection | `push_unsubscribe`: it may have been told under this one too, and would ring twice for good |
+    /// | Is a second name, and one before it is connected and has not answered | Nothing yet |
+    /// | Is a second name, and none before it is connected | `push_subscribe`, with the keys of its own: never those of the first, as whoever answers at this name would get them |
     /// | Took this phone, and has other names that are not connected | `push_unsubscribe` for each of these too, as its agent is theirs, and one may have taken it with an answer that was lost. That says the phone's id for the other name and no key |
     /// | Told this phone, which wants nothing more | `push_unsubscribe` |
     /// | Is removed | Nothing: the server tells its agent |
+    ///
+    /// So whichever name is connected tells, and is told anew each time. What an agent took on
+    /// an earlier connection decides nothing: it may have forgotten this phone since, or been
+    /// told so by a word that arrived late, and it does not know what the person wants by now.
     mutating func followAgents() -> [MobileEffect] {
         guard push.isRead, push.isOn || !push.agents.isEmpty else {
             return []
@@ -103,13 +107,11 @@ nonisolated extension MobileState {
 
         let before = names(of: id, sameAs: sameAs).prefix { $0 != id }
 
-        if before.contains(where: isTold) {
-            return .tellNoMore(phone: machine.phone)
-        }
+        let connected = before.filter(takesChanges)
 
-        // It is being told under that one, and until it took that, this one goes on.
-        if before.contains(where: takesChanges) {
-            return nil
+        guard connected.isEmpty else {
+            // It is being told under that one, and until it took that, this one goes on.
+            return connected.contains { push.agents[$0]?.takesWhatItWasTold == true } ? .tellNoMore(phone: machine.phone) : nil
         }
 
         return .tell(phone: machine.phone, address: machine.address, states: push.states)
@@ -182,6 +184,15 @@ nonisolated extension MobileState {
         switch reply.status {
         case SessionExitStatus.done:
             agent.answered = (word, .takes(last: last?.result))
+
+            // This name tells from now on, and no other does: they are ended next, or are told
+            // to stop.
+            for other in names(of: id, sameAs: sameAs) where other != id {
+                if let phone = push.shared.machines.first(where: { $0.machine == other.rawValue })?.phone {
+                    push.told[phone.uuidString] = nil
+                }
+            }
+
             effects.append(.noteTold(phone: word.phone, mark: word.mark))
 
         case SessionExitStatus.usage:

@@ -508,6 +508,10 @@ struct PushAgentsTests {
         #expect(play.notifications.problem == nil)
         play.endTokenWait()
         #expect(play.notifications.problem == nil)
+
+        // With a token a refusal keeps nothing from coming.
+        play.send(.token(nil))
+        #expect(play.notifications.problem == nil)
     }
 
     @Test func turnedOffNothingIsSaidOfApple() {

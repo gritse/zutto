@@ -37,21 +37,48 @@ struct PushNamesTests {
         return play
     }
 
-    /// The first was told, so the second is told to stop, also when nobody knows that it was
-    /// ever told.
-    @Test func behindANameThatWasToldTheSecondIsToldToStop() {
+    /// Both are connected, and the first was told: the second is told to stop, also when nobody
+    /// knows that it was ever told.
+    @Test func behindANameThatTellsTheSecondIsToldToStop() {
         var play = Self.known()
 
         play.connect(Self.home.id, catalog: "C")
         play.reply(Self.home.id)
         play.reply(Self.home.id)
-        play.disconnect(Self.home.id)
         play.connect(Self.away.id, catalog: "C")
 
         #expect(play.words(to: Self.away.id) == [Self.unsubscribe])
         #expect(play.told.last?.request.push == CatalogPush(phone: Self.phones(play)[1]))
 
         play.reply(Self.away.id)
+        #expect(Self.states(play) == [.on, .sameAs(name: "Home")])
+    }
+
+    /// Away from home the second tells, though the first was told before: only so does the agent
+    /// hear what the person wants since.
+    @Test func awayFromHomeTheSecondTellsWhatIsWantedNow() {
+        var play = Self.known()
+
+        play.connect(Self.home.id, catalog: "C")
+        play.reply(Self.home.id)
+        play.reply(Self.home.id)
+        play.disconnect(Self.home.id)
+        play.told = []
+        play.send(.tell(of: ["blocked", "error"]))
+        play.connect(Self.away.id, catalog: "C")
+
+        #expect(play.words(to: Self.away.id) == [Self.subscribe])
+        #expect(play.told.last?.request.push?.states == ["blocked", "error"])
+
+        play.reply(Self.away.id)
+        #expect(play.told.last?.request.push == CatalogPush(phone: Self.phones(play)[0]))
+        #expect(Self.states(play) == [.sameAs(name: "Away"), .on])
+
+        // Home again, it changes back.
+        play.reply(Self.away.id)
+        play.disconnect(Self.away.id)
+        play.connect(Self.home.id, catalog: "C")
+        play.reply(Self.home.id)
         #expect(Self.states(play) == [.on, .sameAs(name: "Home")])
     }
 
@@ -131,22 +158,6 @@ struct PushNamesTests {
         #expect(play.words(to: Self.away.id) == [Self.subscribe])
     }
 
-    /// The agent forgot what it was told under the first name long ago.
-    @Test func aFirstNameThatWasToldLongAgoCountsNoMore() {
-        var play = Self.known()
-
-        play.connect(Self.home.id, catalog: "C")
-        play.reply(Self.home.id)
-        play.reply(Self.home.id)
-        play.disconnect(Self.home.id)
-        play.now += PushState.toldLimit
-        play.leave()
-        play.comeBack()
-        play.connect(Self.away.id, catalog: "C")
-
-        #expect(play.words(to: Self.away.id) == [Self.subscribe])
-    }
-
     /// The word to forget the first name was under way over the second's connection as the first
     /// was connected and told: whichever arrives last, the first is told again.
     @Test func aWordThatArrivesLateDoesNotSilenceTheFirst() {
@@ -215,9 +226,13 @@ struct PushNamesTests {
         play.connect(Self.away.id, catalog: "C", sessions: Self.sessions, needing: Set(Self.sessions[1...]))
         #expect(Self.needsYou(play) == [Self.home.id: 2, Self.away.id: 0])
 
-        // And the second alone, while the first still is the one that tells.
+        // And the second alone: until its agent took it, the first still is the one that tells.
         play.disconnect(Self.home.id)
         #expect(Self.needsYou(play) == [Self.home.id: 2, Self.away.id: 0])
+
+        play.reply(Self.away.id)
+        play.reply(Self.away.id)
+        #expect(Self.needsYou(play) == [Self.home.id: 0, Self.away.id: 2])
 
         play.disconnect(Self.away.id)
         #expect(Self.needsYou(play).isEmpty)
@@ -241,26 +256,26 @@ struct PushNamesTests {
 
     // MARK: Whatever happens
 
-    /// An agent as a real one is, about its phones: it takes them and forgets them.
+    /// An agent as a real one is, about its phones: it takes them with what each wants, and
+    /// forgets them.
     private struct Agent {
-        var phones: Set<String> = []
+        var phones: [String: [String]] = [:]
 
         mutating func take(_ request: CatalogRequest) {
-            guard let phone = request.push?.phone else {
+            guard let push = request.push, let phone = push.phone else {
                 return
             }
 
-            if request.ask == PushNamesTests.subscribe {
-                phones.insert(phone)
-            } else {
-                phones.remove(phone)
-            }
+            phones[phone] = request.ask == PushNamesTests.subscribe ? push.states : nil
         }
     }
 
-    /// The names come and go in any order, answers are lost with their connections, the app ends
-    /// and starts again. Whenever everything was answered and a name is connected, the agent
-    /// tells this phone exactly once; and keys go only where they belong.
+    /// The names come and go in any order, answers are lost with their connections, words arrive
+    /// late, when their connection is gone and nobody hears an answer, the agent forgets the
+    /// phone, the person wants something else, the app ends and starts again. Whenever
+    /// everything was answered and a name was connected since the last of what nobody can know,
+    /// the agent tells this phone exactly once, and what the person wants now; and keys go only
+    /// where they belong.
     @Test(arguments: 1...300)
     func theAgentTellsOnceWhateverHappens(seed: UInt64) {
         var random = Seeded(state: seed)
@@ -268,7 +283,15 @@ struct PushNamesTests {
         var agent = Agent()
         var heard = 0
         var connected: Set<Machine.ID> = []
-        var unanswered: [Machine.ID: [CatalogRequest]] = [:]
+
+        /// What each connection carries, and whether the agent has it yet.
+        var underWay: [Machine.ID: [(request: CatalogRequest, hasArrived: Bool)]] = [:]
+
+        /// What a connection still carried as it went: it arrives at any time, or never.
+        var late: [CatalogRequest] = []
+
+        /// Whether a name was connected since something happened that this phone cannot know.
+        var isSettled = true
 
         func hear() {
             for (machine, request) in play.told[heard...] {
@@ -276,53 +299,86 @@ struct PushNamesTests {
                     #expect(request.push?.phone == play.shared.machines.first { $0.machine == machine.rawValue }?.phone.uuidString)
                 }
 
-                // Now and then the connection goes before it arrives.
-                if connected.contains(machine), Int.random(in: 0..<8, using: &random) > 0 {
-                    agent.take(request)
-                }
-
-                unanswered[machine, default: []].append(request)
+                underWay[machine, default: []].append((request, false))
             }
 
             heard = play.told.count
         }
 
-        func answer(_ id: Machine.ID) {
-            guard let request = unanswered[id]?.first else {
+        /// One connection keeps the order of what it carries.
+        func arrive(_ id: Machine.ID) {
+            guard let index = underWay[id]?.firstIndex(where: { !$0.hasArrived }) else {
                 return
             }
 
-            unanswered[id]?.removeFirst()
+            underWay[id]?[index].hasArrived = true
+            agent.take(underWay[id]![index].request)
+        }
 
-            // An answer says that it arrived.
-            agent.take(request)
-            play.send(.catalog(.replied(id.catalog, .push(id: request.id, CatalogPushReport(), revision: 1))))
+        func answer(_ id: Machine.ID) {
+            guard let first = underWay[id]?.first else {
+                return
+            }
+
+            if !first.hasArrived {
+                arrive(id)
+            }
+
+            underWay[id]?.removeFirst()
+            play.send(.catalog(.replied(id.catalog, .push(id: first.request.id, CatalogPushReport(), revision: 1))))
             hear()
         }
 
-        for _ in 0..<60 {
+        func lose(_ id: Machine.ID) {
+            late += underWay[id, default: []].filter { !$0.hasArrived }.map(\.request)
+            underWay[id] = nil
+        }
+
+        for _ in 0..<80 {
             let id = [Self.home.id, Self.away.id].randomElement(using: &random)!
 
-            switch Int.random(in: 0..<10, using: &random) {
-            case 0..<3:
+            switch Int.random(in: 0..<16, using: &random) {
+            case 0..<4:
                 if connected.insert(id).inserted {
+                    isSettled = isSettled || connected.count == 1
                     play.connect(id, catalog: "C")
                 }
 
-            case 3..<5:
+            case 4..<7:
                 if connected.remove(id) != nil {
-                    unanswered[id] = nil
+                    lose(id)
                     play.disconnect(id)
                 }
 
-            case 5:
+            case 7:
+                connected.forEach(lose)
                 connected = []
-                unanswered = [:]
                 play.restart()
                 play.send(.savedListsRead([
                     Self.home.id: SavedList(catalog: Catalog(id: "C", revision: 1)),
                     Self.away.id: SavedList(catalog: Catalog(id: "C", revision: 1)),
                 ]))
+
+            case 8:
+                if !late.isEmpty {
+                    agent.take(late.removeFirst())
+                    isSettled = false
+                }
+
+            case 9:
+                late = []
+
+            case 10:
+                if Int.random(in: 0..<4, using: &random) == 0 {
+                    agent.phones = [:]
+                    isSettled = false
+                }
+
+            case 11:
+                play.send(.tell(of: [["blocked"], ["blocked", "error"], ["blocked", "done"]].randomElement(using: &random)!))
+
+            case 12, 13:
+                arrive(id)
 
             default:
                 answer(id)
@@ -330,14 +386,17 @@ struct PushNamesTests {
 
             hear()
 
-            if Int.random(in: 0..<4, using: &random) == 0 {
-                while let id = unanswered.first(where: { !$0.value.isEmpty })?.key {
-                    answer(id)
-                }
+            guard Int.random(in: 0..<4, using: &random) == 0 else {
+                continue
+            }
 
-                if !connected.isEmpty {
-                    #expect(agent.phones.count == 1, "seed \(seed): the agent tells \(agent.phones.count) times")
-                }
+            while let id = underWay.first(where: { !$0.value.isEmpty })?.key {
+                answer(id)
+            }
+
+            if !connected.isEmpty, isSettled {
+                #expect(agent.phones.count == 1, "seed \(seed): the agent tells \(agent.phones.count) times")
+                #expect(agent.phones.values.allSatisfy { $0 == play.state.push.states }, "seed \(seed): the agent tells what was wanted before")
             }
         }
     }

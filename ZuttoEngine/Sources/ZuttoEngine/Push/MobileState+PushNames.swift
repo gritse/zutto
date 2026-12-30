@@ -29,7 +29,7 @@ nonisolated extension MobileState {
         push.shared.machines.first { $0.machine == id.rawValue }.map { push.told[$0.phone.uuidString] != nil } == true
     }
 
-    /// The name of a computer under which its agent tells this phone: the first that it took;
+    /// The name of a computer under which its agent tells this phone: the one that it took last;
     /// before it took any, the first that is connected, which is being told; and otherwise the
     /// first.
     func teller(among names: [Machine.ID]) -> Machine.ID? {
