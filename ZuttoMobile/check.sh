@@ -1244,6 +1244,13 @@ xcode() {
     fi
 }
 
+# The access groups a program built for the Simulator is signed for, in their order, on one
+# line. There is more than text behind them.
+signed_access_groups() {
+    xcrun segedit "$1" -extract __TEXT __entitlements - > "$build/entitlements"
+    LC_ALL=C access_groups "$build/entitlements" | tr '\n' ' '
+}
+
 # What the extension in a built app says of itself, compared with the app.
 check_built_extension() {
     local built=$1 identifier=$2
@@ -1279,11 +1286,11 @@ check_built_extension() {
     # program itself.
     case $built in
     *-iphonesimulator/*)
-        said=$(access_groups <(xcrun segedit "$built/ZuttoMobile" -extract __TEXT __entitlements - | tr -d '\000') | tr '\n' ' ')
+        said=$(signed_access_groups "$built/ZuttoMobile")
         [ "$said" = "${group%.push} $group " ] ||
             fail "$built is signed for the access groups '$said', and not for the app's own first and then the shared one: this phone's key would lie where the extension reads"
 
-        said=$(access_groups <(xcrun segedit "$extension/$notifications" -extract __TEXT __entitlements - | tr -d '\000') | tr '\n' ' ')
+        said=$(signed_access_groups "$extension/$notifications")
         [ "$said" = "$group " ] ||
             fail "$extension is signed for the access groups '$said', and not for the shared one alone"
         ;;
