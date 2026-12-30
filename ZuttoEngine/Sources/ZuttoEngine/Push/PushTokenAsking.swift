@@ -3,15 +3,11 @@
 //  ZuttoEngine
 //
 
-internal import Foundation
-
-/// Apple's word for this app on this phone, with which the server reaches it. It is asked
-/// for in every run and kept nowhere, as Apple says.
-protocol PushTokenAsking: AnyObject {
-    /// Called with the token, also when Apple gives another one, and with `nil` when there is
-    /// none now. Without a network nothing may be said at all.
-    var onToken: (Data?) -> Void { get set }
-
+/// Apple's word for this app on this phone, with which the server reaches it: the phone's own
+/// is UIKit's, which the terminal's target hands in; a test plays one. It is asked for in every
+/// run and kept nowhere, as Apple says. The answer comes to the app's delegate, which hands it
+/// to the store (`ZuttoStore.took(notificationToken:)`); without a network none comes at all.
+package protocol PushTokenAsking: AnyObject {
     func askForToken()
 
     /// Gives it up: from then on the system shows nothing that is sent, whatever the server

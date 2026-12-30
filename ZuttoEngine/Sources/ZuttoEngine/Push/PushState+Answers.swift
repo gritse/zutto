@@ -31,6 +31,9 @@ nonisolated extension PushState {
         stored = nil
         isOwed = false
         needsAddresses = false
+        told = [:]
+        counted = [:]
+        isServerSilent = false
     }
 
     mutating func take(_ answer: PushServerAnswer, to registration: PushRegistration, as device: PushShared.Device, at now: Int) -> [PushEffect] {
@@ -42,6 +45,8 @@ nonisolated extension PushState {
         } else {
             unanswered.remove(device.id)
         }
+
+        note(answer)
 
         // It was turned off meanwhile, and is ended next, or after the wait.
         guard isOn, shared.device == device else {
@@ -78,7 +83,17 @@ nonisolated extension PushState {
         return wait(after: answer)
     }
 
+    /// Whether the server says anything of use, which the person is told while it does not.
+    private mutating func note(_ answer: PushServerAnswer) {
+        switch answer {
+        case .noAnswer, .unavailable, .tooMany: isServerSilent = true
+        case .stored, .ended, .wrongSecret, .addressTaken, .mistake: isServerSilent = false
+        }
+    }
+
     mutating func take(_ answer: PushServerAnswer, toEnding device: PushShared.Device) -> [PushEffect] {
+        note(answer)
+
         switch answer {
         case .ended:
             failures = 0

@@ -18,6 +18,7 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
             push.isOn = file.on
             push.states = file.states
             push.registered = file.registered
+            push.told = file.told ?? [:]
             push.isPermissionStale = true
 
         // As if it said that nobody is to be told: nothing is written for it.
@@ -143,6 +144,34 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
 
         if push.isOn {
             push.take(made)
+        }
+
+    case .offline(let isOffline):
+        push.isOffline = isOffline
+
+    case .counted(let counted):
+        push.counted = counted
+
+    // Only one the agent took this phone's word for, and one at a time: a second one on one
+    // connection is refused.
+    case .test(let machine):
+        guard var agent = push.agents[machine], agent.canTest else {
+            break
+        }
+
+        push.tests += 1
+        agent.test = PushTest(number: push.tests)
+        push.agents[machine] = agent
+
+    // It may come before the agent says that it is on its way.
+    case .testArrived(let machine):
+        if push.agents[machine]?.test != nil {
+            push.agents[machine]?.test?.stage = .arrived
+        }
+
+    case .testOver(let machine, let number):
+        if let test = push.agents[machine]?.test, test.number == number, test.stage == .sent {
+            push.agents[machine]?.test?.stage = .isLate
         }
 
     case .answered(let answer, let now):

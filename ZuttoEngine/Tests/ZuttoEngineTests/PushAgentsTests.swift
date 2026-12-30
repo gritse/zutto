@@ -1,0 +1,481 @@
+//
+//  PushAgentsTests.swift
+//  ZuttoEngineTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoClient
+@testable import ZuttoEngine
+@testable import ZuttoProtocol
+import ZuttoPush
+
+/// What the machines' agents are told about this phone, over connections that are there anyway,
+/// and what the screen says of each.
+struct PushAgentsTests {
+    private static let one = MachineRecord.sample(1)
+    private static let two = MachineRecord.sample(2, name: "Attic", host: "attic.example")
+
+    private static let subscribe = "push_subscribe"
+    private static let unsubscribe = "push_unsubscribe"
+    private static let test = "push_test"
+
+    /// A phone that is told, with its first machine connected and having taken that.
+    private static func told(machines: [MachineRecord] = [one]) -> PlayedPush {
+        var play = PlayedPush.on(machines: machines)
+
+        play.connect(one.id)
+        play.reply(one.id)
+
+        return play
+    }
+
+    private static func state(_ play: PlayedPush, _ index: Int = 0) -> NotifyingMachine.State {
+        play.notifications.machines[index].state
+    }
+
+    // MARK: Telling
+
+    @Test func nothingIsToldWhileNobodyWantsTo() {
+        var play = PlayedPush.started(machines: [Self.one])
+
+        play.connect(Self.one.id)
+        play.disconnect(Self.one.id)
+        play.connect(Self.one.id)
+
+        #expect(play.told.isEmpty)
+        #expect(play.state.push.agents.isEmpty)
+    }
+
+    @Test func aConnectedMachineIsToldEverythingItNeeds() throws {
+        var play = PlayedPush.on()
+
+        #expect(play.told.isEmpty)
+        #expect(Self.state(play) == .atNextConnection)
+
+        play.connect(Self.one.id)
+
+        let request = try #require(play.told.last?.request)
+        let push = try #require(request.push)
+        let machine = play.shared.machines[0]
+
+        #expect(play.words(to: Self.one.id) == [Self.subscribe])
+        #expect(request.id == PushRequestID.subscribe)
+        #expect(push.phone == machine.phone.uuidString)
+        #expect(push.address == machine.address.text)
+        #expect(push.endpoint == "https://push.zutto.sh/v1/push")
+        #expect(push.scheme == "hpke-p384-psk")
+        #expect(push.states == ["blocked"])
+        #expect(push.key == machine.keys?.recipient.publicKeyBytes.base64URL)
+        #expect(Self.state(play) == .turningOn)
+
+        play.reply(Self.one.id)
+        #expect(Self.state(play) == .on)
+
+        // Whatever happens then, it is told once on one connection.
+        play.send(.networkChanged(at: play.moment))
+        #expect(play.told.count == 1)
+    }
+
+    @Test func eachConnectionIsToldAnew() {
+        var play = Self.told()
+
+        play.disconnect(Self.one.id)
+        #expect(Self.state(play) == .on, "it tells also while it is not connected")
+
+        play.connect(Self.one.id)
+        #expect(play.words(to: Self.one.id) == [Self.subscribe, Self.subscribe])
+        #expect(Self.state(play) == .on)
+    }
+
+    /// The connection went before the answer: the next one begins anew.
+    @Test func whatWasNotAnsweredIsToldOnTheNextConnection() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.disconnect(Self.one.id)
+        #expect(Self.state(play) == .atNextConnection)
+
+        play.connect(Self.one.id)
+        #expect(play.told.count == 2)
+    }
+
+    @Test func whatChangesMeanwhileIsToldBehindTheAnswer() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.send(.tell(of: ["blocked", "error"]))
+        play.send(.tell(of: ["blocked", "error", "done"]))
+        #expect(play.told.count == 1)
+
+        play.reply(Self.one.id)
+        #expect(play.told.count == 2)
+        #expect(play.told.last?.request.push?.states == ["blocked", "error", "done"])
+
+        play.reply(Self.one.id)
+        #expect(play.told.count == 2)
+    }
+
+    /// The server had another secret, and the machine has to know the other address.
+    @Test func anotherAddressIsTold() {
+        var play = Self.told()
+
+        play.send(.token("cd02"))
+        play.answer(.addressTaken)
+
+        #expect(play.told.count == 2)
+        #expect(play.told.last?.request.push?.address == play.shared.machines[0].address.text)
+    }
+
+    // MARK: Telling no more
+
+    @Test func turnedOffAConnectedMachineIsToldSo() {
+        var play = Self.told(machines: [Self.one, Self.two])
+        let phone = play.shared.machines[0].phone.uuidString
+
+        play.send(.turn(on: false))
+
+        #expect(play.words(to: Self.one.id) == [Self.subscribe, Self.unsubscribe])
+        #expect(play.told.last?.request.push == CatalogPush(phone: phone))
+        #expect(play.words(to: Self.two.id).isEmpty)
+
+        play.reply(Self.one.id)
+        #expect(play.state.push.agents.isEmpty)
+
+        play.disconnect(Self.one.id)
+        play.connect(Self.one.id)
+        #expect(play.told.count == 2)
+    }
+
+    @Test func turnedOffAndOnAgainItIsToldTheNewAddress() {
+        var play = Self.told()
+
+        play.send(.turn(on: false))
+        play.send(.turn(on: true))
+        play.reply(Self.one.id)
+
+        #expect(play.words(to: Self.one.id) == [Self.subscribe, Self.unsubscribe, Self.subscribe])
+        #expect(play.told.last?.request.push?.phone == play.shared.machines[0].phone.uuidString)
+    }
+
+    /// The server tells its agent, which works without a connection too.
+    @Test func aRemovedMachineIsToldNothing() {
+        var play = Self.told()
+
+        play.send(.machines(.remove(Self.one.id)))
+
+        #expect(play.told.count == 1)
+        #expect(play.state.push.agents.isEmpty)
+    }
+
+    /// One computer under two names is told by the first alone. The second may have been told
+    /// when nobody knew, and is told to stop.
+    @Test func aSecondNameIsToldToStop() {
+        var play = PlayedPush.on(machines: [Self.one, Self.two])
+
+        play.connect(Self.one.id, catalog: "C")
+        play.reply(Self.one.id)
+        play.connect(Self.two.id, catalog: "C")
+        play.reply(Self.two.id)
+
+        #expect(play.words(to: Self.one.id) == [Self.subscribe])
+        #expect(play.words(to: Self.two.id) == [Self.unsubscribe])
+        #expect(play.told.last?.request.push?.phone == play.shared.machines[1].phone.uuidString)
+        #expect(Self.state(play, 1) == .sameAs(name: "Workshop"))
+
+        // The first one goes, and the second tells.
+        play.send(.machines(.remove(Self.one.id)))
+        #expect(play.words(to: Self.two.id) == [Self.unsubscribe, Self.subscribe])
+    }
+
+    // MARK: Answers
+
+    @Test(arguments: [
+        (nil, NotifyingMachine.State.on),
+        ("sent", .on),
+        ("unknown_address", .on),
+        ("unreachable", .serverNotReached),
+        ("no_certificates", .noCertificates),
+        ("refused", .lastNotSent),
+        ("removed", .lastNotSent),
+        ("a later word", .lastNotSent),
+    ] as [(String?, NotifyingMachine.State)])
+    func howTheLastMessageWentIsSaid(last: String?, state: NotifyingMachine.State) {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, last: last)
+
+        #expect(Self.state(play) == state)
+    }
+
+    /// An agent from before there were messages. It costs one line at each connection.
+    @Test func anOlderAgentIsTooOld() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, status: 64, message: "unknown request")
+        #expect(Self.state(play) == .tooOld)
+        #expect(!play.notifications.machines[0].canTest)
+
+        play.send(.networkChanged(at: play.moment))
+        #expect(play.told.count == 1)
+
+        // Updated by now.
+        play.disconnect(Self.one.id)
+        #expect(Self.state(play) == .tooOld)
+        play.connect(Self.one.id)
+        play.reply(Self.one.id)
+        #expect(Self.state(play) == .on)
+    }
+
+    @Test func aRefusalSaysTheMachinesWords() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, status: 65, message: "16 phones are told\u{7} already\n")
+
+        guard case .notOn(let said?) = Self.state(play) else {
+            Issue.record("it stands otherwise: \(Self.state(play))")
+
+            return
+        }
+
+        #expect(said.hasPrefix("16 phones are told"))
+        #expect(!said.contains { $0.isNewline || $0 == "\u{7}" })
+    }
+
+    /// The server lost its database: told once more, it knows the address again.
+    @Test func anAddressTheServerDoesNotKnowIsTold() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, last: "unknown_address", at: 7)
+        #expect(play.requests.count == 2)
+
+        play.answer(.stored(refreshAfter: 86_400))
+        play.disconnect(Self.one.id)
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, last: "unknown_address", at: 7)
+        #expect(play.requests.count == 2)
+    }
+
+    /// An answer nobody waits for changes nothing, and none of these reaches what follows the
+    /// machine's list.
+    @Test func answersNobodyWaitsForChangeNothing() {
+        var play = Self.told()
+        let before = play.state
+
+        for id in [PushRequestID.subscribe, PushRequestID.unsubscribe, PushRequestID.test] {
+            play.send(.catalog(.replied(Self.one.id.catalog, .refused(id: id, "no"))))
+        }
+
+        #expect(play.state == before)
+        #expect(play.told.count == 1)
+    }
+
+    /// Between two runs it is known which machines tell this phone.
+    @Test func aMachineThatTellsIsKnownAfterTheNextStart() {
+        var play = Self.told(machines: [Self.one, Self.two])
+
+        play.restart()
+
+        #expect(Self.state(play, 0) == .on)
+        #expect(Self.state(play, 1) == .atNextConnection)
+
+        // Of what it does not tell yet it has to hear.
+        play.send(.tell(of: ["blocked", "done"]))
+        #expect(Self.state(play, 0) == .atNextConnection)
+    }
+
+    @Test func aMachineTooManyDoesNotTell() {
+        let machines = (1...65).map { MachineRecord.sample($0, name: "Machine \($0)", host: "\($0).example") }
+        var play = PlayedPush.on(machines: machines)
+
+        play.connect(machines[64].id)
+
+        #expect(play.told.isEmpty)
+        #expect(Self.state(play, 64) == .notOn(said: nil))
+    }
+
+    // MARK: The message to see that one arrives
+
+    @Test func aMessageIsAskedForSentAndArrives() {
+        var play = Self.told()
+
+        #expect(play.notifications.machines[0].canTest)
+        play.send(.test(Self.one.id))
+        #expect(play.words(to: Self.one.id) == [Self.subscribe, Self.test])
+        #expect(play.told.last?.request.push == CatalogPush(phone: play.shared.machines[0].phone.uuidString))
+        #expect(play.notifications.machines[0].test == .sending)
+
+        // A second one on one connection would be refused.
+        play.send(.test(Self.one.id))
+        #expect(play.told.count == 2)
+
+        _ = play.look()
+        play.reply(Self.one.id, last: "sent")
+        #expect(play.look() == [.waitForTest(Self.one.id, number: 1, .seconds(30))])
+        #expect(play.notifications.machines[0].test == .sent)
+
+        play.send(.testArrived(Self.one.id))
+        #expect(play.notifications.machines[0].test == .arrived)
+
+        play.send(.testOver(Self.one.id, number: 1))
+        #expect(play.notifications.machines[0].test == .arrived)
+        #expect(play.notifications.machines[0].canTest)
+    }
+
+    /// Apple can be faster than the agent's answer.
+    @Test func oneThatArrivesBeforeTheAnswerHasArrived() {
+        var play = Self.told()
+
+        play.send(.test(Self.one.id))
+        play.send(.testArrived(Self.one.id))
+        play.reply(Self.one.id, last: "sent")
+
+        #expect(play.notifications.machines[0].test == .arrived)
+    }
+
+    @Test func oneThatDoesNotComeIsLate() {
+        var play = Self.told()
+
+        play.send(.test(Self.one.id))
+        play.reply(Self.one.id, last: "sent")
+        play.send(.testOver(Self.one.id, number: 1))
+        #expect(play.notifications.machines[0].test == .late)
+
+        // The time of an earlier one says nothing of the next.
+        play.send(.test(Self.one.id))
+        play.reply(Self.one.id, last: "sent")
+        play.send(.testOver(Self.one.id, number: 1))
+        #expect(play.notifications.machines[0].test == .sent)
+
+        play.send(.testArrived(Self.one.id))
+        #expect(play.notifications.machines[0].test == .arrived)
+    }
+
+    @Test func oneThatWasNotSentSaysWhy() {
+        var play = Self.told()
+
+        play.send(.test(Self.one.id))
+        play.reply(Self.one.id, last: "unreachable")
+        #expect(play.notifications.machines[0].test == .notSent(said: nil))
+
+        play.send(.test(Self.one.id))
+        play.reply(Self.one.id, status: 65, message: "this phone is not told")
+        #expect(play.notifications.machines[0].test == .notSent(said: "this phone is not told"))
+    }
+
+    /// Nobody sees any more whether it comes, so nothing is said of it when the app is back.
+    @Test func leavingTheAppForgetsAMessageThatIsOnItsWay() {
+        var play = Self.told()
+
+        play.send(.test(Self.one.id))
+        play.reply(Self.one.id, last: "sent")
+        play.leave()
+        play.send(.testOver(Self.one.id, number: 1))
+        play.comeBack()
+
+        #expect(play.notifications.machines[0].test == nil)
+    }
+
+    @Test func aConnectionThatGoesTakesAnUnansweredOneAlong() {
+        var play = Self.told()
+
+        play.send(.test(Self.one.id))
+        play.disconnect(Self.one.id)
+        #expect(play.notifications.machines[0].test == nil)
+        #expect(!play.notifications.machines[0].canTest)
+    }
+
+    // MARK: What the screen says first
+
+    @Test func theFirstThingThatIsWrongIsSaid() {
+        var play = PlayedPush.on()
+
+        #expect(play.notifications.problem == nil)
+
+        play.failsToWriteFile = true
+        play.send(.tell(of: ["blocked", "done"]))
+        #expect(play.notifications.problem == .notKept)
+
+        play.send(.token("cd02"))
+        play.answer(.mistake("invalid"))
+        #expect(play.notifications.problem == .appTooOld)
+
+        play.restart()
+        play.send(.token("ef03"))
+        play.answer(.noAnswer)
+        #expect(play.notifications.problem == .serverSilent)
+
+        play.send(.offline(true))
+        #expect(play.notifications.problem == .offline)
+
+        play.permission = .denied
+        play.comeBack()
+        #expect(play.notifications.problem == .denied)
+        #expect(play.notifications.isOn)
+    }
+
+    @Test func aServerThatAnswersAgainIsSaidNoMore() {
+        var play = PlayedPush.on()
+
+        play.send(.token("cd02"))
+        play.answer(.unavailable(after: nil))
+        #expect(play.notifications.problem == .serverSilent)
+
+        play.endWait()
+        play.answer(.stored(refreshAfter: 86_400))
+        #expect(play.notifications.problem == nil)
+    }
+
+    @Test func offThatWasNotKeptIsSaid() {
+        var play = PlayedPush.on()
+
+        play.send(.offline(true))
+        play.failsToWriteFile = true
+        play.send(.turn(on: false))
+
+        #expect(!play.notifications.isOn)
+        #expect(play.notifications.problem == .notKept)
+        #expect(play.notifications.machines.isEmpty)
+    }
+
+    @Test func theDemoCannotBeTurnedOn() {
+        let state = MobileState()
+        let notifications = Notifications(state, sameAs: [:], isDemo: true)
+
+        #expect(notifications.problem == .demo)
+        #expect(!notifications.canChange)
+    }
+
+    // MARK: The number on the icon
+
+    @Test func theIconIsToldWhatTheListsSay() throws {
+        var play = PlayedPush.on(machines: [Self.one, Self.two])
+        let phones = play.shared.machines.map(\.phone)
+
+        #expect(play.numbers.last == PushNumbers(known: [:], phones: phones))
+
+        play.send(.counted([Self.one.id: 2]))
+        #expect(play.numbers.last == PushNumbers(known: [phones[0]: 2], phones: phones))
+
+        let count = play.numbers.count
+
+        play.send(.networkChanged(at: play.moment))
+        #expect(play.numbers.count == count)
+
+        // Leaving says it once more, and so does coming back, when messages may have come.
+        play.leave()
+        #expect(play.numbers.count == count + 1)
+        play.comeBack()
+        #expect(play.numbers.count == count + 2)
+
+        play.send(.machines(.remove(Self.two.id)))
+        #expect(play.numbers.last == PushNumbers(known: [phones[0]: 2], phones: [phones[0]]))
+
+        play.send(.turn(on: false))
+        #expect(play.numbers.last == PushNumbers())
+    }
+}

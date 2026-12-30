@@ -84,6 +84,16 @@ extension PreviewScene {
         case .noWorkspaces:
             return .preview([PreviewMachine("Workshop")])
 
+        case .notifications:
+            return .preview(Self.machinesThatTell)
+
+        case .notificationsDenied:
+            let store = ZuttoStore.preview(Self.machinesThatTell)
+
+            store.played?.notifications.allowed = .denied
+
+            return store
+
         case .messageInEndedTab:
             let store = ZuttoStore.preview(Self.everydayMachines)
 
@@ -222,6 +232,21 @@ extension PreviewScene {
                 PreviewTab("zsh", directory: "/Users/kim"),
             ]),
         ]),
+    ]
+
+    // MARK: Telling this phone
+
+    private static let machinesThatTell: [PreviewMachine] = [
+        PreviewMachine("Studio", system: .mac, items: workshop),
+        PreviewMachine("Laptop", standing: .troubled(Trouble(.noAnswer)), items: [
+            .workspace("Notes", icon: "book", tabs: [PreviewTab("zsh", directory: "/home/kim/notes")]),
+        ]),
+        PreviewMachine("Workshop", items: [
+            .workspace("Infra", icon: "server.rack", color: .orange, tabs: [PreviewTab("htop", running: .program("htop"), directory: "/home/kim")]),
+        ]).telling(.isTooOld),
+        PreviewMachine("Attic", items: [
+            .workspace("Backups", icon: "archivebox", tabs: [PreviewTab("zsh", directory: "/home/kim")]),
+        ]).telling(.fails(MobileState.unreachable)),
     ]
 
     // MARK: A change that failed

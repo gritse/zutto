@@ -48,6 +48,9 @@ public final class ZuttoStore {
     /// This phone's key, whose line goes into `authorized_keys` on a machine.
     public internal(set) var phoneKey = PhoneKey.making
 
+    /// Being told what happens on the machines while the app is closed: for the screen about it.
+    public internal(set) var notifications = Notifications()
+
     /// Counted up whenever a workspace or a tab comes or goes: whoever looks an id up reads it, and is told then.
     var listChanges = 0
 
@@ -213,6 +216,7 @@ public final class ZuttoStore {
             keychain: services.keychain,
             server: services.pushServer,
             notifications: services.notifications,
+            tokens: services.pushTokens,
             timing: services.timing,
             now: services.today
         )
@@ -243,6 +247,7 @@ public final class ZuttoStore {
         }
 
         state.push.app = services.pushApp
+        state.push.phoneName = services.deviceName
 
         lists.onAction = { [weak self] action in
             self?.send(action)
@@ -298,6 +303,10 @@ public final class ZuttoStore {
             }
 
             send(.networkChanged(at: timing.now))
+        }
+
+        network.onOffline = { [weak self] isOffline in
+            self?.send(.push(.offline(isOffline)))
         }
 
         messages.catalog = { [weak self] in
@@ -490,6 +499,11 @@ public final class ZuttoStore {
             }
 
             showing.show(state, in: self)
+
+            // The number on the icon is the lists' own, which are made as they are shown.
+            if state.push.isOn, state.push.counted != showing.needsYou {
+                waiting.append(.push(.counted(showing.needsYou)))
+            }
         } while !waiting.isEmpty
 
         for gone in messages.forget(where: { state.isKnownToBeGone($0, from: $1) }) {

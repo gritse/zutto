@@ -29,6 +29,10 @@ final class PlayedWorld {
     /// The store the world is played for.
     private(set) weak var store: ZuttoStore?
 
+    /// The system's notifications and Apple's token: the person allows what they are asked
+    /// for, where nothing else is said.
+    let notifications = FakeNotifications()
+
     /// What a machine does that the person adds.
     private let adding: PreviewOutcome
 
@@ -136,6 +140,11 @@ final class PlayedWorld {
         let store = ZuttoStore(services: world.services(files: files, unfinished: unfinished, keychain: keychain, signer: hasUsableKey ? signer : nil))
 
         world.store = store
+
+        world.notifications.onToken = { [weak store] in
+            store?.took(notificationToken: $0)
+        }
+
         store.played = world
 
         #if DEBUG
@@ -198,7 +207,8 @@ final class PlayedWorld {
             network: FakeNetworkWatch(),
             pushServer: FakePushServer(),
             pushApp: PushApp(identifier: "made up", environment: .sandbox),
-            notifications: NoNotifications(),
+            notifications: isDemo ? NoNotifications() : notifications,
+            pushTokens: isDemo ? NoNotifications() : notifications,
             tabClients: tabs,
             tabTimes: tabTimes,
 
@@ -242,6 +252,7 @@ final class PlayedWorld {
         agent.titles = made.titles
         agent.facts = made.facts
         agent.endsAtLogout = machine.endsAtLogout
+        agent.telling = machine.telling
 
         // The first answers are told to the store as it is made, so the tries the
         // engine makes by itself behind them wait.
@@ -273,6 +284,10 @@ final class PlayedWorld {
 
         machine.agent.onActivity = { [weak self] in
             self?.activity += 1
+        }
+
+        machine.agent.onTest = { [weak self, id = machine.id] in
+            self?.store?.send(.push(.testArrived(id)))
         }
 
         machine.agent.takeRefusal = { [weak self] in

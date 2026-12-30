@@ -45,6 +45,9 @@ nonisolated struct PushState: Equatable, Sendable {
     /// What the server is told this app is.
     var app = PushApp(identifier: "", environment: .production)
 
+    /// What this phone is called, for the agents' logs.
+    var phoneName = ""
+
     // MARK: What the person wants, and what is kept
 
     var isOn = false
@@ -121,12 +124,35 @@ nonisolated struct PushState: Equatable, Sendable {
 
     // MARK: The machines' agents
 
+    /// Where the phone is with each.
+    var agents: [Machine.ID: PushAgent] = [:]
+
+    /// What they took last, as the file says it (`PushFile.told`).
+    var told: [String: String] = [:]
+
+    /// How many messages the person asked for, which numbers them.
+    var tests = 0
+
     /// When each machine's agent last said that the server did not know its address, by the
     /// machine's clock.
     var unknown: [Machine.ID: Int] = [:]
 
     /// When the server was last told again for that.
     var healed: ContinuousClock.Instant?
+
+    // MARK: What is seen
+
+    /// Whether there is no network at all.
+    var isOffline = false
+
+    /// Whether the server did not answer the last request, or said that it cannot.
+    var isServerSilent = false
+
+    /// How many tabs need the person on each machine that is connected, as the lists say.
+    var counted: [Machine.ID: Int] = [:]
+
+    /// What was made of that last for the icon; `nil` when it is to be made anew.
+    var numbers: PushNumbers?
 }
 
 nonisolated extension PushState {
@@ -143,6 +169,9 @@ nonisolated extension PushState {
     /// How often at most the server is told again because a machine says that it does not
     /// know the phone.
     static let healsAfter = Duration.seconds(600)
+
+    /// How long a message the person asked for may take from the server to this phone.
+    static let testLimit = Duration.seconds(30)
 
     /// Whether what is kept is known, so that something can be decided.
     var isRead: Bool {

@@ -9,6 +9,9 @@
     },
     "A folder cannot go into itself or into a folder inside it." : {},
     "A port is a number from 1 to 65535." : {},
+    "A tab has news" : {
+      "comment" : "What iOS shows in place of a notification's text while the person hides previews."
+    },
     "Another Zutto shows this tab now." : {},
     "Another machine has this name." : {},
     "It is not there any more." : {

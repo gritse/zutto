@@ -5,8 +5,10 @@
 
 internal import Foundation
 
-/// Notifications that a test plays: the person's answer, and Apple's token.
+/// Notifications that a test or a made-up store plays: the person's answer, Apple's token, and
+/// the number on the icon.
 final class FakeNotifications: NotificationAsking, PushTokenAsking {
+    /// Hands the answer to the store, as the app's delegate does.
     var onToken: (Data?) -> Void = { _ in }
 
     /// What the system says, and what the person answers when they are asked.
@@ -26,6 +28,9 @@ final class FakeNotifications: NotificationAsking, PushTokenAsking {
     private(set) var tokensGivenUp = 0
     private(set) var takenAway = 0
 
+    /// Every number the icon got, in order.
+    private(set) var numbers: [Int] = []
+
     func permission() async -> PushPermission {
         looked += 1
 
@@ -44,6 +49,10 @@ final class FakeNotifications: NotificationAsking, PushTokenAsking {
 
     func takeAllAway() {
         takenAway += 1
+    }
+
+    func show(number: Int) {
+        numbers.append(number)
     }
 
     func askForToken() {

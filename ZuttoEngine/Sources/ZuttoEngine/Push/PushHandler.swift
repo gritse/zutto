@@ -19,7 +19,8 @@ final class PushHandler {
     private let files: any KeptFiling
     private let keychain: any KeychainKeeping
     private let server: any PushServing
-    private let notifications: any NotificationAsking & PushTokenAsking
+    private let notifications: any NotificationAsking
+    private let tokens: any PushTokenAsking
     private let timing: any RetryTiming
     private let now: () -> Date
 
@@ -29,6 +30,7 @@ final class PushHandler {
     /// The wait before the next request, and those before a registration is ended again.
     private var wait: Task<Void, Never>?
     private var waitsToEndAgain: [UUID: Task<Void, Never>] = [:]
+    private var waitsForTests: [Machine.ID: Task<Void, Never>] = [:]
 
     private var isStopped = false
 
@@ -36,7 +38,8 @@ final class PushHandler {
         files: any KeptFiling,
         keychain: any KeychainKeeping,
         server: any PushServing,
-        notifications: any NotificationAsking & PushTokenAsking,
+        notifications: any NotificationAsking,
+        tokens: any PushTokenAsking,
         timing: any RetryTiming,
         now: @escaping () -> Date
     ) {
@@ -44,12 +47,14 @@ final class PushHandler {
         self.keychain = keychain
         self.server = server
         self.notifications = notifications
+        self.tokens = tokens
         self.timing = timing
         self.now = now
+    }
 
-        notifications.onToken = { [weak self] token in
-            self?.report(.token(token.map(Self.hex(of:))))
-        }
+    /// Apple answered with the app's token, or with none.
+    func took(token: Data?) {
+        report(.token(token.map(Self.hex(of:))))
     }
 
     func execute(_ effect: PushEffect) {
@@ -84,13 +89,23 @@ final class PushHandler {
             ask { [notifications] in await notifications.permission() }
 
         case .askForToken:
-            notifications.askForToken()
+            tokens.askForToken()
 
         case .giveUpToken:
-            notifications.giveUpToken()
+            tokens.giveUpToken()
 
         case .takeNoticesAway:
             notifications.takeAllAway()
+
+        case .count(let numbers):
+            afterWhatIsUnderWay { await $0.count(numbers) }
+
+        case .waitForTest(let machine, let number, let time):
+            waitsForTests[machine]?.cancel()
+            waitsForTests[machine] = after(time, .testOver(machine, number: number))
+
+        case .noteUnknownAddress(let machine, let at):
+            report(.unknownAddress(machine, at: at, now: timing.now))
 
         case .register(let registration, let device):
             ask(theServer: { await $0.register(registration, as: device) })
@@ -115,6 +130,7 @@ final class PushHandler {
         keychainWork = nil
         wait?.cancel()
         waitsToEndAgain.values.forEach { $0.cancel() }
+        waitsForTests.values.forEach { $0.cancel() }
     }
 
     /// Returns once nothing is asked of the keychain any more, also not by what an answer
@@ -219,6 +235,31 @@ final class PushHandler {
         case .found(let data): noted(KeptFormat.reading(data, as: PushShared.self), "What app and extension share")
         case .missing: .missing
         case .closed, .unreadable: .closed
+        }
+    }
+
+    /// Brings what the app knows into the numbers that the extension writes too, and has the
+    /// icon show the sum. They are read each time, as a message may have come since.
+    private func count(_ numbers: PushNumbers) async {
+        let kept = await keychain.read(.waiting)
+
+        // Not handed out, nothing is known of the machines the app does not see now: the
+        // number stays. And nobody who never turned this on has a number to take away.
+        guard kept != .closed, kept != .missing || !numbers.phones.isEmpty else {
+            return
+        }
+
+        let before = PushWaiting(reading: kept.found)
+        var waiting = before
+
+        waiting.take(numbers.known, among: numbers.phones)
+
+        if waiting != before, let data = waiting.bytes {
+            _ = await keychain.write(data, as: .waiting)
+        }
+
+        if !isStopped {
+            notifications.show(number: waiting.sum(among: numbers.phones))
         }
     }
 

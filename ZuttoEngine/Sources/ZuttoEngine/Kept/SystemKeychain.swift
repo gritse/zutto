@@ -22,7 +22,7 @@ nonisolated struct SystemKeychain: KeychainKeeping {
     var service = PushShared.service
 
     /// The access group app and extension share, by its full name; `nil` in an app that has
-    /// none, whose keychain then neither hands out nor keeps `push`.
+    /// none, whose keychain then neither hands out nor keeps what is shared.
     var sharedGroup: String?
 
     /// The app's own access group, by its full name.
@@ -74,7 +74,7 @@ nonisolated struct SystemKeychain: KeychainKeeping {
 
         let contents: [CFString: Any] = [
             kSecValueData: data,
-            kSecAttrAccessible: item == .push ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrAccessible: item.isShared ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
 
         var status = SecItemUpdate(query as CFDictionary, contents as CFDictionary)
@@ -93,7 +93,7 @@ nonisolated struct SystemKeychain: KeychainKeeping {
     /// - Returns: `nil` in an app that does not say the group the item belongs into: nothing is
     ///   looked for or kept anywhere else instead.
     private func query(for item: KeychainItem) -> [CFString: Any]? {
-        guard let group = item == .push ? sharedGroup : ownGroup else {
+        guard let group = item.isShared ? sharedGroup : ownGroup else {
             return nil
         }
 

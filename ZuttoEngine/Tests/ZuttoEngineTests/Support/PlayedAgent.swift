@@ -30,6 +30,11 @@ final class PlayedAgent {
     /// does when its agent hands over or goes (`CatalogReply.handingOverStatus`).
     var statusWhenTheAgentEnds = CatalogReply.handingOverStatus
 
+    /// What it answers when a phone wants to be told what happens there, and is asked for a
+    /// message; as an agent from before there was that, where a test says nothing. `nil` for
+    /// no answer.
+    var answersPhones: (CatalogRequest) -> CatalogReply? = { .refused(id: $0.id, "unknown request") }
+
     /// The line each of its programs was run with, in order.
     private(set) var lines: [String] = []
 
@@ -121,6 +126,15 @@ final class PlayedAgent {
         while case .line(let bytes) = await reader.next() {
             if let request = DaemonLine.decoded(CatalogRequest.self, from: bytes) {
                 asked.append(request)
+
+                guard request.push == nil else {
+                    if let reply = answersPhones(request) {
+                        program.output(DaemonLine.encoded(reply))
+                    }
+
+                    continue
+                }
+
                 agent.send(request)
             }
         }

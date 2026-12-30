@@ -77,6 +77,7 @@ final class Bench {
             pushServer: pushServer,
             pushApp: PushApp(identifier: "com.secfolder.Zutto.debug", environment: .sandbox),
             notifications: notifications,
+            pushTokens: notifications,
             tabClients: tabClients,
             makeID: { [self] in
                 ids += 1
@@ -110,6 +111,10 @@ final class Bench {
     /// carry it out say the same, whatever the test looks at.
     func madeStore() -> ZuttoStore {
         let store = ZuttoStore(services: services)
+
+        notifications.onToken = { [weak store] in
+            store?.took(notificationToken: $0)
+        }
 
         store.afterSend = { [weak store] in
             for disagreement in store?.disagreements ?? [] {

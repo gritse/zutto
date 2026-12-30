@@ -48,8 +48,11 @@ struct EngineServices {
     /// What that server is told this app is.
     var pushApp: PushApp
 
-    /// The system's notifications of this app, and Apple's token for it.
-    var notifications: any NotificationAsking & PushTokenAsking
+    /// The system's notifications of this app.
+    var notifications: any NotificationAsking
+
+    /// Apple's token for it, which only UIKit asks for.
+    var pushTokens: any PushTokenAsking
 
     /// What makes each attach's client, or `nil` for the real one, on the machines'
     /// connections.
@@ -120,6 +123,7 @@ extension EngineServices {
             pushServer: FakePushServer(),
             pushApp: PushApp(identifier: "a test", environment: .sandbox),
             notifications: NoNotifications(),
+            pushTokens: NoNotifications(),
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,

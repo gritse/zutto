@@ -31,7 +31,7 @@ struct PreviewSceneTests {
     /// The scenes are all here: a scene that is added has a test, or this fails.
     @Test
     func everySceneHasItsTest() {
-        #expect(PreviewScene.allCases.count == 20)
+        #expect(PreviewScene.allCases.count == 22)
     }
 
     @Test
@@ -74,6 +74,47 @@ struct PreviewSceneTests {
         #expect(store.counts.tabs == 9)
         #expect(store.storage == .ready)
         #expect(store.failedChanges == nil)
+    }
+
+    /// Turned on, each of the four stands as the screen is to show it, and the first sends the
+    /// message it is asked for.
+    @Test
+    func notificationsHasAMachineOfEachKind() async throws {
+        let store = ZuttoStore.preview(.notifications)
+
+        #expect(!store.notifications.isOn)
+        #expect(store.notifications.canChange)
+        #expect(store.notifications.machines.isEmpty)
+
+        await store.director?.settle()
+        store.turnNotifications(on: true)
+
+        #expect(await eventually { store.notifications.machines.map(\.state) == [.on, .atNextConnection, .tooOld, .serverNotReached] })
+        #expect(store.notifications.problem == nil)
+        #expect(store.notifications.machines.map(\.name) == ["Studio", "Laptop", "Workshop", "Attic"])
+        #expect(store.notifications.machines.map(\.canTest) == [true, false, false, true])
+
+        store.testNotifications(from: store.machines[0].id)
+        #expect(store.notifications.machines[0].test == .sending)
+        #expect(!store.notifications.machines[0].canTest)
+        #expect(await eventually { store.notifications.machines[0].test == .arrived })
+        #expect(store.notifications.machines[0].canTest)
+
+        store.testNotifications(from: store.machines[3].id)
+        #expect(await eventually { store.notifications.machines[3].test == .notSent(said: nil) })
+
+        store.turnNotifications(on: false)
+        #expect(store.notifications == Notifications())
+    }
+
+    @Test
+    func notificationsDeniedSaysSo() async {
+        let store = ZuttoStore.preview(.notificationsDenied)
+
+        store.turnNotifications(on: true)
+
+        #expect(await eventually { store.notifications.problem == .denied })
+        #expect(store.notifications.isOn)
     }
 
     @Test

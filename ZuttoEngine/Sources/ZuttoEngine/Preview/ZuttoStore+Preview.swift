@@ -92,6 +92,7 @@ extension EngineServices {
             pushServer: FakePushServer(),
             pushApp: PushApp(identifier: "nothing", environment: .sandbox),
             notifications: NoNotifications(),
+            pushTokens: NoNotifications(),
             makeID: UUID.init,
             today: Date.init,
             timeZone: .gmt,

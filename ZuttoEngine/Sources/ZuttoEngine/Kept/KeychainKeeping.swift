@@ -6,8 +6,8 @@
 internal import Foundation
 
 /// The phone's keychain, or one a test plays. What is kept there can be read only
-/// while the phone is unlocked, but for `push`, which a message needs that comes while it is
-/// locked, and never leaves the phone, in a backup or otherwise.
+/// while the phone is unlocked, but for what the extension needs for a message that comes while
+/// it is locked (`KeychainItem.isShared`), and never leaves the phone, in a backup or otherwise.
 ///
 /// The system's keychain blocks whoever asks it, so it is asked away from the main
 /// actor, and whoever asks waits.

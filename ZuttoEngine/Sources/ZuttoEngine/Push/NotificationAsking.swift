@@ -13,4 +13,7 @@ protocol NotificationAsking: AnyObject {
 
     /// Takes away every notification of the app that is still shown.
     func takeAllAway()
+
+    /// Puts a number on the app's icon, or none with 0.
+    func show(number: Int)
 }

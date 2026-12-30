@@ -9,6 +9,7 @@ internal import Network
 /// before is a change, as from Wi-Fi to mobile data, or a network that came back.
 final class SystemNetworkWatch: NetworkWatching {
     var onChange: () -> Void = {}
+    var onOffline: (Bool) -> Void = { _ in }
 
     private let monitor = NWPathMonitor()
 
@@ -31,8 +32,14 @@ final class SystemNetworkWatch: NetworkWatching {
 
     /// The first path is the network as it is, and no change.
     private func took(_ next: NWPath) {
+        let wasOffline = path.map { $0.status == .unsatisfied }
+
         defer {
             path = next
+        }
+
+        if (next.status == .unsatisfied) != wasOffline {
+            onOffline(next.status == .unsatisfied)
         }
 
         guard let path, path != next else {

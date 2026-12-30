@@ -89,6 +89,7 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         state.timeHeldFor = .links
         state.holdsLists = false
         state.connections.leave()
+        state.push.leave()
 
         let leaving = state.tab.open.map { state.tab.leave(state.facts(of: $0.id)) } ?? []
 
@@ -139,6 +140,11 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         return reduceConnections(state: &state, action: action)
 
     case .catalog(let action):
+        // An answer about this phone's messages is nobody else's business.
+        if case .replied(let machine, let reply) = action, let id = reply.id, PushRequestID.isOne(id) {
+            return state.takePushReply(reply, of: machine)
+        }
+
         guard var catalog = state.catalog else {
             return []
         }

@@ -41,6 +41,19 @@ nonisolated enum PushAction: Equatable, Sendable {
     /// A registration that was ended may be ended once more, by its id.
     case endAgain(UUID)
 
+    /// Whether there is no network at all.
+    case offline(Bool)
+
+    /// How many tabs need the person on each machine that is connected.
+    case counted([Machine.ID: Int])
+
+    /// The person wants a message of a machine, to see that one arrives.
+    case test(Machine.ID)
+
+    /// It arrived, or its time is over.
+    case testArrived(Machine.ID)
+    case testOver(Machine.ID, number: Int)
+
     /// A machine's agent says that the server did not know this phone's address when it
     /// last had a message for it, by the machine's clock; and the moment it said so.
     case unknownAddress(Machine.ID, at: Int, now: ContinuousClock.Instant)

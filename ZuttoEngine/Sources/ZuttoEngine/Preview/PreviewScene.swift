@@ -66,6 +66,14 @@ public nonisolated enum PreviewScene: String, CaseIterable, Sendable {
     /// One connected machine on which nothing is open.
     case noWorkspaces
 
+    /// Four machines that stand each otherwise with telling this phone what happens there, once the person turns
+    /// notifications on: `ZuttoStore.notifications`. One tells, one is not connected, one has an older Zutto, and one does
+    /// not reach the push server.
+    case notifications
+
+    /// The same machines, on a phone whose person lets the app show no notifications.
+    case notificationsDenied
+
     /// The everyday list, with a message that was left unsent in the tab that has ended, "zsh" of "Old site".
     case messageInEndedTab
 }

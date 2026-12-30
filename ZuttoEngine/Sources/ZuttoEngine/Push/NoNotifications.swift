@@ -3,14 +3,10 @@
 //  ZuttoEngine
 //
 
-internal import Foundation
-
-/// No notifications at all: nobody is asked for anything, and Apple gives no token. The app
-/// has it as long as there is no screen that turns notifications on, and a made-up store for
-/// good.
+/// No notifications at all: nobody is asked for anything, Apple gives no token, and the icon
+/// has no number. For the app's demo and for tests that connect for real, whose phone is the
+/// person's own.
 final class NoNotifications: NotificationAsking, PushTokenAsking {
-    var onToken: (Data?) -> Void = { _ in }
-
     func permission() async -> PushPermission {
         .notAsked
     }
@@ -21,9 +17,9 @@ final class NoNotifications: NotificationAsking, PushTokenAsking {
 
     func takeAllAway() {}
 
-    func askForToken() {
-        onToken(nil)
-    }
+    func show(number: Int) {}
+
+    func askForToken() {}
 
     func giveUpToken() {}
 }

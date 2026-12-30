@@ -21,7 +21,7 @@ extension KeptFolder {
 extension EngineServices {
     /// The phone's own: the folder in Application Support, the keychain, the chip,
     /// the network and the system's time, for the app its bundle says it is.
-    static func live(deviceName: String, background: any BackgroundTiming) -> EngineServices {
+    static func live(deviceName: String, background: any BackgroundTiming, pushTokens: any PushTokenAsking) -> EngineServices {
         let build = AppBuild(bundle: .main)
         let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
         let isSimulator = ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil
@@ -42,7 +42,8 @@ extension EngineServices {
                 identifier: Bundle.main.bundleIdentifier ?? "",
                 environment: PushEnvironment(profile: profile.flatMap { try? Data(contentsOf: $0) }, isSimulator: isSimulator)
             ),
-            notifications: NoNotifications(),
+            notifications: SystemNotifications(),
+            pushTokens: pushTokens,
             makeID: UUID.init,
             today: Date.init,
             timeZone: .current,
@@ -61,8 +62,9 @@ extension ZuttoStore {
     ///   - deviceName: What this phone is called, which a new key is named after.
     ///   - background: The time the system gives the app after it was left, which
     ///     only UIKit can ask for.
-    package static func live(deviceName: String, background: any BackgroundTiming) -> ZuttoStore {
-        ZuttoStore(services: .live(deviceName: deviceName, background: background))
+    ///   - pushTokens: What asks Apple for the app's token, which only UIKit does.
+    package static func live(deviceName: String, background: any BackgroundTiming, pushTokens: any PushTokenAsking) -> ZuttoStore {
+        ZuttoStore(services: .live(deviceName: deviceName, background: background, pushTokens: pushTokens))
     }
 }
 

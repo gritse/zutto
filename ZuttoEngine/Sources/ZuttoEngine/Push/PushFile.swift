@@ -38,6 +38,10 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
     /// Of what the person is told unless they say otherwise: a program that needs them.
     static let standardStates = ["blocked"]
 
+    /// The other states they can want to be told of.
+    static let failed = "error"
+    static let finished = "done"
+
     var format = KeptFormat.current
     var on = false
 
@@ -45,4 +49,9 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
     var states = standardStates
 
     var registered: Registered?
+
+    /// What the machines' agents took last, so that a machine that is not connected is known to
+    /// tell this phone: by the phone's id for it, what tells one word from another
+    /// (`PushAgent.Word.mark`). Missing in a file from before anybody was told.
+    var told: [String: String]?
 }

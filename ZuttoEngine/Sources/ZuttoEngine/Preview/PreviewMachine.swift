@@ -17,6 +17,9 @@ public nonisolated struct PreviewMachine: Sendable {
     let endsAtLogout: Bool
     let items: [PreviewItem]?
 
+    /// What its Zutto answers when it is to tell this phone what happens there.
+    var telling = PreviewTelling.tells
+
     /// - Parameters:
     ///   - name: What the machine is called. Its host and user are made up from it.
     ///   - standing: Where the store is to stand with it.

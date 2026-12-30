@@ -1,0 +1,69 @@
+//
+//  PushAgent.swift
+//  ZuttoEngine
+//
+
+internal import Foundation
+internal import ZuttoPush
+
+/// Where the phone is with one machine's agent about its messages.
+nonisolated struct PushAgent: Equatable, Sendable {
+    /// What an agent is told about this phone: all that it can differ in. The keys go with
+    /// the phone's id, and the public one is worked out only as it is sent.
+    enum Word: Equatable, Sendable {
+        case tell(phone: UUID, address: PushSecret, states: [String])
+
+        /// Tell this phone nothing more under that id.
+        case tellNoMore(phone: UUID)
+    }
+
+    /// What it answered to being told to tell.
+    enum Answer: Equatable, Sendable {
+        /// It does, and how the last message to this phone went, in its own word; `nil` when
+        /// there was none.
+        case takes(last: String?)
+
+        /// It does not know the request.
+        case isTooOld
+
+        /// It does not, with its words.
+        case refuses(said: String)
+    }
+
+    /// What it was told on the connection there is; `nil` until it was told something.
+    var told: Word?
+
+    /// Whether the answer to that is awaited. One word at a time.
+    var isAwaited = false
+
+    /// The last answer, and what to: it stands also once the connection is gone.
+    var answered: (word: Word, answer: Answer)?
+
+    /// The message the person asked it for.
+    var test: PushTest?
+
+    /// Whether it can be asked for a message now: it is connected and tells this phone.
+    var canTest: Bool {
+        guard told != nil, !isAwaited, told == answered?.word, case .takes = answered?.answer else {
+            return false
+        }
+
+        return test?.isRunning != true
+    }
+
+    static func == (one: PushAgent, other: PushAgent) -> Bool {
+        one.told == other.told && one.isAwaited == other.isAwaited && one.test == other.test
+            && one.answered?.word == other.answered?.word && one.answered?.answer == other.answered?.answer
+    }
+
+    /// The connection is gone: nothing that was sent on it is answered any more, and the next
+    /// one begins anew.
+    mutating func loseConnection() {
+        told = nil
+        isAwaited = false
+
+        if test?.stage == .asked {
+            test = nil
+        }
+    }
+}

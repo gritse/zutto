@@ -23,6 +23,11 @@ final class Showing {
     /// What the objects say now.
     private var shown = Shown()
 
+    /// How many tabs need the person on each machine that is connected, by the same lists.
+    var needsYou: [Machine.ID: Int] {
+        shown.needsYou
+    }
+
     private var maker = ShownMaker()
 
     /// The objects of the machines that are listed, and of the one being tried.
@@ -50,7 +55,7 @@ final class Showing {
     private var held: Set<Machine.ID> = []
 
     func show(_ state: MobileState, in store: ZuttoStore) {
-        var (next, made) = maker.make(state)
+        var (next, made) = maker.make(state, isDemo: store.isDemo)
         var letsGo = false
 
         // While the lists are held, each machine's list keeps what it had, where it
@@ -69,6 +74,10 @@ final class Showing {
 
         if next.phoneKey != shown.phoneKey {
             store.phoneKey = next.phoneKey
+        }
+
+        if next.notifications != shown.notifications {
+            store.notifications = next.notifications
         }
 
         if next.failed != shown.failed {

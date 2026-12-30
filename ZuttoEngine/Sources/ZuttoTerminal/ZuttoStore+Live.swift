@@ -19,14 +19,14 @@ extension ZuttoStore {
     public static let live = makeLive()
 
     /// The engine has no UIKit, so what only UIKit knows is handed to it here: what
-    /// this phone is called, when the app is in front and when it was left, and the
-    /// time the system gives it after that.
+    /// this phone is called, when the app is in front and when it was left, the time
+    /// the system gives it after that, and Apple's token for it.
     ///
     /// The app is left when it goes to the background, not when it only becomes
     /// inactive, as under Control Centre, the app switcher or a question of the
     /// system's.
     private static func makeLive() -> ZuttoStore {
-        let store = ZuttoStore.live(deviceName: UIDevice.current.name, background: AppBackgroundTime())
+        let store = ZuttoStore.live(deviceName: UIDevice.current.name, background: AppBackgroundTime(), pushTokens: AppPushTokens())
 
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {

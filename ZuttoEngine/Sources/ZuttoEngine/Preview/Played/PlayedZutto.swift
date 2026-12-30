@@ -62,6 +62,11 @@ final class PlayedZutto {
     /// applied.
     var takeRefusal: () -> String? = { nil }
 
+    /// What it answers when it is to tell a phone what happens here, and called once it sent
+    /// a message that was asked for, which arrives a moment later.
+    var telling = PreviewTelling.tells
+    var onTest: () -> Void = {}
+
     /// Whether a session that is made here says it is a shell at its prompt, as one with a real shell in it does.
     var hasShells = false
 
@@ -330,6 +335,12 @@ final class PlayedZutto {
             return
         }
 
+        if [CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord].contains(request.ask) {
+            connection.say(told(request))
+
+            return
+        }
+
         if let refusal = takeRefusal() {
             connection.say(CatalogReply.refused(id: request.id, refusal))
 
@@ -346,6 +357,30 @@ final class PlayedZutto {
         }
 
         connection.say(applied.reply)
+    }
+
+    /// The answer to what a phone asks about its messages.
+    private func told(_ request: CatalogRequest) -> CatalogReply {
+        let at = 1_798_070_400_000
+
+        switch telling {
+        case .isTooOld:
+            return .refused(id: request.id, "unknown request")
+
+        case .fails(let result):
+            return .push(id: request.id, CatalogPushReport(last: CatalogPushReport.Last(at: at, result: result)), revision: catalog.revision)
+
+        case .tells:
+            guard request.ask == CatalogRequest.pushTestWord else {
+                return .push(id: request.id, CatalogPushReport(), revision: catalog.revision)
+            }
+
+            Task { [onTest] in
+                onTest()
+            }
+
+            return .push(id: request.id, CatalogPushReport(last: CatalogPushReport.Last(at: at, result: MobileState.sent)), revision: catalog.revision)
+        }
     }
 
     private func beginShell(in session: CatalogSession) {

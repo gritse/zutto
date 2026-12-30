@@ -7,7 +7,8 @@ import Foundation
 import Testing
 @testable import ZuttoClient
 @testable import ZuttoEngine
-import ZuttoPush
+@testable import ZuttoProtocol
+@testable import ZuttoPush
 
 /// Telling the phone of its machines through a whole store: what lands in the file, in the
 /// keychain and at the server, and how long it waits.
@@ -48,6 +49,8 @@ struct PushStoreTests {
         #expect(bench.pushServer.requests.isEmpty)
         #expect(bench.files.push == nil)
         #expect(bench.keychain.items[.push] == nil)
+        #expect(bench.keychain.items[.waiting] == nil)
+        #expect(bench.notifications.numbers.isEmpty)
     }
 
     @Test func turnedOnEverythingIsKeptAndTheServerTold() async throws {
@@ -139,6 +142,102 @@ struct PushStoreTests {
         #expect(store.state.push.keys.hasFailed)
         #expect(bench.files.push == nil)
         #expect(bench.pushServer.requests.isEmpty)
+    }
+
+    /// The number on the icon is what the lists say of the machines that are connected, and the
+    /// last message of the others. Two names of one computer count once.
+    @Test func theIconSaysHowManyTabsNeedThePerson() async throws {
+        let store = try await on()
+        let phones = try #require(shared?.machines.map(\.phone))
+        var waiting = PushWaiting()
+
+        #expect(await eventually { bench.notifications.numbers.last == 0 })
+
+        // Messages came while the app was closed.
+        waiting.take([phones[0]: 3, phones[1]: 1], among: phones)
+        bench.keychain.items[.waiting] = waiting.bytes
+        store.enteredBackground()
+        store.becameActive()
+        #expect(await eventually { bench.notifications.numbers.last == 4 })
+
+        // The first machine's list says that one waits there.
+        store.send(.push(.counted([Golden.records[0].id: 1])))
+        #expect(await eventually { bench.notifications.numbers.last == 2 })
+        #expect(PushWaiting(reading: bench.keychain.items[.waiting]).sum(among: phones) == 2)
+
+        store.remove(Golden.records[1].id)
+        #expect(await eventually { bench.notifications.numbers.last == 1 })
+
+        store.turnNotifications(on: false)
+        #expect(await eventually { bench.notifications.numbers.last == 0 })
+        #expect(PushWaiting(reading: bench.keychain.items[.waiting]) == PushWaiting())
+    }
+
+    /// A keychain that hands nothing out says nothing of the machines the app does not see.
+    @Test func aNumberThatIsNotKnownStays() async throws {
+        let store = try await on()
+
+        await store.whenTheKeychainIsQuiet()
+
+        let count = bench.notifications.numbers.count
+
+        bench.keychain.isClosed = true
+        store.enteredBackground()
+        await store.whenTheKeychainIsQuiet()
+
+        #expect(bench.notifications.numbers.count == count)
+    }
+
+    /// The whole way over a played connection: an agent that takes it, one from before there was
+    /// that, whose list goes on, and the message the person asks for.
+    @Test func agentsAreToldOverTheirConnections() async throws {
+        let bench = Bench()
+        let store = await bench.store()
+        let new = bench.agents["new.example"]
+        let old = bench.agents["old.example"]
+
+        new.answersPhones = { .push(id: $0.id, CatalogPushReport(last: $0.ask == "push_test" ? CatalogPushReport.Last(at: 1, result: "sent") : nil), revision: 1) }
+
+        let one = try #require(store.addAndSave(.sample("New", host: "new.example")))
+        let two = try #require(store.addAndSave(.sample("Old", host: "old.example")))
+
+        #expect(await eventually { bench.ssh.held == 2 })
+        bench.ssh.answer(.loggedIn)
+        bench.ssh.answer(.loggedIn)
+        #expect(await eventually { [one, two].allSatisfy { store.machine($0)?.standing == .connected } })
+        #expect((new.asked + old.asked).allSatisfy { $0.push == nil })
+
+        store.turnNotifications(on: true)
+        #expect(await eventually { store.notifications.machines.map(\.state) == [.on, .tooOld] })
+        #expect(new.asked.last?.push?.name == "Test iPhone")
+
+        store.testNotifications(from: one)
+        #expect(await eventually { store.notifications.machines.first?.test == .sent })
+
+        // The answers troubled neither connection.
+        #expect([one, two].allSatisfy { store.machine($0)?.standing == .connected })
+        #expect(bench.ssh.asked.count == 2)
+
+        store.turnNotifications(on: false)
+        #expect(await eventually { new.asked.last?.ask == "push_unsubscribe" })
+    }
+
+    /// The message the person asked for is told by its content, and by none that does not open.
+    @Test func aMessageThatArrivesInFrontIsShownAndKnown() async throws {
+        let store = try await on()
+        let machine = try #require(shared?.machines.first)
+        let keys = try #require(machine.keys)
+
+        func payload(_ kind: PushKind, for keys: PushKeys) throws -> [AnyHashable: Any] {
+            let body = try PushContent(id: "x", at: 1, kind: kind).sealed(for: keys.recipient)
+
+            return ["v": 1, "s": keys.phone.uuidString, "m": body.base64URL]
+        }
+
+        #expect(try store.arrived(notification: payload(.test, for: keys)) == .bannerWithSound)
+        #expect(try store.arrived(notification: payload(.blocked, for: keys)) == .banner)
+        #expect(try store.arrived(notification: payload(.test, for: PushKeys())) == .banner)
+        #expect(store.arrived(notification: [:]) == .banner)
     }
 
     /// A made-up store has nobody to tell and nobody to ask.

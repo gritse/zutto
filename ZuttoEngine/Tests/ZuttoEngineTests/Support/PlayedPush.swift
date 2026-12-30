@@ -5,7 +5,9 @@
 
 import Foundation
 import Testing
+@testable import ZuttoClient
 @testable import ZuttoEngine
+@testable import ZuttoProtocol
 import ZuttoPush
 
 /// The reducer with everything around what tells the phone of its machines played, without a
@@ -59,6 +61,12 @@ struct PlayedPush {
     /// Every request the server was asked, and the one it has not answered.
     private(set) var requests: [PushEffect] = []
     private(set) var asked: PushEffect?
+
+    /// What the machines' agents were told about this phone, in order.
+    var told: [(machine: Machine.ID, request: CatalogRequest)] = []
+
+    /// What the icon was to say, in order.
+    private(set) var numbers: [PushNumbers] = []
 
     init(machines: [MachineRecord] = [], file: Kept<PushFile> = .missing, keys: Kept<PushShared> = .missing) {
         self.machines = .found(machines)
@@ -183,6 +191,9 @@ struct PlayedPush {
                 case .push(let effect):
                     waiting += carryOut(effect).map(MobileAction.push)
 
+                case .catalog(.send(let machine, let request)) where request.id.map(PushRequestID.isOne) == true:
+                    told.append((Machine.ID(machine)!, request))
+
                 default:
                     break
                 }
@@ -190,9 +201,23 @@ struct PlayedPush {
         }
     }
 
+    /// Something becomes otherwise in a part of the state that is not looked at here, and the
+    /// rest follows it.
+    mutating func change(_ change: (inout MobileState) -> Void) {
+        change(&state)
+        send(.connections(.linksClosed))
+    }
+
     private mutating func carryOut(_ effect: PushEffect) -> [PushAction] {
         if case .make(let making) = effect {
             return [.made(Self.make(making))]
+        }
+
+        // What the icon says is no part of what a test of the registration looks at.
+        if case .count(let now) = effect {
+            numbers.append(now)
+
+            return []
         }
 
         effects.append(effect)
@@ -213,14 +238,17 @@ struct PlayedPush {
         case .readKeys, .writeKeys: .keys
         case .askPermission, .lookAtPermission: .permission
         case .askForToken: .token
-        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain: nil
+        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress: nil
         }
     }
 
     private mutating func perform(_ effect: PushEffect) -> [PushAction] {
         switch effect {
-        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken:
+        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest:
             return []
+
+        case .noteUnknownAddress(let machine, let at):
+            return [.unknownAddress(machine, at: at, now: moment)]
 
         case .readFile:
             return [.fileRead(file)]
@@ -291,6 +319,51 @@ struct PlayedPush {
 }
 
 extension PlayedPush {
+    /// A machine is connected, and its agent followed: it keeps a catalog of this id.
+    mutating func connect(_ id: Machine.ID, catalog: String = UUID().uuidString) {
+        var known = MachineCatalog()
+
+        known.mirror = Catalog(id: catalog, revision: 1)
+        known.phase = .ready
+        change {
+            $0.catalog = $0.catalog ?? CatalogState(ofThePhone: "this run")
+            $0.catalog?.machines[id.catalog] = known
+            $0.connections.records[id] = ConnectionRecord(number: 1, phase: .open)
+        }
+    }
+
+    /// Its connection goes, and it is tried again.
+    mutating func disconnect(_ id: Machine.ID) {
+        change {
+            $0.catalog?.machines[id.catalog]?.phase = .reconnecting(.notReached("noAnswer"))
+            $0.connections.records[id]?.phase = .idle
+        }
+    }
+
+    /// A machine's agent answers the last thing it was asked about this phone.
+    mutating func reply(_ id: Machine.ID, status: Int32 = 0, last: String? = nil, at: Int = 1, message: String? = nil) {
+        guard let request = told.last(where: { $0.machine == id })?.request else {
+            Issue.record("the agent was asked nothing")
+
+            return
+        }
+
+        var reply = CatalogReply.push(id: request.id, CatalogPushReport(last: last.map { CatalogPushReport.Last(at: at, result: $0) }), revision: 1)
+
+        reply.status = status
+        reply.message = message
+        send(.catalog(.replied(id.catalog, reply)))
+    }
+
+    /// What a machine's agent was told about this phone, by the words of the requests.
+    func words(to id: Machine.ID) -> [String] {
+        told.filter { $0.machine == id }.map(\.request.ask)
+    }
+
+    var notifications: Notifications {
+        Notifications(state, sameAs: state.sameAs, isDemo: false)
+    }
+
     var shared: PushShared {
         state.push.shared
     }

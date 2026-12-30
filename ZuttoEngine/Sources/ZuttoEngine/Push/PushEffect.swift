@@ -33,6 +33,16 @@ nonisolated enum PushEffect: Equatable, Sendable {
     /// Wait before the next request, in place of any other such wait.
     case wait(Int, Duration)
 
+    /// Have what the app knows be in the numbers it shares with the extension, and the sum on
+    /// its icon.
+    case count(PushNumbers)
+
+    /// Wait for a message the person asked for.
+    case waitForTest(Machine.ID, number: Int, Duration)
+
+    /// Say when it was that a machine's agent said this (`PushAction.unknownAddress`).
+    case noteUnknownAddress(Machine.ID, at: Int)
+
     /// Wait before a registration, by its id, is ended once more.
     case waitToEndAgain(UUID, Duration)
 }

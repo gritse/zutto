@@ -11,9 +11,23 @@ internal import ZuttoPush
 // What telling this phone of its machines needs of the rest of the state.
 
 nonisolated extension MobileState {
-    /// Has the keys and the server follow the machines, whatever happened to either.
+    /// Has the keys, the server, the number on the icon and the machines' agents follow the
+    /// machines, whatever happened to any of them.
     mutating func followPush() -> [MobileEffect] {
-        push.follow(machines.isRead ? machines.saved : nil, isThere: isThere).map(MobileEffect.push)
+        push.follow(machines.isRead ? machines.saved : nil, isThere: isThere).map(MobileEffect.push) + followAgents()
+    }
+
+    /// The message in what a notification came with, and the machine it is from; `nil` for one
+    /// that does not open.
+    func message(in payload: [AnyHashable: Any]) -> (machine: Machine.ID, content: PushContent)? {
+        guard let envelope = PushEnvelope(payload),
+              let machine = push.shared.machine(phone: envelope.phone),
+              let keys = machine.keys,
+              let content = try? PushContent(opening: envelope.body, with: keys) else {
+            return nil
+        }
+
+        return (Machine.ID(rawValue: machine.machine), content)
     }
 
     /// The machines that show the same catalog as one listed before them, each with the
@@ -44,8 +58,8 @@ nonisolated extension MobileState {
     /// time, as each question would ring twice.
     ///
     /// It does not wait for the server: until that knows the address, the agent hears so and
-    /// keeps the phone. Whoever sends it knows by comparing whether an agent was told the
-    /// same.
+    /// keeps the phone. Whether an agent was told the same is known without making this
+    /// (`PushAgent.Word`): the public key in it is worked out anew each time.
     func subscription(of id: Machine.ID) -> CatalogPush? {
         guard push.isOn, push.areKeysKept, sameAs[id] == nil,
               let machine = push.shared.machines.first(where: { $0.machine == id.rawValue }),
@@ -55,6 +69,7 @@ nonisolated extension MobileState {
 
         return CatalogPush(
             phone: machine.phone.uuidString,
+            name: CatalogLimits.kept(push.phoneName, bytes: 96),
             endpoint: PushHost.messages.absoluteString,
             address: machine.address.text,
             scheme: CatalogPush.hpkeP384,

@@ -31,6 +31,13 @@ nonisolated struct Shown: Equatable, Sendable {
     /// list's order.
     var news: [WorkspaceTab.ID] = []
 
+    /// How many tabs need the person on each machine that is connected, for the number on the
+    /// icon: a machine that is listed under two names is in it once, and with 0 under the
+    /// other.
+    var needsYou: [Machine.ID: Int] = [:]
+
+    var notifications = Notifications()
+
     /// The changes that failed and are not put away, as the one value a notice shows.
     var failed: FailedChanges?
 
@@ -68,7 +75,7 @@ nonisolated struct ShownMaker: Sendable {
     /// - Returns: What the objects are to say, and the machines whose part was made
     ///   anew or says another machine is the same now: only these can differ from
     ///   before.
-    mutating func make(_ state: MobileState) -> (shown: Shown, made: Set<Machine.ID>) {
+    mutating func make(_ state: MobileState, isDemo: Bool = false) -> (shown: Shown, made: Set<Machine.ID>) {
         var shown = Shown()
         var made: Set<Machine.ID> = []
         let sameAs = state.sameAs
@@ -137,7 +144,30 @@ nonisolated struct ShownMaker: Sendable {
 
         shown.counts = sums.counts
         shown.news = sums.news
+        shown.notifications = Notifications(state, sameAs: sameAs, isDemo: isDemo)
+
+        if state.push.isOn {
+            shown.needsYou = Self.needsYou(shown, sameAs: sameAs)
+        }
 
         return (shown, made)
+    }
+
+    /// Of a machine under two names the first that is connected says the number.
+    private static func needsYou(_ shown: Shown, sameAs: [Machine.ID: Machine.ID]) -> [Machine.ID: Int] {
+        var numbers: [Machine.ID: Int] = [:]
+
+        for (_, names) in Dictionary(grouping: shown.order, by: { sameAs[$0] ?? $0 }) {
+            guard let connected = names.first(where: { shown.machines[$0]?.standing == .connected && shown.machines[$0]?.isListFromBefore == false }),
+                  let list = shown.machines[connected]?.list else {
+                continue
+            }
+
+            for name in names {
+                numbers[name] = name == connected ? list.counts[.needsYou] : 0
+            }
+        }
+
+        return numbers
     }
 }

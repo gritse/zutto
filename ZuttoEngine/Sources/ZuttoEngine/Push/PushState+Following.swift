@@ -3,6 +3,7 @@
 //  ZuttoEngine
 //
 
+internal import Foundation
 internal import ZuttoPush
 
 // What is to be done, by what the state says and nothing else.
@@ -31,9 +32,28 @@ nonisolated extension PushState {
         file.hasFailed = false
         keys.hasFailed = false
         isPermissionStale = true
+        countAnew()
         tryAgainNow()
 
         return read()
+    }
+
+    /// The app is left: the number on its icon is said once more, as a message that came
+    /// while it was in front may have said an older one. And nobody sees any more whether a
+    /// message that was asked for arrives.
+    mutating func leave() {
+        countAnew()
+
+        for machine in agents.keys where agents[machine]?.test?.isRunning == true {
+            agents[machine]?.test = nil
+        }
+    }
+
+    /// Turned off, there is no number that could have become another.
+    private mutating func countAnew() {
+        if isOn {
+            numbers = nil
+        }
     }
 
     /// The network is another one, or the app is back: whoever was not reached may be now.
@@ -86,7 +106,7 @@ nonisolated extension PushState {
         let asking = isThere ? ask() : []
         let telling = isThere ? tell(isListKnown: machines != nil) : []
 
-        return keepFile() + keepKeys() + asking + telling
+        return keepFile() + keepKeys() + asking + telling + (machines == nil ? [] : count())
     }
 
     /// Has the machines that are saved be the ones there are keys for, and no others: the
@@ -147,7 +167,11 @@ nonisolated extension PushState {
     /// keys: if the app ends between the two, a registration without an "on" is ended at the
     /// next start, and nothing is on without keys. "Off" is written before the keys go.
     private mutating func keepFile() -> [PushEffect] {
-        let said = PushFile(on: isOn, states: states, registered: registered)
+        let phones = Set(shared.machines.map(\.phone.uuidString))
+
+        told = told.filter { phones.contains($0.key) }
+
+        let said = PushFile(on: isOn, states: states, registered: registered, told: told.isEmpty ? nil : told)
 
         guard !isOn || (areKeysKept && shared.device != nil), file.write(said) else {
             return []
@@ -164,6 +188,27 @@ nonisolated extension PushState {
         }
 
         return [.writeKeys(shared)]
+    }
+
+    /// Has the number on the icon be what the app knows. Turned off, there is none.
+    private mutating func count() -> [PushEffect] {
+        var now = PushNumbers()
+
+        if isOn {
+            now.phones = shared.machines.map(\.phone)
+
+            for machine in shared.machines {
+                now.known[machine.phone] = counted[Machine.ID(rawValue: machine.machine)]
+            }
+        }
+
+        guard now != numbers else {
+            return []
+        }
+
+        numbers = now
+
+        return [.count(now)]
     }
 
     /// Asks the system what the person allows, and Apple for the token.
