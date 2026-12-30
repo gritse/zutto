@@ -291,7 +291,9 @@ check_notifications_text() {
     refuse "$notifications changes nothing in the keychain" "$found"
 
     # Without a group it would look for the item among everything it reaches.
-    [ -n "$(found_in 'kSecAttrAccessGroup: group' "$notifications/SharedKeys.swift")" ] ||
+    found=$(found_in '^[[:space:]]*kSecAttrAccessGroup: group,$' "$notifications/SharedKeys.swift")
+
+    [ -n "$found" ] ||
         fail "$notifications/SharedKeys.swift does not name the access group it reads from"
 
     found=$(found_in 'FileManager|FileHandle|\.write\(to:|contentsOf:' "$notifications" | grep -v "^$notifications/SeenFile.swift:" || true)
@@ -299,6 +301,10 @@ check_notifications_text() {
 
     found=$(found_in 'URLSession|URLRequest|CFSocket|CFStream|NWConnection|UserDefaults' "$notifications")
     refuse "$notifications reaches no network, and keeps nothing in the user defaults" "$found"
+
+    # What reads a file reads an address on the web as well, once there is one.
+    found=$(found_in 'URL\((string|resource|dataRepresentation|from)|URLComponents|https?:' "$notifications")
+    refuse "$notifications makes no address: what it reads and writes is a file in its own folder" "$found"
 
     # It hands the notification over in the same turn, whatever happens.
     found=$(found_in '(^|[^A-Za-z0-9_])(await|async|Task|DispatchQueue|DispatchSemaphore|Thread|Timer|sleep|usleep|fatalError|preconditionFailure|try!)([^A-Za-z0-9_]|$)' "$notifications" | grep -vE ':[0-9]+:[[:space:]]*//' || true)
@@ -614,13 +620,28 @@ entitled_to() {
 check_entitlements() {
     local own='$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)'
     local shared='$(AppIdentifierPrefix)$(ZUTTO_PUSH_GROUP)'
-    local target file config group identifier
+    local target file name found config group identifier
 
     for target in ZuttoMobile "$demo" "$notifications"; do
         file=$target/$target.entitlements
 
+        # One that is for one configuration or system alone counts before the one that is for
+        # all, which is the one that is read here. And nobody else looks at the entitlements
+        # of a Release build, which is not signed here.
+        for name in CODE_SIGN_ENTITLEMENTS INFOPLIST_FILE CURRENT_PROJECT_VERSION; do
+            found=$(target_block "$target" | grep -F "\"$name[" || true)
+
+            [ -z "$found" ] ||
+                fail "the $target target sets $name for some builds alone, and has to have one for all:
+$found"
+        done
+
         [ "$(setting "$target" CODE_SIGN_ENTITLEMENTS)" = "$file" ] && [ -f "$file" ] ||
             fail "the $target target is not signed with $file"
+
+        # What is commented out there would be read here.
+        ! grep -q '<!--' "$file" "$target/Info.plist" ||
+            fail "$file or $target/Info.plist has a comment, which this script does not tell from the rest"
 
         [ "$(setting "$target" INFOPLIST_FILE)" = "$target/Info.plist" ] && grep -qF "<string>$shared</string>" "$target/Info.plist" ||
             fail "$target/Info.plist does not say the access group that app and extension share (ZuttoPushGroup)"
