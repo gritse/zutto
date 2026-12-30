@@ -41,7 +41,8 @@ struct NotifyingMachineRow: View {
                 Button("Test") { test() }
                     .buttonStyle(.borderless)
                     .disabled(!machine.canTest)
-                    .accessibilityHint(Text("Sends a notification from \(machine.name)"))
+                    .accessibilityLabel("Test \(machine.name)")
+                    .accessibilityHint("Has it send a notification")
             }
         }
         .onChange(of: machine.test) {

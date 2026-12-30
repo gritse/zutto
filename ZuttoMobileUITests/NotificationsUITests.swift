@@ -47,8 +47,10 @@ final class NotificationsUITests: XCTestCase {
         XCTAssertFalse(text("Your machines encrypt it.", in: app).exists)
 
         // Two of the four tell this phone, and one of them reaches the server.
-        XCTAssertEqual(app.buttons.matching(identifier: "Test").count, 2)
-        app.buttons["Test"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Test Attic"].isEnabled)
+        XCTAssertFalse(app.buttons["Test Laptop"].exists)
+        XCTAssertFalse(app.buttons["Test Workshop"].exists)
+        app.buttons["Test Studio"].tap()
         text("It arrived.", in: app).awaited()
 
         app.navigationBars["Notifications"].buttons["Close"].tap()
@@ -62,7 +64,7 @@ final class NotificationsUITests: XCTestCase {
         XCTAssertEqual(on.value as? String, "1")
         on.switches.firstMatch.tap()
         text("Your machines encrypt it.", in: app).awaited()
-        XCTAssertFalse(app.buttons["Test"].exists)
+        XCTAssertFalse(app.buttons["Test Studio"].exists)
     }
 
     func testWhoRefusedThemIsLedToTheSettings() {
