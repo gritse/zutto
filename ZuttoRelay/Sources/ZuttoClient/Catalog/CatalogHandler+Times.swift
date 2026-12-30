@@ -106,7 +106,11 @@ extension CatalogHandler {
         /// there. A suspicion can be unfounded, and is then taken back.
         var suspicion: Duration
 
-        /// How long nothing may come before the connection is given up as dead.
+        /// How long nothing may come before the connection is given up as dead. One that
+        /// survived the sleep is taken for dead too when its network is back late: TCP
+        /// sends again after pauses that grow, and past about two seconds the next one
+        /// comes after this time. It is made anew then, about when it would have
+        /// answered, and a longer time would keep every dead one waiting for longer.
         var answer: Duration
 
         /// How much longer than it was to take a wait has to have taken for this Mac to

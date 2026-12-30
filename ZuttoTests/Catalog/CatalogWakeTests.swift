@@ -338,6 +338,48 @@ struct CatalogWakeTests {
         #expect(run.agent.givenUpAsDead == 1)
     }
 
+    /// The agent hangs on what it was asked, and tells its events all the same: the look does
+    /// not go on for ever, which would keep the request from ever being late. After a
+    /// minute the connection is given up, to be proven, as it is there.
+    @Test func linesWithoutTheAnswerDoNotKeepALookOpenForEver() async {
+        let run = Run()
+
+        run.agent.answersPings = false
+        run.agent.answersChanges = false
+        await run.connect()
+        run.handler.execute(.send(Self.machine, Self.create))
+        run.handler.wake()
+        await run.settle(3)
+
+        let step = Duration.milliseconds(900)
+        var passed = Duration.zero
+
+        while run.handler.isConnecting, passed < .seconds(90) {
+            let told = run.actions.count
+
+            run.timing.elapse(step)
+            passed += step
+            run.agent.tell(.status([:], windows: [:]))
+            await waitUntil(timeout: .seconds(30)) { run.actions.count > told }
+
+            // Given up, or its answer waited for anew.
+            await waitUntil(timeout: .seconds(30)) { run.timing.waiting >= 2 || !run.handler.isConnecting }
+
+            if passed <= .seconds(60) {
+                #expect(!run.handler.gaveUp)
+            } else {
+                await waitUntil(timeout: .seconds(30)) { !run.handler.isConnecting }
+            }
+        }
+
+        #expect(!run.handler.isConnecting)
+        #expect(run.checks == 1)
+        #expect(run.agent.givenUp == 1)
+        #expect(run.agent.givenUpAsDead == 0)
+        #expect(run.said.contains(.suspected(Self.machine)))
+        #expect(run.said.last == .unreachable(Self.machine, .noReply))
+    }
+
     /// The connection ends by itself while it is looked at: nothing waits any more.
     @Test func aConnectionThatEndsDuringALookIsReportedAsItEnded() async {
         let run = Run()

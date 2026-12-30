@@ -22,6 +22,12 @@ extension CatalogHandler {
         /// come before the sleep, and have waited on this Mac to be read.
         var ping: Int
 
+        /// For how long its answer was waited for when the last line came, and when that
+        /// was. Lines that are not its answer have that waited for anew, but not for longer
+        /// in all than any answer may take (`Times.longestAnswer`).
+        var waited = Duration.zero
+        var last: ContinuousClock.Instant
+
         /// Whether the system told of the wake, and not only a wait that overslept, which
         /// an app that stood still for a moment has too.
         var isToldOfTheWake: Bool
@@ -78,6 +84,7 @@ extension CatalogHandler {
         check?.waiting.cancel()
         check = Check(
             ping: ping,
+            last: now,
             isToldOfTheWake: isToldOfTheWake || check?.isToldOfTheWake == true,
             isSuspected: check?.isSuspected ?? false,
             waiting: waitForALine(within: limits)
@@ -98,7 +105,9 @@ extension CatalogHandler {
     /// Something came over the connection while it is looked at. Its own answer ends the
     /// look, which is always said, as the short waits for a network that is not back yet
     /// end with it. Any other line takes a suspicion back, and has the answer waited for
-    /// anew.
+    /// anew: until it took as long as no answer may, whatever arrived meanwhile. The
+    /// agent hangs on something then, and tells its events all the same, and what was
+    /// asked of it would never be late while the look goes on.
     func tellTheCheck(of line: AgentLine) {
         guard let check, let limits = times.wakeCheck else {
             return
@@ -118,6 +127,22 @@ extension CatalogHandler {
             return
         }
 
+        // No wait for a line is longer than this: the rest is time the Mac slept again.
+        let now = timing.now
+        let waited = check.waited + min(now - check.last, limits.answer)
+
+        guard waited <= times.longestAnswer else {
+            if !check.isSuspected {
+                sayItIsSuspected()
+            }
+
+            giveUp(asDead: false)
+
+            return
+        }
+
+        self.check?.waited = waited
+        self.check?.last = now
         self.check?.isSuspected = false
         self.check?.waiting = waitForALine(within: limits)
 
@@ -141,6 +166,20 @@ extension CatalogHandler {
     func endCheck() {
         check?.waiting.cancel()
         check = nil
+    }
+
+    /// Gives the connection up, which its machine's tabs wait for already: as dead, to be
+    /// made anew, or in doubt, to be proven.
+    private func giveUp(asDead isDead: Bool) {
+        gaveUp = true
+        isInDoubt = true
+        check = nil
+
+        if isDead {
+            agent.giveUpAsDead()
+        } else {
+            agent.giveUp()
+        }
     }
 
     /// Waits for a line, which cancels it. Nothing for a while is a suspicion, and
@@ -174,15 +213,7 @@ extension CatalogHandler {
                 if isLast {
                     let agentMayBeBusy = check?.isToldOfTheWake == false && !sentAt.isEmpty
 
-                    gaveUp = true
-                    isInDoubt = true
-                    check = nil
-
-                    if agentMayBeBusy {
-                        agent.giveUp()
-                    } else {
-                        agent.giveUpAsDead()
-                    }
+                    giveUp(asDead: !agentMayBeBusy)
                 } else if check?.isSuspected == false {
                     check?.isSuspected = true
                     sayItIsSuspected()
