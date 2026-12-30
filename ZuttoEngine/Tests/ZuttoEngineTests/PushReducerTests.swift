@@ -504,23 +504,35 @@ struct PushReducerTests {
     }
 
     /// What a newer app wrote is left alone, and so is the server.
-    @Test(arguments: [true, false])
-    func whatANewerAppWroteIsLeftAlone(isTheFile: Bool) {
+    @Test func aNewerAppsFileIsLeftAlone() {
         var play = PlayedPush.on()
 
-        if isTheFile {
-            play.file = .unreadable(isFromANewerApp: true)
-        } else {
-            play.keys = .unreadable(isFromANewerApp: true)
-        }
-
+        play.file = .unreadable(isFromANewerApp: true)
         play.restart()
         play.send(.turn(on: false))
         play.send(.turn(on: true))
         play.comeBack()
 
         #expect(play.requests.count == 1)
-        #expect(!play.effects.contains { if case .writeFile = $0 { true } else if case .writeKeys = $0 { true } else { false } })
+        #expect(play.effects.filter { $0 != .readFile && $0 != .readKeys }.isEmpty)
+    }
+
+    /// Its keys, too. But who does not want to be told any more is heard.
+    @Test func withANewerAppsKeysOnlyOffIsWritten() {
+        var play = PlayedPush.on()
+
+        play.keys = .unreadable(isFromANewerApp: true)
+        play.restart()
+        #expect(play.look() == [.readFile, .readKeys])
+
+        play.send(.turn(on: false))
+        #expect(play.look() == [.giveUpToken, .takeNoticesAway, .writeFile(PushFile())])
+
+        play.send(.turn(on: true))
+        play.comeBack()
+        #expect(play.look().isEmpty)
+        #expect(play.keys == .unreadable(isFromANewerApp: true))
+        #expect(play.requests.count == 1)
     }
 
     /// While the phone is locked neither may be handed out, which says nothing of what is

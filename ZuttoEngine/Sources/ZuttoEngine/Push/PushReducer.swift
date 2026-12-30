@@ -45,6 +45,13 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
                 push.endRegistration()
             }
 
+            // The file says "on" only behind a registration that is kept, so without one it
+            // was turned off by somebody whose word the file did not take, as on a full disk.
+            if push.file.value?.on == true, shared.device == nil {
+                push.isOn = false
+                push.endRegistration()
+            }
+
         case .missing:
             push.keys.value = PushShared()
 
@@ -107,12 +114,12 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         }
 
         if push.registered?.isOver(at: now) == true {
-            push.isOwed = true
+            push.oweAnother()
         }
 
         // Allowed again: nobody told the server meanwhile, and Apple may give another token.
         if permission == .allowed, before == .denied {
-            push.isOwed = true
+            push.oweAnother()
             push.token = nil
             push.hasAskedForToken = false
         }
@@ -124,9 +131,10 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
             return [.askPermission]
         }
 
-    // One that comes when nobody is to be told any more is given up already.
+    // Only one that is asked for: the answer to a question from before it was turned off can
+    // come late, and is given up already. Taken, it would keep Apple from being asked again.
     case .token(let token):
-        if push.isOn, let token {
+        if push.isOn, push.hasAskedForToken, let token {
             push.token = token
         }
 
@@ -169,7 +177,7 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
 
         push.unknown[machine] = at
         push.healed = now
-        push.isOwed = true
+        push.oweAnother()
         push.token = nil
         push.hasAskedForToken = false
     }

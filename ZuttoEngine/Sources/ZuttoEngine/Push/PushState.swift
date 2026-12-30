@@ -153,4 +153,20 @@ nonisolated extension PushState {
     var areKeysKept: Bool {
         keys.value == shared
     }
+
+    /// Whether this phone did not keep what the person wants, or the keys for it: after the
+    /// next start it may be otherwise than they see it now. Tried again when the app is back.
+    var couldNotBeKept: Bool {
+        file.hasFailed || keys.hasFailed
+    }
+
+    /// Has the server told again, though it was told the same. Not while it is being told:
+    /// that is it.
+    mutating func oweAnother() {
+        if case .register = request {
+            return
+        }
+
+        isOwed = true
+    }
 }

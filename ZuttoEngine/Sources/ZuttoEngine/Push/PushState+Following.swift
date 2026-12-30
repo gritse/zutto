@@ -56,8 +56,13 @@ nonisolated extension PushState {
     ///     cannot be read has no machine either, and would have every key thrown away.
     ///   - isThere: Whether the app is in front. Nothing is asked of anybody while it is not.
     mutating func follow(_ machines: [MachineRecord]?, isThere: Bool) -> [PushEffect] {
-        guard isRead, !isMaking else {
+        guard file.reading == .done, !isMaking else {
             return []
+        }
+
+        // "Off" is written also while the keys are not handed out, or are a newer app's.
+        guard keys.reading == .done else {
+            return isOn ? [] : keepFile()
         }
 
         // A registration nobody is known to want: the app was deleted and is here again, or
@@ -76,7 +81,12 @@ nonisolated extension PushState {
             }
         }
 
-        return keep() + (isThere ? ask() + tell(isListKnown: machines != nil) : [])
+        // What is told decides on what the file says, and the file is written before the
+        // request leaves.
+        let asking = isThere ? ask() : []
+        let telling = isThere ? tell(isListKnown: machines != nil) : []
+
+        return keepFile() + keepKeys() + asking + telling
     }
 
     /// Has the machines that are saved be the ones there are keys for, and no others: the
@@ -133,22 +143,27 @@ nonisolated extension PushState {
         needsAddresses = false
     }
 
-    /// Writes what changed. "On" is written only once there are keys: if the app ends
-    /// between the two, a registration without an "on" is ended at the next start, and
-    /// nothing is on without keys. "Off" is written first.
-    private mutating func keep() -> [PushEffect] {
-        var effects: [PushEffect] = []
+    /// Writes what the file is to say, if it does not. "On" is written only once there are
+    /// keys: if the app ends between the two, a registration without an "on" is ended at the
+    /// next start, and nothing is on without keys. "Off" is written before the keys go.
+    private mutating func keepFile() -> [PushEffect] {
         let said = PushFile(on: isOn, states: states, registered: registered)
 
-        if !isOn || (areKeysKept && shared.device != nil), file.write(said) {
-            effects.append(.writeFile(said))
+        guard !isOn || (areKeysKept && shared.device != nil), file.write(said) else {
+            return []
         }
 
-        if keys.write(shared) {
-            effects.append(.writeKeys(shared))
+        return [.writeFile(said)]
+    }
+
+    /// Writes the keys, if others are kept; while it is on, never without a registration,
+    /// which would say that it is off.
+    private mutating func keepKeys() -> [PushEffect] {
+        guard !isOn || shared.device != nil, keys.write(shared) else {
+            return []
         }
 
-        return effects
+        return [.writeKeys(shared)]
     }
 
     /// Asks the system what the person allows, and Apple for the token.
@@ -183,7 +198,16 @@ nonisolated extension PushState {
         if isOn, isListKnown, permission == .allowed, stop == nil, let token, let device = shared.device {
             let registration = PushRegistration(app: app, token: token, machines: shared.machines)
 
-            if isOwed || (registration != stored && registration.mark != registered?.body) {
+            let isKnown = registration == stored || registration.mark == registered?.body
+
+            if isOwed || !isKnown {
+                // If the app ends before the answer, nobody knows which of the two the server
+                // has: the next run tells it again.
+                if !isKnown {
+                    registered = nil
+                    stored = nil
+                }
+
                 isOwed = false
                 request = .register(registration, device)
 
