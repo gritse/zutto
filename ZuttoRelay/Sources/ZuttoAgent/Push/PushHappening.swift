@@ -26,8 +26,9 @@ nonisolated enum PushHappening: Equatable, Sendable {
 
     /// A Zutto says that somebody is at its Mac for so many seconds from now, or with 0 that
     /// nobody is. It is the Mac the agent runs on, or another one, whose Zutto shows this
-    /// machine's tabs: either way the person sees what they would be told.
-    case present(zutto: String, seconds: Int)
+    /// machine's tabs: either way the person sees what they would be told. Their last input
+    /// there was `idle` seconds ago.
+    case present(zutto: String, seconds: Int, idle: Int = 0)
 
     /// The machine slept, and is awake again.
     case woke

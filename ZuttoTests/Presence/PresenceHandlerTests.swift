@@ -16,13 +16,15 @@ struct PresenceHandlerTests {
 
     private final class Told {
         var findings: [Bool?] = []
+        var sinceInput: Duration?
     }
 
     init() {
         handler = PresenceHandler(presence: presence)
         handler.onAction = { [told] action in
-            if case .found(let isSomebodyThere) = action {
+            if case .found(let isSomebodyThere, let sinceInput) = action {
                 told.findings.append(isSomebodyThere)
+                told.sinceInput = sinceInput
             }
         }
     }
@@ -54,12 +56,18 @@ struct PresenceHandlerTests {
         #expect(told.findings == [true, true, false, true])
     }
 
-    /// It is looked at once, however often the window asks.
-    @Test func secondWatchIsTheFirst() async {
-        handler.execute(.watch)
+    /// One more agent answers: it is looked at at once, for how long ago the last input is now,
+    /// and there is still one wait.
+    @Test func secondWatchLooksAtOnce() async {
+        presence.touch()
         handler.execute(.watch)
         await waitUntil { presence.waiting == 1 }
-        #expect(presence.waits.count == 1)
+        presence.elapse(.seconds(20))
+        handler.execute(.watch)
+        #expect(told.findings == [true, true])
+        #expect(told.sinceInput == .seconds(20))
+        await waitUntil { presence.waits.count == 2 && presence.waiting == 1 }
+        #expect(presence.waiting == 1)
     }
 
     @Test func wakeIsLookedAtAtOnce() async {

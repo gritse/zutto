@@ -93,7 +93,7 @@ struct PushDeciderNextLookTests {
             return [.reported(session: session, records: [Bench.record("", "working", ["working": now])])]
 
         case 7:
-            return [.present(zutto: "a", seconds: Int.random(in: 0...200, using: &numbers))]
+            return [.present(zutto: "a", seconds: Int.random(in: 0...200, using: &numbers), idle: Int.random(in: 0...200, using: &numbers))]
 
         case 8:
             return [.watchLost(session: session)]

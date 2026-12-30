@@ -38,10 +38,6 @@ final class PresenceHandler {
     func execute(_ effect: PresenceEffect) {
         switch effect {
         case .watch:
-            guard !isWatching else {
-                return
-            }
-
             isWatching = true
             look()
 
@@ -95,7 +91,7 @@ final class PresenceHandler {
         // That somebody is there is told each time, as an agent believes it for a while alone.
         if finding.isSomebodyThere == true || finding.isSomebodyThere != told {
             told = finding.isSomebodyThere
-            onAction(.found(isSomebodyThere: finding.isSomebodyThere))
+            onAction(.found(isSomebodyThere: finding.isSomebodyThere, sinceInput: finding.sinceInput))
         }
     }
 }

@@ -494,8 +494,8 @@ private nonisolated func reduce(
     case .colorsApplied(let colors):
         return state.takeColorsInEffect(colors)
 
-    case .presence(.found(let isSomebodyThere)):
-        return state.takePresence(isSomebodyThere)
+    case .presence(.found(let isSomebodyThere, let sinceInput)):
+        return state.takePresence(isSomebodyThere, sinceInput: sinceInput)
 
     case .imagePaste(let action):
         return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
@@ -1516,8 +1516,8 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.tellSettings(toMachine: machine)
     }
 
-    if let machine = changes.turnedReady {
-        effects += state.tellPresence(to: machine)
+    if changes.turnedReady != nil {
+        effects += state.lookForNewAgent()
     }
 
     // Only this Mac's agent is asked for the sessions to import.

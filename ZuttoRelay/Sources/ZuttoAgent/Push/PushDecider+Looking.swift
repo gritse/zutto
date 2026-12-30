@@ -26,11 +26,10 @@ nonisolated extension PushDecider {
     /// Decides anew about every phone and session, and when to be asked again: at the first
     /// moment at which there is something to do, should nothing happen until then.
     ///
-    /// What finished is no news to somebody who was there: a `done` whose wait is over while a
-    /// Zutto says so counts as told. In the half a minute after a start and a wake nobody said
-    /// so, and it only waits, as everything else does.
+    /// What finished before the last input at a Mac is no news to who made it, and counts as
+    /// told. What finished later is held as everything else while a Zutto says that somebody is
+    /// there: starting something and getting up is just when a phone is to say that it finished.
     mutating func look(at now: Int) -> [PushOrder] {
-        let seenUntil = presences.filter { $0.key != Self.start && $0.value.until > now }.map(\.value.until).max()
         let leaves = presences.values.map(\.until).filter { $0 > now }.max()
         var orders: [PushOrder] = []
         var next: [Int] = []
@@ -49,12 +48,12 @@ nonisolated extension PushDecider {
                     (need: need, due: min(standing.began, standing.heard) + phone.delay * 1_000)
                 }
 
-                if seenUntil != nil {
-                    for (need, due) in wanted where need.state == .done && due <= now {
+                if let lastInput {
+                    for (need, _) in wanted where need.state == .done && need.began < lastInput {
                         phones[index].note(need)
                     }
 
-                    wanted.removeAll { $0.need.state == .done && $0.due <= now }
+                    wanted.removeAll { $0.need.state == .done && $0.need.began < lastInput }
                 }
 
                 if let current = underWay[pair] {
@@ -80,13 +79,7 @@ nonisolated extension PushDecider {
                     wanted.removeAll { !$0.need.state.comes(before: first.state) }
                 }
 
-                next += wanted.map { need, due in
-                    if need.state == .done, let seenUntil, due < seenUntil {
-                        return due
-                    }
-
-                    return max(due, free)
-                }
+                next += wanted.map { max($0.due, free) }
             }
         }
 

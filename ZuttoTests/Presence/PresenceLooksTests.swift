@@ -32,19 +32,69 @@ struct PresenceLooksTests {
             }
         }
 
-        mutating func look() -> PresenceLooks.Finding {
+        mutating func find() -> PresenceLooks.Finding {
             looks.take(reading)
+        }
+
+        mutating func look() -> Outcome {
+            let finding = find()
+
+            return Outcome(isSomebodyThere: finding.isSomebodyThere, next: finding.next)
         }
     }
 
-    private static func there(_ next: Double) -> PresenceLooks.Finding {
-        PresenceLooks.Finding(isSomebodyThere: true, next: .seconds(next))
+    /// What a look comes to, but for how long ago the last input was, which has a test of its
+    /// own.
+    private struct Outcome: Equatable {
+        let isSomebodyThere: Bool?
+        let next: Duration
     }
 
-    private static let away = PresenceLooks.Finding(isSomebodyThere: false, next: .seconds(5))
+    private static func there(_ next: Double) -> Outcome {
+        Outcome(isSomebodyThere: true, next: .seconds(next))
+    }
 
-    private static func notKnown(_ next: Double) -> PresenceLooks.Finding {
-        PresenceLooks.Finding(isSomebodyThere: nil, next: .seconds(next))
+    private static let away = Outcome(isSomebodyThere: false, next: .seconds(5))
+
+    private static func notKnown(_ next: Double) -> Outcome {
+        Outcome(isSomebodyThere: nil, next: .seconds(next))
+    }
+
+    /// How long ago the last input was is said with each look, by the time the Mac was awake,
+    /// and never of one before a sleep.
+    @Test(arguments: [true, false])
+    func looksSayHowLongAgoTheLastInputWas(countsSleep: Bool) {
+        var mac = Mac(countsSleep: countsSleep)
+
+        #expect(mac.find().sinceInput == .zero)
+        mac.pass(50)
+        mac.touch()
+        mac.pass(10)
+        #expect(mac.find().sinceInput == .seconds(10))
+        mac.pass(60)
+        #expect(mac.find().sinceInput == .seconds(70))
+        mac.looks.leave(mac.reading)
+        #expect(mac.find() == PresenceLooks.Finding(isSomebodyThere: false, sinceInput: .seconds(70), next: .seconds(5)))
+        mac.sleep(3_600)
+        #expect(mac.find().sinceInput == nil)
+        mac.pass(5)
+        #expect(mac.find().sinceInput == nil)
+        mac.pass(4)
+        mac.touch()
+        mac.pass(1)
+        #expect(mac.find().sinceInput == .seconds(1))
+    }
+
+    /// A key pressed since the look before is the last input, also as the lid is closed.
+    @Test func closedLidKnowsTheLastKey() {
+        var mac = Mac(countsSleep: false)
+
+        _ = mac.look()
+        mac.pass(30)
+        mac.touch()
+        mac.pass(3)
+        mac.looks.leave(mac.reading)
+        #expect(mac.find().sinceInput == .seconds(3))
     }
 
     @Test func somebodyIsThereForTwoMinutesAfterTheLastInput() {

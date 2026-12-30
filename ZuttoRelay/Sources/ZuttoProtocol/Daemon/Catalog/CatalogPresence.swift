@@ -7,7 +7,7 @@
 /// that no phone is told what the person can see there.
 ///
 /// ```
-/// {"seconds":150,"zutto":"9A0E…"}
+/// {"idle":12,"seconds":150,"zutto":"9A0E…"}
 /// ```
 ///
 /// It is true for as long as it says and no longer: a Zutto that is gone, or whose Mac
@@ -21,8 +21,13 @@ public nonisolated struct CatalogPresence: Codable, Equatable, Sendable {
     /// is there any more.
     public var seconds: Int?
 
-    public init(zutto: String? = nil, seconds: Int? = nil) {
+    /// How many seconds ago the last input at that Mac was, 0 to 600, and 0 when it is left
+    /// out: what finished before it was seen there, and what finished after it perhaps not.
+    public var idle: Int?
+
+    public init(zutto: String? = nil, seconds: Int? = nil, idle: Int? = nil) {
         self.zutto = zutto
         self.seconds = seconds
+        self.idle = idle
     }
 }

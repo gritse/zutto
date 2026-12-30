@@ -59,8 +59,13 @@ struct WorkspacesPresenceTests {
         agent.sent.contains { $0.ask == CatalogRequest.settingsWord }
     }
 
-    private static let here = CatalogPresence(zutto: ThisZutto.id, seconds: 150)
-    private static let gone = CatalogPresence(zutto: ThisZutto.id, seconds: 0)
+    private static func here(_ idle: Int) -> CatalogPresence {
+        CatalogPresence(zutto: ThisZutto.id, seconds: 150, idle: idle)
+    }
+
+    private static func gone(_ idle: Int) -> CatalogPresence {
+        CatalogPresence(zutto: ThisZutto.id, seconds: 0, idle: idle)
+    }
 
     @Test func agentIsToldAsItConnectsAndForAsLongAsSomebodyIsThere() async {
         presence.touch()
@@ -68,18 +73,18 @@ struct WorkspacesPresenceTests {
         let store = store()
 
         await waitUntil(timeout: .seconds(30)) { !told.isEmpty }
-        #expect(told == [Self.here])
+        #expect(told == [Self.here(0)])
         #expect(store.state.isSomebodyThere == true)
 
         await waitUntil { presence.waiting == 1 }
         presence.elapse(.seconds(60))
         await waitUntil { told.count == 2 }
-        #expect(told == [Self.here, Self.here])
+        #expect(told == [Self.here(0), Self.here(60)])
 
         await waitUntil { presence.waiting == 1 }
         presence.elapse(.seconds(60))
         await waitUntil { told.count == 3 }
-        #expect(told == [Self.here, Self.here, Self.gone])
+        #expect(told == [Self.here(0), Self.here(60), Self.gone(120)])
         #expect(agent.sent.filter { $0.ask == CatalogRequest.presenceWord }.allSatisfy { $0.id == 0 })
     }
 
@@ -129,7 +134,7 @@ struct WorkspacesPresenceTests {
         #expect(isConnected)
         await waitUntil { store.state.isSomebodyThere == false }
         #expect(store.state.isSomebodyThere == false)
-        #expect(told.allSatisfy { $0 == Self.gone })
+        #expect(told.isEmpty)
     }
 
     /// An agent from before 0.1.12 refuses it, and nothing comes of that.
@@ -155,11 +160,31 @@ struct WorkspacesPresenceTests {
         state.catalog.machines[.thisMac]?.phase = .ready
         state.catalog.machines[ready]?.phase = .ready
 
-        let effects = state.takePresence(true)
+        // Nobody was here, so that there is nothing to take back.
+        #expect(state.takePresence(false, sinceInput: .seconds(300)).isEmpty)
+        #expect(state.lookForNewAgent().isEmpty)
 
-        #expect(effects == [.thisMac, ready].map { .catalog(.send($0, .presence(id: 0, Self.here))) })
-        #expect(state.tellPresence(to: ready) == [.catalog(.send(ready, .presence(id: 0, Self.here)))])
-        #expect(state.takePresence(nil).isEmpty)
-        #expect(state.tellPresence(to: ready).isEmpty)
+        let here = state.takePresence(true, sinceInput: .milliseconds(11_200))
+
+        #expect(here == [.thisMac, ready].map { .catalog(.send($0, .presence(id: 0, Self.here(12)))) })
+        #expect(state.lookForNewAgent() == [.presence(.watch)])
+
+        let gone = state.takePresence(false, sinceInput: .seconds(120))
+
+        #expect(gone == [.thisMac, ready].map { .catalog(.send($0, .presence(id: 0, Self.gone(120)))) })
+        #expect(state.takePresence(nil, sinceInput: nil).isEmpty)
+        #expect(state.takePresence(false, sinceInput: nil).isEmpty)
+    }
+
+    /// No agent takes a last input that is longer ago than ten minutes, as after a look that
+    /// came very late: what was said has run out by then.
+    @Test func inputOfLongAgoIsNotTold() {
+        var state = WorkspacesState()
+
+        state.catalog = CatalogState(machines: [.thisMac: MachineCatalog()])
+        state.catalog.machines[.thisMac]?.phase = .ready
+        #expect(state.takePresence(true, sinceInput: .zero).count == 1)
+        #expect(state.takePresence(false, sinceInput: .seconds(601)).isEmpty)
+        #expect(MachineCatalog.presence(isSomebodyThere: false, sinceInput: .seconds(600), zutto: "")?.presence?.idle == 600)
     }
 }

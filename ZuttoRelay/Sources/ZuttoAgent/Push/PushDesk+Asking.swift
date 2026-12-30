@@ -103,7 +103,13 @@ extension PushDesk {
             return .notApplicable(id: request.id, "seconds is no number from 0 to \(PushDecider.longestPresence)")
         }
 
-        take(.present(zutto: zutto, seconds: seconds))
+        let idle = request.presence?.idle ?? 0
+
+        guard (0...PushDecider.longestPresence).contains(idle) else {
+            return .notApplicable(id: request.id, "idle is no number from 0 to \(PushDecider.longestPresence)")
+        }
+
+        take(.present(zutto: zutto, seconds: seconds, idle: idle))
 
         return .done(id: request.id, revision: revision)
     }

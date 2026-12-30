@@ -37,6 +37,9 @@ nonisolated struct PresenceLooks: Equatable, Sendable {
         /// Whether somebody is there, or `nil` when that is not known yet.
         let isSomebodyThere: Bool?
 
+        /// How long ago the last input was, or `nil` when that is not known, as after a sleep.
+        let sinceInput: Duration?
+
         /// When to look again.
         let next: Duration
     }
@@ -48,12 +51,14 @@ nonisolated struct PresenceLooks: Equatable, Sendable {
     private var lastInput: Duration?
     private var wokeAt: Duration?
 
+    /// Whether the person left since, as the Mac was about to sleep.
+    private var hasLeft = false
+
     /// The person leaves, as the Mac is about to sleep: only what they touch from here on says
     /// that somebody is there.
     mutating func leave(_ reading: PresenceReading) {
-        before = reading
-        lastInput = nil
-        wokeAt = nil
+        _ = take(reading)
+        hasLeft = true
     }
 
     /// Takes a look.
@@ -66,23 +71,26 @@ nonisolated struct PresenceLooks: Equatable, Sendable {
             lastInput = nil
             wokeAt = reading.awake
 
-            return Finding(isSomebodyThere: nil, next: Self.stepAway)
+            return Finding(isSomebodyThere: nil, sinceInput: nil, next: Self.stepAway)
         }
 
         // The first look has nothing before it, and whoever started the app is there.
         if before.map({ reading.sinceInput < reading.awake - $0.awake }) ?? true {
             lastInput = reading.awake - reading.sinceInput
             wokeAt = nil
+            hasLeft = false
         }
 
-        if let left = lastInput.map({ $0 + Self.stay - reading.awake }), left > .zero {
-            return Finding(isSomebodyThere: true, next: min(left, Self.step))
+        let sinceInput = lastInput.map { reading.awake - $0 }
+
+        if !hasLeft, let left = lastInput.map({ $0 + Self.stay - reading.awake }), left > .zero {
+            return Finding(isSomebodyThere: true, sinceInput: sinceInput, next: min(left, Self.step))
         }
 
         if let left = wokeAt.map({ $0 + Self.stepAway - reading.awake }), left > .zero {
-            return Finding(isSomebodyThere: nil, next: left)
+            return Finding(isSomebodyThere: nil, sinceInput: nil, next: left)
         }
 
-        return Finding(isSomebodyThere: false, next: Self.stepAway)
+        return Finding(isSomebodyThere: false, sinceInput: sinceInput, next: Self.stepAway)
     }
 }

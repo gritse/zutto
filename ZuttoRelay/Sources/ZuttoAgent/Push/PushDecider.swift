@@ -18,8 +18,9 @@
 /// | It begins again | It is another need, told anew |
 /// | The wait is over and nobody is at the Mac | It is sent |
 /// | The wait is over and somebody is at the Mac | It is held, and sent once they left, if it still stands |
-/// | The same of something that finished (`done`) | It counts as told: they saw it, and ten tabs that finished meanwhile are no news when they leave |
-/// | Somebody comes back while it is tried, or held for another reason | It is withdrawn, and held, or counts as told, as above |
+/// | Something finished (`done`) before the last input at a Mac | It counts as told: they saw it, and ten tabs that finished meanwhile are no news when they leave |
+/// | It finished after that input, and somebody is said to be there | It is held as the rest: they may have got up already. A newer input makes it seen, else it is sent once they are gone |
+/// | Somebody comes back while it is tried, or held for another reason | It is withdrawn, and held; what finished before their input counts as told |
 /// | The server took it, or it was tried long enough | It counts as told |
 /// | The way to the phone changes | What is being sent is withdrawn, and sent the new way |
 /// | The agent starts again | What the phone was told is kept: whatever stands and is not in it goes on, however old |
@@ -100,6 +101,9 @@ nonisolated struct PushDecider: Equatable, Sendable {
     var sessions: [String: Session] = [:]
     var presences: [String: Presence] = [:]
 
+    /// When the last input at any Mac was that a Zutto told of, by this machine's clock.
+    var lastInput: Int?
+
     /// What is being sent, and when the last message that arrived did.
     var underWay: [Pair: PushNeed] = [:]
     var sentAt: [Pair: Int] = [:]
@@ -171,8 +175,12 @@ nonisolated struct PushDecider: Equatable, Sendable {
         case .ended(let session):
             orders += end(session)
 
-        case .present(let zutto, let seconds):
+        case .present(let zutto, let seconds, let idle):
             note(presence: seconds, of: zutto, at: now)
+
+            if zutto != Self.start {
+                lastInput = max(lastInput ?? .min, now - idle * 1_000)
+            }
 
         case .woke:
             note(presence: Self.presenceAtStart, of: Self.start, at: now)

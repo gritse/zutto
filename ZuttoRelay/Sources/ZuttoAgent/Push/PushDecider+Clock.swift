@@ -19,6 +19,8 @@ nonisolated extension PushDecider {
             presences[zutto]?.until = now + presence.length
         }
 
+        lastInput = lastInput.map { min($0, now) }
+
         for (pair, moment) in sentAt where moment > now {
             sentAt[pair] = now
         }

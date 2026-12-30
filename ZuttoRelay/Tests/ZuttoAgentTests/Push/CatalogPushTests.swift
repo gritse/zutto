@@ -127,12 +127,21 @@ struct CatalogPushTests {
             CatalogPresence(zutto: zutto),
             CatalogPresence(zutto: zutto, seconds: -1),
             CatalogPresence(zutto: zutto, seconds: 601),
+            CatalogPresence(zutto: zutto, seconds: 150, idle: -1),
+            CatalogPresence(zutto: zutto, seconds: 150, idle: 601),
         ] {
             #expect(await served.peer.ask(.presence(id: 3, wrong))?.status == CatalogReply.notApplicableStatus)
         }
 
         #expect(served.keeper.desk.decider.presences.isEmpty)
-        #expect(await served.peer.ask(.presence(id: 4, CatalogPresence(zutto: zutto, seconds: 600)))?.status == SessionExitStatus.done)
+        #expect(await served.peer.ask(.presence(id: 4, CatalogPresence(zutto: zutto, seconds: 600, idle: 600)))?.status == SessionExitStatus.done)
+
+        // By the agent's own clock, when the word arrived.
+        let input = try #require(served.keeper.desk.decider.lastInput)
+
+        #expect(abs((Platform.wallClockMilliseconds() ?? 0) - 600_000 - input) < 10_000)
+        #expect(await served.peer.ask(.presence(id: 5, CatalogPresence(zutto: zutto, seconds: 150)))?.status == SessionExitStatus.done)
+        #expect(served.keeper.desk.decider.lastInput.map { $0 > input + 500_000 } == true)
 
         await served.daemon.end()
     }
