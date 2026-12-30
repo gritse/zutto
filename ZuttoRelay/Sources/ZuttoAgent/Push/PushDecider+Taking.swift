@@ -20,6 +20,10 @@ nonisolated extension PushDecider {
 
         sessions[session] = heard
 
+        if before == nil {
+            noteWhatStoodBefore(in: session, heard)
+        }
+
         for index in phones.indices {
             if let told = phones[index].told[session] {
                 let kept = told.filter { heard.records[$0.key] != nil }
@@ -45,6 +49,7 @@ nonisolated extension PushDecider {
     /// A phone is gone, on its own word.
     mutating func forget(_ phone: String) -> [PushOrder] {
         phones.removeAll { $0.phone == phone }
+        sinceBefore[phone] = nil
         sentAt = sentAt.filter { $0.key.phone != phone }
 
         return withdraw { $0.phone == phone }
@@ -81,26 +86,36 @@ nonisolated extension PushDecider {
     }
 
     /// Takes how a sending ended. One that was withdrawn meanwhile can still have arrived,
-    /// and counts as told then.
-    mutating func take(_ outcome: PushOutcome, of need: PushNeed, for phone: String, at now: Int) -> [PushOrder] {
-        let pair = Pair(phone: phone, session: need.session)
+    /// and counts as told then; anything else that is said of it is about a way to the phone
+    /// that may not be its own any more, and counts for nothing.
+    mutating func take(_ outcome: PushOutcome, of need: PushNeed?, for phone: String, at now: Int) -> [PushOrder] {
+        let pair = need.map { Pair(phone: phone, session: $0.session) }
 
-        if underWay[pair] == need {
-            underWay[pair] = nil
+        if let need, let pair {
+            guard underWay[pair] == need || outcome == .sent else {
+                return []
+            }
+
+            if underWay[pair] == need {
+                underWay[pair] = nil
+            }
         }
 
         guard let index = phones.firstIndex(where: { $0.phone == phone }) else {
             return []
         }
 
-        if sessions[need.session]?.records[need.record] != nil {
+        if let need, sessions[need.session]?.records[need.record] != nil {
             phones[index].note(need)
         }
 
         switch outcome {
         case .sent:
             phones[index].missingSince = nil
-            sentAt[pair] = sessions[need.session] == nil ? nil : now
+
+            if let pair, sessions[pair.session] != nil {
+                sentAt[pair] = now
+            }
 
         case .unknownAddress:
             let since = phones[index].missingSince ?? now

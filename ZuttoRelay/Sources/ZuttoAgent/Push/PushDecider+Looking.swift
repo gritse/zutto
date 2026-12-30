@@ -23,32 +23,34 @@ nonisolated extension PushDecider {
         }
     }
 
-    /// Decides anew about every phone and session, and when to be asked again.
+    /// Decides anew about every phone and session, and when to be asked again: at the first
+    /// moment at which there is something to do, should nothing happen until then.
     mutating func look(at now: Int) -> [PushOrder] {
         let leaves = presences.values.map(\.until).filter { $0 > now }.max()
         var orders: [PushOrder] = []
         var next: [Int] = []
 
         for id in sessions.keys.sorted() {
-            guard let session = sessions[id], session.isWatched else {
+            guard let session = sessions[id] else {
                 continue
             }
 
-            let needs = Self.needs(of: id, in: session)
+            let needs = session.isWatched ? Self.needs(of: id, in: session) : []
 
             for phone in phones {
                 let pair = Pair(phone: phone.phone, session: id)
-                let wanted = needs.filter { phone.wants($0.0) }.map { need, standing in
+                var wanted = needs.filter { phone.wants($0.0) }.map { need, standing in
                     (need: need, due: min(standing.began, standing.heard) + phone.delay * 1_000)
                 }
-                let due = wanted.filter { $0.due <= now }.map(\.need).min(by: Self.comes)
-
-                next += wanted.map(\.due).filter { $0 > now }
 
                 if let current = underWay[pair] {
-                    let isOvertaken = due.map { $0.state.comes(before: current.state) } ?? false
+                    // Of a session that is not watched it is not known whether it stands.
+                    let stands = session.isWatched ? wanted.contains { $0.need == current } : phone.wants(current)
+                    let overtaking = wanted.filter { $0.need.state.comes(before: current.state) }
 
-                    guard isOvertaken || !wanted.contains(where: { $0.need == current }) else {
+                    if stands, leaves == nil, !overtaking.contains(where: { $0.due <= now }) {
+                        next += overtaking.map(\.due)
+
                         continue
                     }
 
@@ -56,20 +58,15 @@ nonisolated extension PushDecider {
                     orders.append(.withdraw(current, phone: phone.phone))
                 }
 
-                guard let due else {
-                    continue
-                }
-
                 let free = max(sentAt[pair].map { $0 + Self.pause } ?? now, leaves ?? now)
 
-                guard free <= now else {
-                    next.append(free)
-
-                    continue
+                if free <= now, let first = wanted.filter({ $0.due <= now }).map(\.need).min(by: Self.comes) {
+                    underWay[pair] = first
+                    orders.append(.send(first, phone: phone.phone))
+                    wanted.removeAll { !$0.need.state.comes(before: first.state) }
                 }
 
-                underWay[pair] = due
-                orders.append(.send(due, phone: phone.phone))
+                next += wanted.map { max($0.due, free) }
             }
         }
 

@@ -19,10 +19,21 @@ nonisolated struct PushDeciderBench {
 
     var decider: PushDecider
 
-    /// The decider, with one phone that wants these states from second 0 on.
+    /// The decider of an agent that started long ago, with one phone that wants these states
+    /// from second 0 on.
     init(wanting states: [String] = ["blocked"], delay: Int? = 10) {
-        decider = PushDecider(sessions: [Self.session, Self.otherSession])
-        _ = take(0, .subscribed(phone: Self.phone, states: states, delay: delay))
+        decider = PushDecider(sessions: [Self.session, Self.otherSession], at: Self.at(-1_000))
+        _ = subscribe(0, states, delay: delay)
+    }
+
+    /// Has a phone ask to be told of these states.
+    mutating func subscribe(_ seconds: Double, _ states: [String], delay: Int? = 10, phone: String = phone, isReachedAnew: Bool = false) -> [PushOrder] {
+        take(seconds, .subscribed(phone: phone, states: states, delay: delay, isReachedAnew: isReachedAnew))
+    }
+
+    /// Has the agent start again: all it has is what was kept.
+    mutating func startAgain(_ seconds: Double, sessions: Set<String> = [session]) {
+        decider = PushDecider(phones: decider.phones, sessions: sessions, at: Self.at(seconds))
     }
 
     /// A moment as the decider and a record have it.

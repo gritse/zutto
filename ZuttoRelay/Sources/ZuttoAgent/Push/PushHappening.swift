@@ -7,8 +7,10 @@ import ZuttoRelay
 
 /// What a decision about telling a phone can follow from (`PushDecider`).
 nonisolated enum PushHappening: Equatable, Sendable {
-    /// A phone said what it wants to be told, the first time or anew.
-    case subscribed(phone: String, states: [String], delay: Int?)
+    /// A phone said what it wants to be told, the first time or anew. Where the way to it is
+    /// another one than before, another address or another key, what is on its way goes the
+    /// old one, and is sent again.
+    case subscribed(phone: String, states: [String], delay: Int?, isReachedAnew: Bool)
 
     /// A phone wants nothing any more.
     case unsubscribed(phone: String)
@@ -26,8 +28,9 @@ nonisolated enum PushHappening: Equatable, Sendable {
     /// or with 0 that nobody is.
     case present(zutto: String, seconds: Int)
 
-    /// The sending of a message ended.
-    case answered(PushNeed, phone: String, PushOutcome)
+    /// The sending of a message ended: of one about a need, or of one without, which the
+    /// person asked for to see that messages arrive.
+    case answered(PushNeed?, phone: String, PushOutcome)
 
     /// Nothing but time: what `PushDecider.nextLook` asked for.
     case timePassed

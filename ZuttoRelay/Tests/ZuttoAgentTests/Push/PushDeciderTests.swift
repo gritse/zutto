@@ -152,6 +152,17 @@ struct PushDeciderTests {
         #expect(bench.take(200, .present(zutto: "a", seconds: 0)) == [])
     }
 
+    /// They see it at the Mac now. If they leave without an answer, the phone is told then.
+    @Test func whoComesBackWhileItIsTriedHasItHeld() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(120, .present(zutto: "a", seconds: 150)) == [Bench.withdraw(.blocked, 100)])
+        #expect(bench.next == 270)
+        #expect(bench.take(200, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
+    }
+
     @Test func oneOfTwoZuttosIsEnough() {
         var bench = Bench()
 
@@ -168,8 +179,6 @@ struct PushDeciderTests {
 
         #expect(bench.take(0, .present(zutto: "long", seconds: 1_000_000)) == [])
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
-        #expect(bench.next == 110)
-        #expect(bench.pass(110) == [])
         #expect(bench.next == 600)
 
         for number in 0..<40 {
@@ -197,7 +206,7 @@ struct PushDeciderTests {
 
         #expect(bench.hear(100, "done", ["working": 90, "done": 100]) == [])
         #expect(bench.pass(200) == [])
-        #expect(bench.take(300, .subscribed(phone: Bench.phone, states: ["blocked", "done"], delay: 10)) == [])
+        #expect(bench.subscribe(300, ["blocked", "done"], delay: 10) == [])
         #expect(bench.pass(1_000) == [])
         #expect(bench.decider.phones[0].since == ["blocked": Bench.at(0), "done": Bench.at(300)])
 
@@ -210,10 +219,10 @@ struct PushDeciderTests {
         var bench = Bench()
 
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
-        #expect(bench.take(105, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 10)) == [])
+        #expect(bench.subscribe(105, ["blocked"], delay: 10) == [])
         #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
         #expect(bench.take(111, Bench.sent(.blocked, 100)) == [])
-        #expect(bench.take(200, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 10)) == [])
+        #expect(bench.subscribe(200, ["blocked"], delay: 10) == [])
         #expect(bench.pass(300) == [])
         #expect(bench.decider.phones.count == 1)
     }
@@ -223,7 +232,7 @@ struct PushDeciderTests {
 
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
         #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
-        #expect(bench.take(111, .subscribed(phone: Bench.phone, states: [], delay: 10)) == [Bench.withdraw(.blocked, 100)])
+        #expect(bench.subscribe(111, [], delay: 10) == [Bench.withdraw(.blocked, 100)])
         #expect(bench.pass(200) == [])
     }
 
@@ -251,7 +260,7 @@ struct PushDeciderTests {
     @Test func twoPhonesAreToldEachByItsOwnWishes() {
         var bench = Bench()
 
-        #expect(bench.take(0, .subscribed(phone: Bench.otherPhone, states: ["blocked", "done"], delay: 60)) == [])
+        #expect(bench.subscribe(0, ["blocked", "done"], delay: 60, phone: Bench.otherPhone) == [])
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
         #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
         #expect(bench.take(111, Bench.sent(.blocked, 100)) == [])
@@ -266,7 +275,7 @@ struct PushDeciderTests {
     @Test func oneOfTwoPhonesLeavesTheOtherAlone() {
         var bench = Bench()
 
-        #expect(bench.take(0, .subscribed(phone: Bench.otherPhone, states: ["blocked"], delay: 10)) == [])
+        #expect(bench.subscribe(0, ["blocked"], delay: 10, phone: Bench.otherPhone) == [])
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
         #expect(bench.pass(110) == [Bench.send(.blocked, 100), Bench.send(.blocked, 100, to: Bench.otherPhone)])
         #expect(bench.take(111, .unsubscribed(phone: Bench.phone)) == [Bench.withdraw(.blocked, 100)])

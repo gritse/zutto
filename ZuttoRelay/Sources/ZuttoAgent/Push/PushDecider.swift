@@ -18,17 +18,25 @@
 /// | It begins again | It is another need, told anew |
 /// | The wait is over and nobody is at the Mac | It is sent |
 /// | The wait is over and somebody is at the Mac | It is held, and sent once they left, if it still stands |
+/// | Somebody comes back while it is tried | It is withdrawn, and held |
 /// | The server took it, or it was tried long enough | It counts as told |
+/// | The way to the phone changes | What is being sent is withdrawn, and sent the new way |
 /// | The agent starts again | What the phone was told is kept: whatever stands and is not in it goes on, however old |
+/// | The agent's first half a minute | Somebody counts as being at the Mac: it does not know yet who is there, and would send all that was held |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
-/// | The watch on a holder is lost | Nothing is decided of its session until it is watched again |
+/// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |
 ///
 /// A session counts only when the program's own record is there. A task's record counts
 /// while it is blocked, as in the apps (`ProgramStatus`). Of one session a phone is told one
 /// thing at a time, the most urgent first, with a pause between two.
 ///
 /// Clocks are set. A moment that is later than now is taken for now, so that nothing waits
-/// longer than it would have, and nobody counts as present for longer.
+/// longer than it would have, and nobody counts as present for longer. Three rare cases are
+/// left as they are: something that stood already is told once more, when the clock was set
+/// back while no agent ran and set back again before its session was heard; a new need is
+/// missed, when the clock was set back and it is what a session not heard until then says
+/// first; and what an `idle` program finished is missed, when the clock was set back between
+/// its work and its end and the agent then started again.
 nonisolated struct PushDecider: Equatable, Sendable {
     /// The least time between two messages to one phone about one session.
     static let pause = 30_000
@@ -39,6 +47,13 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// How many Zuttos can say that somebody is there, and for how long each time.
     static let mostZuttos = 16
     static let longestPresence = 600
+
+    /// For how long somebody counts as being at the Mac once the agent started, in seconds:
+    /// longer than a Zutto takes to find the new agent and say it.
+    static let presenceAtStart = 30
+
+    /// Who says so. No Zutto has this name, which is a UUID.
+    static let start = "start"
 
     /// What is known of a session.
     struct Session: Equatable, Sendable {
@@ -77,11 +92,16 @@ nonisolated struct PushDecider: Equatable, Sendable {
     var underWay: [Pair: PushNeed] = [:]
     var sentAt: [Pair: Int] = [:]
 
+    /// Since when each phone wanted a state by a clock that was set back since, by the
+    /// phone and the state: for the sessions that were not heard yet.
+    var sinceBefore: [String: [String: Int]] = [:]
+
     /// - Parameters:
     ///   - phones: What was kept.
     ///   - sessions: The sessions the catalog has: what a phone was told of others is
     ///     forgotten.
-    init(phones: [PushWish] = [], sessions: Set<String> = []) {
+    ///   - now: The moment the agent starts.
+    init(phones: [PushWish] = [], sessions: Set<String> = [], at now: Int) {
         self.phones = phones.map { phone in
             var phone = phone
 
@@ -89,6 +109,8 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
             return phone
         }
+
+        note(presence: Self.presenceAtStart, of: Self.start, at: now)
     }
 
     /// How many sessions have a program that waits for the person now.
@@ -108,9 +130,16 @@ nonisolated struct PushDecider: Equatable, Sendable {
         followClock(now)
 
         switch happening {
-        case .subscribed(let phone, let states, let delay):
+        case .subscribed(let phone, let states, let delay, let isReachedAnew):
+            if isReachedAnew {
+                orders += withdraw { $0.phone == phone }
+            }
+
             if let index = phones.firstIndex(where: { $0.phone == phone }) {
                 phones[index].change(to: states, delay: delay, at: now)
+
+                // A state that is wanted anew begins by the clock as it is.
+                sinceBefore[phone] = sinceBefore[phone]?.filter { phones[index].since[$0.key] == 0 }
             } else {
                 phones.append(PushWish(phone: phone, states: states, delay: delay, at: now))
             }

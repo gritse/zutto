@@ -112,12 +112,14 @@ struct PushDeciderOutcomeTests {
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [Bench.send(.blocked, 100)])
         #expect(bench.take(101, unknown) == [])
         #expect(bench.decider.phones[0].missingSince == Bench.at(101))
-        #expect(bench.take(102, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 0)) == [])
+        #expect(bench.subscribe(102, ["blocked"], delay: 0) == [])
         #expect(bench.decider.phones[0].missingSince == nil)
 
-        #expect(bench.take(103, unknown) == [])
         #expect(bench.hear(200, "blocked", ["blocked": 200]) == [Bench.send(.blocked, 200)])
-        #expect(bench.take(201, Bench.sent(.blocked, 200)) == [])
+        #expect(bench.take(201, .answered(Bench.need(.blocked, 200), phone: Bench.phone, .unknownAddress)) == [])
+        #expect(bench.decider.phones[0].missingSince == Bench.at(201))
+        #expect(bench.hear(300, "blocked", ["blocked": 300]) == [Bench.send(.blocked, 300)])
+        #expect(bench.take(301, Bench.sent(.blocked, 300)) == [])
         #expect(bench.decider.phones[0].missingSince == nil)
     }
 
@@ -134,6 +136,49 @@ struct PushDeciderOutcomeTests {
         #expect(bench.pass(500) == [])
     }
 
+    /// The phone asks again with another address while a message goes to the old one: that one
+    /// is sent the new way, and what the server says of the old address says nothing of the
+    /// phone.
+    @Test func answerOfAnOldAddressSaysNothingOfThePhone() {
+        for late in [PushOutcome.removed, .unknownAddress, .refused, .unreachable, .noCertificates] {
+            var bench = Bench()
+            let need = Bench.need(.blocked, 100)
+
+            #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+            #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+            #expect(bench.subscribe(111, ["blocked"], isReachedAnew: true) == [Bench.withdraw(.blocked, 100), Bench.send(.blocked, 100)])
+
+            // Once nothing about it is on its way any more, it counts for nothing here. While
+            // the message goes the new way, whoever sends tells the two apart.
+            #expect(bench.hear(112, "working", ["blocked": 100, "working": 112]) == [Bench.withdraw(.blocked, 100)])
+            #expect(bench.take(113, .answered(need, phone: Bench.phone, late)) == [])
+            #expect(bench.decider.phones.map(\.phone) == [Bench.phone])
+            #expect(bench.decider.phones[0].missingSince == nil)
+        }
+    }
+
+    /// The same way again changes nothing, as a phone asks at each connection.
+    @Test func askingAgainTheSameWayLeavesASendingAlone() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.subscribe(111, ["blocked"]) == [])
+    }
+
+    /// One the person asked for is about no need, and says as much of the phone.
+    @Test func answerWithoutANeedIsAboutThePhoneAlone() {
+        var bench = Bench()
+
+        #expect(bench.take(10, .answered(nil, phone: Bench.phone, .unknownAddress)) == [])
+        #expect(bench.decider.phones[0].missingSince == Bench.at(10))
+        #expect(bench.take(20, .answered(nil, phone: Bench.phone, .sent)) == [])
+        #expect(bench.decider.phones[0].missingSince == nil)
+        #expect(bench.decider.phones[0].told.isEmpty)
+        #expect(bench.take(30, .answered(nil, phone: Bench.phone, .removed)) == [.forget(phone: Bench.phone)])
+        #expect(bench.take(31, .answered(nil, phone: Bench.phone, .removed)) == [])
+    }
+
     // MARK: The agent starts again
 
     /// A need that was held for hours, as somebody was at the Mac, is not lost with the agent.
@@ -148,7 +193,7 @@ struct PushDeciderOutcomeTests {
         }
 
         // The next agent knows what was kept, and nobody has told it yet who is there.
-        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+        bench.startAgain(36_099)
 
         #expect(bench.pass(36_100) == [])
         #expect(bench.take(36_101, .present(zutto: "a", seconds: 150)) == [])
@@ -162,7 +207,7 @@ struct PushDeciderOutcomeTests {
         #expect(bench.hear(100, "done", ["working": 90, "done": 100]) == [Bench.send(.done, 100)])
         #expect(bench.take(101, Bench.sent(.done, 100)) == [])
 
-        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+        bench.startAgain(150)
 
         #expect(bench.hear(200, "idle", ["working": 90, "done": 100, "idle": 150]) == [])
         #expect(bench.pass(1_000) == [])
@@ -170,15 +215,42 @@ struct PushDeciderOutcomeTests {
 
     /// The restart falls into the wait: nothing of it is lost, and nothing waits anew.
     @Test func waitGoesOnOverAStart() {
-        var bench = Bench()
+        var bench = Bench(delay: 60)
 
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
 
-        bench.decider = PushDecider(phones: bench.decider.phones, sessions: [Bench.session])
+        bench.startAgain(103)
 
         #expect(bench.hear(104, "blocked", ["blocked": 100]) == [])
-        #expect(bench.next == 110)
-        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.next == 160)
+        #expect(bench.pass(160) == [Bench.send(.blocked, 100)])
+    }
+
+    /// An update while somebody sits at the Mac, with a question that was held for hours: the
+    /// holders' reports are there before any Zutto found the new agent.
+    @Test func nothingHeldIsSentBeforeAZuttoCanSayWhoIsThere() {
+        var bench = Bench()
+
+        bench.startAgain(5_000)
+
+        #expect(bench.hear(5_000.1, "blocked", ["blocked": 100]) == [])
+        #expect(bench.next == 5_030)
+        #expect(bench.take(5_004, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.pass(5_030) == [])
+        #expect(bench.next == 5_154)
+        #expect(bench.take(5_100, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
+    }
+
+    /// Where nobody ever says that somebody is there, as on a Linux machine, it is half a
+    /// minute later.
+    @Test func whatStandsIsSentHalfAMinuteAfterAStart() {
+        var bench = Bench()
+
+        bench.startAgain(5_000)
+
+        #expect(bench.hear(5_000.1, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(5_029.999) == [])
+        #expect(bench.pass(5_030) == [Bench.send(.blocked, 100)])
     }
 
     /// What a phone was told of sessions that are gone is not kept for good.
@@ -188,7 +260,10 @@ struct PushDeciderOutcomeTests {
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [Bench.send(.blocked, 100)])
         #expect(bench.take(100, Bench.sent(.blocked, 100)) == [])
 
-        #expect(PushDecider(phones: bench.decider.phones, sessions: [Bench.otherSession]).phones[0].told.isEmpty)
+        var later = bench
+
+        later.startAgain(101, sessions: [Bench.otherSession])
+        #expect(later.decider.phones[0].told.isEmpty)
         #expect(bench.take(101, .reported(session: Bench.session, records: [])) == [])
         #expect(bench.decider.phones[0].told.isEmpty)
     }
@@ -241,6 +316,16 @@ struct PushDeciderOutcomeTests {
         #expect(bench.pass(500) == [])
     }
 
+    /// What a phone switched off meanwhile is not tried any more, whether it stands or not.
+    @Test func lostWatchDoesNotKeepWhatAPhoneSwitchedOff() {
+        var bench = Bench()
+
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+        #expect(bench.pass(110) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(111, .watchLost(session: Bench.session)) == [])
+        #expect(bench.subscribe(112, ["done"]) == [Bench.withdraw(.blocked, 100)])
+    }
+
     // MARK: A clock that is set back
 
     @Test func clockSetBackHidesNothingAndRepeatsNothing() {
@@ -280,10 +365,23 @@ struct PushDeciderOutcomeTests {
         var bench = Bench(wanting: [])
 
         #expect(bench.hear(9_000, "blocked", ["blocked": 9_000]) == [])
-        #expect(bench.take(10_000, .subscribed(phone: Bench.phone, states: ["blocked"], delay: 0)) == [])
-        #expect(bench.pass(6_400) == [])
+        #expect(bench.subscribe(10_000, ["blocked"], delay: 0) == [])
+
+        // The first that is heard by the clock as it is began a moment before it is heard.
+        #expect(bench.hear(6_600.1, "blocked", ["working": 6_550, "blocked": 6_600]) == [Bench.send(.blocked, 6_600)])
+        #expect(bench.take(6_601, Bench.sent(.blocked, 6_600)) == [])
+        #expect(bench.pass(9_500) == [])
+    }
+
+    /// The same of a session that no watch told anything of yet when the clock was set back.
+    @Test func clockSetBackBeforeASessionIsHeardStillHidesWhatStoodBefore() {
+        var bench = Bench()
+
+        #expect(bench.subscribe(10_000, ["blocked", "done"], delay: 0) == [])
+        bench.startAgain(6_400)
+        #expect(bench.hear(6_401, "done", ["working": 8_000, "done": 9_000]) == [])
         #expect(bench.pass(6_500) == [])
-        #expect(bench.hear(6_600, "blocked", ["working": 6_550, "blocked": 6_600]) == [Bench.send(.blocked, 6_600)])
+        #expect(bench.hear(6_600, "blocked", ["working": 6_599, "blocked": 6_600]) == [Bench.send(.blocked, 6_600)])
     }
 
     /// `done` stands though the work before it has a later time by the clock as it was.

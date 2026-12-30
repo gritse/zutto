@@ -8,7 +8,8 @@ import ZuttoRelay
 @testable import ZuttoAgent
 
 /// That a decider that is asked only when it wants to be (`nextLook`) decides the same, at
-/// the same moments, as one that is asked every second, whatever happens in between.
+/// the same moments, as one that is asked every second, whatever happens in between, and
+/// that it wants to be asked later than now, and only when there is something to do then.
 struct PushDeciderNextLookTests {
     /// Numbers that are the same at each run.
     private struct Numbers: RandomNumberGenerator {
@@ -44,8 +45,14 @@ struct PushDeciderNextLookTests {
             watchedOrders += watched.pass(now)
 
             if let next = asked.next, next <= now {
-                askedOrders += asked.pass(now)
+                let orders = asked.pass(now)
+
+                // It never asks to be asked for nothing.
+                #expect(!orders.isEmpty || !happenings.isEmpty, "second \(second)")
+                askedOrders += orders
             }
+
+            #expect(asked.next.map { $0 > now } ?? true, "second \(second)")
 
             #expect(askedOrders == watchedOrders, "second \(second)")
 
@@ -96,7 +103,7 @@ struct PushDeciderNextLookTests {
             return [.unsubscribed(phone: Bench.otherPhone)]
 
         default:
-            return [.subscribed(phone: Bench.otherPhone, states: ["blocked"], delay: Int.random(in: 0...90, using: &numbers))]
+            return [.subscribed(phone: Bench.otherPhone, states: ["blocked"], delay: Int.random(in: 0...90, using: &numbers), isReachedAnew: Bool.random(using: &numbers))]
         }
     }
 }
