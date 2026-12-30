@@ -88,6 +88,39 @@ struct NotificationTapTests {
         #expect(openTab == nil)
     }
 
+    /// The app's screens as they are over the demo or the person's own machines.
+    private struct Shown: View {
+        let shown: ShownStore
+
+        var body: some View {
+            RootScreen()
+                .id(ObjectIdentifier(shown.shown.store))
+                .environment(shown.shown.store)
+                .environment(shown.shown.pictures)
+                .environment(shown.shown.drafts)
+                .environment(shown)
+        }
+    }
+
+    /// The message is about a machine of the person's own, so the demo is left for it, as the
+    /// app's delegate does.
+    @Test func theDemoGivesWay() async throws {
+        let shown = ShownStore(own: .init(store: store, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages)))
+
+        shown.tryDemo()
+
+        let screen = try HostedScreen(Shown(shown: shown))
+
+        defer { screen.close() }
+
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(openTab == nil)
+
+        shown.leaveDemo()
+        store.director?.tapNotification(about: tab(0).id)
+        #expect(await eventually { openTab == tab(0).id })
+    }
+
     /// It is known only once the machine is reached.
     @Test func aTabOfAMachineThatIsNotReachedIsOpenedAndMayTurnOutToBeClosed() async throws {
         let screen = try HostedScreen(root())
