@@ -25,8 +25,11 @@ nonisolated final class PushSender: PushSending {
 
     private let session: URLSession
     private let exchanges = PushExchanges()
+    private let limit: TimeInterval
 
     init(limit: TimeInterval = PushSender.limit) {
+        self.limit = limit
+
         let configuration = URLSessionConfiguration.ephemeral
 
         configuration.httpCookieStorage = nil
@@ -43,6 +46,17 @@ nonisolated final class PushSender: PushSending {
 
     func send(_ message: PushMessage) async -> PushAnswer {
         let task = session.dataTask(with: message.request)
+
+        // Foundation on Linux (6.4.4) does not hold a try to `timeoutIntervalForResource`: a
+        // server that sends a byte now and then would keep it for good.
+        let stop = Task { [limit] in
+            try await Task.sleep(for: .seconds(limit))
+            task.cancel()
+        }
+
+        defer {
+            stop.cancel()
+        }
 
         return await withTaskCancellationHandler {
             await withCheckedContinuation { exchanges.begin(task, $0) }
