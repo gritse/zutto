@@ -264,6 +264,13 @@ final class SurfaceController: UIViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
+        wentAway()
+    }
+
+    /// The surface is out of sight, or gone: UIKit says nothing of one whose whole screen is taken
+    /// away while it is on its way out, and it would have its tab's session again as soon as no
+    /// other is in sight.
+    func wentAway() {
         guard isInSight else {
             return
         }

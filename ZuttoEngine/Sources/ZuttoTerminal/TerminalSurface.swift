@@ -74,6 +74,10 @@ public struct TerminalSurface: UIViewControllerRepresentable {
         controller.onTextSize = onTextSize
         controller.show(terminal, style: style)
     }
+
+    public static func dismantleUIViewController(_ controller: UIViewController, coordinator: Void) {
+        (controller as? SurfaceController)?.wentAway()
+    }
 }
 
 #endif
