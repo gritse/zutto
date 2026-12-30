@@ -56,7 +56,8 @@ struct AgentProgramTests {
 
                 return EXIT_SUCCESS
             },
-            ownConnect: nil
+            ownConnect: nil,
+            sending: { NoPushSending() }
         )
     }
 
@@ -94,7 +95,8 @@ struct AgentProgramTests {
             order: base.order,
             tools: base.tools,
             ownDaemon: nil,
-            ownConnect: nil
+            ownConnect: nil,
+            sending: { NoPushSending() }
         )
 
         let status = await AgentProgram.status(of: .daemon(socket: nil), system: system)

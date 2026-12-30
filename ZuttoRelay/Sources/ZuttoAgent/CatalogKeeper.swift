@@ -16,7 +16,8 @@ import ZuttoRelay
 /// is started once its session is written and told, and ended once it is gone
 /// (`CatalogKeeper+Holding.swift`). What programs reported, the titles and what runs
 /// in a session are kept beside the catalog (`SessionReports`), and so are the listed
-/// programs that come back with their tabs (`CatalogKeeper+Programs.swift`).
+/// programs that come back with their tabs (`CatalogKeeper+Programs.swift`). Phones that
+/// asked are told when a program needs the person (`CatalogKeeper+Push.swift`).
 @MainActor
 final class CatalogKeeper {
     /// How many of the last events are kept for a subscriber that comes back.
@@ -71,6 +72,10 @@ final class CatalogKeeper {
     /// session is made or started again meanwhile.
     var isEndingAll = false
 
+    /// The phones that are told when a program needs the person
+    /// (`CatalogKeeper+Push.swift`).
+    let desk: PushDesk
+
     /// What starts the agent at login, which ending every session takes away:
     /// none for a daemon on a socket of its own, as in a test.
     var links: any KeeperLinks = NoKeeperLinks()
@@ -109,12 +114,17 @@ final class CatalogKeeper {
         recent = ReplayLog(length: replayLength)
         self.log = log
         startedWithoutFile = isNew
+        desk = PushDesk(file: file, sessions: Set(catalog.sessions.map(\.id)), log: log)
         settings = Self.readSettings(at: file.place.settings, log: log)
         settings.colors = Self.readColors(at: file.place.colors, log: log)
         take(programsRead: Self.readPrograms(at: file.place.programs, log: log))
 
         holding.whenHeard = { [weak self] socket, heard in
             self?.heard(heard, on: socket)
+        }
+
+        desk.subject = { [weak self] session in
+            self?.subject(ofMessageAbout: session)
         }
 
         // The holders watched from here on, those adopted and those started before
@@ -159,6 +169,7 @@ final class CatalogKeeper {
         letGo(ofWhatClosedIn: events)
         noWindow(inWhatEndedIn: events)
         keepPrograms(ofWhatEndedIn: events)
+        tellNobody(ofWhatEndedIn: events)
 
         return true
     }
@@ -171,6 +182,7 @@ final class CatalogKeeper {
         }
 
         reports.close()
+        desk.close()
         lostRestarts.cancel()
         renewals.cancel()
         isClosed = true

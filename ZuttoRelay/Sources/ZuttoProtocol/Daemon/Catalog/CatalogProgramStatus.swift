@@ -22,9 +22,9 @@
 /// names, in whole milliseconds since 1970 by the wall clock of the machine the
 /// session runs on: only the states the record has been in, and left out when no time
 /// is known, as for a session whose holder is from before it until its program's
-/// state changes. The agent says these facts and decides nothing by them: what is
-/// sorted or shown by them is for whoever reads them to choose. It is an object of
-/// whole numbers for good.
+/// state changes. The agent says these facts and decides nothing by them but which phone
+/// that asked is told what (`push_subscribe`, 0.1.12): what is sorted or shown by them is
+/// for whoever reads them to choose. It is an object of whole numbers for good.
 public nonisolated struct CatalogProgramStatus: Codable, Equatable, Sendable {
     /// Which of the program's records it is; empty for its only one.
     public var id: String

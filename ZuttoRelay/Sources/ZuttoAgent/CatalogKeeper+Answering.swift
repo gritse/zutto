@@ -46,6 +46,13 @@ extension CatalogKeeper {
 
             return take(settingsOf: request)
 
+        case CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord:
+            guard !isClosed else {
+                return .handingOver(id: request.id)
+            }
+
+            return await push(request)
+
         case CatalogRequest.createWord, CatalogRequest.renameWord, CatalogRequest.setWord,
              CatalogRequest.moveWord, CatalogRequest.closeWord, CatalogRequest.restartWord,
              CatalogRequest.splitWord:

@@ -7,7 +7,8 @@ import ZuttoRelay
 
 // What the holders tell the agent as their watcher (`HolderStatusWatch`): what the
 // program in each session reported of itself, with when each state of a record began
-// (`entered`, handed on as the watch says it, and nothing here decided by it), the
+// (`entered`, handed on as the watch says it, and nothing here decided by it: what a phone
+// is told is `PushDesk`'s, which hears every report), the
 // title, bounded as the snapshot needs (`CatalogLimits.kept`), and whose window shows
 // it, kept in memory, put in a snapshot, and told in `status` events, the changes of a
 // moment gathered in one, a title alone after a longer while;
@@ -43,6 +44,10 @@ extension CatalogKeeper {
                 changed(session.id, .status)
             }
 
+            // Also one that is no news, and the first one of a watch though it is empty: the
+            // desk waits for a session whose watch was lost until it hears of it again, and
+            // sees a change only after a report before it.
+            desk.take(.reported(session: session.id, records: records))
             track(after: records, isNew: isNew, in: session)
 
         case .title(let told):
@@ -83,6 +88,8 @@ extension CatalogKeeper {
             lookAtSession(session)
 
         case .over:
+            desk.take(.watchLost(session: session.id))
+
             if holding.holder(at: socket) == nil, reports.statuses[session.id] != nil {
                 reports.statuses[session.id] = nil
                 changed(session.id, .status)

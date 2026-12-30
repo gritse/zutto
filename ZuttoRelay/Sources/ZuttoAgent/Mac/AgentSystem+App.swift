@@ -26,7 +26,8 @@ extension AgentSystem {
             ownDaemon: { program, order, _, log in
                 await ownDaemon(program: program, order: order, log: log)
             },
-            ownConnect: ownConnect
+            ownConnect: ownConnect,
+            sending: { PushSender() }
         )
     }
 
@@ -71,6 +72,7 @@ extension AgentSystem {
             links: links,
             kinship: ofThisApp.kinship,
             tools: StableLink.folder(of: .ofThisApp),
+            sending: ofThisApp.sending(),
             log: log
         )
     }

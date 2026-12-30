@@ -52,6 +52,11 @@ nonisolated struct AgentSystem {
     /// or `nil` where it has none, and it says how it is started.
     let ownConnect: (@MainActor () async -> Int32)?
 
+    /// What hands messages to phones to the push server, made once for a daemon's life: the
+    /// agent itself on a Mac, and a program of its own for each message where the tool is the
+    /// agent (`PushHelper`).
+    let sending: () -> any PushSending
+
     /// What the program calls the agent in what `connect` says of it, also on a
     /// socket that was named: Zutto Agent on a Mac, its agent on Linux, where the
     /// agent is the program itself.
@@ -70,12 +75,16 @@ extension AgentSystem {
     static var tool: AgentSystem {
         let file = Platform.thisProgram
         let kinship: @Sendable (String) -> any HolderKinship = { _ in OneProgramKinship() }
+        let sending: () -> any PushSending = {
+            // The file this process runs, and no other (`PushHelper`).
+            Platform.programToStart.map { PushHelper(executable: $0) } ?? NoPushSending()
+        }
         var ownDaemon: (@MainActor (_ program: SessionProgram, _ order: AgentOrder?, _ ready: Int32?, _ log: SessionLog) async -> Int32)?
 
         // On Linux the tool is the agent, in its own places.
         if Platform.toolIsTheAgent {
             ownDaemon = { program, order, ready, log in
-                await ToolAgent.daemon(program: program, order: order, ready: ready, kinship: kinship, log: log)
+                await ToolAgent.daemon(program: program, order: order, ready: ready, kinship: kinship, sending: sending(), log: log)
             }
         }
 
@@ -101,6 +110,7 @@ extension AgentSystem {
             tools: { nil },
             ownDaemon: ownDaemon,
             ownConnect: Platform.toolIsTheAgent ? ToolAgent.connect : nil,
+            sending: sending,
             agentName: Platform.toolIsTheAgent ? AgentBridge.itsAgent : AgentBridge.zuttoAgent
         )
     }

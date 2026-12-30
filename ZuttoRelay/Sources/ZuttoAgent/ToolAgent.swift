@@ -28,6 +28,7 @@ enum ToolAgent {
         order: AgentOrder?,
         ready: Int32?,
         kinship: @escaping @Sendable (String) -> any HolderKinship,
+        sending: any PushSending,
         log: SessionLog
     ) async -> Int32 {
         guard let kind = AgentKind(environment: ProcessInfo.processInfo.environment) else {
@@ -67,6 +68,7 @@ enum ToolAgent {
                 _ = await old.endOnce()
             },
             logout: SystemLogoutFacts(),
+            sending: sending,
             log: log
         )
     }

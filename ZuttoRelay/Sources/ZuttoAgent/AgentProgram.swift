@@ -134,6 +134,7 @@ public enum AgentProgram {
             kinship: system.kinship,
             tools: system.tools(),
             holderShell: holderShell,
+            sending: system.sending(),
             log: log
         )
     }

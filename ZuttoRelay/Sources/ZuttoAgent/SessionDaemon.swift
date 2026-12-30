@@ -89,6 +89,7 @@ enum SessionDaemon {
     ///   - whenServing: What it does once it serves the catalog, beside serving it.
     ///   - logout: What says whether its sessions end at logout, which it answers
     ///     `hello` with (`LogoutLook`), or `nil`: the agent of a Linux machine alone.
+    ///   - sending: What hands messages to phones to the push server.
     /// - Returns: The status to exit with.
     static func run(
         socket path: String,
@@ -105,6 +106,7 @@ enum SessionDaemon {
         endsWithoutCatalog: Bool = false,
         whenServing: (@MainActor () async -> Void)? = nil,
         logout: (any LogoutFacts)? = nil,
+        sending: any PushSending,
         log: SessionLog
     ) async -> Int32 {
         // It holds no folder, as a session holds none.
@@ -143,6 +145,7 @@ enum SessionDaemon {
             ) {
             case .served(let served):
                 served.logout = logout.map { LogoutLook(facts: $0) }
+                served.keeper.desk.sending = sending
                 catalog = served
 
             case .unserved(let reason) where endsWithoutCatalog:
