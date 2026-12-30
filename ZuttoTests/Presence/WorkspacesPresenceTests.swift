@@ -83,14 +83,53 @@ struct WorkspacesPresenceTests {
         #expect(agent.sent.filter { $0.ask == CatalogRequest.presenceWord }.allSatisfy { $0.id == 0 })
     }
 
-    /// Nothing it was told before is left to take back.
-    @Test func agentThatConnectsWhileNobodyIsThereIsToldNothing() async {
+    /// One look that comes late, and even one that is missed, lets it not run out.
+    @Test func whatAnAgentIsToldOutlivesTwoLooks() {
+        #expect(.seconds(MachineCatalog.presenceSeconds) > (PresenceLooks.step + SystemUserPresence.tolerance) * 2)
+    }
+
+    /// It is looked at from the first agent that answers to the last that does.
+    @Test func macIsLookedAtWhileThereIsAnAgentToTell() {
+        var state = WorkspacesState()
+        let other = CatalogMachine.machine("other")
+
+        state.catalog = CatalogState(machines: [.thisMac: MachineCatalog(), other: MachineCatalog()])
+        #expect(state.followAgentsToTell(wasThereOne: false).isEmpty)
+        state.catalog.machines[.thisMac]?.phase = .ready
+        #expect(state.followAgentsToTell(wasThereOne: false) == [.presence(.watch)])
+        state.catalog.machines[other]?.phase = .ready
+        state.isSomebodyThere = true
+        state.catalog.machines[.thisMac]?.phase = .connecting
+        #expect(state.followAgentsToTell(wasThereOne: true).isEmpty)
+        #expect(state.isSomebodyThere == true)
+        state.catalog.machines[other] = nil
+        #expect(state.followAgentsToTell(wasThereOne: true) == [.presence(.rest)])
+        #expect(state.isSomebodyThere == nil)
+    }
+
+    /// In the window: the agent that answers has the Mac looked at, and the one that is lost
+    /// has it looked at no more.
+    @Test func windowStopsLookingOnceItsAgentIsLost() async {
+        presence.touch()
+
+        let store = store()
+
+        await waitUntil(timeout: .seconds(30)) { !told.isEmpty && presence.waiting == 1 }
+        #expect(presence.waiting == 1)
+        store.send(.catalog(.unreachable(.thisMac, .connectionEnded)))
+        await waitUntil { presence.waiting == 0 }
+        #expect(presence.waiting == 0)
+        #expect(store.state.isSomebodyThere == nil)
+    }
+
+    @Test func agentIsNeverToldThatSomebodyIsThereWhileNobodyIs() async {
         let store = store()
 
         await waitUntil(timeout: .seconds(30)) { isConnected }
         #expect(isConnected)
-        #expect(told.isEmpty)
+        await waitUntil { store.state.isSomebodyThere == false }
         #expect(store.state.isSomebodyThere == false)
+        #expect(told.allSatisfy { $0 == Self.gone })
     }
 
     /// An agent from before 0.1.12 refuses it, and nothing comes of that.

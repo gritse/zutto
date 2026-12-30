@@ -120,6 +120,26 @@ struct PresenceLooksTests {
         #expect(mac.look() == Self.there(60))
     }
 
+    /// The lid is closed a moment after a key was pressed.
+    @Test func whoClosesTheLidIsGoneUntilTheyTouchTheMac() {
+        var mac = Mac(countsSleep: false)
+
+        _ = mac.look()
+        mac.pass(5)
+        mac.touch()
+        mac.pass(1)
+        mac.looks.leave(mac.reading)
+        #expect(mac.look() == Self.away)
+
+        // The Mac did not sleep after all.
+        mac.pass(5)
+        #expect(mac.look() == Self.away)
+        mac.pass(1)
+        mac.touch()
+        mac.pass(4)
+        #expect(mac.look() == Self.there(60))
+    }
+
     /// What is shorter than a sleep, as two clocks that are read one after the other, is none.
     @Test func momentIsNoSleep() {
         var mac = Mac(countsSleep: false)

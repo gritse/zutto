@@ -117,7 +117,9 @@ nonisolated extension PushDecider {
             return []
         }
 
-        if let need, sessions[need.session]?.records[need.record] != nil {
+        // Only what still stands: one that arrived late would take the place of what the phone was
+        // told since, which would then be sent again.
+        if let need, sessions[need.session]?.records[need.record]?.standing[need.state]?.began == need.began {
             phones[index].note(need)
         }
 

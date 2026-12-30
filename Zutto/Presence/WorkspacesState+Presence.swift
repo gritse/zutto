@@ -9,10 +9,32 @@ import ZuttoRelay
 // those of the machines in the list: they see here what a phone would be told, so an agent
 // tells phones nothing meanwhile (`presence`, "What a phone is told" in `architecture.md`).
 // It is told for a while, again and again while it stands, at once to an agent that
-// connects, and once more when they left. An app that quits or is killed says nothing: what
+// connects, and once more when they left or closed the lid. An app that quits or is killed says nothing: what
 // it said last runs out.
 
 nonisolated extension WorkspacesState {
+    /// Whether an agent answers, which can be told who is here.
+    var isThereAnAgentToTell: Bool {
+        catalog.machines.values.contains { $0.phase == .ready }
+    }
+
+    /// Has this Mac looked at from the first agent that answers to the last that does.
+    ///
+    /// - Parameter wasThereOne: Whether there was one before the action.
+    mutating func followAgentsToTell(wasThereOne: Bool) -> [WorkspacesEffect] {
+        guard isThereAnAgentToTell != wasThereOne else {
+            return []
+        }
+
+        guard !wasThereOne else {
+            isSomebodyThere = nil
+
+            return [.presence(.rest)]
+        }
+
+        return [.presence(.watch)]
+    }
+
     /// Takes what a look at this Mac came to, and tells it to every agent that answers.
     mutating func takePresence(_ isSomebodyThere: Bool?) -> [WorkspacesEffect] {
         self.isSomebodyThere = isSomebodyThere

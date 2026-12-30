@@ -266,7 +266,7 @@ Zutto/
 │                   tells of a file that is wrong: the notice, its button and its popover
 ├── Presence/       whether somebody uses this Mac, as the agents are told it: what the
 │                   system says, its protocol, the system's and a fake, what follows from
-│                   one look after another, the handler that looks, action and effect
+│                   one look after another, the handler that looks, event, action and effect
 ├── RecentDirectories/  the directories the person worked in lately: one of them, the state,
 │                   action, effect and reducer, which directory is in front, which is a home
 │                   folder, the handler with the clock, the time spent in each, the file's

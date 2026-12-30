@@ -74,4 +74,85 @@ struct PresenceHandlerTests {
         await elapse(5)
         #expect(told.findings == [true, nil, false])
     }
+
+    /// Closed with a key pressed a moment ago: told at once, before the Mac sleeps.
+    @Test func closedLidIsToldAtOnce() {
+        presence.touch()
+        handler.execute(.watch)
+        presence.onEvent(.willSleep)
+        #expect(told.findings == [true, false])
+    }
+
+    /// While nobody is there and the screens are dark nothing is looked at; who comes back
+    /// lights them up.
+    @Test func darkScreensAreNotLookedAt() async {
+        handler.execute(.watch)
+        await waitUntil { presence.waiting == 1 }
+        presence.onEvent(.screensSlept)
+        await waitUntil { presence.waiting == 0 }
+        #expect(presence.waiting == 0)
+        #expect(told.findings == [false])
+
+        presence.elapse(.seconds(3_600))
+        presence.touch()
+        presence.elapse(.seconds(1))
+        presence.onEvent(.screensWoke)
+        #expect(told.findings == [false, true])
+        await waitUntil { presence.waiting == 1 }
+        #expect(presence.waiting == 1)
+    }
+
+    /// Dark screens of somebody who is there still, as with a corner that turns them off: it
+    /// is looked at until they are not.
+    @Test func darkScreensOfSomebodyWhoIsThereAreLookedAtUntilTheyLeft() async {
+        presence.touch()
+        handler.execute(.watch)
+        presence.onEvent(.screensSlept)
+        await waitUntil { presence.waits.count == 2 && presence.waiting == 1 }
+        presence.elapse(.seconds(60))
+        await waitUntil { presence.waits.count == 3 && presence.waiting == 1 }
+        presence.elapse(.seconds(60))
+        await waitUntil { told.findings.last == false }
+        #expect(told.findings.last == false)
+        await waitUntil { presence.waiting == 0 }
+        #expect(presence.waits.count == 3)
+    }
+
+    @Test func nothingIsLookedAtWithNobodyToTell() async {
+        presence.onEvent(.woke)
+        #expect(told.findings.isEmpty)
+        presence.touch()
+        handler.execute(.watch)
+        #expect(told.findings == [true])
+        await waitUntil { presence.waiting == 1 }
+
+        handler.execute(.rest)
+        await waitUntil { presence.waiting == 0 }
+        #expect(presence.waiting == 0)
+        presence.onEvent(.screensWoke)
+        #expect(told.findings == [true])
+
+        // The next agent hears it anew.
+        presence.elapse(.seconds(1))
+        handler.execute(.watch)
+        #expect(told.findings == [true, true])
+    }
+
+    /// The system is asked not to slow the looks for as long as somebody is there, and no
+    /// longer.
+    @Test func looksAreOnTimeWhileSomebodyIsThere() async {
+        presence.touch()
+        handler.execute(.watch)
+        #expect(presence.isOnTime)
+        await elapse(60)
+        #expect(presence.isOnTime)
+        await elapse(60)
+        #expect(!presence.isOnTime)
+        presence.elapse(.seconds(1))
+        presence.touch()
+        await elapse(4)
+        #expect(presence.isOnTime)
+        handler.execute(.rest)
+        #expect(!presence.isOnTime)
+    }
 }

@@ -29,6 +29,9 @@ import Foundation
 /// Whatever the action did, the time the person spends in the directory in front
 /// counts for the recent directories: see `followDirectoryInFront`.
 ///
+/// Whatever the action did, this Mac is looked at while there is an agent to tell who is
+/// there: see `followAgentsToTell(wasThereOne:)`.
+///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
 /// yet, is attached: see `attachShownTabsOfCatalog`.
 ///
@@ -59,6 +62,7 @@ nonisolated func workspacesReduce(
     let readsBefore = state.waitingClipboardReads
     let focusedBefore = state.focusedTab
     let shownBefore = state.shownTabs
+    let wasThereAnAgentToTell = state.isThereAnAgentToTell
     var keyboardIsThere = false
 
     var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
@@ -86,6 +90,7 @@ nonisolated func workspacesReduce(
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
     effects += state.followDirectoryInFront()
+    effects += state.followAgentsToTell(wasThereOne: wasThereAnAgentToTell)
 
     // First, so that a reply reaches a session before the action's own effects end it
     // or let go of it.
@@ -275,7 +280,7 @@ private nonisolated func reduce(
         // that are of no use any more are taken away at every launch, whatever this
         // one uses. The recent directories are read after the machines, as those of
         // a machine that is not listed any more go.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)), .recentDirectories(.load), .presence(.watch)]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)), .recentDirectories(.load)]
 
     case .endEverythingRequested:
         return state.requestEndingEverything()

@@ -10,6 +10,7 @@
 /// |---|---|
 /// | Input within two minutes | Somebody is there; looked at again after a minute, or when the two are over |
 /// | None | Nobody is; looked at again after some seconds, so that who comes back is seen soon |
+/// | The Mac is about to sleep (`leave`) | Nobody is: the lid was closed, or nobody was there for long |
 /// | The Mac slept since the look before | It is not known: what was before the sleep says nothing of who woke it. Input from here on says that somebody is there, some seconds without any that nobody is |
 ///
 /// **A sleep.** Whether the system counts the time asleep in the time since the last input is
@@ -46,6 +47,14 @@ nonisolated struct PresenceLooks: Equatable, Sendable {
     /// clock that stands still in a sleep.
     private var lastInput: Duration?
     private var wokeAt: Duration?
+
+    /// The person leaves, as the Mac is about to sleep: only what they touch from here on says
+    /// that somebody is there.
+    mutating func leave(_ reading: PresenceReading) {
+        before = reading
+        lastInput = nil
+        wokeAt = nil
+    }
 
     /// Takes a look.
     mutating func take(_ reading: PresenceReading) -> Finding {

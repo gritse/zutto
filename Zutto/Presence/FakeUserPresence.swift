@@ -19,7 +19,9 @@ final class FakeUserPresence: UserPresence {
     /// Whether the time asleep is in the time since the last input. Both have to do.
     var countsSleepInSinceInput = false
 
-    var onWake: () -> Void = {}
+    var onEvent: (PresenceEvent) -> Void = { _ in }
+
+    var isOnTime = false
 
     /// Every wait that was asked for, in order.
     private(set) var waits: [Duration] = []
@@ -77,7 +79,7 @@ final class FakeUserPresence: UserPresence {
             reading.sinceInput += time
         }
 
-        onWake()
+        onEvent(.woke)
         endWaits(after: time)
     }
 

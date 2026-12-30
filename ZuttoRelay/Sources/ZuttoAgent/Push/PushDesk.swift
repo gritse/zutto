@@ -40,7 +40,7 @@ final class PushDesk {
     /// The longest it waits before it looks at the clock again, which may have been set.
     static let longestWait = 60_000
 
-    /// How long the machine has to have slept for its waking to count.
+    /// How long the machine has to have slept, or been paused, for its waking to count.
     static let shortestSleep = Duration.seconds(5)
 
     /// How much later than it wants to be asked it may be. Without one, macOS makes a wait of
@@ -89,7 +89,7 @@ final class PushDesk {
         file: CatalogFile,
         sessions: Set<String>,
         clock: @escaping @Sendable () -> Int? = Platform.wallClockMilliseconds,
-        timeAsleep: @escaping @Sendable () -> Duration = { [meter = SleepMeter()] in meter.asleep },
+        timeAsleep: @escaping @Sendable () -> Duration = { [meter = SleepMeter()] in meter.read().asleep },
         log: SessionLog
     ) {
         self.file = PushFile(file: file)

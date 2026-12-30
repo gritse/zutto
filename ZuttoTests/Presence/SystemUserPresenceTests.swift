@@ -3,12 +3,47 @@
 //  ZuttoTests
 //
 
+import AppKit
 import Testing
 @testable import Zutto
 
 /// What the system says of the Mac the tests run on.
 @MainActor
 struct SystemUserPresenceTests {
+    /// What the system posts, posted by hand: it is heard on the workspace's own center.
+    @Test(arguments: [
+        (NSWorkspace.willSleepNotification, PresenceEvent.willSleep),
+        (NSWorkspace.didWakeNotification, .woke),
+        (NSWorkspace.screensDidSleepNotification, .screensSlept),
+        (NSWorkspace.screensDidWakeNotification, .screensWoke),
+    ])
+    func eventsAreHeard(name: NSNotification.Name, event: PresenceEvent) {
+        let presence = SystemUserPresence()
+        var heard: [PresenceEvent] = []
+
+        presence.onEvent = { heard.append($0) }
+        NSWorkspace.shared.notificationCenter.post(name: name, object: NSWorkspace.shared)
+        #expect(heard == [event])
+    }
+
+    /// The activity is begun once and ended once, however often it is asked for.
+    @Test func waitsAreOnTimeForAsLongAsAsked() {
+        let presence = SystemUserPresence()
+
+        for isOnTime in [true, true, false, false, true] {
+            presence.isOnTime = isOnTime
+            #expect(presence.isOnTime == isOnTime)
+        }
+    }
+
+    /// It keeps neither the Mac nor its screen from sleeping.
+    @Test func activityLetsTheMacSleep() {
+        let options = ProcessInfo.ActivityOptions.userInitiatedAllowingIdleSystemSleep
+
+        #expect(!options.contains(.idleSystemSleepDisabled))
+        #expect(!options.contains(.idleDisplaySleepDisabled))
+    }
+
     @Test func timeSinceTheLastInputIsATimeAndGoesOn() async throws {
         let presence = SystemUserPresence()
         let first = presence.read()

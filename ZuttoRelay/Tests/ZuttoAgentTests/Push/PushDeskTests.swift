@@ -269,11 +269,35 @@ struct PushDeskTests {
         block(40)
         await waitUntil { held.sent.count == 2 }
         held.answer(0, .taken)
-        await waitUntil { desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(5) }
+
+        // It arrived, and the pause after it counts; what it was about is over.
+        await waitUntil { desk.decider.sentAt.values.contains(at(40)) }
+        #expect(desk.decider.sentAt.values.contains(at(40)))
+        #expect(desk.decider.phones[0].told.isEmpty)
         held.answer(1, .taken)
         await waitUntil { desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40) }
         #expect(held.sent.count == 2)
         #expect(desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40))
+    }
+
+    /// The same with the answers the other way round: the late one takes the place of nothing
+    /// that was told since, which would then be sent again.
+    @Test func lateArrivalOfWhatIsOverHasNothingSentAgain() async throws {
+        subscribe()
+        block(5)
+        await waitUntil { held.sent.count == 1 }
+        block(40)
+        await waitUntil { held.sent.count == 2 }
+        held.answer(1, .taken)
+        await waitUntil { desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40) }
+        clock.set(at(45))
+        held.answer(0, .taken)
+        await waitUntil { desk.decider.sentAt.values.contains(at(45)) }
+        #expect(desk.decider.phones[0].told[Self.session]?[""]?["blocked"] == at(40))
+        clock.set(at(200))
+        desk.take(.timePassed)
+        #expect(desk.decider.underWay.isEmpty)
+        #expect(held.sent.count == 2)
     }
 
     /// How the last one went was of the address before.
@@ -318,13 +342,26 @@ struct PushDeskTests {
         desk.close()
     }
 
-    /// The two clocks agree on a machine that does not sleep.
-    @Test func meterOfAMachineThatIsAwakeSaysNoSleep() async throws {
-        let meter = SleepMeter()
+    /// A phone that asks right after the machine woke has nothing sent either.
+    @Test func sleepIsTakenBeforeAPhoneThatAsks() async throws {
+        let slept = SleptByHand()
+        let folder = try TemporaryFolder()
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: clock.read, timeAsleep: slept.read, log: .none)
 
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(meter.awake >= .milliseconds(150))
-        #expect(abs(meter.asleep / .seconds(1)) < 1)
+        desk.subject = self.desk.subject
+        desk.sending = held
+        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        subscribe(to: desk)
+        desk.take(.present(zutto: "a", seconds: 600))
+        block(5, to: desk)
+
+        // Over by the clock, and first of all the phone asks again.
+        slept.set(.seconds(3_600))
+        clock.set(at(4_000))
+        subscribe(to: desk)
+        #expect(desk.decider.underWay.isEmpty)
+        #expect(desk.decider.presences[PushDecider.start]?.until == at(4_000 + PushDecider.presenceAtStart))
+        desk.close()
     }
 
     // MARK: The wait
@@ -386,6 +423,21 @@ struct PushDeskTests {
         desk.sending = FakePushSending(.removed)
         #expect(await desk.test(asked, revision: 5).push?.last?.result == "removed")
         #expect(desk.decider.phones.isEmpty)
+    }
+
+    /// The agent hands the catalog over while the message is on its way: the phone asks the
+    /// next one, and nothing is written any more.
+    @Test func testDuringAHandOverIsAskedAgain() async {
+        subscribe()
+
+        let before = file
+        let asked = Task { await desk.test(.pushTest(id: 9, phone: bench.id), revision: 5) }
+
+        await waitUntil { held.sent.count == 1 }
+        desk.close()
+        held.answer(0, .removed)
+        #expect(await asked.value.status == CatalogReply.handingOverStatus)
+        #expect(file == before)
     }
 }
 

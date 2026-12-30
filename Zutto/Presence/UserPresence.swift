@@ -7,8 +7,12 @@
 /// asks the system (`SystemUserPresence`), and tests and previews play it
 /// (`FakeUserPresence`).
 protocol UserPresence: AnyObject {
-    /// Called when this Mac woke from a sleep.
-    var onWake: () -> Void { get set }
+    /// Receives what happens to this Mac.
+    var onEvent: (PresenceEvent) -> Void { get set }
+
+    /// Whether the waits have to end on time though nobody sees the app, where the system may
+    /// slow them.
+    var isOnTime: Bool { get set }
 
     /// What the system says now.
     func read() -> PresenceReading
