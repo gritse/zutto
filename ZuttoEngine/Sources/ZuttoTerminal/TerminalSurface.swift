@@ -76,7 +76,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
     }
 
     public static func dismantleUIViewController(_ controller: UIViewController, coordinator: Void) {
-        (controller as? SurfaceController)?.wentAway()
+        (controller as? SurfaceController)?.wasTakenAway()
     }
 }
 

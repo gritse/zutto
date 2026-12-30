@@ -27,6 +27,9 @@ final class SurfaceController: UIViewController {
     /// disappear.
     private(set) var isInSight = false
 
+    /// Whether SwiftUI took the surface away for good (`wasTakenAway`).
+    private var isGone = false
+
     /// Whether UIKit said that the surface will disappear, and not yet that it did
     /// appear again or is gone: UIKit takes the keyboard from the view then, and
     /// gives it back when the surface comes back.
@@ -236,6 +239,10 @@ final class SurfaceController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
+        guard !isGone else {
+            return
+        }
+
         // UIKit says so a second time after a swipe back that was not finished,
         // with no word in between that the surface went: it attaches once.
         // A surface that did appear is neither on its way out nor being turned.
@@ -267,10 +274,16 @@ final class SurfaceController: UIViewController {
         wentAway()
     }
 
-    /// The surface is out of sight, or gone: UIKit says nothing of one whose whole screen is taken
-    /// away while it is on its way out, and it would have its tab's session again as soon as no
-    /// other is in sight.
-    func wentAway() {
+    /// The surface is gone: UIKit says nothing of one whose whole screen is taken away while it is
+    /// on its way out, and it would have its tab's session again as soon as no other is in sight.
+    /// Of one that was on its way in it says nothing either (iOS 27.2). If it did, that one would
+    /// be in sight for good, as nothing would say that it went.
+    func wasTakenAway() {
+        isGone = true
+        wentAway()
+    }
+
+    private func wentAway() {
         guard isInSight else {
             return
         }

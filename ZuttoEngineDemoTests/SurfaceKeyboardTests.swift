@@ -91,6 +91,23 @@ struct SurfaceKeyboardTests {
         await remove(surface, view)
     }
 
+    /// One that was taken away is out of sight at once, and stays so whatever the system says of
+    /// it later.
+    @Test func aSurfaceThatWasTakenAwayStaysOutOfSight() async throws {
+        let parent = try top()
+        let (surface, view) = await embedded(in: parent)
+
+        #expect(surface.isInSight)
+
+        surface.wasTakenAway()
+        #expect(!surface.isInSight)
+
+        surface.viewDidAppear(false)
+        #expect(!surface.isInSight)
+
+        await remove(surface, view)
+    }
+
     /// A surface whose own screen is presented, as a terminal's page in a
     /// full-screen cover or a sheet, is not covered, and gets the keyboard at once.
     @Test(arguments: [UIModalPresentationStyle.fullScreen, .pageSheet])
