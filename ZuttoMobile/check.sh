@@ -765,7 +765,7 @@ check_project() {
 
     build_number=$number
 
-    # App Store Connect refuses an extension with another number than its app's.
+    # An extension has its app's number, so that one build is one thing.
     [ "$(setting "$notifications" CURRENT_PROJECT_VERSION)" = "$number" ] ||
         fail "the $notifications target's CURRENT_PROJECT_VERSION is '$(setting "$notifications" CURRENT_PROJECT_VERSION)', and the app's is $number: the two rise together"
 
