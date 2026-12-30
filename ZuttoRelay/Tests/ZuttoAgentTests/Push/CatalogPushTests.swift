@@ -94,6 +94,49 @@ struct CatalogPushTests {
         await served.daemon.end()
     }
 
+    /// While a Zutto says that somebody is at its Mac, nothing comes; once it says that nobody
+    /// is, it does.
+    @Test func zuttoSaysWhoIsAtTheMac() async throws {
+        let served = try await served()
+        let zutto = UUID().uuidString
+
+        served.report([])
+        #expect(await served.peer.ask(.pushSubscribe(id: 3, served.bench.push()))?.status == SessionExitStatus.done)
+        #expect(await served.peer.ask(.presence(id: 0, CatalogPresence(zutto: zutto.lowercased(), seconds: 150)))?.status == SessionExitStatus.done)
+        try await Task.sleep(for: .milliseconds(5))
+        served.report([Self.blocked()])
+        _ = await served.peer.ask(.ping(id: 4))
+        #expect(served.keeper.desk.decider.underWay.isEmpty)
+        #expect(served.keeper.desk.decider.presences.keys.sorted() == [zutto])
+
+        #expect(await served.peer.ask(.presence(id: 5, CatalogPresence(zutto: zutto, seconds: 0)))?.status == SessionExitStatus.done)
+        await waitUntil { served.sending.sent.count == 1 }
+        #expect(served.sending.sent.count == 1)
+
+        await served.daemon.end()
+    }
+
+    /// The decider has a name of its own among those that say it, which nobody else may take.
+    @Test func presenceThatIsWrongIsRefused() async throws {
+        let served = try await served()
+        let zutto = UUID().uuidString
+
+        for wrong in [
+            CatalogPresence(zutto: PushDecider.start, seconds: 1),
+            CatalogPresence(seconds: 1),
+            CatalogPresence(zutto: zutto),
+            CatalogPresence(zutto: zutto, seconds: -1),
+            CatalogPresence(zutto: zutto, seconds: 601),
+        ] {
+            #expect(await served.peer.ask(.presence(id: 3, wrong))?.status == CatalogReply.notApplicableStatus)
+        }
+
+        #expect(served.keeper.desk.decider.presences.isEmpty)
+        #expect(await served.peer.ask(.presence(id: 4, CatalogPresence(zutto: zutto, seconds: 600)))?.status == SessionExitStatus.done)
+
+        await served.daemon.end()
+    }
+
     /// The desk hears a report that is no news, too: after a watch that was lost the first one
     /// says what was known before, and an empty one tells it that the watch is there.
     @Test func deskHearsWhatIsNoNews() async throws {

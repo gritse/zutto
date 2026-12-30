@@ -142,6 +142,9 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// asked about, and how it is told. An agent from before them answers 64.
     public var push: CatalogPush?
 
+    /// With `presence` (0.1.12): whether somebody is at the Mac of the Zutto that asks.
+    public var presence: CatalogPresence?
+
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
         self.id = id
@@ -176,5 +179,6 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case outdated
         case settings
         case push
+        case presence
     }
 }

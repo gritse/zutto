@@ -23,6 +23,7 @@
 /// | The way to the phone changes | What is being sent is withdrawn, and sent the new way |
 /// | The agent starts again | What the phone was told is kept: whatever stands and is not in it goes on, however old |
 /// | The agent's first half a minute | Somebody counts as being at the Mac: it does not know yet who is there, and would send all that was held |
+/// | The machine wakes | As at a start: whoever opened its lid sees the tabs before a Zutto can say that they are there |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
 /// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |
 ///
@@ -52,8 +53,9 @@ nonisolated struct PushDecider: Equatable, Sendable {
     static let mostZuttos = 16
     static let longestPresence = 600
 
-    /// For how long somebody counts as being at the Mac once the agent started, in seconds:
-    /// longer than a Zutto takes to find the new agent and say it.
+    /// For how long somebody counts as being at the Mac once the agent started or the machine
+    /// woke, in seconds: longer than a Zutto takes to find the new agent and say it, and than
+    /// a person who opened the lid takes to touch something.
     static let presenceAtStart = 30
 
     /// Who says so. No Zutto has this name, which is a UUID.
@@ -165,6 +167,9 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
         case .present(let zutto, let seconds):
             note(presence: seconds, of: zutto, at: now)
+
+        case .woke:
+            note(presence: Self.presenceAtStart, of: Self.start, at: now)
 
         case .answered(let need, let phone, let outcome):
             orders += take(outcome, of: need, for: phone, at: now)

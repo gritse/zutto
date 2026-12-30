@@ -10,7 +10,8 @@ import ZuttoRelay
 // says what a message is about. It decides nothing of it.
 
 extension CatalogKeeper {
-    /// Answers what a phone asks of its messages.
+    /// Answers what a phone asks of its messages, and a Zutto that says whether somebody is at
+    /// its Mac.
     func push(_ request: CatalogRequest) async -> CatalogReply {
         switch request.ask {
         case CatalogRequest.pushSubscribeWord:
@@ -18,6 +19,9 @@ extension CatalogKeeper {
 
         case CatalogRequest.pushUnsubscribeWord:
             return desk.unsubscribe(request, revision: catalog.revision)
+
+        case CatalogRequest.presenceWord:
+            return desk.presence(request, revision: catalog.revision)
 
         default:
             return await desk.test(request, revision: catalog.revision)

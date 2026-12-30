@@ -24,9 +24,13 @@ nonisolated enum PushHappening: Equatable, Sendable {
     /// A session ended, or is closed.
     case ended(session: String)
 
-    /// A Zutto on this Mac says that somebody is at the Mac for so many seconds from now,
-    /// or with 0 that nobody is.
+    /// A Zutto says that somebody is at its Mac for so many seconds from now, or with 0 that
+    /// nobody is. It is the Mac the agent runs on, or another one, whose Zutto shows this
+    /// machine's tabs: either way the person sees what they would be told.
     case present(zutto: String, seconds: Int)
+
+    /// The machine slept, and is awake again.
+    case woke
 
     /// The sending of a message ended: of one about a need, or of one without, which the
     /// person asked for to see that messages arrive.

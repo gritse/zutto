@@ -40,6 +40,9 @@ final class PushDesk {
     /// The longest it waits before it looks at the clock again, which may have been set.
     static let longestWait = 60_000
 
+    /// How long the machine has to have slept for its waking to count.
+    static let shortestSleep = Duration.seconds(5)
+
     /// How much later than it wants to be asked it may be. Without one, macOS makes a wait of
     /// a minute some seconds longer.
     static let waitTolerance = Duration.milliseconds(500)
@@ -59,6 +62,7 @@ final class PushDesk {
 
     private let file: PushFile
     let clock: @Sendable () -> Int?
+    private let timeAsleep: @Sendable () -> Duration
     let log: SessionLog
 
     /// Whether the file is a later agent's, or could not be opened: it is left alone, and no
@@ -71,20 +75,27 @@ final class PushDesk {
     private var sendings: [PushDecider.Pair: Sending] = [:]
     private var tokens = 0
     private var waiting: Task<Void, Never>?
+
+    /// How long the machine had slept in all when that was last taken into account.
+    private var knownSleep: Duration
     private(set) var isClosed = false
 
     /// - Parameters:
     ///   - sessions: The sessions the catalog has.
     ///   - clock: The moment by the wall clock, in milliseconds since 1970, which the states'
     ///     times are of, or `nil` while it is not known.
+    ///   - timeAsleep: How long the machine slept in all, since some moment.
     init(
         file: CatalogFile,
         sessions: Set<String>,
         clock: @escaping @Sendable () -> Int? = Platform.wallClockMilliseconds,
+        timeAsleep: @escaping @Sendable () -> Duration = { [meter = SleepMeter()] in meter.asleep },
         log: SessionLog
     ) {
         self.file = PushFile(file: file)
         self.clock = clock
+        self.timeAsleep = timeAsleep
+        knownSleep = timeAsleep()
         self.log = log
 
         var kept: [(PushPhone, PushWish)] = []
@@ -117,6 +128,24 @@ final class PushDesk {
 
     /// Takes what happened, and does what follows from it.
     func take(_ happening: PushHappening) {
+        noticeSleep()
+        follow(happening)
+    }
+
+    /// Takes that the machine slept, before anything else that happened since: what was held
+    /// when the lid was closed would go out in the moment it is opened.
+    private func noticeSleep() {
+        let slept = timeAsleep()
+
+        guard slept - knownSleep >= Self.shortestSleep else {
+            return
+        }
+
+        knownSleep = slept
+        follow(.woke)
+    }
+
+    private func follow(_ happening: PushHappening) {
         guard !isClosed, let now = clock() else {
             return
         }
@@ -157,6 +186,8 @@ final class PushDesk {
     ///
     /// - Returns: Whether it was made.
     func change(_ happening: PushHappening, phones changedPhones: [String: PushPhone]) -> Bool {
+        noticeSleep()
+
         guard !isClosed, !isFileLeftAlone, let now = clock() else {
             return false
         }
@@ -288,16 +319,18 @@ final class PushDesk {
     // MARK: The wait
 
     /// Waits until the decider wants to be asked again, in place of the wait before. The
-    /// clock may be set meanwhile, so it is looked at now and then.
+    /// clock may be set meanwhile, so it is looked at now and then; and also while there is
+    /// nothing to wait for but a message is on its way, so that a sleep is noticed: the wait
+    /// counts the time asleep, and is over when the machine wakes.
     private func wait(from now: Int) {
         waiting?.cancel()
         waiting = nil
 
-        guard let next = decider.nextLook else {
+        guard decider.nextLook != nil || !sendings.isEmpty else {
             return
         }
 
-        let time = min(max(next - now, 0), Self.longestWait)
+        let time = decider.nextLook.map { min(max($0 - now, 0), Self.longestWait) } ?? Self.longestWait
 
         waiting = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(time), tolerance: Self.waitTolerance)

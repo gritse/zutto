@@ -126,6 +126,8 @@ struct CatalogRequestExamplesTests {
             .pushSubscribe(id: 37, Self.push)
         ),
         (#"{"ask":"push_unsubscribe","id":38,"push":{"phone":"\#(c)"}}"#, .pushUnsubscribe(id: 38, phone: c)),
+        // Whether somebody is at the Mac of the Zutto that says it, from 0.1.12.
+        (#"{"ask":"presence","id":0,"presence":{"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150))),
         (#"{"ask":"push_test","id":39,"push":{"phone":"\#(c)"}}"#, .pushTest(id: 39, phone: c)),
     ]
 

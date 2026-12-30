@@ -3,11 +3,13 @@
 //  Zutto Agent
 //
 
+import Foundation
 import ZuttoPush
 import ZuttoRelay
 
 // What a phone asks of its messages, on the agent's socket: to be told, to be told nothing
-// any more, and to be sent one at once.
+// any more, and to be sent one at once. And what a Zutto says of who is at its Mac, which
+// holds them.
 
 extension PushDesk {
     /// How long a message the person asked for may take: less than an app waits for an
@@ -84,6 +86,24 @@ extension PushDesk {
 
         last[id] = nil
         log.notice("The phone \(name) is told nothing any more, as it asked")
+
+        return .done(id: request.id, revision: revision)
+    }
+
+    /// Takes for how long somebody is at the Mac of a Zutto, from now on.
+    ///
+    /// Its id has to be a UUID, as every run of the app has one: the decider has a name of its
+    /// own for the while in which nobody can have said anything (`PushDecider.start`).
+    func presence(_ request: CatalogRequest, revision: Int) -> CatalogReply {
+        guard let zutto = request.presence?.zutto.flatMap(UUID.init(uuidString:))?.uuidString else {
+            return .notApplicable(id: request.id, "zutto is no UUID")
+        }
+
+        guard let seconds = request.presence?.seconds, (0...PushDecider.longestPresence).contains(seconds) else {
+            return .notApplicable(id: request.id, "seconds is no number from 0 to \(PushDecider.longestPresence)")
+        }
+
+        take(.present(zutto: zutto, seconds: seconds))
 
         return .done(id: request.id, revision: revision)
     }

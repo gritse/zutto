@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import ZuttoAgent
 @testable import ZuttoAgentTestSupport
@@ -288,6 +289,44 @@ struct PushDeskTests {
         #expect(subscribe(again.push()).push == CatalogPushReport())
     }
 
+    // MARK: A sleep
+
+    /// Whatever comes first after a sleep, here a report, the sleep is taken before it.
+    @Test func sleepIsTakenBeforeWhatHappenedAfterIt() async throws {
+        let slept = SleptByHand()
+        let folder = try TemporaryFolder()
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: clock.read, timeAsleep: slept.read, log: .none)
+
+        desk.subject = self.desk.subject
+        desk.sending = held
+        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        subscribe(to: desk)
+
+        // Awake for all that time, it is told at once.
+        slept.set(.seconds(1))
+        block(5, to: desk)
+        await waitUntil { held.sent.count == 1 }
+        #expect(held.sent.count == 1)
+
+        slept.set(.seconds(3_600))
+        block(4_000, to: desk)
+        #expect(desk.decider.underWay.isEmpty)
+        clock.set(at(4_000 + PushDecider.presenceAtStart))
+        desk.take(.timePassed)
+        await waitUntil { held.sent.count == 2 }
+        #expect(try bench.opened(held.sent[1]).began == at(4_000))
+        desk.close()
+    }
+
+    /// The two clocks agree on a machine that does not sleep.
+    @Test func meterOfAMachineThatIsAwakeSaysNoSleep() async throws {
+        let meter = SleepMeter()
+
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(meter.awake >= .milliseconds(150))
+        #expect(abs(meter.asleep / .seconds(1)) < 1)
+    }
+
     // MARK: The wait
 
     /// Nothing happens but that time passes, by the real clock: the desk asks the decider again
@@ -347,5 +386,18 @@ struct PushDeskTests {
         desk.sending = FakePushSending(.removed)
         #expect(await desk.test(asked, revision: 5).push?.last?.result == "removed")
         #expect(desk.decider.phones.isEmpty)
+    }
+}
+
+/// How long the machine slept, as the test says.
+private nonisolated final class SleptByHand: Sendable {
+    private let time = Mutex(Duration.zero)
+
+    var read: @Sendable () -> Duration {
+        { self.time.withLock { $0 } }
+    }
+
+    func set(_ slept: Duration) {
+        time.withLock { $0 = slept }
     }
 }

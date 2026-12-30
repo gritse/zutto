@@ -163,6 +163,28 @@ struct PushDeciderTests {
         #expect(bench.take(200, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
     }
 
+    /// The lid is opened in the morning: what was held in the evening is not sent to who opened
+    /// it, nor is what was being tried. If nobody touches the Mac, it is sent a little later.
+    @Test func whoOpensTheLidIsNotTold() {
+        var bench = Bench()
+
+        #expect(bench.take(90, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
+
+        #expect(bench.take(30_000, .woke) == [])
+        #expect(bench.next == 30_030)
+        #expect(bench.take(30_005, .present(zutto: "a", seconds: 0)) == [])
+
+        var touched = bench
+
+        #expect(touched.take(30_010, .present(zutto: "a", seconds: 150)) == [])
+        #expect(touched.pass(30_030) == [])
+
+        #expect(bench.pass(30_030) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(60_000, .woke) == [Bench.withdraw(.blocked, 100)])
+        #expect(bench.pass(60_030) == [Bench.send(.blocked, 100)])
+    }
+
     @Test func oneOfTwoZuttosIsEnough() {
         var bench = Bench()
 
