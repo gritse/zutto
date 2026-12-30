@@ -59,6 +59,12 @@ extension ZuttoStore {
         send(.push(.tapped(PushTap(envelope: PushEnvelope(payload), arrived: date))))
     }
 
+    /// Whether a sheet is over the app's screens: a message about the open tab is shown then, as the person does not look
+    /// at the tab. For whoever knows of every sheet.
+    public func isUnderASheet(_ isUnder: Bool) {
+        send(.push(.covered(isUnder)))
+    }
+
     /// A screen shows what the notification led to.
     public func showedNotificationTarget() {
         send(.push(.showedTarget))

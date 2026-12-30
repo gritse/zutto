@@ -26,12 +26,20 @@ extension PlayedWorld {
             return
         }
 
-        guard let keys = store.state.push.shared.machines.first(where: { $0.machine == tab.machine.rawValue })?.keys,
+        if let payload = notification(about: tab) {
+            store.tapped(notification: payload, from: .now)
+        }
+    }
+
+    /// What a notification that a tab needs the person comes with; `nil` while there are no keys
+    /// for its machine.
+    func notification(about tab: WorkspaceTab.ID) -> [AnyHashable: Any]? {
+        guard let keys = store?.state.push.shared.machines.first(where: { $0.machine == tab.machine.rawValue })?.keys,
               let body = try? PushContent(id: UUID().uuidString, at: 1, kind: .blocked, session: tab.session).sealed(for: keys.recipient)
         else {
-            return
+            return nil
         }
 
-        store.tapped(notification: ["v": 1, "s": keys.phone.uuidString, "m": body.base64URL], from: .now)
+        return ["v": 1, "s": keys.phone.uuidString, "m": body.base64URL]
     }
 }

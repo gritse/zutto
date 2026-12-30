@@ -149,7 +149,7 @@ nonisolated struct ShownMaker: Sendable {
         let tellers = state.push.isOn ? state.tellers(sameAs: sameAs) : [:]
 
         shown.notifications = Notifications(state, tellers: tellers, isDemo: isDemo)
-        shown.notificationTarget = state.push.target
+        shown.notificationTarget = state.push.taps.target
 
         if state.push.isOn {
             shown.needsYou = Self.needsYou(shown, sameAs: sameAs, tellers: tellers)

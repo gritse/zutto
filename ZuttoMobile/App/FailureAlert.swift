@@ -23,6 +23,7 @@ struct FailureAlert: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(hold)
+            .onChange(of: hold.isHeld, initial: true) { store.isUnderASheet(hold.isHeld) }
             .notice(of: failed(isNext: !isSecondNext))
             .notice(of: failed(isNext: isSecondNext))
     }

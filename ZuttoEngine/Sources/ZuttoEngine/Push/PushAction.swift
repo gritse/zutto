@@ -65,6 +65,9 @@ nonisolated enum PushAction: Equatable, Sendable {
     case tapped(PushTap)
     case showedTarget
 
+    /// Whether a sheet is over the app's screens.
+    case covered(Bool)
+
     /// A machine's agent says that the server did not know this phone's address when it
     /// last had a message for it, by the machine's clock; and the moment it said so.
     case unknownAddress(Machine.ID, at: Int, now: ContinuousClock.Instant)

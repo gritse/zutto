@@ -59,6 +59,13 @@ struct RootScreen: View {
                 .id(beginnings)
             }
         }
+        // The list that comes back once there is a machine again is another one, and what a
+        // notification led to long ago is not opened in it.
+        .onChange(of: showsList) {
+            if !showsList {
+                start = .list
+            }
+        }
         .onChange(of: store.notificationTarget, initial: true) {
             show(store.notificationTarget)
         }
@@ -84,6 +91,11 @@ struct RootScreen: View {
         .modifier(FailureAlert())
     }
 
+    /// Whether the list is there, and neither the welcome nor why there is no list.
+    private var showsList: Bool {
+        StorageNotice(store.storage) == nil && (!store.showsWelcome || store.isDemo)
+    }
+
     /// Shows what the notification that was tapped leads to, in place of whatever is open.
     private func show(_ target: NotificationTarget?) {
         switch target {
@@ -95,7 +107,8 @@ struct RootScreen: View {
         let next: MachineSheet? = target == .notifications ? .notifications : nil
 
         beginnings += 1
-        isClosedForNotification = sheet != nil && sheet?.id != next?.id
+        // Another tap may come while the sheet that the first one closed is on its way out.
+        isClosedForNotification = isClosedForNotification || sheet != nil && sheet?.id != next?.id
         sheet = next
         tabWasClosed = target == .closedTab
         store.showedNotificationTarget()

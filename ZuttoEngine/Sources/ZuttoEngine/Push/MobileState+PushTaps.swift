@@ -13,18 +13,21 @@ nonisolated extension MobileState {
     /// machines are known. The message is opened here also when the extension could not, as
     /// before the phone was unlocked.
     mutating func followTap() {
-        guard let tap = push.tap else {
+        followWaitingTab()
+
+        guard let tap = push.taps.tap else {
             return
         }
 
         guard !push.keys.isAwaited, machines.isRead else {
-            push.target = .awaited
+            push.taps.target = .awaited
 
             return
         }
 
-        push.tap = nil
-        push.target = target(of: tap)
+        push.taps.tap = nil
+        push.taps.waiting = nil
+        push.taps.target = target(of: tap)
     }
 
     private mutating func target(of tap: PushTap) -> NotificationTarget {
@@ -42,59 +45,96 @@ nonisolated extension MobileState {
 
         let tab = WorkspaceTab.ID(machine: machine, session: session)
 
-        let facts = facts(of: tab)
-
-        guard facts.isGone else {
-            return .tab(tab)
+        if let connected = connectedNames(of: tab) {
+            return connected
         }
 
-        guard !facts.isConnected else {
-            return .closedTab
-        }
+        // Nothing is connected: the tab's screen says so, and any of its names may be reached.
+        push.taps.waiting = tab
+        push.taps.wasOpened = false
 
-        push.expected = tab
+        if facts(of: tab).isGone {
+            push.taps.expected = tab
+        }
 
         return .tab(tab)
+    }
+
+    /// Where the tab is under a name of its machine that is connected, its own before others;
+    /// `nil` while none is. The list there is the present one, so that a tab that is not in it
+    /// was closed.
+    private func connectedNames(of tab: WorkspaceTab.ID) -> NotificationTarget? {
+        let names = names(of: tab.machine, sameAs: sameAs)
+        let tabs = ([tab.machine] + names.filter { $0 != tab.machine }).map { WorkspaceTab.ID(machine: $0, session: tab.session) }
+
+        guard let connected = tabs.first(where: { facts(of: $0).isConnected }) else {
+            return nil
+        }
+
+        return facts(of: connected).isGone ? .closedTab : .tab(connected)
+    }
+
+    /// The machine of the tab a notification led to is still not reached: once another name of
+    /// the same computer is, the tab is opened there, unless the person went elsewhere.
+    private mutating func followWaitingTab() {
+        guard let waiting = push.taps.waiting, push.taps.target == nil else {
+            return
+        }
+
+        if tab.open?.id == waiting {
+            push.taps.wasOpened = true
+        } else if push.taps.wasOpened {
+            push.taps.waiting = nil
+
+            return
+        }
+
+        guard let connected = connectedNames(of: waiting) else {
+            return
+        }
+
+        push.taps.waiting = nil
+
+        if connected != .tab(waiting), !facts(of: waiting).isConnected {
+            push.taps.expected = nil
+            push.taps.target = connected
+        }
     }
 
     /// Once the machine is connected its list is the present one, and says whether the tab of
     /// a notification is there.
     mutating func followExpectedTab() {
-        if let expected = push.expected, facts(of: expected).isConnected || machines.record(expected.machine) == nil {
-            push.expected = nil
+        if let expected = push.taps.expected, facts(of: expected).isConnected || machines.record(expected.machine) == nil {
+            push.taps.expected = nil
         }
     }
 
-    /// The tab the person looks at: it is attached, and the app is in front.
+    /// The tab the person looks at: it is attached, the app is in front, and no sheet is over it.
     private var watched: WorkspaceTab.ID? {
-        guard isThere, let open = tab.open, open.attachment.phase == .attached else {
+        guard isThere, !push.taps.isUnderASheet, let open = tab.open, open.attachment.phase == .attached else {
             return nil
         }
 
         return open.id
     }
 
-    /// Takes the notification about a tab away once the person looks at the tab.
+    /// Takes the notification about a tab away once the person looks at the tab: under each name
+    /// of its machine, as its agent may have told this phone under any.
     mutating func followWatchedTab() -> [PushEffect] {
-        guard push.isOn, push.isRead, watched != push.watched else {
+        guard push.isOn, push.isRead, watched != push.taps.watched else {
             return []
         }
 
-        push.watched = watched
+        push.taps.watched = watched
 
-        guard let watched, let keys = keys(for: watched) else {
+        guard let watched else {
             return []
         }
 
-        return [.takeNoticeAway(keys.noticeID(session: watched.session))]
-    }
-
-    /// The keys that a message about a tab is sealed for: those of the machine's first name,
-    /// under which its agent was told of this phone.
-    private func keys(for tab: WorkspaceTab.ID) -> PushKeys? {
-        let machine = sameAs[tab.machine] ?? tab.machine
-
-        return push.shared.machines.first { $0.machine == machine.rawValue }?.keys
+        return names(of: watched.machine, sameAs: sameAs).compactMap { name in
+            push.shared.machines.first { $0.machine == name.rawValue }?.keys
+        }
+        .map { .takeNoticeAway($0.noticeID(session: watched.session)) }
     }
 
     /// What is shown of a notification that arrives while the app is in front.
@@ -108,7 +148,7 @@ nonisolated extension MobileState {
         }
 
         // The person sees it happen.
-        if let watched, watched.session == content.session, (sameAs[watched.machine] ?? watched.machine) == machine {
+        if let watched, watched.session == content.session, names(of: watched.machine, sameAs: sameAs).contains(machine) {
             return .nothing
         }
 

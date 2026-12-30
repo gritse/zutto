@@ -6,6 +6,7 @@
 import SwiftUI
 import Testing
 import UIKit
+import UserNotifications
 @testable import ZuttoEngine
 @testable import ZuttoMobile
 import ZuttoTerminal
@@ -54,6 +55,10 @@ struct NotificationTapTests {
         store.director?.tapNotification(about: tab(1).id)
         try await Task.sleep(for: .seconds(1))
         #expect(await eventually { openTab == tab(1).id && store.terminal(for: tab(1).id).takesInput })
+
+        // The screens before are gone for the engine too: one that stayed would have its session
+        // once this one is closed.
+        #expect(store.state.tab.surfaces.map(\.tab) == [tab(1).id])
     }
 
     /// What was typed for a new machine is not lost with its sheet.
@@ -102,10 +107,13 @@ struct NotificationTapTests {
         }
     }
 
-    /// The message is about a machine of the person's own, so the demo is left for it, as the
-    /// app's delegate does.
+    private func shownStore() -> ShownStore {
+        ShownStore(own: .init(store: store, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages)))
+    }
+
+    /// The message is about a machine of the person's own, so the demo is left for it.
     @Test func theDemoGivesWay() async throws {
-        let shown = ShownStore(own: .init(store: store, pictures: TerminalPictures(), drafts: MessageDrafts(store.messages)))
+        let shown = shownStore()
 
         shown.tryDemo()
 
@@ -114,11 +122,86 @@ struct NotificationTapTests {
         defer { screen.close() }
 
         try await Task.sleep(for: .milliseconds(500))
-        #expect(openTab == nil)
+        #expect(shown.shown.store.isDemo)
 
-        shown.leaveDemo()
-        store.director?.tapNotification(about: tab(0).id)
+        try shown.tapped(notification: #require(store.played?.notification(about: tab(0).id)), from: .now)
+        #expect(shown.shown.store === store)
         #expect(await eventually { openTab == tab(0).id })
+    }
+
+    /// What the system tells the app's delegate reaches the person's own store, also over the
+    /// demo, and a made-up store is told nothing.
+    @Test func theDelegateHandsOnWhatItHears() async throws {
+        let delegate = AppDelegate()
+        let payload = try #require(store.played?.notification(about: tab(0).id))
+
+        #expect(delegate.shown == nil, "the tests run on made-up machines")
+        #expect(delegate.options(for: payload) == [])
+
+        let shown = shownStore()
+
+        shown.tryDemo()
+        delegate.shown = shown
+        #expect(delegate.options(for: payload) == [.banner, .list])
+
+        // Apple gives another token.
+        store.send(.push(.token("ab01")))
+        delegate.application(.shared, didRegisterForRemoteNotificationsWithDeviceToken: Data([0xCD, 0x02]))
+        #expect(store.state.push.token == "cd02")
+
+        // With a token a refusal keeps nothing from coming.
+        delegate.application(.shared, didFailToRegisterForRemoteNotificationsWithError: CancellationError())
+        #expect(store.state.push.token == "cd02")
+        #expect(store.notifications.problem != .appleSilent)
+    }
+
+    /// The person taps twice, and the sheet that the first tap closes is still on its way out.
+    @Test func twoTapsAtOnceKeepTheForm() async throws {
+        let screen = try HostedScreen(root(sheet: .add(.newMachine)))
+        var typed = MachineDraft.newMachine
+
+        defer { screen.close() }
+
+        #expect(await eventually { screen.presented?.viewIfLoaded?.window != nil })
+
+        typed.host = "attic.local"
+        store.newMachineForm = typed
+        store.director?.tapNotification(about: tab(0).id)
+        try await Task.sleep(for: .milliseconds(100))
+        store.director?.tapNotification(about: tab(1).id)
+
+        #expect(await eventually { openTab == tab(1).id })
+        #expect(await eventually { screen.presented == nil })
+        try await Task.sleep(for: .seconds(1))
+        #expect(store.newMachineForm?.host == "attic.local")
+    }
+
+    /// The list goes with its last machine. The one that comes with the next machine does not
+    /// open what a notification led to long ago.
+    @Test func aListThatComesBackBeginsWithTheList() async throws {
+        let screen = try HostedScreen(root())
+        let first = tab(0).id
+
+        defer { screen.close() }
+
+        store.director?.tapNotification(about: first)
+        #expect(await eventually { openTab == first })
+
+        for machine in store.machines {
+            store.remove(machine.id)
+        }
+
+        #expect(await eventually { store.showsWelcome })
+        #expect(await eventually(within: .seconds(5)) { openTab == nil })
+
+        let id = try #require(store.add(.sample.named))
+
+        #expect(await eventually { store.machine(id)?.hostKeyQuestion != nil })
+        store.trust(try #require(store.machine(id)?.hostKeyQuestion))
+        #expect(await eventually { !store.showsWelcome })
+        try await Task.sleep(for: .seconds(1))
+        #expect(openTab == nil)
+        #expect(screen.presented == nil)
     }
 
     /// It is known only once the machine is reached.

@@ -30,38 +30,35 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
-        store?.took(notificationToken: token)
+        shown?.took(notificationToken: token)
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
-        store?.took(notificationToken: nil)
+        shown?.took(notificationToken: nil)
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        switch store?.arrived(notification: notification.request.content.userInfo) {
-        case .banner: [.banner, .list]
-        case .bannerWithSound: [.banner, .list, .sound]
-        case .nothing, nil: []
-        }
+        options(for: notification.request.content.userInfo)
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         tapped(response.notification)
     }
 
-    /// It is about a machine of the person's own: the demo is left for it.
-    private func tapped(_ notification: UNNotification) {
-        guard let store else {
-            return
+    /// What is shown of a notification while the app is in front, by what it came with.
+    func options(for payload: [AnyHashable: Any]) -> UNNotificationPresentationOptions {
+        switch shown?.arrived(notification: payload) {
+        case .banner: [.banner, .list]
+        case .bannerWithSound: [.banner, .list, .sound]
+        case .nothing, nil: []
         }
-
-        ShownStore.ofThisApp.leaveDemo()
-        store.tapped(notification: notification.request.content.userInfo, from: notification.date)
     }
 
-    private var store: ZuttoStore? {
-        let store = ZuttoStore.ofThisApp
-
-        return store.isMadeUp ? nil : store
+    private func tapped(_ notification: UNNotification) {
+        shown?.tapped(notification: notification.request.content.userInfo, from: notification.date)
     }
+
+    /// Whom all of it is handed to: the app's own stores, unless they are made up. A test has
+    /// its own.
+    lazy var shown: ShownStore? = ZuttoStore.ofThisApp.isMadeUp ? nil : .ofThisApp
 }

@@ -43,11 +43,11 @@ struct PushTapTests {
 
         play.connect(Self.one.id, sessions: [Self.session])
         try play.send(Self.tap(Self.message(for: Self.keys(play))))
-        #expect(play.state.push.target == .tab(Self.tab))
+        #expect(play.state.push.taps.target == .tab(Self.tab))
 
         play.send(.showedTarget)
-        #expect(play.state.push.target == nil)
-        #expect(play.state.push.tap == nil)
+        #expect(play.state.push.taps.target == nil)
+        #expect(play.state.push.taps.tap == nil)
     }
 
     /// The system tells of the tap that starts the app twice. Another notification about the
@@ -60,10 +60,10 @@ struct PushTapTests {
         play.send(Self.tap(envelope))
         play.send(.showedTarget)
         play.send(Self.tap(envelope))
-        #expect(play.state.push.target == nil)
+        #expect(play.state.push.taps.target == nil)
 
         play.send(Self.tap(envelope, at: 60))
-        #expect(play.state.push.target == .tab(Self.tab))
+        #expect(play.state.push.taps.target == .tab(Self.tab))
     }
 
     /// A machine that is not reached yet: the tab's own screen says so.
@@ -72,7 +72,7 @@ struct PushTapTests {
 
         try play.send(Self.tap(Self.message(for: Self.keys(play))))
 
-        #expect(play.state.push.target == .tab(Self.tab))
+        #expect(play.state.push.taps.target == .tab(Self.tab))
         #expect(TerminalShown(nil, play.state.facts(of: Self.tab)).cover != .gone)
     }
 
@@ -82,7 +82,7 @@ struct PushTapTests {
         play.connect(Self.one.id, sessions: [Self.other])
         try play.send(Self.tap(Self.message(for: Self.keys(play))))
 
-        #expect(play.state.push.target == .closedTab)
+        #expect(play.state.push.taps.target == .closedTab)
     }
 
     /// The tab was opened while the app was away: the list from before has none, and does not
@@ -95,12 +95,12 @@ struct PushTapTests {
         play.disconnect(Self.one.id)
         try play.send(Self.tap(Self.message(for: Self.keys(play))))
 
-        #expect(play.state.push.target == .tab(Self.tab))
+        #expect(play.state.push.taps.target == .tab(Self.tab))
         #expect(TerminalShown(nil, play.state.facts(of: Self.tab)).cover != .gone)
 
         play.connect(Self.one.id, catalog: "C", sessions: isThere ? [Self.other, Self.session] : [Self.other])
         #expect((TerminalShown(nil, play.state.facts(of: Self.tab)).cover == .gone) == !isThere)
-        #expect(play.state.push.expected == nil)
+        #expect(play.state.push.taps.expected == nil)
     }
 
     @Test func whatIsNoMessageAboutATabLeadsToTheList() throws {
@@ -111,7 +111,7 @@ struct PushTapTests {
 
         for (number, envelope) in try [nil, removed, Self.message(for: PushKeys()), Self.message(session: nil, for: Self.keys(play))].enumerated() {
             play.send(Self.tap(envelope, at: Double(number)))
-            #expect(play.state.push.target == .list)
+            #expect(play.state.push.taps.target == .list)
             play.send(.showedTarget)
         }
     }
@@ -120,7 +120,7 @@ struct PushTapTests {
         var play = PlayedPush.on()
 
         try play.send(Self.tap(Self.message(.test, session: nil, for: Self.keys(play))))
-        #expect(play.state.push.target == .notifications)
+        #expect(play.state.push.taps.target == .notifications)
     }
 
     /// The app starts for the tap: what it leads to is known with the keys, and until then
@@ -132,14 +132,14 @@ struct PushTapTests {
         play.holding = [.keys]
         play.restart()
         play.send(Self.tap(envelope))
-        #expect(play.state.push.target == .awaited)
+        #expect(play.state.push.taps.target == .awaited)
 
         // Nobody shows it yet, and it is not lost.
         play.send(.showedTarget)
-        #expect(play.state.push.target == .awaited)
+        #expect(play.state.push.taps.target == .awaited)
 
         play.release(.keys)
-        #expect(play.state.push.target == .tab(Self.tab))
+        #expect(play.state.push.taps.target == .tab(Self.tab))
     }
 
     /// It asks nothing of a machine: whoever passes messages on could write what is around one.
@@ -198,7 +198,25 @@ struct PushTapTests {
         play.leave()
         #expect(!play.look().contains(away))
         play.comeBack()
-        #expect(play.look().contains(away) == (play.state.tab.open?.attachment.phase == .attached))
+        play.change { $0.tab.open?.attachment = SessionAttachment(phase: .attached) }
+        #expect(play.look().filter { $0 == away }.count == 1)
+    }
+
+    /// Under a sheet nobody looks at the tab: its message is shown, and stays until the sheet
+    /// is gone.
+    @Test func underASheetTheTabIsNotLookedAt() throws {
+        var play = Self.watching(Self.one.id)
+        let keys = try Self.keys(play)
+        let away = PushEffect.takeNoticeAway(keys.noticeID(session: Self.session))
+
+        _ = play.look()
+        play.send(.covered(true))
+        #expect(try play.state.showing(of: Self.message(for: keys)) == .banner)
+        #expect(play.look().isEmpty)
+
+        play.send(.covered(false))
+        #expect(play.look() == [away])
+        #expect(try play.state.showing(of: Self.message(for: keys)) == .nothing)
     }
 
     /// The messages of a computer under two names are sealed for the first one.
@@ -213,9 +231,84 @@ struct PushTapTests {
             $0.tab.open?.attachment = SessionAttachment(phase: .attached)
         }
 
-        let keys = try Self.keys(play)
+        // Its agent may have told this phone under either.
+        let both = try [Self.keys(play), Self.keys(play, 1)]
 
-        #expect(play.look() == [.takeNoticeAway(keys.noticeID(session: Self.session))])
-        #expect(try play.state.showing(of: Self.message(for: keys)) == .nothing)
+        #expect(play.look() == both.map { .takeNoticeAway($0.noticeID(session: Self.session)) })
+
+        for keys in both {
+            #expect(try play.state.showing(of: Self.message(for: keys)) == .nothing)
+        }
+    }
+
+    // MARK: Two names
+
+    private static func names() -> PlayedPush {
+        var play = PlayedPush.on(machines: [one, two])
+        let list = SavedList(catalog: Catalog(id: "C", revision: 1))
+
+        play.send(.savedListsRead([one.id: list, two.id: list]))
+
+        return play
+    }
+
+    private static func tab(_ machine: MachineRecord) -> WorkspaceTab.ID {
+        WorkspaceTab.ID(machine: machine.id, session: session)
+    }
+
+    @Test func aTapLeadsToTheNameThatIsConnected() throws {
+        var play = Self.names()
+
+        play.connect(Self.two.id, catalog: "C", sessions: [Self.session])
+        try play.send(Self.tap(Self.message(for: Self.keys(play))))
+        #expect(play.state.push.taps.target == .tab(Self.tab(Self.two)))
+
+        // Its own name counts first.
+        play.send(.showedTarget)
+        play.connect(Self.one.id, catalog: "C", sessions: [Self.session])
+        try play.send(Self.tap(Self.message(for: Self.keys(play)), at: 1))
+        #expect(play.state.push.taps.target == .tab(Self.tab(Self.one)))
+    }
+
+    @Test func aTabThatIsClosedUnderTheConnectedNameIsClosed() throws {
+        var play = Self.names()
+
+        play.connect(Self.two.id, catalog: "C", sessions: [Self.other])
+        try play.send(Self.tap(Self.message(for: Self.keys(play))))
+        #expect(play.state.push.taps.target == .closedTab)
+    }
+
+    /// The app starts for the tap, and nothing is connected yet.
+    @Test func theOtherNameThatIsConnectedAMomentLaterTakesTheTab() throws {
+        var play = Self.names()
+
+        try play.send(Self.tap(Self.message(for: Self.keys(play))))
+        #expect(play.state.push.taps.target == .tab(Self.tab(Self.one)))
+        play.send(.showedTarget)
+        play.change { $0.tab.open = OpenTab(Self.tab(Self.one)) }
+
+        play.connect(Self.two.id, catalog: "C", sessions: [Self.session])
+        #expect(play.state.push.taps.target == .tab(Self.tab(Self.two)))
+        #expect(play.state.push.taps.waiting == nil)
+    }
+
+    /// The person went elsewhere meanwhile, or the machine is reached under its own name.
+    @Test func aTabThatWasLeftIsNotOpenedAgain() throws {
+        for isLeft in [true, false] {
+            var play = Self.names()
+
+            try play.send(Self.tap(Self.message(for: Self.keys(play))))
+            play.send(.showedTarget)
+            play.change { $0.tab.open = OpenTab(Self.tab(Self.one)) }
+
+            if isLeft {
+                play.change { $0.tab.open = nil }
+            } else {
+                play.connect(Self.one.id, catalog: "C", sessions: [Self.session])
+            }
+
+            play.connect(Self.two.id, catalog: "C", sessions: [Self.session])
+            #expect(play.state.push.taps.target == nil)
+        }
     }
 }

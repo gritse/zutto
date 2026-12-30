@@ -45,6 +45,22 @@ final class ShownStore {
         demo = Shown(store: store, pictures: TerminalPictures(folder: nil), drafts: MessageDrafts(store.messages))
     }
 
+    /// The person tapped a notification. It is about a machine of their own: the demo is left
+    /// for it.
+    func tapped(notification payload: [AnyHashable: Any], from date: Date) {
+        leaveDemo()
+        own.store.tapped(notification: payload, from: date)
+    }
+
+    /// Hands on what the system tells of the person's own machines, whatever is shown.
+    func took(notificationToken token: Data?) {
+        own.store.took(notificationToken: token)
+    }
+
+    func arrived(notification payload: [AnyHashable: Any]) -> NotificationShowing {
+        own.store.arrived(notification: payload)
+    }
+
     /// The demo goes with all that was done in it.
     ///
     /// - Returns: What is done once no file of it is left: a photo may still be on its way from iCloud.
