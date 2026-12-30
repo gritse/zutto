@@ -353,6 +353,48 @@ struct PushPhoneTests {
         #expect(waiting.machines[phone]?.at == Self.made)
     }
 
+    /// A machine that was switched off does not keep its number on the icon for ever.
+    @Test func aNumberCountsForADayWithoutItsMachine() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+        let other = shared.machines[0].phone
+        let phones = [other, keys.phone]
+        let day = 24 * Self.hour
+
+        _ = try badge(content(id: "one", waiting: 2), waiting: &waiting, seen: &seen)
+        waiting.take([other: 1], among: phones, now: Self.made)
+
+        waiting.take([:], among: phones, now: Self.made + day - 1)
+        #expect(waiting.sum(among: phones) == 3)
+
+        // The one that is connected counts, however long its number stands.
+        waiting.take([other: 1], among: phones, now: Self.made + day)
+        #expect(waiting.sum(among: phones) == 1)
+
+        // Back again, by a message or in its list.
+        #expect(try badge(content(id: "two", at: Self.made + day + 1, waiting: 2), waiting: &waiting, seen: &seen, now: Self.made + day + 1) == 3)
+        waiting.take([:], among: phones, now: Self.made + 2 * day + 1)
+        #expect(waiting.sum(among: phones) == 0)
+        waiting.take([keys.phone: 2], among: phones, now: Self.made + 2 * day + 2)
+        #expect(waiting.sum(among: phones) == 2)
+    }
+
+    /// One that was kept without a time counts from the first opening, and one by a clock that
+    /// was set back from now.
+    @Test(arguments: [nil, 5_000])
+    func aNumberWithoutAUsableTimeCountsFromNow(heard: Int?) {
+        let time = heard.map { ",\"heard\":\($0)" } ?? ""
+        let phone = UUID()
+        var waiting = PushWaiting(reading: Data("{\"format\":1,\"machines\":{\"\(phone.uuidString)\":{\"count\":2\(time)}}}".utf8))
+
+        waiting.take([:], among: [phone], now: 1_000)
+        #expect(waiting.sum(among: [phone]) == 2)
+        #expect(waiting.machines[phone.uuidString]?.heard == 1_000)
+
+        waiting.take([:], among: [phone], now: 1_000 + PushWaiting.longestHeard)
+        #expect(waiting.sum(among: [phone]) == 0)
+    }
+
     @Test func theNumbersAreReadAsTheyWereWritten() throws {
         let phone = try #require(UUID(uuidString: "2BC6B56C-B398-40EF-99D6-A42880978A87"))
         var waiting = PushWaiting()

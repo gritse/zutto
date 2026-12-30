@@ -154,7 +154,7 @@ struct PushStoreTests {
         #expect(await eventually { bench.notifications.numbers.last == 0 })
 
         // Messages came while the app was closed.
-        waiting.take([phones[0]: 3, phones[1]: 1], among: phones, now: 1)
+        waiting.take([phones[0]: 3, phones[1]: 1], among: phones, now: Int(bench.today.timeIntervalSince1970 * 1_000))
         bench.keychain.items[.waiting] = waiting.bytes
         store.enteredBackground()
         store.becameActive()
@@ -168,9 +168,15 @@ struct PushStoreTests {
         store.remove(Golden.records[1].id)
         #expect(await eventually { bench.notifications.numbers.last == 1 })
 
-        store.turnNotifications(on: false)
+        // A day later nobody heard of the other one either.
+        bench.today += 86_400
+        store.enteredBackground()
+        store.becameActive()
         #expect(await eventually { bench.notifications.numbers.last == 0 })
-        #expect(PushWaiting(reading: bench.keychain.items[.waiting]) == PushWaiting())
+
+        store.turnNotifications(on: false)
+        #expect(await eventually { PushWaiting(reading: bench.keychain.items[.waiting]) == PushWaiting() })
+        #expect(bench.notifications.numbers.last == 0)
     }
 
     /// A keychain that hands nothing out says nothing of the machines the app does not see.

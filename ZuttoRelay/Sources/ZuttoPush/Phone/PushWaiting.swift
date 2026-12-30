@@ -38,7 +38,7 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
 
         /// When the phone last heard the number, from a message or in the machine's list, in
         /// milliseconds since 1970 by its own clock, to the hour; missing in an item from
-        /// before that was kept. Nothing goes by it yet.
+        /// before that was kept, whose numbers count from when the app is opened next.
         var heard: Int?
     }
 
@@ -86,8 +86,13 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
         return true
     }
 
-    /// Takes what the app sees in the lists of the machines it is connected to. The time of a
-    /// machine's last message stays, as it is by another clock.
+    /// Takes what the app sees in the lists of the machines it is connected to, as it is
+    /// opened and while it is open. The time of a machine's last message stays, as it is by
+    /// another clock.
+    ///
+    /// A number that was heard more than a day ago counts no more, unless its machine is
+    /// connected: one that was switched off for good would keep it on the icon for ever. The next
+    /// message, or the next connection, says the true one.
     ///
     /// - Parameters:
     ///   - counts: The numbers, by the phone's ids for the machines.
@@ -108,12 +113,30 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
 
             machines[phone.uuidString] = Known(at: before?.at, count: count, heard: now)
         }
+
+        let connected = Set(counts.keys.map(\.uuidString))
+
+        for (phone, known) in machines where !connected.contains(phone) {
+            // Without a time, or by a clock that was set back, it counts from now.
+            guard let heard = known.heard, heard <= now else {
+                machines[phone]?.heard = now
+
+                continue
+            }
+
+            if now - heard >= Self.longestHeard {
+                machines[phone]?.count = 0
+            }
+        }
     }
 
     /// The number on the icon: of the machines there are.
     public func sum(among phones: some Sequence<UUID>) -> Int {
         Set(phones.map(\.uuidString)).reduce(0) { $0 + (machines[$1]?.count ?? 0) }
     }
+
+    /// How long a number counts that no message and no list said again, in milliseconds: a day.
+    static let longestHeard = 24 * 3_600_000
 
     /// How far ahead of the phone's a machine's clock is believed, in milliseconds.
     static let longestAhead = 3_600_000
