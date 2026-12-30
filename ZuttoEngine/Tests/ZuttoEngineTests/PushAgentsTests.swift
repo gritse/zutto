@@ -168,26 +168,6 @@ struct PushAgentsTests {
         #expect(play.state.push.agents.isEmpty)
     }
 
-    /// One computer under two names is told by the first alone. The second may have been told
-    /// when nobody knew, and is told to stop.
-    @Test func aSecondNameIsToldToStop() {
-        var play = PlayedPush.on(machines: [Self.one, Self.two])
-
-        play.connect(Self.one.id, catalog: "C")
-        play.reply(Self.one.id)
-        play.connect(Self.two.id, catalog: "C")
-        play.reply(Self.two.id)
-
-        #expect(play.words(to: Self.one.id) == [Self.subscribe])
-        #expect(play.words(to: Self.two.id) == [Self.unsubscribe])
-        #expect(play.told.last?.request.push?.phone == play.shared.machines[1].phone.uuidString)
-        #expect(Self.state(play, 1) == .sameAs(name: "Workshop"))
-
-        // The first one goes, and the second tells.
-        play.send(.machines(.remove(Self.one.id)))
-        #expect(play.words(to: Self.two.id) == [Self.unsubscribe, Self.subscribe])
-    }
-
     // MARK: Answers
 
     @Test(arguments: [
@@ -286,6 +266,35 @@ struct PushAgentsTests {
         // Of what it does not tell yet it has to hear.
         play.send(.tell(of: ["blocked", "done"]))
         #expect(Self.state(play, 0) == .atNextConnection)
+    }
+
+    /// The same in the run in which it was told: what it took is not what the person wants now.
+    @Test func whatAMachineThatIsNotConnectedDoesNotTellYetIsSaid() {
+        var play = Self.told()
+
+        // Connected, it is about to hear.
+        play.send(.tell(of: ["blocked", "done"]))
+        #expect(Self.state(play) == .on)
+
+        play.disconnect(Self.one.id)
+        #expect(Self.state(play) == .atNextConnection)
+
+        play.send(.tell(of: ["blocked"]))
+        #expect(Self.state(play) == .on)
+    }
+
+    /// Its agent has forgotten this phone by then.
+    @Test func aMachineThatWasNotToldForSixtyDaysDoesNotTell() {
+        var play = Self.told()
+
+        play.disconnect(Self.one.id)
+        play.now += PushState.toldLimit - 1
+        play.restart()
+        #expect(Self.state(play) == .on)
+
+        play.now += 1
+        play.comeBack()
+        #expect(Self.state(play) == .atNextConnection)
     }
 
     @Test func aMachineTooManyDoesNotTell() {
@@ -418,6 +427,81 @@ struct PushAgentsTests {
         #expect(play.notifications.isOn)
     }
 
+    /// Nothing can arrive then, so no machine is said to be on, and none can be tried. They are
+    /// there again once the person allowed it.
+    @Test func whileTheyAreDeniedNoMachineIsShown() {
+        var play = Self.told(machines: [Self.one, Self.two])
+
+        #expect(play.notifications.machines.count == 2)
+
+        play.permission = .denied
+        play.comeBack()
+        #expect(play.notifications.machines.isEmpty)
+        #expect(play.notifications.isOn)
+
+        play.permission = .allowed
+        play.comeBack()
+        #expect(play.notifications.machines.map(\.state) == [.on, .atNextConnection])
+    }
+
+    /// Without a token no message can come, whatever the machines say.
+    @Test func thatAppleGivesNoTokenIsSaidUntilItDoes() throws {
+        var play = PlayedPush.started(machines: [Self.one])
+
+        play.token = nil
+        play.send(.turn(on: true))
+        #expect(play.notifications.problem == .appleSilent)
+        #expect(play.requests.isEmpty)
+
+        // It is asked again by itself, after a while that grows.
+        #expect(play.tokenWait?.time == .seconds(30))
+        play.endTokenWait()
+        #expect(play.tokenWait?.time == .seconds(120))
+        #expect(play.notifications.problem == .appleSilent)
+
+        play.token = "ab01"
+        play.endTokenWait()
+        #expect(play.notifications.problem == nil)
+        #expect(play.requests.count == 1)
+    }
+
+    /// Something keeps the phone from Apple, and it says nothing at all.
+    @Test func thatAppleSaysNothingIsSaidOnceItHadTime() {
+        var play = PlayedPush.started(machines: [Self.one])
+
+        play.saysNothing = true
+        play.send(.turn(on: true))
+        #expect(play.notifications.problem == nil)
+
+        play.endTokenWait()
+        #expect(play.notifications.problem == .appleSilent)
+        #expect(play.look().filter { $0 == .askForToken }.count == 2)
+
+        // It has the time it had at first once the app is back, and nobody waits while it is away.
+        play.leave()
+        play.endTokenWait()
+        #expect(play.look().isEmpty)
+        play.comeBack()
+        #expect(play.tokenWait?.time == .seconds(30))
+
+        play.send(.token("ab01"))
+        #expect(play.notifications.problem == nil)
+        play.endTokenWait()
+        #expect(play.notifications.problem == nil)
+    }
+
+    @Test func turnedOffNothingIsSaidOfApple() {
+        var play = PlayedPush.started(machines: [Self.one])
+
+        play.token = nil
+        play.send(.turn(on: true))
+        play.send(.turn(on: false))
+        play.endTokenWait()
+
+        #expect(play.notifications.problem == nil)
+        #expect(!play.state.push.isAppleSilent)
+    }
+
     @Test func aServerThatAnswersAgainIsSaidNoMore() {
         var play = PlayedPush.on()
 
@@ -444,7 +528,7 @@ struct PushAgentsTests {
 
     @Test func theDemoCannotBeTurnedOn() {
         let state = MobileState()
-        let notifications = Notifications(state, sameAs: [:], isDemo: true)
+        let notifications = Notifications(state, tellers: [:], isDemo: true)
 
         #expect(notifications.problem == .demo)
         #expect(!notifications.canChange)
@@ -477,5 +561,12 @@ struct PushAgentsTests {
 
         play.send(.turn(on: false))
         #expect(play.numbers.last == PushNumbers())
+
+        // Also then once more, as a message that was under way may have said another.
+        let off = play.numbers.count
+
+        play.leave()
+        play.comeBack()
+        #expect(play.numbers[off...].allSatisfy { $0 == PushNumbers() } && play.numbers.count == off + 2)
     }
 }

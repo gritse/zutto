@@ -154,7 +154,7 @@ struct PushStoreTests {
         #expect(await eventually { bench.notifications.numbers.last == 0 })
 
         // Messages came while the app was closed.
-        waiting.take([phones[0]: 3, phones[1]: 1], among: phones)
+        waiting.take([phones[0]: 3, phones[1]: 1], among: phones, now: 1)
         bench.keychain.items[.waiting] = waiting.bytes
         store.enteredBackground()
         store.becameActive()

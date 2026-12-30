@@ -53,15 +53,15 @@ nonisolated extension MobileState {
     }
 
     /// What a machine's agent is to be told, to tell this phone when a program there needs
-    /// the person; `nil` for one that is to tell it nothing: while nobody wants to be told,
-    /// for a machine that is more than the server takes, and for one that is listed a second
-    /// time, as each question would ring twice.
+    /// the person; `nil` while nobody wants to be told, and for a machine that is more than the
+    /// server takes. Which name of a machine that is listed twice is told is not asked here
+    /// (`teller`).
     ///
     /// It does not wait for the server: until that knows the address, the agent hears so and
     /// keeps the phone. Whether an agent was told the same is known without making this
     /// (`PushAgent.Word`): the public key in it is worked out anew each time.
     func subscription(of id: Machine.ID) -> CatalogPush? {
-        guard push.isOn, push.areKeysKept, sameAs[id] == nil,
+        guard push.isOn, push.areKeysKept,
               let machine = push.shared.machines.first(where: { $0.machine == id.rawValue }),
               let recipient = machine.keys?.recipient else {
             return nil

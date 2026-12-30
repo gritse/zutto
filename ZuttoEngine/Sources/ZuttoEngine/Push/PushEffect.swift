@@ -33,6 +33,12 @@ nonisolated enum PushEffect: Equatable, Sendable {
     /// Wait before the next request, in place of any other such wait.
     case wait(Int, Duration)
 
+    /// Wait for Apple's answer.
+    case waitForToken(Int, Duration)
+
+    /// Say when it was that a machine's agent took this phone (`PushAction.told`).
+    case noteTold(phone: UUID, mark: String)
+
     /// Have what the app knows be in the numbers it shares with the extension, and the sum on
     /// its icon.
     case count(PushNumbers)

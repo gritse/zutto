@@ -370,21 +370,16 @@ struct PushReducerTests {
         #expect(try #require(play.sent).registration.subscriptions.count == 64)
     }
 
-    @Test func aMachineUnderTwoNamesIsToldOnce() {
+    /// What each of them is told then, `PushNamesTests` holds.
+    @Test func aMachineUnderTwoNamesIsKnownToBeOne() {
         var play = PlayedPush.on(machines: [Self.one, Self.two])
         let list = SavedList(catalog: Catalog(id: "C", revision: 1))
 
-        #expect(play.state.subscription(of: Self.two.id) != nil)
-
         play.send(.savedListsRead([Self.one.id: list, Self.two.id: list]))
-
         #expect(play.state.sameAs == [Self.two.id: Self.one.id])
-        #expect(play.state.subscription(of: Self.one.id) != nil)
-        #expect(play.state.subscription(of: Self.two.id) == nil)
 
-        // Once the first name went, the second one is told.
         play.send(.machines(.remove(Self.one.id)))
-        #expect(play.state.subscription(of: Self.two.id) != nil)
+        #expect(play.state.sameAs.isEmpty)
     }
 
     // MARK: Turned off

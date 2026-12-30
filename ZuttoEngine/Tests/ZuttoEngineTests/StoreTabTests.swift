@@ -276,6 +276,7 @@ struct StoreTabTests {
             .tab(.letGo(attach: 1)),
             .catalog(.disconnect(machine.id.catalog)),
             .connections(.closeLinks),
+            .push(.count(PushNumbers())),
             .tab(.takeInput(attach: nil)),
         ])
     }

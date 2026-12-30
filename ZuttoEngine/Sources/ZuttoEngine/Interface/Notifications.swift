@@ -16,7 +16,7 @@ public nonisolated struct Notifications: Equatable, Sendable {
     /// What keeps them from coming, the one that counts first; `nil` when nothing does.
     public var problem: Problem?
 
-    /// Each machine in the list, in its order; none while they are off.
+    /// Each machine in the list, in its order; none while they are off, or the person does not let the app show any.
     public var machines: [NotifyingMachine] = []
 
     /// Whether they can be turned on or off: not in the demo.
@@ -30,6 +30,9 @@ public nonisolated struct Notifications: Equatable, Sendable {
         case denied
 
         case offline
+
+        /// Apple gives the app no way to be reached. The engine goes on trying by itself.
+        case appleSilent
 
         /// Zutto's push server does not answer. The engine goes on trying by itself.
         case serverSilent

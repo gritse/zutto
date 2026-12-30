@@ -29,6 +29,9 @@ nonisolated enum PushAction: Equatable, Sendable {
     /// Apple's token as hex, or that it gives none now.
     case token(String?)
 
+    /// Apple had time enough to answer, by the number of the question.
+    case tokenWaited(Int)
+
     /// What was asked for was made.
     case made(PushMade)
 
@@ -46,6 +49,10 @@ nonisolated enum PushAction: Equatable, Sendable {
 
     /// How many tabs need the person on each machine that is connected.
     case counted([Machine.ID: Int])
+
+    /// A machine's agent took this phone, by the phone's id for it, and what tells that word
+    /// from others.
+    case told(phone: UUID, mark: String, at: Int)
 
     /// The person wants a message of a machine, to see that one arrives.
     case test(Machine.ID)

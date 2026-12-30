@@ -11,6 +11,7 @@ extension Notifications.Problem {
         switch self {
         case .denied: "Notifications are turned off for Zutto in Settings."
         case .offline: "This iPhone is offline."
+        case .appleSilent: "Apple does not answer. Zutto keeps trying by itself."
         case .serverSilent: "Zutto’s push server does not answer. Zutto keeps trying by itself."
         case .appTooOld: "Update Zutto on this iPhone."
         case .notKept: "This iPhone could not keep the keys. Zutto tries again when you come back."

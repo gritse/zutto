@@ -30,11 +30,16 @@ nonisolated struct PushAgent: Equatable, Sendable {
         case refuses(said: String)
     }
 
-    /// What it was told on the connection there is; `nil` until it was told something.
+    /// What it was told about this machine on the connection there is; `nil` until it was told
+    /// something.
     var told: Word?
 
-    /// Whether the answer to that is awaited. One word at a time.
-    var isAwaited = false
+    /// The word whose answer is awaited, one at a time: that one, or one about another name of
+    /// the same computer.
+    var awaited: Word?
+
+    /// The phone's ids that it was told on this connection to tell nothing more.
+    var ended: Set<UUID> = []
 
     /// The last answer, and what to: it stands also once the connection is gone.
     var answered: (word: Word, answer: Answer)?
@@ -42,17 +47,32 @@ nonisolated struct PushAgent: Equatable, Sendable {
     /// The message the person asked it for.
     var test: PushTest?
 
-    /// Whether it can be asked for a message now: it is connected and tells this phone.
-    var canTest: Bool {
-        guard told != nil, !isAwaited, told == answered?.word, case .takes = answered?.answer else {
+    /// Whether it took what it was told on this connection, and so tells this phone.
+    var takesWhatItWasTold: Bool {
+        guard told != nil, awaited != told, told == answered?.word, case .takes = answered?.answer else {
             return false
         }
 
-        return test?.isRunning != true
+        return true
+    }
+
+    /// Whether it can be asked for a message now: it is connected and tells this phone.
+    var canTest: Bool {
+        takesWhatItWasTold && test?.isRunning != true
+    }
+
+    /// It is told this, and its answer is awaited.
+    mutating func say(_ word: Word) {
+        awaited = word
+
+        // One about another name of the computer changes nothing of what it was told about this.
+        if word.isTelling || told?.phone == word.phone || told == nil {
+            told = word
+        }
     }
 
     static func == (one: PushAgent, other: PushAgent) -> Bool {
-        one.told == other.told && one.isAwaited == other.isAwaited && one.test == other.test
+        one.told == other.told && one.awaited == other.awaited && one.ended == other.ended && one.test == other.test
             && one.answered?.word == other.answered?.word && one.answered?.answer == other.answered?.answer
     }
 
@@ -60,7 +80,8 @@ nonisolated struct PushAgent: Equatable, Sendable {
     /// one begins anew.
     mutating func loseConnection() {
         told = nil
-        isAwaited = false
+        awaited = nil
+        ended = []
 
         if test?.stage == .asked {
             test = nil

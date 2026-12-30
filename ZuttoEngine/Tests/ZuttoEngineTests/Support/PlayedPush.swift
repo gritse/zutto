@@ -68,6 +68,9 @@ struct PlayedPush {
     /// What the icon was to say, in order.
     private(set) var numbers: [PushNumbers] = []
 
+    /// The wait for Apple's answer, by its number.
+    private(set) var tokenWait: (number: Int, time: Duration)?
+
     init(machines: [MachineRecord] = [], file: Kept<PushFile> = .missing, keys: Kept<PushShared> = .missing) {
         self.machines = .found(machines)
         self.file = file
@@ -175,6 +178,13 @@ struct PlayedPush {
         }
     }
 
+    /// Apple had time enough to answer.
+    mutating func endTokenWait() {
+        if let number = tokenWait?.number {
+            send(.tokenWaited(number))
+        }
+    }
+
     mutating func send(_ action: MobileAction) {
         var waiting = [action]
 
@@ -220,6 +230,13 @@ struct PlayedPush {
             return []
         }
 
+        // Nor is how long Apple is waited for.
+        if case .waitForToken(let number, let time) = effect {
+            tokenWait = (number, time)
+
+            return []
+        }
+
         effects.append(effect)
 
         guard let answering = Self.answering(effect), holding.contains(answering) else {
@@ -238,14 +255,17 @@ struct PlayedPush {
         case .readKeys, .writeKeys: .keys
         case .askPermission, .lookAtPermission: .permission
         case .askForToken: .token
-        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress: nil
+        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold: nil
         }
     }
 
     private mutating func perform(_ effect: PushEffect) -> [PushAction] {
         switch effect {
-        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest:
+        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken:
             return []
+
+        case .noteTold(let phone, let mark):
+            return [.told(phone: phone, mark: mark, at: now)]
 
         case .noteUnknownAddress(let machine, let at):
             return [.unknownAddress(machine, at: at, now: moment)]
@@ -319,11 +339,24 @@ struct PlayedPush {
 }
 
 extension PlayedPush {
-    /// A machine is connected, and its agent followed: it keeps a catalog of this id.
-    mutating func connect(_ id: Machine.ID, catalog: String = UUID().uuidString) {
+    /// A machine is connected, and its agent followed: it keeps a catalog of this id, with a tab
+    /// for each of these sessions, of which some need the person.
+    mutating func connect(_ id: Machine.ID, catalog: String = UUID().uuidString, sessions: [String] = [], needing: Set<String> = []) {
         var known = MachineCatalog()
+        var list = Catalog(id: catalog, revision: 1)
 
-        known.mirror = Catalog(id: catalog, revision: 1)
+        for (number, session) in sessions.enumerated() {
+            let workspace = UUID().uuidString
+
+            _ = list.apply(.create(id: 1, CatalogWorkspace(id: workspace, number: number + 1, name: "Work")), socketFolder: "")
+            _ = list.apply(.create(id: 2, session: session, in: workspace, name: "build"), socketFolder: "")
+        }
+
+        for session in needing {
+            known.statuses[session] = [CatalogProgramStatus(id: "", state: "blocked")]
+        }
+
+        known.mirror = list
         known.phase = .ready
         change {
             $0.catalog = $0.catalog ?? CatalogState(ofThePhone: "this run")
@@ -340,9 +373,10 @@ extension PlayedPush {
         }
     }
 
-    /// A machine's agent answers the last thing it was asked about this phone.
-    mutating func reply(_ id: Machine.ID, status: Int32 = 0, last: String? = nil, at: Int = 1, message: String? = nil) {
-        guard let request = told.last(where: { $0.machine == id })?.request else {
+    /// A machine's agent answers the last thing it was asked about this phone, or the last with
+    /// this word.
+    mutating func reply(_ id: Machine.ID, to word: String? = nil, status: Int32 = 0, last: String? = nil, at: Int = 1, message: String? = nil) {
+        guard let request = told.last(where: { $0.machine == id && (word == nil || $0.request.ask == word) })?.request else {
             Issue.record("the agent was asked nothing")
 
             return
@@ -361,7 +395,7 @@ extension PlayedPush {
     }
 
     var notifications: Notifications {
-        Notifications(state, sameAs: state.sameAs, isDemo: false)
+        Notifications(state, tellers: state.tellers(sameAs: state.sameAs), isDemo: false)
     }
 
     var shared: PushShared {

@@ -10,7 +10,7 @@ import Foundation
 /// they share:
 ///
 /// ```
-/// {"format":1,"machines":{"5C0D…":{"at":1798570000000,"count":2}}}
+/// {"format":1,"machines":{"5C0D…":{"at":1798570000000,"count":2,"heard":1798570001000}}}
 /// ```
 ///
 /// A machine stands in it by the phone's id for it (`PushKeys.phone`). So one that was
@@ -35,6 +35,11 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
         var at: Int?
 
         var count: Int
+
+        /// When the phone last heard the number, from a message or in the machine's list, in
+        /// milliseconds since 1970 by its own clock, to the hour; missing in an item from
+        /// before that was kept. Nothing goes by it yet.
+        var heard: Int?
     }
 
     public private(set) var format = PushWaiting.format
@@ -76,7 +81,7 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
             return false
         }
 
-        machines[phone.uuidString] = Known(at: content.at, count: min(max(count, 0), Self.most))
+        machines[phone.uuidString] = Known(at: content.at, count: min(max(count, 0), Self.most), heard: now)
 
         return true
     }
@@ -87,13 +92,21 @@ public nonisolated struct PushWaiting: Codable, Equatable, Sendable {
     /// - Parameters:
     ///   - counts: The numbers, by the phone's ids for the machines.
     ///   - phones: The ids there are. The others count no more.
-    public mutating func take(_ counts: [UUID: Int], among phones: some Sequence<UUID>) {
+    ///   - now: Milliseconds since 1970, by the phone's clock.
+    public mutating func take(_ counts: [UUID: Int], among phones: some Sequence<UUID>, now: Int) {
         let listed = Set(phones.map(\.uuidString))
 
         machines = machines.filter { listed.contains($0.key) }
 
         for (phone, count) in counts where listed.contains(phone.uuidString) {
-            machines[phone.uuidString] = Known(at: machines[phone.uuidString]?.at, count: count)
+            let before = machines[phone.uuidString]
+
+            // To the hour, so that the same number is not written again each time.
+            if before?.count == count, let heard = before?.heard, 0..<3_600_000 ~= now - heard {
+                continue
+            }
+
+            machines[phone.uuidString] = Known(at: before?.at, count: count, heard: now)
         }
     }
 

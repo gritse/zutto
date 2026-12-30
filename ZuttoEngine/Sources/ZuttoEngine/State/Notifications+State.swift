@@ -10,8 +10,10 @@ internal import ZuttoPush
 nonisolated extension Notifications {
     /// What the screen shows, made from the state.
     ///
-    /// - Parameter isDemo: Whether it is the demo's store, which sends nothing.
-    init(_ state: MobileState, sameAs: [Machine.ID: Machine.ID], isDemo: Bool) {
+    /// - Parameters:
+    ///   - tellers: The name that tells, for each machine that has several.
+    ///   - isDemo: Whether it is the demo's store, which sends nothing.
+    init(_ state: MobileState, tellers: [Machine.ID: Machine.ID], isDemo: Bool) {
         let push = state.push
 
         self.init()
@@ -22,7 +24,8 @@ nonisolated extension Notifications {
         problem = Self.problem(push, isDemo: isDemo)
         canChange = !isDemo
 
-        guard isOn else {
+        // While the system lets nothing through none of them can be said to be on.
+        guard isOn, problem != .denied else {
             return
         }
 
@@ -32,7 +35,7 @@ nonisolated extension Notifications {
             return NotifyingMachine(
                 id: record.id,
                 name: record.name,
-                state: Self.standing(of: record, in: state, sameAs: sameAs),
+                state: Self.standing(of: record, in: state, tellers: tellers),
                 test: agent?.test.map(NotifyingMachine.Test.init),
                 canTest: agent?.canTest == true
             )
@@ -60,6 +63,10 @@ nonisolated extension Notifications {
             return .offline
         }
 
+        if push.isAppleSilent {
+            return .appleSilent
+        }
+
         if push.server.isSilent {
             return .serverSilent
         }
@@ -81,11 +88,11 @@ nonisolated extension Notifications {
     /// | Nothing in this run, and an earlier run was told that it takes it | `on` |
     /// | Nothing yet, and it is connected | `turningOn` |
     /// | Nothing yet, and it is not | `atNextConnection` |
-    private static func standing(of record: MachineRecord, in state: MobileState, sameAs: [Machine.ID: Machine.ID]) -> NotifyingMachine.State {
+    private static func standing(of record: MachineRecord, in state: MobileState, tellers: [Machine.ID: Machine.ID]) -> NotifyingMachine.State {
         let push = state.push
 
-        if let first = sameAs[record.id].flatMap(state.machines.record) {
-            return .sameAs(name: first.name)
+        if let teller = tellers[record.id], teller != record.id, let other = state.machines.record(teller) {
+            return .sameAs(name: other.name)
         }
 
         guard let machine = push.shared.machines.first(where: { $0.machine == record.id.rawValue }) else {
@@ -96,13 +103,22 @@ nonisolated extension Notifications {
 
         if let answered = push.agents[record.id]?.answered, answered.word.phone == word.phone {
             switch answered.answer {
-            case .takes(let last): return Self.standing(afterLast: last)
-            case .isTooOld: return .tooOld
-            case .refuses(let said): return .notOn(said: said)
+            case .isTooOld:
+                return .tooOld
+
+            case .refuses(let said):
+                return .notOn(said: said)
+
+            // While it is connected it is about to hear what is new. Otherwise it does not know,
+            // and would not tell of what the person wants since.
+            case .takes(let last):
+                if answered.word == word || state.takesChanges(record.id) {
+                    return Self.standing(afterLast: last)
+                }
             }
         }
 
-        if push.told[machine.phone.uuidString] == word.mark {
+        if push.told[machine.phone.uuidString]?.mark == word.mark {
             return .on
         }
 

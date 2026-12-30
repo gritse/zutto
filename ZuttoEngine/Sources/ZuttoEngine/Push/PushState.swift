@@ -70,6 +70,14 @@ nonisolated struct PushState: Equatable, Sendable {
     /// Whether Apple was asked for it since the app is in front.
     var hasAskedForToken = false
 
+    /// Whether Apple refused it, or said nothing for a while, and gave none since.
+    var isAppleSilent = false
+
+    /// How often Apple was asked, which numbers the waits for its answer, and how often in a
+    /// row to no avail.
+    var tokensAsked = 0
+    var tokenFailures = 0
+
     /// Where the phone stands with the server.
     var server = PushServerState()
 
@@ -79,7 +87,7 @@ nonisolated struct PushState: Equatable, Sendable {
     var agents: [Machine.ID: PushAgent] = [:]
 
     /// What they took last, as the file says it (`PushFile.told`).
-    var told: [String: String] = [:]
+    var told: [String: PushFile.Told] = [:]
 
     /// How many messages the person asked for, which numbers them.
     var tests = 0
@@ -102,6 +110,14 @@ nonisolated extension PushState {
 
     /// The waits after one request, two, three and more in a row that came to nothing.
     static let waits: [Duration] = [.seconds(5), .seconds(30), .seconds(120), .seconds(600)]
+
+    /// How long Apple's token is waited for before Apple is asked again, the first time, the
+    /// second and later.
+    static let tokenWaits: [Duration] = [.seconds(30), .seconds(120), .seconds(600)]
+
+    /// How long a machine's agent goes on telling a phone that no longer asks it to. Behind that
+    /// it counts as told nothing. In milliseconds; the agent's own limit.
+    static let toldLimit = 60 * 24 * 3_600_000
 
     /// How long after a registration was ended whose last request had no answer it is ended
     /// once more.
@@ -128,6 +144,13 @@ nonisolated extension PushState {
     /// next start it may be otherwise than they see it now. Tried again when the app is back.
     var couldNotBeKept: Bool {
         file.hasFailed || keys.hasFailed
+    }
+
+    /// Lets go of what Apple was asked: nobody waits for an answer any more, and what it
+    /// failed to give before counts no more.
+    mutating func stopWaitingForToken() {
+        tokensAsked += 1
+        tokenFailures = 0
     }
 
     /// Has the server told again, though it was told the same. Not while it is being told:

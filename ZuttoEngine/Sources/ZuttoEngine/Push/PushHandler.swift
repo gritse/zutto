@@ -30,6 +30,7 @@ final class PushHandler {
     /// The wait before the next request, and those before a registration is ended again.
     private var wait: Task<Void, Never>?
     private var waitsToEndAgain: [UUID: Task<Void, Never>] = [:]
+    private var tokenWait: Task<Void, Never>?
     private var waitsForTests: [Machine.ID: Task<Void, Never>] = [:]
 
     private var isStopped = false
@@ -100,6 +101,13 @@ final class PushHandler {
         case .count(let numbers):
             afterWhatIsUnderWay { await $0.count(numbers) }
 
+        case .waitForToken(let number, let time):
+            tokenWait?.cancel()
+            tokenWait = after(time, .tokenWaited(number))
+
+        case .noteTold(let phone, let mark):
+            report(.told(phone: phone, mark: mark, at: milliseconds))
+
         case .waitForTest(let machine, let number, let time):
             waitsForTests[machine]?.cancel()
             waitsForTests[machine] = after(time, .testOver(machine, number: number))
@@ -129,6 +137,7 @@ final class PushHandler {
         isStopped = true
         keychainWork = nil
         wait?.cancel()
+        tokenWait?.cancel()
         waitsToEndAgain.values.forEach { $0.cancel() }
         waitsForTests.values.forEach { $0.cancel() }
     }
@@ -252,7 +261,7 @@ final class PushHandler {
         let before = PushWaiting(reading: kept.found)
         var waiting = before
 
-        waiting.take(numbers.known, among: numbers.phones)
+        waiting.take(numbers.known, among: numbers.phones, now: milliseconds)
 
         if waiting != before, let data = waiting.bytes {
             _ = await keychain.write(data, as: .waiting)

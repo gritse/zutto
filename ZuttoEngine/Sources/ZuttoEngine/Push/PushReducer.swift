@@ -3,6 +3,7 @@
 //  ZuttoEngine
 //
 
+internal import Foundation
 internal import ZuttoPush
 
 /// Applies an action to what tells this phone of its machines. What has to be done for it is
@@ -96,6 +97,8 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         push.endRegistration()
         push.token = nil
         push.hasAskedForToken = false
+        push.isAppleSilent = false
+        push.stopWaitingForToken()
         push.server.unknown = [:]
 
         return [.giveUpToken, .takeNoticesAway]
@@ -113,6 +116,9 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         guard push.isOn else {
             break
         }
+
+        // Their agents have forgotten this phone by now.
+        push.told = push.told.filter { now - $0.value.at < PushState.toldLimit }
 
         if push.registered?.isOver(at: now) == true {
             push.oweAnother()
@@ -135,8 +141,24 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
     // Only one that is asked for: the answer to a question from before it was turned off can
     // come late, and is given up already. Taken, it would keep Apple from being asked again.
     case .token(let token):
-        if push.isOn, push.hasAskedForToken, let token {
+        guard push.isOn, push.hasAskedForToken else {
+            break
+        }
+
+        push.isAppleSilent = token == nil
+
+        if let token {
             push.token = token
+            push.stopWaitingForToken()
+        }
+
+    // Without a network Apple says nothing at all, and neither where something keeps the phone
+    // from it. A refusal is tried again at the same time.
+    case .tokenWaited(let number):
+        if push.isOn, push.token == nil, number == push.tokensAsked {
+            push.isAppleSilent = true
+            push.tokenFailures += 1
+            push.hasAskedForToken = false
         }
 
     case .made(let made):
@@ -151,6 +173,19 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
 
     case .counted(let counted):
         push.counted = counted
+
+    // To the day, so that a machine that is connected often does not have the file written
+    // each time.
+    case .told(let phone, let mark, let now):
+        guard push.isOn else {
+            break
+        }
+
+        if let before = push.told[phone.uuidString], before.mark == mark, 0..<PushFile.Told.step ~= now - before.at {
+            break
+        }
+
+        push.told[phone.uuidString] = PushFile.Told(at: now, mark: mark)
 
     // Only one the agent took this phone's word for, and one at a time: a second one on one
     // connection is refused.

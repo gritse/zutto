@@ -73,6 +73,10 @@ final class NotificationsUITests: XCTestCase {
         turnOn(in: app)
         text("Notifications are turned off for Zutto in Settings.", in: app).awaited()
         XCTAssertTrue(app.buttons["Open Settings"].isHittable)
+
+        // Nothing can arrive, so no machine is said to be on.
+        XCTAssertFalse(app.staticTexts["Machines"].exists)
+        XCTAssertFalse(app.buttons["Test Studio"].exists)
     }
 
     /// The line on "Connected" leads there and back.

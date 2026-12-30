@@ -32,8 +32,8 @@ nonisolated struct Shown: Equatable, Sendable {
     var news: [WorkspaceTab.ID] = []
 
     /// How many tabs need the person on each machine that is connected, for the number on the
-    /// icon: a machine that is listed under two names is in it once, and with 0 under the
-    /// other.
+    /// icon: a machine that is listed under two names is in it under the one that tells this
+    /// phone, as its messages say the number of that one, and with 0 under the other.
     var needsYou: [Machine.ID: Int] = [:]
 
     var notifications = Notifications()
@@ -144,17 +144,21 @@ nonisolated struct ShownMaker: Sendable {
 
         shown.counts = sums.counts
         shown.news = sums.news
-        shown.notifications = Notifications(state, sameAs: sameAs, isDemo: isDemo)
+
+        let tellers = state.push.isOn ? state.tellers(sameAs: sameAs) : [:]
+
+        shown.notifications = Notifications(state, tellers: tellers, isDemo: isDemo)
 
         if state.push.isOn {
-            shown.needsYou = Self.needsYou(shown, sameAs: sameAs)
+            shown.needsYou = Self.needsYou(shown, sameAs: sameAs, tellers: tellers)
         }
 
         return (shown, made)
     }
 
-    /// Of a machine under two names the first that is connected says the number.
-    private static func needsYou(_ shown: Shown, sameAs: [Machine.ID: Machine.ID]) -> [Machine.ID: Int] {
+    /// Of a machine under two names whichever is connected says the number, for the one that
+    /// tells.
+    private static func needsYou(_ shown: Shown, sameAs: [Machine.ID: Machine.ID], tellers: [Machine.ID: Machine.ID]) -> [Machine.ID: Int] {
         var numbers: [Machine.ID: Int] = [:]
 
         for (_, names) in Dictionary(grouping: shown.order, by: { sameAs[$0] ?? $0 }) {
@@ -164,7 +168,7 @@ nonisolated struct ShownMaker: Sendable {
             }
 
             for name in names {
-                numbers[name] = name == connected ? list.counts[.needsYou] : 0
+                numbers[name] = name == tellers[name] ?? name ? list.counts[.needsYou] : 0
             }
         }
 

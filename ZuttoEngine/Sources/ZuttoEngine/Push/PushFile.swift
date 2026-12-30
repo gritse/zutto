@@ -52,6 +52,17 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
 
     /// What the machines' agents took last, so that a machine that is not connected is known to
     /// tell this phone: by the phone's id for it, what tells one word from another
-    /// (`PushAgent.Word.mark`). Missing in a file from before anybody was told.
-    var told: [String: String]?
+    /// (`PushAgent.Word.mark`), and when. Missing in a file from before anybody was told.
+    var told: [String: Told]?
+
+    /// That an agent took this phone.
+    struct Told: Codable, Equatable, Sendable {
+        /// When it did last, to the day, in milliseconds since 1970 by the phone's clock.
+        var at: Int
+
+        var mark: String
+
+        /// How long the time stays as it is while the agent takes the same again: a day.
+        static let step = 24 * 3_600_000
+    }
 }

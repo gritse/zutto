@@ -32,7 +32,7 @@ nonisolated extension PushState {
         file.hasFailed = false
         keys.hasFailed = false
         isPermissionStale = true
-        countAnew()
+        numbers = nil
         tryAgainNow()
 
         return read()
@@ -42,17 +42,11 @@ nonisolated extension PushState {
     /// while it was in front may have said an older one. And nobody sees any more whether a
     /// message that was asked for arrives.
     mutating func leave() {
-        countAnew()
+        numbers = nil
+        stopWaitingForToken()
 
         for machine in agents.keys where agents[machine]?.test?.isRunning == true {
             agents[machine]?.test = nil
-        }
-    }
-
-    /// Turned off, there is no number that could have become another.
-    private mutating func countAnew() {
-        if isOn {
-            numbers = nil
         }
     }
 
@@ -62,6 +56,7 @@ nonisolated extension PushState {
 
         if token == nil {
             hasAskedForToken = false
+            tokenFailures = 0
         }
 
         if server.pause?.isTheServers == false {
@@ -156,6 +151,9 @@ nonisolated extension PushState {
         for (id, address) in made.addresses {
             if let index = shared.machines.firstIndex(where: { $0.machine == id.rawValue }) {
                 shared.machines[index].address = address
+
+                // Its agent has the address from before, which the server does not know.
+                told[shared.machines[index].phone.uuidString] = nil
             }
         }
 
@@ -229,8 +227,9 @@ nonisolated extension PushState {
         }
 
         hasAskedForToken = true
+        tokensAsked += 1
 
-        return [.askForToken]
+        return [.askForToken, .waitForToken(tokensAsked, Self.tokenWaits[min(tokenFailures, Self.tokenWaits.count - 1)])]
     }
 
     /// Tells the server what it does not know yet, one thing at a time: first who this phone

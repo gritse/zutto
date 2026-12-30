@@ -246,7 +246,7 @@ struct PushPhoneTests {
         var seen = PushSeen()
         let other = shared.machines[0].phone
 
-        waiting.take([other: 2], among: [other, keys.phone])
+        waiting.take([other: 2], among: [other, keys.phone], now: Self.made)
 
         #expect(try badge(content(id: "one", waiting: 1), waiting: &waiting, seen: &seen) == 3)
         #expect(try badge(content(id: "two", at: Self.made + 1, waiting: 4), waiting: &waiting, seen: &seen) == 6)
@@ -289,7 +289,7 @@ struct PushPhoneTests {
         var seen = PushSeen()
 
         _ = try badge(content(id: "one", waiting: 3), waiting: &waiting, seen: &seen)
-        waiting.take([keys.phone: 0], among: [keys.phone])
+        waiting.take([keys.phone: 0], among: [keys.phone], now: Self.made)
         #expect(waiting.sum(among: [keys.phone]) == 0)
 
         #expect(try badge(content(id: "late", at: Self.made - 1, waiting: 3), waiting: &waiting, seen: &seen) == nil)
@@ -309,14 +309,14 @@ struct PushPhoneTests {
         let (one, two, three) = (UUID(), UUID(), UUID())
         var waiting = PushWaiting()
 
-        waiting.take([one: 1, two: 2, three: 4], among: [one, two])
+        waiting.take([one: 1, two: 2, three: 4], among: [one, two], now: Self.made)
         #expect(waiting.sum(among: [one, two, three]) == 3)
         #expect(waiting.sum(among: [two]) == 2)
 
-        waiting.take([:], among: [two])
+        waiting.take([:], among: [two], now: Self.made)
         #expect(waiting.sum(among: [one, two]) == 2)
 
-        waiting.take([:], among: [])
+        waiting.take([:], among: [], now: Self.made)
         #expect(waiting == PushWaiting())
     }
 
@@ -328,6 +328,31 @@ struct PushPhoneTests {
         #expect(try badge(content(waiting: said), waiting: &waiting, seen: &seen) == taken)
     }
 
+    /// When the phone heard a number last, by its own clock, whoever said it. The same number
+    /// is not written again within the hour.
+    @Test func whenANumberWasHeardIsKept() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+        let phone = keys.phone.uuidString
+
+        _ = try badge(content(waiting: 2), waiting: &waiting, seen: &seen, now: Self.made + 7)
+        #expect(waiting.machines[phone]?.heard == Self.made + 7)
+
+        waiting.take([keys.phone: 2], among: [keys.phone], now: Self.made + 8)
+        #expect(waiting.machines[phone]?.heard == Self.made + 7)
+
+        waiting.take([keys.phone: 1], among: [keys.phone], now: Self.made + 9)
+        #expect(waiting.machines[phone]?.heard == Self.made + 9)
+
+        waiting.take([keys.phone: 1], among: [keys.phone], now: Self.made + 9 + Self.hour)
+        #expect(waiting.machines[phone]?.heard == Self.made + 9 + Self.hour)
+
+        // The clock was set back.
+        waiting.take([keys.phone: 1], among: [keys.phone], now: Self.made)
+        #expect(waiting.machines[phone]?.heard == Self.made)
+        #expect(waiting.machines[phone]?.at == Self.made)
+    }
+
     @Test func theNumbersAreReadAsTheyWereWritten() throws {
         let phone = try #require(UUID(uuidString: "2BC6B56C-B398-40EF-99D6-A42880978A87"))
         var waiting = PushWaiting()
@@ -336,7 +361,7 @@ struct PushPhoneTests {
 
         #expect(isTaken)
         #expect(try String(decoding: #require(waiting.bytes), as: UTF8.self)
-            == #"{"format":1,"machines":{"2BC6B56C-B398-40EF-99D6-A42880978A87":{"at":1798570000000,"count":2}}}"#)
+            == #"{"format":1,"machines":{"2BC6B56C-B398-40EF-99D6-A42880978A87":{"at":1798570000000,"count":2,"heard":1798570000000}}}"#)
         #expect(PushWaiting(reading: waiting.bytes) == waiting)
         #expect(PushWaiting(reading: Data(#"{"format":1,"machines":{"2BC6B56C-B398-40EF-99D6-A42880978A87":{"count":2}}}"#.utf8)).sum(among: [phone]) == 2)
         #expect(PushWaiting(reading: Data(#"{"format":2,"machines":{}}"#.utf8)) == PushWaiting())
