@@ -22,14 +22,18 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
 
-        let before = SeenFile.read()
-        var seen = before
+        let had = (seen: SeenFile.read(), waiting: SharedWaiting.read())
+        var (seen, waiting) = had
 
-        content.show(.of(content.userInfo, with: SharedKeys.read(), seen: &seen, now: Int(Date.now.timeIntervalSince1970 * 1_000)))
+        content.show(.of(content.userInfo, with: SharedKeys.read(), seen: &seen, waiting: &waiting, now: Int(Date.now.timeIntervalSince1970 * 1_000)))
 
         // Before the notification is handed over, as the system may end this process then.
-        if seen != before {
+        if seen != had.seen {
             SeenFile.write(seen)
+        }
+
+        if waiting != had.waiting {
+            SharedWaiting.write(waiting)
         }
 
         handOver(content)

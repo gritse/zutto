@@ -36,7 +36,14 @@ public nonisolated struct PushNotice: Equatable, Sendable {
     /// Whether it may make a sound.
     public let hasSound: Bool
 
-    init(_ content: PushContent, from machine: PushShared.Machine, hasSound: Bool) {
+    /// The number on the app's icon from now on; `nil` when it stays as it is.
+    public let badge: Int?
+
+    /// What the system knows this kind of notification by: the app tells it what to show in
+    /// place of the text where the person hides that. The message they asked for has none.
+    public static let category = "tab"
+
+    init(_ content: PushContent, from machine: PushShared.Machine, hasSound: Bool, badge: Int? = nil) {
         sentence = switch content.kind {
         case .blocked: .needsYou(others: max(content.waiting ?? 1, 1) - 1)
         case .error: .failed
@@ -50,6 +57,7 @@ public nonisolated struct PushNotice: Equatable, Sendable {
         self.machine = machine.name
         thread = machine.machine
         self.hasSound = hasSound
+        self.badge = badge
     }
 
     /// A name on one line, or `nil` when nothing is left of it.

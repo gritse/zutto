@@ -30,8 +30,8 @@
 #      never run on the real store; and the target's identifiers, version, build
 #      number, its answer on encryption and schemes are as the project's rules say.
 #
-#      Of the extension: it links and imports ZuttoPush alone, reads one keychain item and
-#      writes one file, reaches no network, waits for nothing and logs nothing. And this
+#      Of the extension: it links and imports ZuttoPush alone, reads the machines' keys and
+#      never writes them, writes one other keychain item and one file, reaches no network, waits for nothing and logs nothing. And this
 #      phone's key for the machines stays out of its reach: the app's own access group is
 #      the first of its entitlements, where the key lies, and the extension is in the
 #      shared one alone. The parts with Xcode read the same from the built app.
@@ -280,21 +280,25 @@ check_notifications_text() {
 
     found=$(found_in '^[[:space:]]*(@[A-Za-z_]+(\([^)]*\))?[[:space:]]+)*((public|package|internal|fileprivate|private)[[:space:]]+)?import[[:space:]]' "$notifications")
     found=$(printf '%s\n' "$found" | grep -vE ':[[:space:]]*import (Foundation|UserNotifications|ZuttoPush)[[:space:]]*$' |
-        grep -vE "^$notifications/SharedKeys\.swift:[0-9]+:import Security[[:space:]]*\$" || true)
-    refuse "$notifications imports ZuttoPush alone of Zutto's code, and Security in SharedKeys.swift alone" "$found"
+        grep -vE "^$notifications/SharedItem\.swift:[0-9]+:import Security[[:space:]]*\$" || true)
+    refuse "$notifications imports ZuttoPush alone of Zutto's code, and Security in SharedItem.swift alone" "$found"
 
-    # It reads one item, and writes and deletes none.
-    found=$(found_in 'SecItem|kSec' "$notifications" | grep -v "^$notifications/SharedKeys.swift:" || true)
-    refuse "the keychain is read in $notifications/SharedKeys.swift alone" "$found"
+    # The keychain is in one file, and the keys that open the messages are the app's to write.
+    found=$(found_in 'SecItem|kSec' "$notifications" | grep -v "^$notifications/SharedItem.swift:" || true)
+    refuse "the keychain is read and written in $notifications/SharedItem.swift alone" "$found"
 
-    found=$(found_in 'SecItem(Add|Update|Delete)' "$notifications")
-    refuse "$notifications changes nothing in the keychain" "$found"
+    found=$(found_in 'SecItemDelete' "$notifications")
+    refuse "$notifications deletes nothing from the keychain" "$found"
 
-    # Without a group it would look for the item among everything it reaches.
-    found=$(found_in '^[[:space:]]*kSecAttrAccessGroup: group,$' "$notifications/SharedKeys.swift")
+    found=$(found_in '\.write\(' "$notifications/SharedKeys.swift")
+    refuse "$notifications reads the machines' keys and never writes them" "$found"
+
+    # Without a group it would look for an item among everything it reaches, and have one
+    # land where the system puts it.
+    found=$(found_in '^[[:space:]]*kSecAttrAccessGroup: group,$' "$notifications/SharedItem.swift")
 
     [ -n "$found" ] ||
-        fail "$notifications/SharedKeys.swift does not name the access group it reads from"
+        fail "$notifications/SharedItem.swift does not name the access group it reads from"
 
     found=$(found_in 'FileManager|FileHandle|\.write\(to:|contentsOf:' "$notifications" | grep -v "^$notifications/SeenFile.swift:" || true)
     refuse "files are read and written in $notifications/SeenFile.swift alone" "$found"

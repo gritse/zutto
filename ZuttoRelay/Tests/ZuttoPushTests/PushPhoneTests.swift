@@ -48,8 +48,9 @@ struct PushPhoneTests {
     /// What is shown of a content by a phone that saw nothing before.
     private func shown(_ content: PushContent) throws -> PushNotice? {
         var seen = PushSeen()
+        var waiting = PushWaiting()
 
-        guard case .notice(let notice) = try PushShowing.of(payload(content), with: shared, seen: &seen, now: Self.made) else {
+        guard case .notice(let notice) = try PushShowing.of(payload(content), with: shared, seen: &seen, waiting: &waiting, now: Self.made) else {
             return nil
         }
 
@@ -66,11 +67,12 @@ struct PushPhoneTests {
             let payload = try Self.payload(phone: one.phone.uuidString, body: message.body)
             let envelope = try #require(PushEnvelope(payload))
             var seen = PushSeen()
+            var waiting = PushWaiting()
 
             #expect(envelope.phone == one.phone)
             #expect(try PushSeal.open(envelope.body, with: keys) == one.filled)
 
-            guard case .notice(let notice) = PushShowing.of(payload, with: shared, seen: &seen, now: Self.made + 1) else {
+            guard case .notice(let notice) = PushShowing.of(payload, with: shared, seen: &seen, waiting: &waiting, now: Self.made + 1) else {
                 Issue.record("\(message.name), sealed by \(message.sealedBy), is not shown")
 
                 continue
@@ -90,7 +92,8 @@ struct PushPhoneTests {
         )
         let shared = PushShared(machines: [PushShared.Machine(machine: "m", name: "Studio", reached: "as before", address: .random(), keys: keys)])
         var seen = PushSeen()
-        let showing = try PushShowing.of(Self.payload(phone: wrong.phone, body: wrong.body), with: shared, seen: &seen, now: Self.made)
+        var waiting = PushWaiting()
+        let showing = try PushShowing.of(Self.payload(phone: wrong.phone, body: wrong.body), with: shared, seen: &seen, waiting: &waiting, now: Self.made)
 
         // An id in lowercase is the same UUID here, so that message is a good one.
         guard wrong.phone == keys.phone.uuidString else {
@@ -149,11 +152,12 @@ struct PushPhoneTests {
 
     @Test func withoutKeysTheHarmlessTextStays() throws {
         var seen = PushSeen()
+        var waiting = PushWaiting()
         let payload = try payload(content())
 
-        #expect(PushShowing.of(payload, with: nil, seen: &seen, now: Self.made) == .asItCame(hasSound: true))
-        #expect(PushShowing.of(payload, with: PushShared(), seen: &seen, now: Self.made) == .asItCame(hasSound: true))
-        #expect(PushShowing.of([:], with: shared, seen: &seen, now: Self.made) == .asItCame(hasSound: true))
+        #expect(PushShowing.of(payload, with: nil, seen: &seen, waiting: &waiting, now: Self.made) == .asItCame(hasSound: true))
+        #expect(PushShowing.of(payload, with: PushShared(), seen: &seen, waiting: &waiting, now: Self.made) == .asItCame(hasSound: true))
+        #expect(PushShowing.of([:], with: shared, seen: &seen, waiting: &waiting, now: Self.made) == .asItCame(hasSound: true))
         #expect(seen == PushSeen())
     }
 
@@ -161,10 +165,11 @@ struct PushPhoneTests {
 
     @Test func aMessageThatComesAgainWithinTheHourIsShownWithoutASound() throws {
         var seen = PushSeen()
+        var waiting = PushWaiting()
         let payload = try payload(content())
 
-        guard case .notice(let first) = PushShowing.of(payload, with: shared, seen: &seen, now: Self.made),
-              case .notice(let second) = PushShowing.of(payload, with: shared, seen: &seen, now: Self.made + Self.hour - 1)
+        guard case .notice(let first) = PushShowing.of(payload, with: shared, seen: &seen, waiting: &waiting, now: Self.made),
+              case .notice(let second) = PushShowing.of(payload, with: shared, seen: &seen, waiting: &waiting, now: Self.made + Self.hour - 1)
         else {
             Issue.record("one of the two is not shown")
 
@@ -174,17 +179,18 @@ struct PushPhoneTests {
         #expect(first.hasSound)
         #expect(!second.hasSound)
         #expect(first.sentence == second.sentence)
-        #expect(PushShowing.of(payload, with: shared, seen: &seen, now: Self.made + Self.hour) == .asItCame(hasSound: false))
+        #expect(PushShowing.of(payload, with: shared, seen: &seen, waiting: &waiting, now: Self.made + Self.hour) == .asItCame(hasSound: false))
     }
 
     @Test func aMessageOlderThanADayIsNotShown() throws {
         var seen = PushSeen()
+        var waiting = PushWaiting()
 
         #expect(seen.take(content(), now: Self.made + 24 * Self.hour) == .tooOld(wasSeen: false))
         #expect(seen == PushSeen())
         #expect(seen.take(content(), now: Self.made + 24 * Self.hour - 1) == .news)
         #expect(seen.take(content(), now: Self.made + 24 * Self.hour) == .tooOld(wasSeen: true))
-        #expect(try PushShowing.of(payload(content()), with: shared, seen: &seen, now: Self.made + 24 * Self.hour) == .asItCame(hasSound: false))
+        #expect(try PushShowing.of(payload(content()), with: shared, seen: &seen, waiting: &waiting, now: Self.made + 24 * Self.hour) == .asItCame(hasSound: false))
     }
 
     /// The clocks of a machine and a phone differ.
@@ -224,6 +230,119 @@ struct PushPhoneTests {
         #expect(PushSeen(reading: nil) == PushSeen())
     }
 
+    // MARK: The number on the icon
+
+    /// What a phone with these machines makes of a message.
+    private func badge(_ content: PushContent, waiting: inout PushWaiting, seen: inout PushSeen, now: Int = made) throws -> Int? {
+        guard case .notice(let notice) = try PushShowing.of(payload(content), with: shared, seen: &seen, waiting: &waiting, now: now) else {
+            return nil
+        }
+
+        return notice.badge
+    }
+
+    @Test func theNumberIsTheSumOverAllMachines() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+        let other = shared.machines[0].phone
+
+        waiting.take([other: 2], among: [other, keys.phone])
+
+        #expect(try badge(content(id: "one", waiting: 1), waiting: &waiting, seen: &seen) == 3)
+        #expect(try badge(content(id: "two", at: Self.made + 1, waiting: 4), waiting: &waiting, seen: &seen) == 6)
+        #expect(try badge(content(.done, id: "three", at: Self.made + 2, waiting: 0), waiting: &waiting, seen: &seen) == 2)
+        #expect(waiting.sum(among: [other]) == 2)
+    }
+
+    /// One that was made before another arrives behind it: it is shown, and is no news of how
+    /// many wait.
+    @Test func anOlderMessageOfTheMachineLeavesTheNumber() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+
+        #expect(try badge(content(id: "new", at: Self.made, waiting: 1), waiting: &waiting, seen: &seen) == 1)
+        #expect(try badge(content(id: "old", at: Self.made - 1, waiting: 5), waiting: &waiting, seen: &seen) == nil)
+        #expect(waiting.sum(among: [keys.phone]) == 1)
+    }
+
+    @Test func whatIsNoNewsLeavesTheNumber() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+
+        #expect(try badge(content(waiting: 2), waiting: &waiting, seen: &seen) == 2)
+
+        let before = waiting
+
+        // The same message again, one that is too old, and one without a number.
+        #expect(try badge(content(waiting: 2), waiting: &waiting, seen: &seen) == nil)
+        #expect(try badge(content(id: "old", waiting: 7), waiting: &waiting, seen: &seen, now: Self.made + 25 * Self.hour) == nil)
+        #expect(try badge(content(.test, id: "test", at: Self.made + 1, waiting: nil), waiting: &waiting, seen: &seen) == nil)
+
+        // And the harmless text.
+        #expect(PushShowing.of([:], with: shared, seen: &seen, waiting: &waiting, now: Self.made) == .asItCame(hasSound: true))
+        #expect(waiting == before)
+    }
+
+    /// The app sees the list. What a message says later counts again, whichever clock is ahead.
+    @Test func theAppKnowsBetterUntilTheNextMessage() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+
+        _ = try badge(content(id: "one", waiting: 3), waiting: &waiting, seen: &seen)
+        waiting.take([keys.phone: 0], among: [keys.phone])
+        #expect(waiting.sum(among: [keys.phone]) == 0)
+
+        #expect(try badge(content(id: "late", at: Self.made - 1, waiting: 3), waiting: &waiting, seen: &seen) == nil)
+        #expect(try badge(content(id: "two", at: Self.made + 1, waiting: 1), waiting: &waiting, seen: &seen) == 1)
+    }
+
+    /// A machine whose clock was days ahead, and was set right.
+    @Test func aTimeFarAheadKeepsNothingOut() throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+
+        #expect(try badge(content(id: "ahead", at: Self.made + 48 * Self.hour, waiting: 5), waiting: &waiting, seen: &seen) == 5)
+        #expect(try badge(content(id: "right", waiting: 1), waiting: &waiting, seen: &seen) == 1)
+    }
+
+    @Test func aMachineThatIsNotThereAnyMoreDoesNotCount() {
+        let (one, two, three) = (UUID(), UUID(), UUID())
+        var waiting = PushWaiting()
+
+        waiting.take([one: 1, two: 2, three: 4], among: [one, two])
+        #expect(waiting.sum(among: [one, two, three]) == 3)
+        #expect(waiting.sum(among: [two]) == 2)
+
+        waiting.take([:], among: [two])
+        #expect(waiting.sum(among: [one, two]) == 2)
+
+        waiting.take([:], among: [])
+        #expect(waiting == PushWaiting())
+    }
+
+    @Test(arguments: [(-3, 0), (Int.min, 0), (Int.max, PushWaiting.most)])
+    func aNumberThatCannotBeIsBroughtIntoItsRange(said: Int, taken: Int) throws {
+        var waiting = PushWaiting()
+        var seen = PushSeen()
+
+        #expect(try badge(content(waiting: said), waiting: &waiting, seen: &seen) == taken)
+    }
+
+    @Test func theNumbersAreReadAsTheyWereWritten() throws {
+        let phone = try #require(UUID(uuidString: "2BC6B56C-B398-40EF-99D6-A42880978A87"))
+        var waiting = PushWaiting()
+
+        let isTaken = waiting.take(content(waiting: 2), from: phone, now: Self.made)
+
+        #expect(isTaken)
+        #expect(try String(decoding: #require(waiting.bytes), as: UTF8.self)
+            == #"{"format":1,"machines":{"2BC6B56C-B398-40EF-99D6-A42880978A87":{"at":1798570000000,"count":2}}}"#)
+        #expect(PushWaiting(reading: waiting.bytes) == waiting)
+        #expect(PushWaiting(reading: Data(#"{"format":1,"machines":{"2BC6B56C-B398-40EF-99D6-A42880978A87":{"count":2}}}"#.utf8)).sum(among: [phone]) == 2)
+        #expect(PushWaiting(reading: Data(#"{"format":2,"machines":{}}"#.utf8)) == PushWaiting())
+        #expect(PushWaiting(reading: nil) == PushWaiting())
+    }
+
     // MARK: What the phone keeps
 
     @Test func whatIsSharedIsReadAsItWasWritten() throws {
@@ -243,9 +362,10 @@ struct PushPhoneTests {
         let broken = text.replacingOccurrences(of: machine.key.base64URL, with: "AAEC")
         let read = try #require(PushShared(reading: Data(broken.utf8)))
         var seen = PushSeen()
+        var waiting = PushWaiting()
 
         #expect(read.machine(phone: keys.phone)?.keys == nil)
-        #expect(try PushShowing.of(payload(content()), with: read, seen: &seen, now: Self.made) == .asItCame(hasSound: true))
+        #expect(try PushShowing.of(payload(content()), with: read, seen: &seen, waiting: &waiting, now: Self.made) == .asItCame(hasSound: true))
         #expect(PushShared(reading: Data(text.replacingOccurrences(of: machine.address.text, with: "AAEC").utf8)) == nil)
     }
 

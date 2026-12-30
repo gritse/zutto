@@ -47,6 +47,14 @@ extension UNMutableNotificationContent {
             threadIdentifier = notice.thread
             sound = notice.hasSound ? .default : nil
 
+            if notice.sentence != .test {
+                categoryIdentifier = PushNotice.category
+            }
+
+            if let number = notice.badge {
+                badge = number as NSNumber
+            }
+
         case .asItCame(hasSound: true):
             break
 
