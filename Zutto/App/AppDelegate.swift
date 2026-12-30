@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             layoutStore: AppDelegate.makeLayoutStore(file: locations.layoutFile),
             layoutSaves: DelayedLayoutSave(),
             recentDirectories: AppDelegate.makeRecentDirectoriesStore(file: locations.recentDirectoriesFile),
+            presence: SystemUserPresence(),
             sounds: SystemSoundPlayer(),
             closeQuestions: CloseQuestionAlert(window: { AppDelegate.window }),
             app: termination,

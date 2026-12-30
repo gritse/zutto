@@ -38,6 +38,7 @@ struct FoldersStoreTests {
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             recentDirectories: InMemoryRecentDirectoriesStore(),
+            presence: FakeUserPresence(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

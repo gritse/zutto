@@ -33,6 +33,7 @@ struct WorkspacesRemoteStoreTests {
             layoutStore: layouts,
             layoutSaves: FakeLayoutSaveSchedule(),
             recentDirectories: InMemoryRecentDirectoriesStore(),
+            presence: FakeUserPresence(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

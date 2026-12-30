@@ -24,6 +24,7 @@ struct RecentDirectoriesStoreTests {
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             recentDirectories: recents,
+            presence: FakeUserPresence(),
             sounds: FakeSoundPlayer(),
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

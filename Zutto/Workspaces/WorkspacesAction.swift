@@ -103,6 +103,10 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// one or cleared the list.
     case recentDirectories(RecentDirectoriesAction)
 
+    /// What a look at whether somebody is at this Mac came to. The agents are told it, and no
+    /// view shows it.
+    case presence(PresenceAction)
+
     // MARK: Background sessions
 
     /// Something happened to what the window knows of Zutto's daemon: it was found

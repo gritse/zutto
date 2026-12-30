@@ -51,6 +51,7 @@ final class WorkspacesStore {
     let claudeSkillFolder: String
     private let remotes: RemotesHandler
     private let recentDirectories: RecentDirectoriesHandler
+    private let presence: PresenceHandler
     private let daemon: DaemonHandler
     private let catalogs: CatalogHandlers
 
@@ -75,6 +76,7 @@ final class WorkspacesStore {
     ///   - layoutSaves: What decides when a layout that changed is saved.
     ///   - recentDirectories: Where the directories the person worked in lately are
     ///     kept between launches.
+    ///   - presence: What tells whether somebody is at this Mac.
     ///   - sounds: What plays the sound of a tab that asks for attention.
     ///   - closeQuestions: What asks the person before something that is still running
     ///     is closed.
@@ -114,7 +116,7 @@ final class WorkspacesStore {
     ///   - clipboard: The clipboard a program in a tab reads and writes, as the
     ///     person allows it. Tests give one of their own.
     ///
-    /// None of the seventeen services, from `sessions` to `updates`, has a default, so
+    /// None of the eighteen services, from `sessions` to `updates`, has a default, so
     /// that no test or preview starts a shell, reaches the person's real config or
     /// layout, makes a sound, shows an alert, quits the app, copies settings, runs
     /// Claude Code, reads the person's list of machines, connects to one, asks the
@@ -129,6 +131,7 @@ final class WorkspacesStore {
         layoutStore: any LayoutStoring,
         layoutSaves: any LayoutSaveScheduling,
         recentDirectories: any RecentDirectoriesStoring,
+        presence: any UserPresence,
         sounds: any SoundPlaying,
         closeQuestions: any CloseQuestionAsking,
         app: any AppTerminating,
@@ -169,6 +172,7 @@ final class WorkspacesStore {
         claudeSkillFolder = claudeSkillInstaller.skillFolder
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.recentDirectories = RecentDirectoriesHandler(store: recentDirectories, timing: retryTiming)
+        self.presence = PresenceHandler(presence: presence)
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         imagePaste = ImagePasteHandler(
             connections: remoteConnections,
@@ -222,6 +226,10 @@ final class WorkspacesStore {
 
         self.recentDirectories.onAction = { [weak self] action in
             self?.send(.recentDirectories(action))
+        }
+
+        self.presence.onAction = { [weak self] action in
+            self?.send(.presence(action))
         }
 
         self.daemon.onAction = { [weak self] action in
@@ -519,6 +527,9 @@ final class WorkspacesStore {
 
         case .recentDirectories(let effect):
             recentDirectories.execute(effect)
+
+        case .presence(let effect):
+            presence.execute(effect)
 
         case .daemon(let effect):
             daemon.execute(effect)

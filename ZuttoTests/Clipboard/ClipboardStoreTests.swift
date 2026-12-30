@@ -23,6 +23,7 @@ struct ClipboardStoreTests {
             layoutStore: InMemoryLayoutStore(),
             layoutSaves: FakeLayoutSaveSchedule(),
             recentDirectories: InMemoryRecentDirectoriesStore(),
+            presence: FakeUserPresence(),
             sounds: sounds,
             closeQuestions: FakeCloseQuestions(),
             app: FakeAppTermination(),

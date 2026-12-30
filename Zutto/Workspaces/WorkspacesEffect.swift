@@ -35,6 +35,9 @@ nonisolated enum WorkspacesEffect: Equatable, Sendable {
     /// A side effect of listing the directories the person worked in lately.
     case recentDirectories(RecentDirectoriesEffect)
 
+    /// A side effect of knowing whether somebody is at this Mac.
+    case presence(PresenceEffect)
+
     /// A side effect of knowing where Zutto's daemon stands.
     case daemon(DaemonEffect)
 

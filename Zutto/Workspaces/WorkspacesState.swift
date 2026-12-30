@@ -66,6 +66,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// (`CatalogSettings.colors`). `nil` until then.
     var windowColors: WindowColors?
 
+    /// Whether somebody is at this Mac, or `nil` while that is not known: the agents are told
+    /// it (`WorkspacesState+Presence.swift`). No view shows it.
+    var isSomebodyThere: Bool?
+
     /// The size the config gives the window when it opens, until the window has it.
     var windowGridToApply: WindowGrid?
 

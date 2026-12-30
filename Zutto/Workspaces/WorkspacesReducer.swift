@@ -275,7 +275,7 @@ private nonisolated func reduce(
         // that are of no use any more are taken away at every launch, whatever this
         // one uses. The recent directories are read after the machines, as those of
         // a machine that is not listed any more go.
-        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)), .recentDirectories(.load)]
+        return [.remotes(.load)] + daemonCheck(in: state) + catalog + follow(result, in: &state) + [.ghosttyImport(.check), .claudeSkill(.checkAtLaunch), .daemon(.cleanUp(keepsLoginJob: state.config.usesBackgroundSessions)), .recentDirectories(.load), .presence(.watch)]
 
     case .endEverythingRequested:
         return state.requestEndingEverything()
@@ -488,6 +488,9 @@ private nonisolated func reduce(
 
     case .colorsApplied(let colors):
         return state.takeColorsInEffect(colors)
+
+    case .presence(.found(let isSomebodyThere)):
+        return state.takePresence(isSomebodyThere)
 
     case .imagePaste(let action):
         return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
@@ -1506,6 +1509,10 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.offerClaudeImportThroughAgent()
     } else if let machine = changes.turnedReady {
         effects += state.tellSettings(toMachine: machine)
+    }
+
+    if let machine = changes.turnedReady {
+        effects += state.tellPresence(to: machine)
     }
 
     // Only this Mac's agent is asked for the sessions to import.
