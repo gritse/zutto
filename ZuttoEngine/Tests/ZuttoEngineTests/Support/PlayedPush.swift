@@ -121,7 +121,12 @@ struct PlayedPush {
         while !waiting.isEmpty {
             for effect in mobileReduce(state: &state, action: waiting.removeFirst()) {
                 switch effect {
-                case .machines(.readFiles): waiting.append(.machines(.filesRead(machines: machines, hosts: .missing)))
+                case .machines(.readFiles):
+                    waiting.append(.machines(.filesRead(machines: machines, hosts: .missing)))
+
+                case .machines(.write(.machines(let records))):
+                    machines = .found(records)
+                    waiting.append(.machines(.wrote(.machines, succeeded: true)))
                 case .push(let effect): waiting += carryOut(effect).map(MobileAction.push)
                 default: break
                 }
@@ -175,11 +180,7 @@ struct PlayedPush {
     }
 
     private static func make(_ making: PushMaking) -> PushMade {
-        PushMade(
-            device: making.device ? PushShared.Device(id: UUID(), secret: .random()) : nil,
-            addresses: making.addresses.reduce(into: [:]) { $0[$1] = .random() },
-            machines: making.machines.map { PushShared.Machine(machine: $0.rawValue, name: "", address: .random(), keys: PushKeys()) }
-        )
+        PushMade(making, device: { PushShared.Device(id: UUID(), secret: .random()) }, address: PushSecret.random, keys: PushKeys.init)
     }
 }
 

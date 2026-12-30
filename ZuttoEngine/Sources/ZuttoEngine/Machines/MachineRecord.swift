@@ -17,10 +17,20 @@ nonisolated struct MachineRecord: Equatable, Sendable {
         HostPlace(host: host, port: port)
     }
 
+    /// How it is logged in to: where, and as whom. Another one may be another computer.
+    var login: Login {
+        Login(place: place, user: user)
+    }
+
     /// Whether logging in to this one is logging in to the other: at the same place,
     /// as the same user.
     func isReachedAs(_ other: MachineRecord) -> Bool {
-        place == other.place && user == other.user
+        login == other.login
+    }
+
+    nonisolated struct Login: Hashable, Sendable {
+        let place: HostPlace
+        let user: String
     }
 }
 

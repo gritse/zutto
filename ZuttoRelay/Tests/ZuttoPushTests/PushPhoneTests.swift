@@ -20,10 +20,10 @@ struct PushPhoneTests {
     private let shared: PushShared
 
     init() {
-        machine = PushShared.Machine(machine: "5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E", name: "Studio", address: .random(), keys: keys)
+        machine = PushShared.Machine(machine: "5B1D2C3E-4F5A-4B6C-8D7E-9F0A1B2C3D4E", name: "Studio", reached: "as before", address: .random(), keys: keys)
         shared = PushShared(
             device: PushShared.Device(id: UUID(), secret: .random()),
-            machines: [PushShared.Machine(machine: "other", name: "Workshop", address: .random(), keys: PushKeys()), machine]
+            machines: [PushShared.Machine(machine: "other", name: "Workshop", reached: "as before", address: .random(), keys: PushKeys()), machine]
         )
     }
 
@@ -62,7 +62,7 @@ struct PushPhoneTests {
         for message in PushVectors.all.messages {
             let one = try #require(PushVectors.all.cases.first { $0.name == message.name })
             let keys = try one.keys
-            let shared = PushShared(machines: [PushShared.Machine(machine: "m", name: "Studio", address: .random(), keys: keys)])
+            let shared = PushShared(machines: [PushShared.Machine(machine: "m", name: "Studio", reached: "as before", address: .random(), keys: keys)])
             let payload = try Self.payload(phone: one.phone.uuidString, body: message.body)
             let envelope = try #require(PushEnvelope(payload))
             var seen = PushSeen()
@@ -88,7 +88,7 @@ struct PushPhoneTests {
             privateKey: #require(Data(base64URL: wrong.phonePrivateKey)),
             secret: #require(PushSecret(text: wrong.secret))
         )
-        let shared = PushShared(machines: [PushShared.Machine(machine: "m", name: "Studio", address: .random(), keys: keys)])
+        let shared = PushShared(machines: [PushShared.Machine(machine: "m", name: "Studio", reached: "as before", address: .random(), keys: keys)])
         var seen = PushSeen()
         let showing = try PushShowing.of(Self.payload(phone: wrong.phone, body: wrong.body), with: shared, seen: &seen, now: Self.made)
 

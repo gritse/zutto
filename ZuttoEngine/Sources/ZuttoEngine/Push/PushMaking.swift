@@ -12,7 +12,7 @@ nonisolated struct PushMaking: Equatable, Sendable {
     var addresses: [Machine.ID] = []
 
     /// The machines that get keys and an address.
-    var machines: [Machine.ID] = []
+    var machines: [MachineRecord] = []
 
     var isNothing: Bool {
         !device && addresses.isEmpty && machines.isEmpty

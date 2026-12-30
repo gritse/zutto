@@ -126,9 +126,44 @@ struct KeptFormatTests {
         #expect(machine.name == "Workshop")
         #expect(machine.keys != nil)
 
+        // Worked out by another program.
+        #expect(machine.reached == Golden.records[0].login.mark(for: phone))
+
         // The extension reads the same bytes by itself.
         #expect(PushShared(reading: Golden.shared) == shared)
         #expect(try KeptFormat.bytes(of: shared) == Golden.shared)
+    }
+
+    /// What an app wrote before there was a field, as the ones that can be missing now: it is
+    /// read, or an update would throw the keys away.
+    @Test func whatHasNotEveryFieldIsStillRead() {
+        #expect(KeptFormat.reading(bytes(#"{"format":1,"on":true,"states":["blocked"]}"#), as: PushFile.self) == .found(PushFile(on: true)))
+        #expect(KeptFormat.reading(bytes(#"{"format":1,"leaving":[],"machines":[]}"#), as: PushShared.self) == .found(PushShared()))
+
+        // And what a newer app added is skipped.
+        #expect(KeptFormat.reading(bytes(#"{"format":1,"later":{"a":1},"on":true,"states":["blocked"]}"#), as: PushFile.self) == .found(PushFile(on: true)))
+    }
+
+    /// One login, however it was typed, has one mark, and no other has it.
+    @Test func howAMachineIsReachedIsComparedByItsMark() {
+        let phone = UUID()
+        let record = MachineRecord.sample(host: "Workshop.Example.", user: "zoë")
+        let same = MachineRecord.sample(2, name: "Another name", host: "workshop.example", user: "zoe\u{308}")
+        let others = [
+            MachineRecord.sample(host: "workshop.example", port: 2222, user: "zoë"),
+            .sample(host: "workshop.example", user: "root"),
+            .sample(host: "attic.example", user: "zoë"),
+            .sample(host: "workshop.example\",\"22", port: 22, user: "zoë"),
+        ]
+
+        #expect(record.isReachedAs(same))
+        #expect(record.login.mark(for: phone) == same.login.mark(for: phone))
+        #expect(record.login.mark(for: phone) != record.login.mark(for: UUID()))
+
+        for other in others {
+            #expect(!record.isReachedAs(other))
+            #expect(record.login.mark(for: phone) != other.login.mark(for: phone))
+        }
     }
 
     @Test func whatIsSharedHasTheNameTheExtensionKnows() {

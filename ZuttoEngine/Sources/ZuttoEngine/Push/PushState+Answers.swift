@@ -26,7 +26,7 @@ nonisolated extension PushState {
 
         shared.device = nil
         shared.machines = []
-        reached = [:]
+        logins = [:]
         registered = nil
         stored = nil
         isOwed = false

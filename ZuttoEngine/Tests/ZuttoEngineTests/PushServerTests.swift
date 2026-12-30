@@ -12,7 +12,7 @@ import ZuttoPush
 /// makes of what comes back.
 struct PushServerTests {
     private static let device = PushShared.Device(id: UUID(uuidString: "7C9E6679-7425-40DE-944B-E07FC1F90AE7")!, secret: PushSecret(Data(repeating: 7, count: 32))!)
-    private static let machine = PushShared.Machine(machine: "m", name: "Studio", address: PushSecret(Data(repeating: 9, count: 32))!, keys: PushKeys())
+    private static let machine = PushShared.Machine(machine: "m", name: "Studio", reached: "as before", address: PushSecret(Data(repeating: 9, count: 32))!, keys: PushKeys())
     private static let registration = PushRegistration(app: PushApp(identifier: "com.secfolder.Zutto", environment: .production), token: "ab01", machines: [machine])
 
     private static func server(_ root: URL) -> PushServer {

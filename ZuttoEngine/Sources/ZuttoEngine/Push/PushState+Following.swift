@@ -86,22 +86,24 @@ nonisolated extension PushState {
     private mutating func follow(_ records: [MachineRecord]) -> PushMaking {
         var making = PushMaking()
         var machines: [PushShared.Machine] = []
-        var reached: [Machine.ID: Reached] = [:]
+        var logins: [Machine.ID: MachineRecord.Login] = [:]
 
         for record in records.prefix(Self.limit) {
-            let isElsewhere = self.reached[record.id].map { $0 != Reached(record) } ?? false
+            // Reached otherwise, it may be another computer, also when it was edited in a run
+            // that ended before its new keys were kept.
+            guard var machine = shared.machines.first(where: { $0.machine == record.id.rawValue }),
+                  self.logins[record.id] == record.login || machine.reached == record.login.mark(for: machine.phone) else {
+                making.machines.append(record)
 
-            reached[record.id] = Reached(record)
-
-            if !isElsewhere, var machine = shared.machines.first(where: { $0.machine == record.id.rawValue }) {
-                machine.name = record.name
-                machines.append(machine)
-            } else {
-                making.machines.append(record.id)
+                continue
             }
+
+            machine.name = record.name
+            machines.append(machine)
+            logins[record.id] = record.login
         }
 
-        self.reached = reached
+        self.logins = logins
         shared.machines = machines
         making.device = shared.device == nil
 

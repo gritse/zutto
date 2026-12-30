@@ -7,6 +7,9 @@
 /// last.
 ///
 ///     {"format":1,"on":true,"registered":{"at":1798570000000,"body":"<SHA-256, base64url>","refresh_after":86400},"states":["blocked"]}
+///
+/// **A field that is added later has to be optional**, here and in `registered`: a file from
+/// before does not have it, and one that is not read says that nobody is to be told.
 nonisolated struct PushFile: Codable, Equatable, Sendable {
     /// What a registration was that the server stored.
     struct Registered: Codable, Equatable, Sendable {

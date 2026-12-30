@@ -67,9 +67,9 @@ nonisolated struct PushState: Equatable, Sendable {
     /// Whether every machine is to have another address.
     var needsAddresses = false
 
-    /// How each machine was reached when it got its keys: another place or user may be
-    /// another computer, which must not go on under them.
-    var reached: [Machine.ID: Reached] = [:]
+    /// How each machine is known to have been reached as its keys were made, so that the
+    /// hash that is kept with them is not made anew at every action.
+    var logins: [Machine.ID: MachineRecord.Login] = [:]
 
     // MARK: What the person allows, and what Apple gives
 
@@ -127,17 +127,6 @@ nonisolated struct PushState: Equatable, Sendable {
 
     /// When the server was last told again for that.
     var healed: ContinuousClock.Instant?
-
-    /// How a machine is reached.
-    struct Reached: Equatable, Sendable {
-        let place: HostPlace
-        let user: String
-
-        init(_ record: MachineRecord) {
-            place = record.place
-            user = record.user
-        }
-    }
 }
 
 nonisolated extension PushState {

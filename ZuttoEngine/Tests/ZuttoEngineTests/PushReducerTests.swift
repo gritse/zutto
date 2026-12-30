@@ -295,6 +295,36 @@ struct PushReducerTests {
         #expect(play.look().filter { if case .writeKeys = $0 { true } else { false } } == [.writeKeys(play.shared)])
     }
 
+    /// The list says the other address, and the run ended before the keys did.
+    @Test func anEditWhoseKeysWereNotKeptAnyMoreCountsAtTheNextStart() throws {
+        var play = PlayedPush.on(machines: [Self.one, Self.two])
+        let before = play.shared
+        var edited = Self.one
+
+        edited.host = "other.example"
+        play.machines = .found([edited, Self.two])
+        play.restart()
+
+        #expect(play.shared.machines[0].phone != before.machines[0].phone)
+        #expect(play.shared.machines[0].key != before.machines[0].key)
+        #expect(play.shared.machines[1] == before.machines[1])
+        #expect(play.keys == .found(play.shared))
+        #expect(try #require(play.sent).registration.subscriptions.map(\.id) == play.shared.machines.map(\.phone))
+    }
+
+    /// The same place, typed otherwise, is no other computer.
+    @Test func anAddressTypedOtherwiseKeepsItsKeys() {
+        var play = PlayedPush.on()
+        let before = play.shared
+
+        play.send(.machines(.change(Self.one.id, to: .sample(host: "Workshop.Example."))))
+        #expect(play.shared == before)
+
+        play.restart()
+        #expect(play.shared == before)
+        #expect(play.requests.count == 1)
+    }
+
     @Test func aMachineThatWentIsTakenOffTheServer() throws {
         var play = PlayedPush.on(machines: [Self.one, Self.two])
 
