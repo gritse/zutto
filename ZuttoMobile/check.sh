@@ -216,8 +216,16 @@ check_text() {
     found=$(found_in 'volume(Available|Total)Capacity|systemFreeSize|systemSize|statv?fs|getattrlist|activeInputModes' "$app" "$engine/Sources" "$ssh/Sources")
     refuse "the app asks neither for the disk's space nor for the active keyboards: a use needs a reason in PrivacyInfo.xcprivacy" "$found"
 
-    found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit|UserNotifications)|URLSession|WKWebView' "$app")
-    refuse "the keychain, the network and the notifications are $engine's, and no screen's" "$found"
+    found=$(found_in 'SecItem|SecureEnclave|import +(Security|CryptoKit|Network|WebKit)|URLSession|WKWebView' "$app")
+    refuse "the keychain and the network are $engine's, and no screen's" "$found"
+
+    # Only an app's delegate is told of Apple's token and of what arrives while the app is in
+    # front, and hands both to the engine.
+    found=$(found_in 'import +UserNotifications|UNUserNotificationCenter\.|(un)?registerForRemoteNotifications' "$app" | grep -v "^$app/App/AppDelegate.swift:" || true)
+    refuse "notifications are $engine's, and only App/AppDelegate.swift hears of them from the system" "$found"
+
+    found=$(found_in 'requestAuthorization|setBadgeCount|applicationIconBadgeNumber|removeAllDelivered|(un)?registerForRemoteNotifications\(' "$app")
+    refuse "$engine asks the person for notifications, and has the number on the icon" "$found"
 
     # A picture or a file that is attached is copied and made smaller before the engine keeps it.
     found=$(found_in 'FileManager|FileHandle|\.write\(to:' "$app" | grep -v "^$app/Message/AttachmentMaker.swift:" || true)
@@ -493,6 +501,11 @@ $files"
     found=$(printf '%s\n' "$found" | grep -v "^$engine/Sources/$engine/Push/PushServer.swift:" || true)
     refuse "the push server is asked in $engine's Push/PushServer.swift alone, and nothing else is reached but through $ssh" "$found"
 
+    # One place speaks to the system about notifications: a store that is made up, or a
+    # test's, never does.
+    found=$(found_in 'UserNotifications|UNUserNotification|UNNotification' "$engine/Sources" | grep -v "^$engine/Sources/$engine/Push/SystemNotifications.swift:" || true)
+    refuse "the system's notifications are in $engine's Push/SystemNotifications.swift alone" "$found"
+
     found=$(found_in 'UserDefaults|@AppStorage' "$engine/Sources")
     refuse "$engine keeps nothing in the user defaults" "$found"
 
@@ -537,7 +550,7 @@ $files"
     found=$(grep -L -E '^#if DEBUG$' "$engine/Sources/$engine/Preview/Played/PlayedScreen.swift" "$engine/Sources/$engine/Preview/Played/RecordedProgram.swift" || true)
     refuse "the recorded screens of $engine's previews, one of which looks like Claude Code's, are inside #if DEBUG" "$found"
 
-    found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|URLSession|PushServer\(|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -vE 'Fake(SSHConnector|PushServer)\(\)' || true)
+    found=$(found_in 'SystemKeychain|DeviceKeys|SSHConnector\(|SystemNetworkWatch|SystemNotifications|URLSession|PushServer\(|(^|[^A-Za-z])NW[A-Z]' "$engine/Sources/$engine/Preview" | grep -vE 'Fake(SSHConnector|PushServer)\(\)' || true)
     refuse "$engine's Preview names nothing of the phone's own: what it plays reaches neither the keychain nor a network" "$found"
 
     found=$(outside_debug 'KeptFolder' "$(find "$engine/Sources/$engine/Preview" -name '*.swift' | LC_ALL=C sort)")

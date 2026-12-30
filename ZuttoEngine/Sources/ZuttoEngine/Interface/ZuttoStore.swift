@@ -247,6 +247,7 @@ public final class ZuttoStore {
         }
 
         state.push.app = services.pushApp
+        state.push.messages = services.pushMessages
         state.push.phoneName = services.deviceName
 
         lists.onAction = { [weak self] action in

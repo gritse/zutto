@@ -35,7 +35,7 @@ struct RootScreen: View {
             } else if store.showsWelcome, !store.isDemo {
                 WelcomeScreen(addMachine: { add() }, tryDemo: { shown?.tryDemo() }, about: { sheet = .about })
             } else {
-                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() }, about: { sheet = .about })
+                MachinesScreen(open: { sheet = .open($0) }, edit: { sheet = .edit($0) }, add: { add() }, notifications: { sheet = .notifications }, about: { sheet = .about })
             }
         }
         .task(id: store.knowsItsMachines ? store.machines.map(\.id) : nil) {
@@ -52,6 +52,7 @@ struct RootScreen: View {
             case .add(let draft): AddMachineSheet(draft: draft)
             case .open(let machine): AddMachineSheet(machine: machine, beginsWithForm: false)
             case .edit(let machine): AddMachineSheet(machine: machine, beginsWithForm: true)
+            case .notifications: NotificationsSheet()
             case .about: AboutSheet()
             }
         }

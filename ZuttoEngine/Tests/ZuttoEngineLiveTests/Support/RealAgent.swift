@@ -37,6 +37,9 @@ final class RealAgent {
     let background = FakeBackgroundTime()
     let network = FakeNetworkWatch()
 
+    /// The phone's notifications: the person allows them.
+    let notifications = FakeNotifications()
+
     /// The folder of the agent's sockets and its catalog: short, as a socket's path
     /// holds 103 bytes and a session's is named by a UUID.
     private let folder = URL(filePath: "/tmp/zutto-e-\(UUID().uuidString.prefix(8).lowercased())", directoryHint: .isDirectory)
@@ -83,7 +86,13 @@ final class RealAgent {
         )
 
         services.tabTimes = tabTimes
+        services.notifications = notifications
+        services.pushTokens = notifications
         store = ZuttoStore(services: services)
+
+        notifications.onToken = { [weak store] in
+            store?.took(notificationToken: $0)
+        }
 
         // After every action the state and what carries it out say the same.
         store.afterSend = { [weak store] in

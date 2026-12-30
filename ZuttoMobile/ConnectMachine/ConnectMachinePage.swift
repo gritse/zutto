@@ -24,12 +24,21 @@ struct ConnectMachinePage: View {
     /// when the connection goes meanwhile: the machine is saved.
     @State private var wasAdded = false
 
+    /// Whether the screen about notifications is over this one.
+    @State private var showsNotifications = false
+
     var body: some View {
         ZStack {
             // It is gone for the moment in which the sheet of a removed machine closes.
             if let machine = store.machine(id) {
                 if wasAdded {
-                    MachineAddedScreen(name: machine.name, endsAtLogout: machine.endsAtLogout, finish: finish, addAnother: addAnother)
+                    MachineAddedScreen(
+                        name: machine.name,
+                        endsAtLogout: machine.endsAtLogout,
+                        openNotifications: offersNotifications ? { showsNotifications = true } : nil,
+                        finish: finish,
+                        addAnother: addAnother
+                    )
                 } else if let question = machine.hostKeyQuestion {
                     HostKeyScreen(question: question, trust: { store.trust(question) }, cancel: edit)
                 } else {
@@ -49,6 +58,9 @@ struct ConnectMachinePage: View {
                 MachineAddedSound.play()
             }
         }
+        .sheet(isPresented: $showsNotifications) {
+            NotificationsSheet()
+        }
         .toolbar {
             ConnectMachineToolbar(isShown: isSaved && !isAsking && !wasAdded, finish: finish)
         }
@@ -58,6 +70,12 @@ struct ConnectMachinePage: View {
     /// that stays through the tries the engine makes by itself is one failure.
     private var hasFailed: Bool {
         store.machine(id).map { ConnectionNotice($0.standing).look == .problem } ?? false
+    }
+
+    /// Whoever has them on knows of them, and the demo sends none. The way there stays while the
+    /// person is there and turns them on.
+    private var offersNotifications: Bool {
+        !store.isDemo && (!store.notifications.isOn || showsNotifications)
     }
 
     private var isConnected: Bool {

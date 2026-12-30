@@ -45,6 +45,9 @@ nonisolated struct PushState: Equatable, Sendable {
     /// What the server is told this app is.
     var app = PushApp(identifier: "", environment: .production)
 
+    /// Where the machines' agents hand it their messages.
+    var messages = PushHost.messages
+
     /// What this phone is called, for the agents' logs.
     var phoneName = ""
 

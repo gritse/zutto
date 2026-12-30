@@ -1,0 +1,108 @@
+//
+//  NotificationsUITests.swift
+//  ZuttoMobileUITests
+//
+
+import XCTest
+
+/// The screen about notifications, on made-up machines whose person allows them or does not.
+@MainActor
+final class NotificationsUITests: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    private func opened(on scene: String) -> XCUIApplication {
+        let app = XCUIApplication.launched(on: scene)
+
+        app.chooseFromMenu("Notifications")
+        app.navigationBars["Notifications"].awaited()
+
+        return app
+    }
+
+    private func turnOn(in app: XCUIApplication) {
+        let on = app.switches["When a Tab Needs You"].awaited()
+
+        XCTAssertEqual(on.value as? String, "0")
+        on.switches.firstMatch.tap()
+        app.switches["Also When One Failed"].awaited()
+        XCTAssertEqual(on.value as? String, "1")
+    }
+
+    private func text(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    func testTheyAreTurnedOnAndEachMachineSaysWhereItStands() {
+        let app = opened(on: "notifications")
+
+        text("Your machines encrypt it.", in: app).awaited()
+        turnOn(in: app)
+
+        for state in ["Turns on at the next connection", "Update Zutto there", "It cannot reach Zutto’s push server"] {
+            text(state, in: app).awaited()
+        }
+
+        XCTAssertFalse(text("Your machines encrypt it.", in: app).exists)
+
+        // Two of the four tell this phone, and one of them reaches the server.
+        XCTAssertEqual(app.buttons.matching(identifier: "Test").count, 2)
+        app.buttons["Test"].firstMatch.tap()
+        text("It arrived.", in: app).awaited()
+
+        app.navigationBars["Notifications"].buttons["Close"].tap()
+        app.navigationBars["Notifications"].awaitGone()
+
+        // It stays as it was left, and goes off again.
+        app.chooseFromMenu("Notifications")
+
+        let on = app.switches["When a Tab Needs You"].awaited()
+
+        XCTAssertEqual(on.value as? String, "1")
+        on.switches.firstMatch.tap()
+        text("Your machines encrypt it.", in: app).awaited()
+        XCTAssertFalse(app.buttons["Test"].exists)
+    }
+
+    func testWhoRefusedThemIsLedToTheSettings() {
+        let app = opened(on: "notificationsDenied")
+
+        turnOn(in: app)
+        text("Notifications are turned off for Zutto in Settings.", in: app).awaited()
+        XCTAssertTrue(app.buttons["Open Settings"].isHittable)
+    }
+
+    /// The line on "Connected" leads there and back.
+    func testWhoAddedAMachineIsToldOfThem() {
+        let app = XCUIApplication.launched(on: "quiet")
+        let line = app.buttons["Notifications: get told when a tab needs you"]
+
+        app.chooseFromMenu("Add Machine")
+        app.textFields["Host"].awaited().tap()
+        app.textFields["Host"].typeText("attic.local")
+        app.textFields["User"].tap()
+        app.textFields["User"].typeText("robin")
+        app.navigationBars["New Machine"].buttons["Add"].tap()
+        app.buttons["Trust and Log In"].awaited().tap()
+
+        line.awaited().tap()
+        turnOn(in: app)
+        app.navigationBars["Notifications"].buttons["Close"].tap()
+
+        app.staticTexts["Connected"].awaited()
+        line.awaitGone()
+        app.buttons["Done"].tap()
+        app.row("attic.local").awaited()
+    }
+
+    func testTheDemoSaysThatItSendsNothing() {
+        let app = XCUIApplication.launched(on: "firstLaunch")
+
+        app.buttons["Try the Demo"].awaited().tap()
+        app.chooseFromMenu("Notifications")
+
+        text("This is the demo", in: app).awaited()
+        XCTAssertFalse(app.switches["When a Tab Needs You"].awaited().isEnabled)
+    }
+}

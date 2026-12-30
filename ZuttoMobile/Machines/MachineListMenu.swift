@@ -5,12 +5,14 @@
 
 import SwiftUI
 
-/// What can be done with the list as a whole, another machine for it, and what this app is.
+/// What can be done with the list as a whole, another machine for it, what the machines
+/// tell this phone, and what this app is.
 struct MachineListMenu: View {
     let canSelect: Bool
     let select: () -> Void
     let edit: () -> Void
     let add: () -> Void
+    let notifications: () -> Void
     let about: () -> Void
 
     var body: some View {
@@ -27,6 +29,8 @@ struct MachineListMenu: View {
             }
 
             Section {
+                Button("Notifications", systemImage: "bell") { notifications() }
+
                 Button("About Zutto", systemImage: "info.circle") { about() }
             }
         }
@@ -34,5 +38,5 @@ struct MachineListMenu: View {
 }
 
 #Preview {
-    MachineListMenu(canSelect: true, select: {}, edit: {}, add: {}, about: {})
+    MachineListMenu(canSelect: true, select: {}, edit: {}, add: {}, notifications: {}, about: {})
 }

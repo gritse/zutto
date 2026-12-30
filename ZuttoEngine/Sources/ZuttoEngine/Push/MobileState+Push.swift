@@ -70,7 +70,7 @@ nonisolated extension MobileState {
         return CatalogPush(
             phone: machine.phone.uuidString,
             name: CatalogLimits.kept(push.phoneName, bytes: 96),
-            endpoint: PushHost.messages.absoluteString,
+            endpoint: push.messages.absoluteString,
             address: machine.address.text,
             scheme: CatalogPush.hpkeP384,
             key: recipient.publicKeyBytes.base64URL,

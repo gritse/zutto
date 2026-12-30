@@ -13,6 +13,10 @@ struct MachineAddedScreen: View {
     /// Whether its tabs end once this app is left, which the person has to know before they start something there.
     var endsAtLogout = false
 
+    /// Leads to where the person can be told when a tab needs them; `nil` where that is on
+    /// already, or cannot be turned on.
+    var openNotifications: (() -> Void)?
+
     let finish: () -> Void
     let addAnother: () -> Void
 
@@ -46,6 +50,11 @@ struct MachineAddedScreen: View {
                     .frame(maxWidth: 480)
                     .padding(.top, isLow ? 4 : 16)
                 }
+
+                if let openNotifications {
+                    NotificationsLine(open: openNotifications)
+                        .padding(.top, endsAtLogout || isLow ? 0 : 16)
+                }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 24)
@@ -67,4 +76,8 @@ struct MachineAddedScreen: View {
 
 #Preview("Ends at logout") {
     MachineAddedScreen(name: "studio.local", endsAtLogout: true, finish: {}, addAnother: {})
+}
+
+#Preview("With the way to notifications") {
+    MachineAddedScreen(name: "studio.local", openNotifications: {}, finish: {}, addAnother: {})
 }

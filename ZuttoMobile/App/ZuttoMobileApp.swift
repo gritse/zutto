@@ -15,6 +15,8 @@ import ZuttoTerminal
 /// demo it is another store, and the screens begin anew (`ShownStore`).
 @main
 struct ZuttoMobileApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
+
     var body: some Scene {
         WindowGroup {
             // Made here and not with the app, which begins before the system has it.

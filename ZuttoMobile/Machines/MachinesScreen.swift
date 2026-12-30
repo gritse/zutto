@@ -18,6 +18,7 @@ struct MachinesScreen: View {
     let open: (Machine) -> Void
     let edit: (Machine) -> Void
     let add: () -> Void
+    let notifications: () -> Void
     let about: () -> Void
 
     /// The tab whose terminal is open.
@@ -108,6 +109,7 @@ struct MachinesScreen: View {
                         select: { select() },
                         edit: { setEditing(true) },
                         add: add,
+                        notifications: notifications,
                         about: about,
                         makeWorkspace: { makeWorkspace(on: $0) },
                         makeFolder: { askForFolder(on: $0) }
@@ -226,7 +228,7 @@ struct MachinesScreen: View {
 #Preview {
     let store = ZuttoStore.preview()
 
-    MachinesScreen(open: { _ in }, edit: { _ in }, add: {}, about: {})
+    MachinesScreen(open: { _ in }, edit: { _ in }, add: {}, notifications: {}, about: {})
         .environment(store)
         .environment(TerminalPictures())
         .environment(MessageDrafts(store.messages))
@@ -235,7 +237,7 @@ struct MachinesScreen: View {
 #Preview("Machines in trouble") {
     let store = ZuttoStore.preview(.troubles)
 
-    MachinesScreen(open: { _ in }, edit: { _ in }, add: {}, about: {})
+    MachinesScreen(open: { _ in }, edit: { _ in }, add: {}, notifications: {}, about: {})
         .environment(store)
         .environment(TerminalPictures())
         .environment(MessageDrafts(store.messages))

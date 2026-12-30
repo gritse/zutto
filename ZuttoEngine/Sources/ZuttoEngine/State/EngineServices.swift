@@ -45,6 +45,9 @@ struct EngineServices {
     /// The server that passes messages of the machines on to this phone.
     var pushServer: any PushServing
 
+    /// Where the machines' agents hand it their messages, which they are told.
+    var pushMessages = PushHost.messages
+
     /// What that server is told this app is.
     var pushApp: PushApp
 
@@ -100,7 +103,8 @@ extension EngineServices {
     /// For a test that connects for real, on a Mac: the network, the system's time
     /// and a folder of the test's own, with the keychain and the keys in memory, and
     /// a network and a time after leaving that a test plays. On a machine it reaches
-    /// the agents of the tests' own kind, never a person's own or a Debug build's.
+    /// the agents of the tests' own kind, never a person's own or a Debug build's, and
+    /// those are told of a push server on this Mac, where nothing listens.
     /// The phone's own services are made for iOS alone (`ZuttoStore+Live.swift`).
     static func real(
         keeping folder: URL,
@@ -121,6 +125,7 @@ extension EngineServices {
             background: background,
             network: network,
             pushServer: FakePushServer(),
+            pushMessages: URL(string: "https://127.0.0.1:9/v1/push")!,
             pushApp: PushApp(identifier: "a test", environment: .sandbox),
             notifications: NoNotifications(),
             pushTokens: NoNotifications(),
