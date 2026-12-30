@@ -72,7 +72,7 @@ struct PushStoreTests {
         #expect(registration.target == "ab01")
         #expect(device == shared?.device)
         #expect(bench.pushServer.requests.count == 1)
-        #expect(store.state.push.request == nil)
+        #expect(store.state.push.server.request == nil)
 
         // The next run finds all of it, and has nothing to say.
         let next = await bench.store()
@@ -100,7 +100,7 @@ struct PushStoreTests {
         let store = await bench.store()
 
         store.send(.push(.turn(on: true)))
-        #expect(await eventually { bench.timing.waits.contains(.seconds(5)) && store.state.push.pause != nil })
+        #expect(await eventually { bench.timing.waits.contains(.seconds(5)) && store.state.push.server.pause != nil })
         #expect(bench.pushServer.requests.count == 1)
 
         bench.timing.elapse(.seconds(5))
@@ -119,7 +119,7 @@ struct PushStoreTests {
 
         store.send(.push(.turn(on: false)))
         bench.pushServer.isHeld = false
-        #expect(await eventually { store.state.push.pause != nil })
+        #expect(await eventually { store.state.push.server.pause != nil })
 
         bench.network.change()
         #expect(await eventually { bench.timing.waits.contains(.seconds(60)) })
@@ -249,7 +249,7 @@ struct PushStoreTests {
         await store.whenTheKeychainIsQuiet()
 
         #expect(store.state.push.token == nil)
-        #expect(store.state.push.request == nil)
+        #expect(store.state.push.server.request == nil)
     }
 
     /// The folder on the phone keeps it as every file, in no backup.

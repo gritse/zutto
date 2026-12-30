@@ -170,7 +170,7 @@ struct PlayedPush {
 
     /// Ends the wait before the next request.
     mutating func endWait() {
-        if let number = state.push.pause?.number {
+        if let number = state.push.server.pause?.number {
             send(.waited(number))
         }
     }

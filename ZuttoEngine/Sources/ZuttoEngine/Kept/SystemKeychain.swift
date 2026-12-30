@@ -15,8 +15,8 @@ internal import ZuttoPush
 ///   unlocked. **They lie in the app's own access group, by its name**, and are looked for
 ///   there alone: in the other this phone's key would lie where the extension reads. An older
 ///   app named none, and its items lie in the same group, as its only one.
-/// - `push` lies in the group that app and extension share, and is readable once the phone
-///   was unlocked since it started, as messages come to a locked phone.
+/// - `push` and `waiting` lie in the group that app and extension share, and are readable once
+///   the phone was unlocked since it started, as messages come to a locked phone.
 nonisolated struct SystemKeychain: KeychainKeeping {
     /// What the items are kept under, beside each item's own name. A test has its own.
     var service = PushShared.service

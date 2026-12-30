@@ -348,9 +348,9 @@ struct PushOrderTests {
 
             if play.asked != nil {
                 play.answer(arrive())
-            } else if play.state.push.pause != nil {
+            } else if play.state.push.server.pause != nil {
                 play.endWait()
-            } else if let device = play.state.push.endingAgain.first {
+            } else if let device = play.state.push.server.endingAgain.first {
                 play.send(.endAgain(device))
             } else {
                 break
@@ -361,7 +361,7 @@ struct PushOrderTests {
 
         #expect(steps < 60, "it does not come to an end")
         #expect(push.isOn == wantsIt)
-        #expect(push.stop == nil)
+        #expect(push.server.stop == nil)
         #expect(play.keys.found ?? PushShared() == push.shared)
         #expect((play.file.found ?? PushFile()).on == wantsIt)
         #expect(push.shared.leaving.isEmpty)

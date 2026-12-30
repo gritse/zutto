@@ -60,11 +60,11 @@ nonisolated extension Notifications {
             return .offline
         }
 
-        if push.isServerSilent {
+        if push.server.isSilent {
             return .serverSilent
         }
 
-        if push.stop != nil || isANewerApps {
+        if push.server.stop != nil || isANewerApps {
             return .appTooOld
         }
 

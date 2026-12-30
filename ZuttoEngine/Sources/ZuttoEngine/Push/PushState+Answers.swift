@@ -28,12 +28,12 @@ nonisolated extension PushState {
         shared.machines = []
         logins = [:]
         registered = nil
-        stored = nil
-        isOwed = false
+        server.stored = nil
+        server.isOwed = false
         needsAddresses = false
         told = [:]
         counted = [:]
-        isServerSilent = false
+        server.isSilent = false
     }
 
     mutating func take(_ answer: PushServerAnswer, to registration: PushRegistration, as device: PushShared.Device, at now: Int) -> [PushEffect] {
@@ -41,9 +41,9 @@ nonisolated extension PushState {
         let answer = answer == .ended ? .noAnswer : answer
 
         if answer == .noAnswer {
-            unanswered.insert(device.id)
+            server.unanswered.insert(device.id)
         } else {
-            unanswered.remove(device.id)
+            server.unanswered.remove(device.id)
         }
 
         note(answer)
@@ -55,29 +55,29 @@ nonisolated extension PushState {
 
         switch answer {
         case .stored(let refreshAfter):
-            failures = 0
-            wrongSecrets = 0
-            takenAddresses = 0
-            stored = registration
+            server.failures = 0
+            server.wrongSecrets = 0
+            server.takenAddresses = 0
+            server.stored = registration
             registered = PushFile.Registered(at: now, body: registration.mark, refreshAfter: refreshAfter)
 
         case .wrongSecret:
             beginAnew(insteadOf: nil)
 
         case .addressTaken:
-            takenAddresses += 1
+            server.takenAddresses += 1
 
-            if takenAddresses == 1 {
+            if server.takenAddresses == 1 {
                 needsAddresses = true
             } else {
                 beginAnew(insteadOf: device)
             }
 
         case .mistake:
-            stop = .appIsTooOld
+            server.stop = .appIsTooOld
 
         case .tooMany, .unavailable, .noAnswer, .ended:
-            isOwed = true
+            server.isOwed = true
         }
 
         return wait(after: answer)
@@ -86,8 +86,8 @@ nonisolated extension PushState {
     /// Whether the server says anything of use, which the person is told while it does not.
     private mutating func note(_ answer: PushServerAnswer) {
         switch answer {
-        case .noAnswer, .unavailable, .tooMany: isServerSilent = true
-        case .stored, .ended, .wrongSecret, .addressTaken, .mistake: isServerSilent = false
+        case .noAnswer, .unavailable, .tooMany: server.isSilent = true
+        case .stored, .ended, .wrongSecret, .addressTaken, .mistake: server.isSilent = false
         }
     }
 
@@ -96,11 +96,11 @@ nonisolated extension PushState {
 
         switch answer {
         case .ended:
-            failures = 0
+            server.failures = 0
 
             // Its last registration may still be on its way, and would make it anew.
-            if unanswered.remove(device.id) != nil {
-                endingAgain.insert(device.id)
+            if server.unanswered.remove(device.id) != nil {
+                server.endingAgain.insert(device.id)
 
                 return [.waitToEndAgain(device.id, Self.endsAgainAfter)]
             }
@@ -108,11 +108,11 @@ nonisolated extension PushState {
             shared.leaving.removeAll { $0 == device }
 
         case .wrongSecret:
-            unanswered.remove(device.id)
+            server.unanswered.remove(device.id)
             shared.leaving.removeAll { $0 == device }
 
         case .stored, .addressTaken, .mistake:
-            givenUp.insert(device.id)
+            server.givenUp.insert(device.id)
 
         case .tooMany, .unavailable, .noAnswer:
             break
@@ -125,10 +125,10 @@ nonisolated extension PushState {
     ///
     /// - Parameter device: The registration, when it may be this phone's and is to be ended.
     private mutating func beginAnew(insteadOf device: PushShared.Device?) {
-        wrongSecrets += 1
+        server.wrongSecrets += 1
 
-        guard wrongSecrets == 1 else {
-            stop = .refused
+        guard server.wrongSecrets == 1 else {
+            server.stop = .refused
 
             return
         }
@@ -139,7 +139,7 @@ nonisolated extension PushState {
 
         shared.device = nil
         registered = nil
-        stored = nil
+        server.stored = nil
     }
 
     /// Waits before the next request, where the answer says so.
@@ -160,15 +160,15 @@ nonisolated extension PushState {
     }
 
     private mutating func nextWait() -> Duration {
-        failures += 1
+        server.failures += 1
 
-        return Self.waits[min(failures, Self.waits.count) - 1]
+        return Self.waits[min(server.failures, Self.waits.count) - 1]
     }
 
     private mutating func wait(_ time: Duration, isTheServers: Bool) -> PushEffect {
-        pauses += 1
-        pause = Pause(number: pauses, isTheServers: isTheServers)
+        server.pauses += 1
+        server.pause = PushServerState.Pause(number: server.pauses, isTheServers: isTheServers)
 
-        return .wait(pauses, time)
+        return .wait(server.pauses, time)
     }
 }

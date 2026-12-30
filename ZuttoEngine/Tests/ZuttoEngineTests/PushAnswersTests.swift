@@ -42,7 +42,7 @@ struct PushAnswersTests {
         play.answer(.stored(refreshAfter: 7_200))
 
         #expect(play.file.found?.registered == PushFile.Registered(at: play.now, body: mark, refreshAfter: 7_200))
-        #expect(play.state.push.request == nil)
+        #expect(play.state.push.server.request == nil)
     }
 
     /// What changed while a request was under way is told behind it, one at a time.
@@ -90,7 +90,7 @@ struct PushAnswersTests {
         play.send(.networkChanged(at: play.moment))
 
         #expect(play.requests.count == 2)
-        #expect(play.state.push.stop == .refused)
+        #expect(play.state.push.server.stop == .refused)
 
         play.restart()
         #expect(play.requests.count == 3)
@@ -104,7 +104,7 @@ struct PushAnswersTests {
         play.send(.token("cd02"))
         play.answer(.wrongSecret)
 
-        #expect(play.state.push.stop == nil)
+        #expect(play.state.push.server.stop == nil)
         #expect(play.requests.count == 4)
     }
 
@@ -134,7 +134,7 @@ struct PushAnswersTests {
         #expect(play.shared.leaving == [old])
 
         play.answer(.addressTaken)
-        #expect(play.state.push.stop == .refused)
+        #expect(play.state.push.server.stop == .refused)
         #expect(play.shared.device == new)
         #expect(play.shared.leaving == [old])
         #expect(play.requests.last == .end(old))
@@ -149,7 +149,7 @@ struct PushAnswersTests {
         play.send(.token("cd02"))
 
         #expect(play.requests.count == 1)
-        #expect(play.state.push.stop == .appIsTooOld)
+        #expect(play.state.push.server.stop == .appIsTooOld)
 
         play.restart()
         #expect(play.requests.count == 2)

@@ -58,14 +58,14 @@ nonisolated extension PushState {
 
     /// The network is another one, or the app is back: whoever was not reached may be now.
     mutating func tryAgainNow() {
-        failures = 0
+        server.failures = 0
 
         if token == nil {
             hasAskedForToken = false
         }
 
-        if pause?.isTheServers == false {
-            pause = nil
+        if server.pause?.isTheServers == false {
+            server.pause = nil
         }
     }
 
@@ -150,7 +150,7 @@ nonisolated extension PushState {
         if let device = made.device {
             shared.device = device
             registered = nil
-            stored = nil
+            server.stored = nil
         }
 
         for (id, address) in made.addresses {
@@ -236,37 +236,37 @@ nonisolated extension PushState {
     /// Tells the server what it does not know yet, one thing at a time: first who this phone
     /// is, then which registration it is no more.
     private mutating func tell(isListKnown: Bool) -> [PushEffect] {
-        guard request == nil, pause == nil, areKeysKept else {
+        guard server.request == nil, server.pause == nil, areKeysKept else {
             return []
         }
 
-        if isOn, isListKnown, permission == .allowed, stop == nil, let token, let device = shared.device {
+        if isOn, isListKnown, permission == .allowed, server.stop == nil, let token, let device = shared.device {
             let registration = PushRegistration(app: app, token: token, machines: shared.machines)
 
-            let isKnown = registration == stored || registration.mark == registered?.body
+            let isKnown = registration == server.stored || registration.mark == registered?.body
 
-            if isOwed || !isKnown {
+            if server.isOwed || !isKnown {
                 // If the app ends before the answer, nobody knows which of the two the server
                 // has: the next run tells it again.
                 if !isKnown {
                     registered = nil
-                    stored = nil
+                    server.stored = nil
                 }
 
-                isOwed = false
-                request = .register(registration, device)
+                server.isOwed = false
+                server.request = .register(registration, device)
 
                 return [.register(registration, device)]
             }
 
-            stored = registration
+            server.stored = registration
         }
 
-        guard let device = shared.leaving.first(where: { !givenUp.contains($0.id) && !endingAgain.contains($0.id) }) else {
+        guard let device = shared.leaving.first(where: { !server.givenUp.contains($0.id) && !server.endingAgain.contains($0.id) }) else {
             return []
         }
 
-        request = .end(device)
+        server.request = .end(device)
 
         return [.end(device)]
     }

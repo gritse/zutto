@@ -76,10 +76,10 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         }
 
         push.isOn = true
-        push.stop = nil
-        push.failures = 0
-        push.wrongSecrets = 0
-        push.takenAddresses = 0
+        push.server.stop = nil
+        push.server.failures = 0
+        push.server.wrongSecrets = 0
+        push.server.takenAddresses = 0
         push.asking = .person
         push.isPermissionStale = false
 
@@ -96,7 +96,7 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         push.endRegistration()
         push.token = nil
         push.hasAskedForToken = false
-        push.unknown = [:]
+        push.server.unknown = [:]
 
         return [.giveUpToken, .takeNoticesAway]
 
@@ -175,11 +175,11 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         }
 
     case .answered(let answer, let now):
-        guard let request = push.request else {
+        guard let request = push.server.request else {
             break
         }
 
-        push.request = nil
+        push.server.request = nil
 
         switch request {
         case .register(let registration, let device): return push.take(answer, to: registration, as: device, at: now)
@@ -187,25 +187,25 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
         }
 
     case .waited(let number):
-        if push.pause?.number == number {
-            push.pause = nil
+        if push.server.pause?.number == number {
+            push.server.pause = nil
         }
 
     case .endAgain(let device):
-        push.endingAgain.remove(device)
+        push.server.endingAgain.remove(device)
 
     case .unknownAddress(let machine, let at, let now):
-        guard push.isOn, push.unknown[machine] != at else {
+        guard push.isOn, push.server.unknown[machine] != at else {
             break
         }
 
         // One that comes too soon is not noted, so that it counts when it is said again.
-        if let healed = push.healed, now - healed < PushState.healsAfter {
+        if let healed = push.server.healed, now - healed < PushState.healsAfter {
             break
         }
 
-        push.unknown[machine] = at
-        push.healed = now
+        push.server.unknown[machine] = at
+        push.server.healed = now
         push.oweAnother()
         push.token = nil
         push.hasAskedForToken = false
