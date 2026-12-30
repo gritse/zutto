@@ -13,6 +13,7 @@ import Foundation
 /// ~/Library/Application Support/Zutto/Catalog/lock
 /// ~/Library/Application Support/Zutto/Catalog/settings.json
 /// ~/Library/Application Support/Zutto/Catalog/programs.json
+/// ~/Library/Application Support/Zutto/Catalog/push.json
 /// ```
 ///
 /// A debug build has its own in `Zutto.debug/`, as it has its own sessions.
@@ -57,6 +58,13 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
     /// not know the file leaves it alone.
     public var programs: String {
         folder + "/programs.json"
+    }
+
+    /// The phones that are told when a program needs the person, with what each was told
+    /// (`PushFile`): one object, beside the catalog and not in it, so that no subscriber is
+    /// told how a phone is reached and an agent that does not know the file leaves it alone.
+    public var push: String {
+        folder + "/push.json"
     }
 
     /// The folder the holders of the catalog's sessions write the scripts of the shell
