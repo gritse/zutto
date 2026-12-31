@@ -8,8 +8,9 @@
 /// needs no other app.
 ///
 /// ```
-/// {"app":"9A0E…","facts":{"dark":false,"front":true,"idle":12},"kind":"mac","visible":["8F3A…"]}
-/// {"app":"9A0E…","away":"quit","facts":{"idle":0},"kind":"mac"}
+/// {"app":"9A0E…","facts":{"dark":false,"front":true,"idle":12},"heard":{"input":"3w5e11264sgsf-117","now":"3w5e11264sgsf-118"},
+///  "kind":"mac","visible":["8F3A…"]}
+/// {"app":"9A0E…","away":"quit","facts":{"idle":0},"heard":{"input":"3w5e11264sgsf-118"},"kind":"mac"}
 /// ```
 ///
 /// Each one takes the place of everything the app said before: what it leaves out is not known.
@@ -57,6 +58,46 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
         }
     }
 
+    /// What an app had heard from the agent, as the marks of its events (`CatalogEvent.mark`),
+    /// given back as they are.
+    ///
+    /// A word can be under way for a while, and by the time it arrives something else may have
+    /// happened. So when it arrives says nothing of what the person saw: they can have seen only
+    /// what the app had heard. Without a mark, or with one of another agent, it had heard nothing.
+    public struct Heard: Codable, Equatable, Sendable {
+        /// The last mark the app had when it says this: goes with `visible`.
+        public var now: String?
+
+        /// The last one it had when the last input was made: goes with `idle`. An input from before
+        /// an event was heard shows nothing of it, also when the app has heard it by now.
+        public var input: String?
+
+        public init(now: String? = nil, input: String? = nil) {
+            self.now = now
+            self.input = input
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case now
+            case input
+        }
+
+        public init(from decoder: any Decoder) {
+            self.init()
+
+            guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+                return
+            }
+
+            now = Self.kept(container.forgiving(String.self, forKey: .now))
+            input = Self.kept(container.forgiving(String.self, forKey: .input))
+        }
+
+        private static func kept(_ mark: String?) -> String? {
+            mark.flatMap { $0.utf8.count <= CatalogClient.longestMark ? $0 : nil }
+        }
+    }
+
     // MARK: The words there are
 
     /// The kinds of apps. Others come later, and an agent takes one it does not know.
@@ -88,6 +129,9 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
     /// How many bytes a kind or the name of a fact has at most.
     public static let longestWord = 32
 
+    /// How many bytes a mark has at most: a longer one is none.
+    public static let longestMark = 64
+
     // MARK: What it says
 
     /// This run of the app, or this phone: a UUID. After a new connection the same one is the
@@ -103,15 +147,19 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
     /// The sessions of this machine that are on the screen, by their ids.
     public var visible: [String]
 
+    /// What the app had heard from the agent.
+    public var heard: Heard
+
     /// Why the app goes now, or `nil` while it stays: until it speaks again it counts for
     /// nothing, whatever its facts say. A word that is not known is `quit`.
     public var away: String?
 
-    public init(app: String? = nil, kind: String? = nil, facts: [String: Fact] = [:], visible: [String] = [], away: String? = nil) {
+    public init(app: String? = nil, kind: String? = nil, facts: [String: Fact] = [:], visible: [String] = [], heard: Heard = Heard(), away: String? = nil) {
         self.app = app
         self.kind = kind
         self.facts = facts
         self.visible = visible
+        self.heard = heard
         self.away = away
     }
 
@@ -120,6 +168,7 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
         case kind
         case facts
         case visible
+        case heard
         case away
     }
 
@@ -134,6 +183,7 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
         app = container.forgiving(String.self, forKey: .app)
         kind = container.forgiving(String.self, forKey: .kind)
         away = container.forgiving(String.self, forKey: .away)
+        heard = container.forgiving(Heard.self, forKey: .heard) ?? Heard()
         visible = Array((container.forgiving(listOf: String.self, forKey: .visible) ?? []).prefix(Self.mostVisible))
 
         let named = (container.forgiving(namesOf: Fact.self, forKey: .facts) ?? [:])
@@ -154,6 +204,10 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
 
         if !visible.isEmpty {
             try container.encode(visible, forKey: .visible)
+        }
+
+        if heard != Heard() {
+            try container.encode(heard, forKey: .heard)
         }
     }
 }

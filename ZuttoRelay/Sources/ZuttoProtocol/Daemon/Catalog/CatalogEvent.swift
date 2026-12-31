@@ -17,7 +17,7 @@
 /// {"event":"split_changed","revision":15,"split":{"id":"5C0D…","layout":{…}}}
 /// {"event":"folder_added","folder":{"id":"7E0F…","name":"Infra"},"index":0,"revision":16}
 /// {"event":"folder_moved","folder":{"folder":"7E0F…","id":"8A1B…","name":"DNS"},"index":1,"revision":17}
-/// {"event":"status","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
+/// {"event":"status","mark":"3w5e11264sgsf-118","statuses":{"8F3A…":[{"app":"claude","id":"","state":"done"}]},"titles":{"8F3A…":"vim"}}
 /// {"event":"status","statuses":{},"windows":{"8F3A…":""}}
 /// ```
 ///
@@ -91,6 +91,12 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
     /// now, empty for none, by the session's id, as its holder tells.
     public var windows: [String: String]?
 
+    /// In a `snapshot` and a `status` event (0.1.12): how far a subscriber heard what programs
+    /// report once it has this event. An app gives it back as it is (`CatalogClient.Heard`), and
+    /// reads nothing out of it: the text is the agent's own. It stays true over another
+    /// connection, and says nothing to another agent.
+    public var mark: String?
+
     /// In a `facts` event: what runs in sessions now, by the session's id, each
     /// whole.
     public var facts: [String: CatalogFacts]?
@@ -117,6 +123,7 @@ public nonisolated struct CatalogEvent: Codable, Equatable, Sendable {
         case statuses
         case titles
         case windows
+        case mark
         case facts
     }
 }

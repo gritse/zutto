@@ -337,8 +337,11 @@ private nonisolated func takeReports(of event: CatalogEvent, into known: inout M
         known.titles = event.titles ?? [:]
         known.windows = (event.windows ?? [:]).filter { !$0.value.isEmpty }
         known.facts = known.facts.filter { sessions.contains($0.key) }
+        known.mark = event.mark
 
     case CatalogEvent.statusWord:
+        known.mark = event.mark
+
         for (session, records) in event.statuses ?? [:] {
             known.statuses[session] = records.isEmpty ? nil : records
         }

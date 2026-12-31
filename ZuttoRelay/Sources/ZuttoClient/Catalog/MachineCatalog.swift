@@ -31,6 +31,12 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
     public internal(set) var titles: [String: String] = [:]
     public internal(set) var facts: [String: CatalogFacts] = [:]
 
+    /// How far this app heard what programs there report: the mark of the last event it took that
+    /// says so (`CatalogEvent.mark`), to be given back in what the app says of itself
+    /// (`CatalogClient.Heard`). It stays when the connection ends, as it is as true then. `nil`
+    /// for an agent that gives none.
+    public internal(set) var mark: String?
+
     /// Which Zutto's window shows a session, as the agent said last on the connection
     /// there is, by the session's id; none for a session nobody shows. The rules of an
     /// open tab go by each word as it comes (`CatalogChanges.shownElsewhere`), never by

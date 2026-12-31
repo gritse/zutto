@@ -131,8 +131,14 @@ struct CatalogRequestExamplesTests {
         (#"{"ask":"presence","id":0,"presence":{"idle":12,"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150, idle: 12))),
         // What an app says of itself, from 0.1.12: again and again, and a last time as it goes.
         (
-            #"{"ask":"client","client":{"app":"\#(c)","facts":{"dark":false,"front":true,"idle":12},"kind":"mac","visible":["\#(s)"]},"id":0}"#,
-            .client(id: 0, CatalogClient(app: c, kind: "mac", facts: ["idle": .secondsAgo(12), "front": .flag(true), "dark": .flag(false)], visible: [s]))
+            #"{"ask":"client","client":{"app":"\#(c)","facts":{"dark":false,"front":true,"idle":12},"heard":{"input":"r-117","now":"r-118"},"kind":"mac","visible":["\#(s)"]},"id":0}"#,
+            .client(id: 0, CatalogClient(
+                app: c,
+                kind: "mac",
+                facts: ["idle": .secondsAgo(12), "front": .flag(true), "dark": .flag(false)],
+                visible: [s],
+                heard: CatalogClient.Heard(now: "r-118", input: "r-117")
+            ))
         ),
         (
             #"{"ask":"client","client":{"app":"\#(c)","away":"quit","facts":{"idle":0},"kind":"mac"},"id":-3}"#,

@@ -111,10 +111,10 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
 
     /// What says that the person saw something at an app, which is then done with.
     public enum Seen: String, CaseIterable, Sendable {
-        /// An input at that computer after it began.
+        /// An input at that computer, made when the app had heard of it (`CatalogClient.Heard`).
         case input
 
-        /// The tab was on the screen of that app after it began.
+        /// The tab was on the screen of that app, which had heard of it.
         case visible
 
         case never

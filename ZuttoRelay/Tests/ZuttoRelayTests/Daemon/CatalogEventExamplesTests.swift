@@ -155,6 +155,8 @@ struct CatalogEventExamplesTests {
             .status([id: [CatalogProgramStatus(id: "", state: "done", app: "claude")]])
         ),
         (#"{"event":"status","statuses":{"\#(id)":[]}}"#, .status([id: []])),
+        // How far a subscriber heard with it, from 0.1.12.
+        (#"{"event":"status","mark":"r-118","statuses":{"\#(id)":[]}}"#, marked("r-118", .status([id: []]))),
         // When each state of a record last began (0.1.9), in milliseconds since 1970,
         // left out of a record whose holder said no time.
         (
@@ -241,5 +243,13 @@ struct CatalogEventExamplesTests {
     @Test(arguments: [#"{"working":"1000"}"#, #"{"working":1000.5}"#, #"[1000]"#, "1000"])
     func timesThatAreNoObjectOfWholeNumbersCannotBeRead(entered: String) {
         #expect(Self.status(#"{"entered":\#(entered),"id":"","state":"working"}"#) == nil)
+    }
+
+    private static func marked(_ mark: String, _ event: CatalogEvent) -> CatalogEvent {
+        var event = event
+
+        event.mark = mark
+
+        return event
     }
 }
