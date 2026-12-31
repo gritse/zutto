@@ -10,13 +10,13 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// The word of who is at the Mac on a connection that is watched (`CatalogHandler`), against
+/// The word an app says of itself on a connection that is watched (`CatalogHandler`), against
 /// a fake agent and time the test moves: the connection is found out as if the word had not
 /// been sent, whenever it was, and whatever is answered to it.
 @MainActor
 struct PresenceOnAConnectionTests {
     private static let machine = CatalogMachine.machine("Work")
-    private static let word = MachineCatalog.presence(isSomebodyThere: true, sinceInput: .zero, zutto: "zutto")
+    private static let word = CatalogRequest.client(id: CatalogOwnID.client, CatalogClient(app: "zutto", kind: CatalogClient.mac))
 
     /// How long the heartbeat waits from one look to the next.
     private static let turn = Duration.milliseconds(1250)
@@ -54,8 +54,8 @@ struct PresenceOnAConnectionTests {
     /// quiet, ten for the `ping` and the turn that finds it, whether a word was sent
     /// into the silence or not, before the `ping` or behind it.
     @Test(arguments: [nil, 0, 1, 2, 3, 4, 5, 8] as [Int?])
-    func networkThatGoesIsNoticedAsSoonWithAWordOnItsWay(turnOfTheWord: Int?) async throws {
-        let word = try #require(Self.word)
+    func networkThatGoesIsNoticedAsSoonWithAWordOnItsWay(turnOfTheWord: Int?) async {
+        let word = Self.word
         let run = Run()
         var turns = 0
 
@@ -86,8 +86,8 @@ struct PresenceOnAConnectionTests {
     /// of no wake: the agent is not busy with the word, so the connection is dead after
     /// three seconds and made anew, not proven.
     @Test(arguments: [false, true])
-    func wakeWithoutANoticeGivesUpAsDeadWithAWordOnItsWay(isWordOnItsWay: Bool) async throws {
-        let word = try #require(Self.word)
+    func wakeWithoutANoticeGivesUpAsDeadWithAWordOnItsWay(isWordOnItsWay: Bool) async {
+        let word = Self.word
         let run = Run()
 
         run.agent.answersPings = false
@@ -114,8 +114,8 @@ struct PresenceOnAConnectionTests {
     /// Done, refused by an agent that does not know the word, or never answered: the
     /// connection stays, and the window's catalog is as it was.
     @Test(arguments: [machine, .thisMac], [0, 64, nil] as [Int32?])
-    func noAnswerToAWordChangesAnything(on machine: CatalogMachine, status: Int32?) async throws {
-        let word = try #require(Self.word)
+    func noAnswerToAWordChangesAnything(on machine: CatalogMachine, status: Int32?) async {
+        let word = Self.word
         let run = Run(of: machine)
 
         await run.connect()
@@ -148,11 +148,10 @@ struct PresenceOnAConnectionTests {
         run.handler.stop()
     }
 
-    /// Presence, and what an app says of itself, are only told: whoever asks for a phone's messages, or tells an agent
-    /// its settings, waits for the answer.
-    @Test func everyOtherRequestIsWaitedFor() throws {
-        #expect(try #require(Self.word).isWaitedFor == false)
-        #expect(!CatalogRequest.client(id: CatalogOwnID.client, CatalogClient()).isWaitedFor)
+    /// What an app says of itself is only told: whoever asks for a phone's messages, or tells an
+    /// agent its settings, waits for the answer.
+    @Test func everyOtherRequestIsWaitedFor() {
+        #expect(!Self.word.isWaitedFor)
 
         let words = [
             CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord, CatalogRequest.pushLogWord,

@@ -132,7 +132,7 @@ struct PushAgentsTests {
     /// all others.
     @Test func theIdsAreNobodyElses() {
         let ids = [CatalogOwnID.pushSubscribe, CatalogOwnID.pushUnsubscribe, CatalogOwnID.pushTest]
-        let others = [CatalogOwnID.presence, CatalogOwnID.ping, CatalogOwnID.settings]
+        let others = [CatalogOwnID.client, CatalogOwnID.ping, CatalogOwnID.settings]
 
         #expect(Set(ids + others).count == 6)
         #expect((ids + others).allSatisfy { $0 > CatalogOwnID.firstCheck && $0 < 1 })

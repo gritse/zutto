@@ -25,7 +25,6 @@ public nonisolated extension CatalogRequest {
     static let pushSubscribeWord = "push_subscribe"
     static let pushUnsubscribeWord = "push_unsubscribe"
     static let pushTestWord = "push_test"
-    static let presenceWord = "presence"
     static let clientWord = "client"
     static let pushLogWord = "push_log"
 
@@ -216,15 +215,6 @@ public nonisolated extension CatalogRequest {
         var request = CatalogRequest(ask: pushTestWord, id: id)
 
         request.push = CatalogPush(phone: phone)
-
-        return request
-    }
-
-    /// Says whether somebody is at the Mac of the Zutto that asks, for so many seconds.
-    static func presence(id: Int, _ presence: CatalogPresence) -> CatalogRequest {
-        var request = CatalogRequest(ask: presenceWord, id: id)
-
-        request.presence = presence
 
         return request
     }

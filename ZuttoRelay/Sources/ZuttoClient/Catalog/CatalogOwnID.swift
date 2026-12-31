@@ -9,12 +9,8 @@
 /// no two askers take the same: a reply taken for another's leaves its own request
 /// waiting, and a request that waits too long has a good connection given up.
 public nonisolated enum CatalogOwnID {
-    /// What a window tells an agent of who is at its Mac (`presence`), again and again. The
-    /// app's, as its settings are. An agent before 0.1.12 refuses it, which is no fault.
-    public static let presence = 0
-
-    /// What an app tells an agent of itself (`client`), in place of `presence`: an app says
-    /// one of the two.
+    /// What an app tells an agent of itself (`client`), again and again. An agent before 0.1.12
+    /// refuses it, which is no fault.
     public static let client = 0
 
     /// The heartbeat's `ping` (`CatalogHandler`).

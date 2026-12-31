@@ -172,7 +172,7 @@ final class WorkspacesStore {
         claudeSkillFolder = claudeSkillInstaller.skillFolder
         remotes = RemotesHandler(loader: remoteMachinesLoader, connections: remoteConnections, enter: sessions.enter(_:in:))
         self.recentDirectories = RecentDirectoriesHandler(store: recentDirectories, timing: retryTiming)
-        self.presence = PresenceHandler(presence: presence)
+        self.presence = PresenceHandler(presence: presence, timing: retryTiming)
         self.daemon = DaemonHandler(watcher: daemon, cleanup: daemonCleanup)
         imagePaste = ImagePasteHandler(
             connections: remoteConnections,

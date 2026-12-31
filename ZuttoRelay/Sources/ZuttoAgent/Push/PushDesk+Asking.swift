@@ -90,9 +90,7 @@ extension PushDesk {
     }
 
     /// Takes what an app says of itself, in place of all it said before.
-    ///
-    /// - Parameter heard: What it had heard, where its marks do not say it.
-    func client(_ request: CatalogRequest, heard: PushHeard? = nil, on connection: AnyObject, revision: Int) -> CatalogReply {
+    func client(_ request: CatalogRequest, on connection: AnyObject, revision: Int) -> CatalogReply {
         guard let app = request.client?.app.flatMap(UUID.init(uuidString:))?.uuidString else {
             return .notApplicable(id: request.id, "app is no UUID")
         }
@@ -102,41 +100,11 @@ extension PushDesk {
         }
 
         let client = request.client ?? CatalogClient()
-        let heard = heard ?? PushHeard(now: report(of: client.heard.now), input: report(of: client.heard.input))
+        let heard = PushHeard(now: report(of: client.heard.now), input: report(of: client.heard.input))
 
         take(.said(client, app: app, kind: kind, heard: heard, connection: number(of: connection)))
 
         return .done(id: request.id, revision: revision)
-    }
-
-    /// Takes who is at the Mac of a Zutto that says no facts yet: as a Mac that has its last
-    /// input to say, or that goes. It says no marks, so it is taken to have heard of everything
-    /// at once.
-    func presence(_ request: CatalogRequest, on connection: AnyObject, revision: Int) -> CatalogReply {
-        let limits = 0...600
-
-        guard let seconds = request.presence?.seconds, limits.contains(seconds) else {
-            return .notApplicable(id: request.id, "seconds is no number from 0 to \(limits.upperBound)")
-        }
-
-        let idle = request.presence?.idle ?? 0
-
-        guard limits.contains(idle) else {
-            return .notApplicable(id: request.id, "idle is no number from 0 to \(limits.upperBound)")
-        }
-
-        var facts = CatalogRequest(ask: CatalogRequest.clientWord, id: request.id)
-
-        facts.client = CatalogClient(
-            app: request.presence?.zutto,
-            kind: CatalogClient.mac,
-            facts: [CatalogClient.idle: .secondsAgo(idle)],
-            away: seconds > 0 ? nil : CatalogClient.quit
-        )
-
-        let heard = PushHeard(input: clock().flatMap { decider.lastReport(before: $0.steady - idle * 1_000) })
-
-        return client(facts, heard: heard, on: connection, revision: revision)
     }
 
     /// Sends a phone a message at once, tries once, and answers with how that went. A phone

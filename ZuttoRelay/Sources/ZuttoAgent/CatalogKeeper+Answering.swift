@@ -46,8 +46,7 @@ extension CatalogKeeper {
 
             return take(settingsOf: request)
 
-        case CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord, CatalogRequest.presenceWord,
-             CatalogRequest.clientWord:
+        case CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord, CatalogRequest.clientWord:
             guard !isClosed else {
                 return .handingOver(id: request.id)
             }

@@ -145,6 +145,30 @@ struct FrontWindowTests {
         #expect(AppCommand.closeTab.isEnabled(in: state) == !isInTheDock)
     }
 
+    /// Whether anything of the window can be seen, as soon as it is there and as it changes.
+    @Test func windowSaysWhetherItIsCovered() {
+        final class Window: NSWindow {
+            var isSeen = false
+            override var occlusionState: OcclusionState { isSeen ? .visible : [] }
+        }
+
+        let window = Window(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: .titled, backing: .buffered, defer: true)
+        let watch = WindowKeyWatchView()
+        var covered: [Bool] = []
+
+        window.isReleasedWhenClosed = false
+        watch.covered = { covered.append($0) }
+        window.contentView?.addSubview(watch)
+        #expect(covered == [true])
+
+        for isSeen in [true, false] {
+            window.isSeen = isSeen
+            NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        }
+
+        #expect(covered == [true, false, true])
+    }
+
     @Test func watchTellsOfTheOtherWindowsAlone() {
         let about = makeWindow()
         let update = makeWindow()

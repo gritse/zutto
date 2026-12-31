@@ -29,8 +29,11 @@ import Foundation
 /// Whatever the action did, the time the person spends in the directory in front
 /// counts for the recent directories: see `followDirectoryInFront`.
 ///
-/// Whatever the action did, this Mac is looked at while there is an agent to tell who is
-/// there: see `followAgentsToTell(wasThereOne:)`.
+/// Whatever the action did, this Mac is looked at while there is an agent to tell of it, and
+/// at once when something changed that it is told: see `followMacFacts(wasThereOne:)`.
+///
+/// Whatever the action did, the app quits only once the agents that answer were told that it
+/// does: see `sayGoodbyeBeforeQuitting(_:)`.
 ///
 /// Whatever the action did, the tab in front, when it is a catalog's and not attached
 /// yet, is attached: see `attachShownTabsOfCatalog`.
@@ -67,6 +70,8 @@ nonisolated func workspacesReduce(
 
     var effects = reduce(state: &state, action: action, keyboardIsThere: &keyboardIsThere)
 
+    effects = state.sayGoodbyeBeforeQuitting(effects) + state.followGoodbye(after: action)
+
     state.forgetStaleSplitResize()
     state.forgetRenamePopoversOffScreen()
 
@@ -90,7 +95,7 @@ nonisolated func workspacesReduce(
     state.noteSelections(movedBy: effects)
     effects += state.followImagePasteNotes()
     effects += state.followDirectoryInFront()
-    effects += state.followAgentsToTell(wasThereOne: wasThereAnAgentToTell)
+    effects += state.followMacFacts(wasThereOne: wasThereAnAgentToTell)
 
     // First, so that a reply reaches a session before the action's own effects end it
     // or let go of it.
@@ -331,6 +336,11 @@ private nonisolated func reduce(
 
         return []
 
+    case .windowCovered(let isCovered):
+        state.isWindowCovered = isCovered
+
+        return []
+
     case .windowMinimized(let isMinimized):
         state.isWindowMinimized = isMinimized
 
@@ -388,6 +398,10 @@ private nonisolated func reduce(
         let fromBeforeAnUpdate = state.catalog.machines[.thisMac]?.sessionsLeftFromBeforeAnUpdate ?? []
         let wasEndingEverything = state.endingEverything != nil
         let changes = catalogReduce(catalog: &state.catalog, action: action)
+
+        if case .replied(let machine, let reply) = action {
+            state.takeAnswerToFacts(reply, from: machine)
+        }
 
         state.noteAgentUpdate(after: action)
         state.withdrawOutdatedRemotesQuestion()
@@ -494,8 +508,8 @@ private nonisolated func reduce(
     case .colorsApplied(let colors):
         return state.takeColorsInEffect(colors)
 
-    case .presence(.found(let isSomebodyThere, let sinceInput)):
-        return state.takePresence(isSomebodyThere, sinceInput: sinceInput)
+    case .presence(let action):
+        return state.takePresence(action)
 
     case .imagePaste(let action):
         return imagePasteReduce(state: &state.imagePaste, action: action, context: state.imagePasteContext(of: action.tab))
@@ -1514,10 +1528,6 @@ private nonisolated func follow(_ changes: CatalogChanges, in state: inout Works
         effects += state.offerClaudeImportThroughAgent()
     } else if let machine = changes.turnedReady {
         effects += state.tellSettings(toMachine: machine)
-    }
-
-    if changes.turnedReady != nil {
-        effects += state.lookForNewAgent()
     }
 
     // Only this Mac's agent is asked for the sessions to import.

@@ -146,32 +146,6 @@ struct PushDayTests {
         #expect(late("done") { _ in .said(phone, app: "i", kind: "iphone", heard: PushHeard(now: 0, input: 0), connection: 1) } == [Bench.send(.done, 100)])
     }
 
-    /// After the agent started it hears of all sessions, in any order: one that finished long ago can
-    /// have the higher number, and an app without marks, which was last touched in between, has not
-    /// heard of the other one for that.
-    @Test func whatIsReportedLaterMayHaveBegunEarlier() {
-        var bench = Bench(wanting: ["done"], delay: nil)
-
-        func report(_ session: String, done: Double, at second: Double) {
-            _ = bench.take(second, .reported(session: session, records: [Bench.record("", "working", ["working": done - 1])]))
-            _ = bench.take(second, .reported(session: session, records: [Bench.record("", "done", ["working": done - 1, "done": done])]))
-        }
-
-        report("S", done: 100, at: 101)
-        report("T", done: 50, at: 102)
-
-        #expect(bench.decider.reports == 4)
-        // The bench's steady clock began at second -1,000.
-        #expect([40, 75, 100, 101].map { bench.decider.lastReport(before: ($0 + 1_000) * 1_000) } == [1, 1, 1, 4])
-
-        // The input was at 90, after the one and before the other.
-        _ = bench.take(105, Bench.mac(idle: 15))
-        #expect(bench.decider.phones[0].told["S"] == nil)
-        _ = bench.take(106, Bench.mac(idle: 0))
-        #expect(bench.decider.phones[0].told["S"] != nil)
-        #expect(bench.decider.phones[0].told["T"] != nil)
-    }
-
     /// A tab that finishes, works and finishes anew is another need, which an app has to hear of
     /// anew; and so is the question of a task beside the program's own record.
     @Test func eachBeginningHasToBeHeardOf() {

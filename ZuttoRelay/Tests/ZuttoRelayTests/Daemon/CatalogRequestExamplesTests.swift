@@ -127,8 +127,6 @@ struct CatalogRequestExamplesTests {
         ),
         (#"{"ask":"push_unsubscribe","id":38,"push":{"phone":"\#(c)"}}"#, .pushUnsubscribe(id: 38, phone: c)),
         // Whether somebody is at the Mac of the Zutto that says it, from 0.1.12.
-        (#"{"ask":"presence","id":0,"presence":{"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150))),
-        (#"{"ask":"presence","id":0,"presence":{"idle":12,"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150, idle: 12))),
         // What an app says of itself, from 0.1.12: again and again, and a last time as it goes.
         (
             #"{"ask":"client","client":{"app":"\#(c)","facts":{"dark":false,"front":true,"idle":12},"heard":{"input":"r-117","now":"r-118"},"kind":"mac","visible":["\#(s)"]},"id":0}"#,

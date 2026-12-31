@@ -140,6 +140,8 @@ struct WindowView: View {
             store.send(.windowKeyChanged(isKey: isKey))
         } minimized: { isMinimized in
             store.send(.windowMinimized(isMinimized))
+        } covered: { isCovered in
+            store.send(.windowCovered(isCovered))
         }
     }
 }

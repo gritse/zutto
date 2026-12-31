@@ -42,6 +42,9 @@ nonisolated enum WorkspacesAction: Equatable, Sendable {
     /// The window went to the Dock, or came back from it.
     case windowMinimized(Bool)
 
+    /// The window is covered whole, or some of it can be seen again.
+    case windowCovered(Bool)
+
     /// A window that is neither this one nor the settings, as About Zutto, took the
     /// keyboard, or the one that had it is closing (`OtherWindowWatch`).
     case otherWindowInFront(Bool)

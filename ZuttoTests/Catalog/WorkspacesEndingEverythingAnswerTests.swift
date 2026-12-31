@@ -55,7 +55,8 @@ struct WorkspacesEndingEverythingAnswerTests {
         #expect(state.endingEverything == nil)
     }
 
-    /// A quit asked while the sessions are ended waits; the Mac's own does not.
+    /// A quit asked while the sessions are ended waits; the Mac's own does not, but for the word
+    /// to the agents that Zutto goes.
     @Test(arguments: [false, true])
     func aQuitDuringTheEndingWaitsButTheMacsOwn(isSystemShutdown: Bool) {
         for start in [Samples.ending(), Samples.endingTheRest()] {
@@ -63,8 +64,12 @@ struct WorkspacesEndingEverythingAnswerTests {
 
             let effects = workspacesReduce(state: &state, action: .closing(.quitRequested(isSystemShutdown: isSystemShutdown)))
 
-            #expect(effects == [.closing(.answerQuit(isSystemShutdown))])
+            #expect(effects == [isSystemShutdown ? .presence(.leave) : .closing(.answerQuit(false))])
             #expect(state.closing.isQuitting == isSystemShutdown)
+
+            if isSystemShutdown {
+                #expect(workspacesReduce(state: &state, action: .presence(.goodbyeOver)) == [.closing(.answerQuit(true))])
+            }
         }
     }
 
@@ -78,7 +83,9 @@ struct WorkspacesEndingEverythingAnswerTests {
         #expect(effects == [.closing(.quit)])
         #expect(state.closing.isQuitting)
         #expect(state.endingEverything == nil)
-        #expect(workspacesReduce(state: &state, action: .closing(.quitRequested(isSystemShutdown: false))) == [.closing(.answerQuit(true))])
+        // The machines in the list, whose sessions run on, are told first that Zutto goes.
+        #expect(workspacesReduce(state: &state, action: .closing(.quitRequested(isSystemShutdown: false))) == [.presence(.leave)])
+        #expect(workspacesReduce(state: &state, action: .presence(.goodbyeOver)) == [.closing(.answerQuit(true))])
 
         let quitting = workspacesReduce(state: &state, action: .appWillQuit)
 

@@ -59,6 +59,11 @@ public nonisolated struct MachineCatalog: Equatable, Sendable {
     /// phase's: `nil` while nothing is.
     var way: Way?
 
+    /// Whether nothing comes over the connection any more.
+    public var isSuspected: Bool {
+        way == .suspected
+    }
+
     /// What the connection to a machine showed, whatever the machine's agent does.
     enum Way: Equatable, Sendable {
         /// Nothing comes over it (`CatalogAction.suspected`).

@@ -19,9 +19,6 @@ extension CatalogKeeper {
         case CatalogRequest.pushUnsubscribeWord:
             return desk.unsubscribe(request, revision: catalog.revision)
 
-        case CatalogRequest.presenceWord:
-            return desk.presence(request, on: subscriber, revision: catalog.revision)
-
         case CatalogRequest.clientWord:
             return desk.client(request, on: subscriber, revision: catalog.revision)
 

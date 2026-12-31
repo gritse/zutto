@@ -13,6 +13,13 @@ final class SystemUserPresence: UserPresence {
     /// trackpad, a tablet.
     private static let anyInput = CGEventType(rawValue: ~0)
 
+    /// The app's own events that a person makes on purpose. The mouse's way is none: a window
+    /// that moves under it can make one.
+    private static let presses: NSEvent.EventTypeMask = [
+        .keyDown, .keyUp, .flagsChanged, .scrollWheel,
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+    ]
+
     /// How much later than asked a wait may end. Without one the system chooses, and a wait of
     /// a minute can take some seconds more, as an agent's did.
     static let tolerance = Duration.seconds(1)
@@ -76,15 +83,35 @@ final class SystemUserPresence: UserPresence {
 
     /// Of this login session: input at the Mac while another user is in front, or at the login
     /// window, is not this person's; input that comes through Screen Sharing is.
+    ///
+    /// The system says when it was in steps of half a second, rounded down, and up to half a second
+    /// after it (macOS 27.2). So the key that quits the app is not in it yet: the event the app
+    /// took last says that, and exactly.
+    ///
+    /// The clocks are read first: should the system stop the app before the rest, the input is taken
+    /// for an earlier one, and never for one after something that finished meanwhile.
     func read() -> PresenceReading {
-        let seconds = Self.anyInput.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? .infinity
         let times = meter.read()
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let seconds = Self.anyInput.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? .infinity
 
         return PresenceReading(
-            sinceInput: .seconds(seconds.isFinite ? min(max(seconds, 0), 1e9) : 1e9),
+            sinceInput: Self.sinceInput(system: seconds, event: NSApplication.shared.currentEvent, uptime: uptime),
             awake: times.awake,
             asleep: times.asleep
         )
+    }
+
+    /// How long ago the last input was, by what the system says and by the event the app took
+    /// last, whose time is since the Mac started, as `uptime` is: without the time asleep.
+    static func sinceInput(system: Double, event: NSEvent?, uptime: TimeInterval) -> Duration {
+        var seconds = system.isFinite ? min(max(system, 0), 1e9) : 1e9
+
+        if let event, presses.contains(NSEvent.EventTypeMask(type: event.type)) {
+            seconds = min(seconds, max(uptime - event.timestamp, 0))
+        }
+
+        return .seconds(seconds)
     }
 
     func wait(for time: Duration) async throws {

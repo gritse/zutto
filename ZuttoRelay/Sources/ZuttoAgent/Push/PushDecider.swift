@@ -140,17 +140,6 @@ nonisolated struct PushDecider: Equatable, Sendable {
         }
     }
 
-    /// The last report before the first one of something that began at a moment or later: what an
-    /// app that says no marks had heard by then, if every word took no time.
-    ///
-    /// What began earlier can be reported later, as every session is after the agent started. That
-    /// counts as not heard of then, so a phone is rather told.
-    func lastReport(before moment: Int) -> Int {
-        let later = sessions.values.flatMap(\.records.values).flatMap(\.standing.values).filter { $0.start >= moment }
-
-        return later.map { $0.report - 1 }.min() ?? reports
-    }
-
     /// How many sessions have a program that waits for the person now.
     var waiting: Int {
         sessions.values.filter { session in

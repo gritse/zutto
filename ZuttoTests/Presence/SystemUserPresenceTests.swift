@@ -61,4 +61,27 @@ struct SystemUserPresenceTests {
             #expect(second.sinceInput - first.sinceInput >= .milliseconds(200))
         }
     }
+    /// The key that quits the app is newer than anything the system has counted; an older one
+    /// changes nothing, nor does an event that no person makes.
+    @Test func eventTheAppTookLastIsAnInputToo() throws {
+        func key(_ time: TimeInterval) -> NSEvent? {
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: time, windowNumber: 0, context: nil,
+                characters: "q", charactersIgnoringModifiers: "q", isARepeat: false, keyCode: 12
+            )
+        }
+
+        let pressed = try #require(key(1_000))
+        let old = try #require(key(900))
+        let other = NSEvent.otherEvent(
+            with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 1_000, windowNumber: 0, context: nil,
+            subtype: 0, data1: 0, data2: 0
+        )
+
+        #expect(SystemUserPresence.sinceInput(system: 8, event: pressed, uptime: 1_000.25) == .milliseconds(250))
+        #expect(SystemUserPresence.sinceInput(system: 8, event: old, uptime: 1_000) == .seconds(8))
+        #expect(SystemUserPresence.sinceInput(system: 8, event: other, uptime: 1_000) == .seconds(8))
+        #expect(SystemUserPresence.sinceInput(system: 8, event: nil, uptime: 1_000) == .seconds(8))
+        #expect(SystemUserPresence.sinceInput(system: .infinity, event: pressed, uptime: 999) == .zero)
+    }
 }

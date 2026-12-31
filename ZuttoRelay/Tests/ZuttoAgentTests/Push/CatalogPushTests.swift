@@ -94,55 +94,6 @@ struct CatalogPushTests {
         await served.daemon.end()
     }
 
-    /// While a Zutto says that somebody is at its Mac, nothing comes; once it says that nobody
-    /// is, it does.
-    @Test func zuttoSaysWhoIsAtTheMac() async throws {
-        let served = try await served()
-        let zutto = UUID().uuidString
-
-        served.report([])
-        #expect(await served.peer.ask(.pushSubscribe(id: 3, served.bench.push()))?.status == SessionExitStatus.done)
-        #expect(await served.peer.ask(.presence(id: 0, CatalogPresence(zutto: zutto.lowercased(), seconds: 150)))?.status == SessionExitStatus.done)
-        try await Task.sleep(for: .milliseconds(5))
-        served.report([Self.blocked()])
-        _ = await served.peer.ask(.ping(id: 4))
-        #expect(served.keeper.desk.decider.underWay.isEmpty)
-        #expect(served.keeper.desk.decider.clients.apps.keys.sorted() == [zutto])
-
-        #expect(await served.peer.ask(.presence(id: 5, CatalogPresence(zutto: zutto, seconds: 0)))?.status == SessionExitStatus.done)
-        await waitUntil { served.sending.sent.count == 1 }
-        #expect(served.sending.sent.count == 1)
-
-        await served.daemon.end()
-    }
-
-    @Test func presenceThatIsWrongIsRefused() async throws {
-        let served = try await served()
-        let zutto = UUID().uuidString
-
-        for wrong in [
-            CatalogPresence(zutto: "start", seconds: 1),
-            CatalogPresence(seconds: 1),
-            CatalogPresence(zutto: zutto),
-            CatalogPresence(zutto: zutto, seconds: -1),
-            CatalogPresence(zutto: zutto, seconds: 601),
-            CatalogPresence(zutto: zutto, seconds: 150, idle: -1),
-            CatalogPresence(zutto: zutto, seconds: 150, idle: 601),
-        ] {
-            #expect(await served.peer.ask(.presence(id: 3, wrong))?.status == CatalogReply.notApplicableStatus)
-        }
-
-        #expect(served.keeper.desk.decider.clients.apps.isEmpty)
-        #expect(await served.peer.ask(.presence(id: 4, CatalogPresence(zutto: zutto, seconds: 600, idle: 600)))?.status == SessionExitStatus.done)
-
-        let said = served.keeper.desk.decider.clients.apps[zutto]
-
-        #expect(said?.kind == CatalogClient.mac)
-        #expect(said?.word.facts == [CatalogClient.idle: .secondsAgo(600)])
-
-        await served.daemon.end()
-    }
-
     // MARK: What apps say of themselves
 
     private static func mac(_ app: String, idle: Int = 0, away: String? = nil) -> CatalogRequest {

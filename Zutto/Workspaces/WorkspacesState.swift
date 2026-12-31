@@ -66,9 +66,9 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
     /// (`CatalogSettings.colors`). `nil` until then.
     var windowColors: WindowColors?
 
-    /// Whether somebody is at this Mac, or `nil` while that is not known: the agents are told
-    /// it (`WorkspacesState+Presence.swift`). No view shows it.
-    var isSomebodyThere: Bool?
+    /// What the agents were told of this Mac and of the person at it
+    /// (`WorkspacesState+Presence.swift`). No view shows it.
+    var macFacts = MacFacts()
 
     /// The size the config gives the window when it opens, until the window has it.
     var windowGridToApply: WindowGrid?
@@ -103,6 +103,10 @@ nonisolated struct WorkspacesState: Equatable, Sendable {
 
     /// Whether the window is in the Dock.
     var isWindowMinimized = false
+
+    /// Whether nothing of the window can be seen, as other windows, another space or the lock
+    /// screen cover it.
+    var isWindowCovered = false
 
     /// The window the person works in, which the menu's commands are about, or `nil` with
     /// none, as while this one is in the Dock and no other is open.

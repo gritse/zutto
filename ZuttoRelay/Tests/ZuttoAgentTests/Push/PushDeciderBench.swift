@@ -143,3 +143,13 @@ nonisolated extension CatalogPushRules {
         }
     }
 }
+
+nonisolated extension PushDecider {
+    /// The last report before the first one of something that began at a moment or later: what an
+    /// app had heard by then, if every word took no time.
+    fileprivate func lastReport(before moment: Int) -> Int {
+        let later = sessions.values.flatMap(\.records.values).flatMap(\.standing.values).filter { $0.start >= moment }
+
+        return later.map { $0.report - 1 }.min() ?? reports
+    }
+}

@@ -55,10 +55,24 @@ struct PresenceAcrossASleepTests {
         )
     }
 
-    /// What the agent was told of who is here: for how long, and how long ago the last input
-    /// was.
-    private var told: [[Int?]] {
-        agent.sent.filter { $0.id == CatalogOwnID.presence }.map { [$0.presence?.seconds, $0.presence?.idle] }
+    /// What the agent was told: whether the app goes, and how long ago the last input was.
+    private struct Word: Equatable {
+        var away: String?
+        var idle: CatalogClient.Fact?
+
+        init(_ idle: Int, away: String? = nil) {
+            self.idle = .secondsAgo(idle)
+            self.away = away
+        }
+
+        init(_ client: CatalogClient?) {
+            idle = client?.facts[CatalogClient.idle]
+            away = client?.away
+        }
+    }
+
+    private var told: [Word] {
+        agent.sent.filter { $0.ask == CatalogRequest.clientWord }.map { Word($0.client) }
     }
 
     /// Somebody is here, the machine's agent was told so, and then the lid is closed.
@@ -66,11 +80,11 @@ struct PresenceAcrossASleepTests {
         presence.touch()
         store.appear()
         await waitUntil(timeout: .seconds(30)) { told.count == 1 && presence.waiting == 1 && timing.waiting >= 2 }
-        #expect(told == [[150, 0]])
+        #expect(told == [Word(0)])
 
         presence.elapse(.seconds(3))
         presence.onEvent(.willSleep)
-        #expect(told == [[150, 0], [0, 3]])
+        #expect(told == [Word(0), Word(3, away: CatalogClient.sleep)])
         await waitUntil(timeout: .seconds(30)) { presence.waiting == 1 }
     }
 
@@ -115,7 +129,7 @@ struct PresenceAcrossASleepTests {
 
         await type()
         await waitUntil(timeout: .seconds(30)) { told.count == 3 }
-        #expect(told.last == [150, 2])
+        #expect(told.last == Word(2))
         await timePasses { false }
         #expect(agent.connects == 1)
         #expect(agent.givenUp + agent.givenUpAsDead == 0)
@@ -131,7 +145,7 @@ struct PresenceAcrossASleepTests {
         await wake()
         await type()
         await waitUntil(timeout: .seconds(30)) { told.count == 3 }
-        #expect(told.last == [150, 2])
+        #expect(told.last == Word(2))
         #expect(agent.connects == 1)
 
         presence.elapse(.seconds(1))
@@ -145,7 +159,7 @@ struct PresenceAcrossASleepTests {
         agent.waitsToConnect = false
         agent.letConnect()
         await waitUntil(timeout: .seconds(30)) { told.count == 4 }
-        #expect(told.last == [150, 3])
+        #expect(told.last == Word(3))
         #expect(store.state.catalog.machines[M.mac]?.phase == .ready)
     }
 }

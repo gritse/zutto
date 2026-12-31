@@ -24,6 +24,7 @@ public final class FakeAgentChannel: AgentConnecting {
         var statuses: [String: [CatalogProgramStatus]] = [:]
         var titles: [String: String] = [:]
         var facts: [String: CatalogFacts] = [:]
+        var mark: String?
         var subscribers: [FakeAgentChannel] = []
 
         /// The events of the changes it made, in order: what a subscriber that
@@ -125,6 +126,13 @@ public final class FakeAgentChannel: AgentConnecting {
         set { agent.facts = newValue }
     }
 
+    /// How far a subscriber heard what programs report, as its snapshot says it: the mark of the
+    /// last event that has one (`happen`), or `nil` as from an agent that gives none.
+    var mark: String? {
+        get { agent.mark }
+        set { agent.mark = newValue }
+    }
+
     /// Something happens on the agent's machine that its catalog does not keep: a
     /// program reports, a title changes (`status`), or what runs in a session does
     /// (`facts`). The agent keeps it for its next snapshot and tells everyone who
@@ -148,6 +156,8 @@ public final class FakeAgentChannel: AgentConnecting {
         default:
             break
         }
+
+        agent.mark = event.mark ?? agent.mark
 
         for subscriber in agent.subscribers {
             subscriber.tell(event)
@@ -284,11 +294,14 @@ public final class FakeAgentChannel: AgentConnecting {
             if let missed = missed(since: request, of: catalog) {
                 missed.forEach(tell)
             } else {
-                tell(.snapshot(
+                var snapshot = CatalogEvent.snapshot(
                     catalog,
                     statuses: agent.statuses.filter { sessions.contains($0.key) },
                     titles: agent.titles.filter { sessions.contains($0.key) }
-                ))
+                )
+
+                snapshot.mark = agent.mark
+                tell(snapshot)
             }
 
             let facts = agent.facts.filter { sessions.contains($0.key) }
@@ -303,6 +316,13 @@ public final class FakeAgentChannel: AgentConnecting {
         }
 
         guard answersChanges else {
+            return
+        }
+
+        // What an app says of itself is nothing of the catalog's.
+        if request.ask == CatalogRequest.clientWord {
+            reply(.done(id: request.id, revision: catalog.revision))
+
             return
         }
 

@@ -10,8 +10,8 @@ import Testing
 @testable import ZuttoRelay
 @testable import ZuttoRelayTestSupport
 
-/// The window telling its agents whether somebody is at this Mac: an agent that connects at
-/// once, and each that answers whenever it is looked at. The agent and the person are fakes.
+/// The window telling its agent of this Mac, from the look to the word on the connection. The
+/// agent and the person are fakes. What is said when is in `MacFactsTests`.
 @MainActor
 struct WorkspacesPresenceTests {
     private let agent = FakeAgentChannel(catalog: CatalogSamples.catalog(revision: 3))
@@ -51,46 +51,77 @@ struct WorkspacesPresenceTests {
     }
 
     /// What the agent was told, in order.
-    private var told: [CatalogPresence] {
-        agent.sent.compactMap { $0.ask == CatalogRequest.presenceWord ? $0.presence : nil }
+    private var told: [CatalogClient] {
+        agent.sent.compactMap { $0.ask == CatalogRequest.clientWord ? $0.client : nil }
     }
 
-    private var isConnected: Bool {
-        agent.sent.contains { $0.ask == CatalogRequest.settingsWord }
+    /// How long ago the last input was, as it was told.
+    private var idle: [CatalogClient.Fact?] {
+        told.map { $0.facts[CatalogClient.idle] }
     }
 
-    private static func here(_ idle: Int) -> CatalogPresence {
-        CatalogPresence(zutto: ThisZutto.id, seconds: 150, idle: idle)
+    /// Time goes by, look by look.
+    private func elapse(_ seconds: Int) async {
+        for _ in 0..<seconds / 5 {
+            await waitUntil { presence.waiting == 1 }
+
+            let waits = presence.waits.count
+
+            presence.elapse(.seconds(5))
+            await waitUntil { presence.waits.count > waits }
+        }
     }
 
-    private static func gone(_ idle: Int) -> CatalogPresence {
-        CatalogPresence(zutto: ThisZutto.id, seconds: 0, idle: idle)
-    }
-
-    @Test func agentIsToldAsItConnectsAndForAsLongAsSomebodyIsThere() async {
+    @Test func agentIsToldAsItConnectsAndAsTimeGoesOn() async throws {
         presence.touch()
 
         let store = store()
 
         await waitUntil(timeout: .seconds(30)) { !told.isEmpty }
-        #expect(told == [Self.here(0)])
-        #expect(store.state.isSomebodyThere == true)
+        #expect(idle.first == .secondsAgo(0))
 
-        await waitUntil { presence.waiting == 1 }
-        presence.elapse(.seconds(60))
-        await waitUntil { told.count == 2 }
-        #expect(told == [Self.here(0), Self.here(60)])
+        let word = try #require(told.first)
 
-        await waitUntil { presence.waiting == 1 }
-        presence.elapse(.seconds(60))
-        await waitUntil { told.count == 3 }
-        #expect(told == [Self.here(0), Self.here(60), Self.gone(120)])
-        #expect(agent.sent.filter { $0.ask == CatalogRequest.presenceWord }.allSatisfy { $0.id == 0 })
+        #expect(word.app == ThisZutto.id)
+        #expect(word.kind == CatalogClient.mac)
+
+        // Its first tab attaches, and a window that is not on a screen has nothing to be read.
+        store.send(.windowCovered(true))
+        await waitUntil { store.state.macFacts.said[.thisMac]?.shown.visible.isEmpty == true }
+
+        let count = told.count
+
+        await elapse(60)
+        #expect(idle.count >= count + 1)
+        #expect(idle.last == .secondsAgo(60))
+        presence.touch()
+        await elapse(5)
+        #expect(idle.last == .secondsAgo(5))
+        #expect(agent.sent.filter { $0.ask == CatalogRequest.clientWord }.allSatisfy { $0.id == CatalogOwnID.client })
     }
 
-    /// One look that comes late, and even one that is missed, lets it not run out.
-    @Test func whatAnAgentIsToldOutlivesTwoLooks() {
-        #expect(.seconds(MachineCatalog.presenceSeconds) > (PresenceLooks.step + SystemUserPresence.tolerance) * 2)
+    /// The first mark comes with the snapshot, before the agent answered: it is there for the first
+    /// word, and an input from before it is none that heard of it.
+    @Test func firstWordHasTheMarkOfTheSnapshot() async throws {
+        agent.mark = "r-1"
+        presence.touch()
+        presence.elapse(.seconds(1))
+
+        let store = store()
+
+        await waitUntil(timeout: .seconds(30)) { !told.isEmpty }
+        #expect(told.first?.heard == CatalogClient.Heard(now: "r-1", input: nil))
+
+        var event = CatalogEvent.status([:])
+
+        event.mark = "r-2"
+        presence.elapse(.seconds(3))
+        agent.happen(event)
+        await waitUntil { store.state.macFacts.marks[.thisMac]?.last == "r-2" }
+        presence.elapse(.seconds(1))
+        presence.touch()
+        store.send(.windowActivityChanged(isActive: false))
+        #expect(told.last?.heard == CatalogClient.Heard(now: "r-2", input: "r-2"))
     }
 
     /// It is looked at from the first agent that answers to the last that does.
@@ -99,21 +130,21 @@ struct WorkspacesPresenceTests {
         let other = CatalogMachine.machine("other")
 
         state.catalog = CatalogState(machines: [.thisMac: MachineCatalog(), other: MachineCatalog()])
-        #expect(state.followAgentsToTell(wasThereOne: false).isEmpty)
+        #expect(state.followMacFacts(wasThereOne: false).isEmpty)
         state.catalog.machines[.thisMac]?.phase = .ready
-        #expect(state.followAgentsToTell(wasThereOne: false) == [.presence(.watch)])
+        #expect(state.followMacFacts(wasThereOne: false) == [.presence(.watch)])
+        #expect(state.takePresence(.looked(PresenceLook(at: .seconds(9), lastInput: .seconds(8)))).count == 1)
         state.catalog.machines[other]?.phase = .ready
-        state.isSomebodyThere = true
+        #expect(state.followMacFacts(wasThereOne: true) == [.presence(.look(after: .zero))])
         state.catalog.machines[.thisMac]?.phase = .connecting
-        #expect(state.followAgentsToTell(wasThereOne: true).isEmpty)
-        #expect(state.isSomebodyThere == true)
+        #expect(state.followMacFacts(wasThereOne: true).isEmpty)
+        #expect(state.macFacts.said.isEmpty)
         state.catalog.machines[other] = nil
-        #expect(state.followAgentsToTell(wasThereOne: true) == [.presence(.rest)])
-        #expect(state.isSomebodyThere == nil)
+        #expect(state.followMacFacts(wasThereOne: true) == [.presence(.rest)])
+        #expect(!state.macFacts.isWatched)
     }
 
-    /// In the window: the agent that answers has the Mac looked at, and the one that is lost
-    /// has it looked at no more.
+    /// In the window: the agent that is lost has the Mac looked at no more.
     @Test func windowStopsLookingOnceItsAgentIsLost() async {
         presence.touch()
 
@@ -124,67 +155,27 @@ struct WorkspacesPresenceTests {
         store.send(.catalog(.unreachable(.thisMac, .connectionEnded)))
         await waitUntil { presence.waiting == 0 }
         #expect(presence.waiting == 0)
-        #expect(store.state.isSomebodyThere == nil)
+        #expect(store.state.macFacts.said.isEmpty)
     }
 
-    @Test func agentIsNeverToldThatSomebodyIsThereWhileNobodyIs() async {
-        let store = store()
-
-        await waitUntil(timeout: .seconds(30)) { isConnected }
-        #expect(isConnected)
-        await waitUntil { store.state.isSomebodyThere == false }
-        #expect(store.state.isSomebodyThere == false)
-        #expect(told.isEmpty)
-    }
-
-    /// An agent from before 0.1.12 refuses it, and nothing comes of that.
-    @Test func refusalChangesNothing() async {
+    /// An agent from before 0.1.12 refuses it, and is told no more; the window goes on.
+    @Test func refusalEndsIt() async {
         presence.touch()
 
         let store = store()
 
         await waitUntil(timeout: .seconds(30)) { !told.isEmpty }
+        store.send(.catalog(.replied(.thisMac, .refused(id: CatalogOwnID.client))))
 
-        let before = store.state
+        let count = told.count
 
-        store.send(.catalog(.replied(.thisMac, .refused(id: 0))))
-        #expect(store.state == before)
-    }
-
-    /// Every machine in the list whose agent answers is told, and no other.
-    @Test func machinesThatAnswerAreTold() {
-        var state = WorkspacesState()
-        let ready = CatalogMachine.machine("ready")
-
-        state.catalog = CatalogState(machines: [.thisMac: MachineCatalog(), ready: MachineCatalog(), .machine("away"): MachineCatalog()])
-        state.catalog.machines[.thisMac]?.phase = .ready
-        state.catalog.machines[ready]?.phase = .ready
-
-        // Nobody was here, so that there is nothing to take back.
-        #expect(state.takePresence(false, sinceInput: .seconds(300)).isEmpty)
-        #expect(state.lookForNewAgent().isEmpty)
-
-        let here = state.takePresence(true, sinceInput: .milliseconds(11_200))
-
-        #expect(here == [.thisMac, ready].map { .catalog(.send($0, .presence(id: 0, Self.here(12)))) })
-        #expect(state.lookForNewAgent() == [.presence(.watch)])
-
-        let gone = state.takePresence(false, sinceInput: .seconds(120))
-
-        #expect(gone == [.thisMac, ready].map { .catalog(.send($0, .presence(id: 0, Self.gone(120)))) })
-        #expect(state.takePresence(nil, sinceInput: nil).isEmpty)
-        #expect(state.takePresence(false, sinceInput: nil).isEmpty)
-    }
-
-    /// No agent takes a last input that is longer ago than ten minutes, as after a look that
-    /// came very late: what was said has run out by then.
-    @Test func inputOfLongAgoIsNotTold() {
-        var state = WorkspacesState()
-
-        state.catalog = CatalogState(machines: [.thisMac: MachineCatalog()])
-        state.catalog.machines[.thisMac]?.phase = .ready
-        #expect(state.takePresence(true, sinceInput: .zero).count == 1)
-        #expect(state.takePresence(false, sinceInput: .seconds(601)).isEmpty)
-        #expect(MachineCatalog.presence(isSomebodyThere: false, sinceInput: .seconds(600), zutto: "")?.presence?.idle == 600)
+        // Nor is this Mac looked at for nobody.
+        await waitUntil { presence.waiting == 0 }
+        #expect(presence.waiting == 0)
+        #expect(!presence.isOnTime)
+        store.send(.windowActivityChanged(isActive: false))
+        presence.touch()
+        #expect(told.count == count)
+        #expect(store.state.catalog.machines[.thisMac]?.phase == .ready)
     }
 }

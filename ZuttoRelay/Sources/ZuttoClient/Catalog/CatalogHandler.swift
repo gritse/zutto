@@ -208,10 +208,10 @@ nonisolated extension CatalogRequest {
     /// - The agent answers it at once, so a `ping` behind it is not kept waiting.
     ///
     /// Then the connection is watched as if it had not been sent: a network that goes is
-    /// noticed as soon. Who is at the Mac is such a word, and what an app says of itself. What a phone asks of its
+    /// noticed as soon. What an app says of itself is such a word. What a phone asks of its
     /// messages (`push_subscribe`, `push_unsubscribe`, `push_test`) is none: it goes by the
     /// answers. Nor are a window's settings, which are said once.
     var isWaitedFor: Bool {
-        ask != Self.presenceWord && ask != Self.clientWord
+        ask != Self.clientWord
     }
 }
