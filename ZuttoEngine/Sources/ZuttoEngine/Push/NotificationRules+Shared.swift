@@ -33,7 +33,9 @@ nonisolated extension NotificationRules {
         rules.apps?[CatalogClient.mac]?.active = atMac.entries
 
         for (state, event) in [(PushFile.standardStates[0], needsYou), (PushFile.failed, failed), (PushFile.finished, finished)] {
-            rules.states?[state] = event.shared
+            let usual = rules.states?[state]
+
+            rules.states?[state] = event.shared(over: usual)
         }
 
         return rules
@@ -62,14 +64,21 @@ nonisolated extension NotificationRules.Event {
         longest = kept?.longest
     }
 
-    var shared: CatalogPushRules.State {
-        CatalogPushRules.State(
-            wait: wait,
-            active: ownAtMac.map { [CatalogClient.mac: $0.entries] },
-            longest: longest,
-            whileActive: [CatalogClient.mac: atMac.shared, CatalogClient.iphone: onPhone.shared],
-            seen: [CatalogClient.mac: seenAtMac.shared, CatalogClient.iphone: seenOnPhone.shared]
-        )
+    /// What these say, and of other kinds of app, as an Android phone, what the usual ones do.
+    func shared(over usual: CatalogPushRules.State?) -> CatalogPushRules.State {
+        var state = usual ?? CatalogPushRules.State()
+
+        state.wait = wait
+        state.active = ownAtMac.map { [CatalogClient.mac: $0.entries] }
+        state.longest = longest
+        state.whileActive = state.whileActive ?? [:]
+        state.whileActive?[CatalogClient.mac] = atMac.shared.rawValue
+        state.whileActive?[CatalogClient.iphone] = onPhone.shared.rawValue
+        state.seen = state.seen ?? [:]
+        state.seen?[CatalogClient.mac] = seenAtMac.shared.rawValue
+        state.seen?[CatalogClient.iphone] = seenOnPhone.shared.rawValue
+
+        return state
     }
 }
 

@@ -65,6 +65,34 @@ struct LookedAtTests {
         #expect(await eventually { !store.tabsWithNews.contains { $0.id == tab.id } })
     }
 
+    /// A question that was looked at is told no more, and still waits: the number on the icon counts
+    /// it as the app is left, and until it is answered.
+    @Test func aQuestionThatWasSeenIsCountedUntilItIsAnswered() async throws {
+        let notifications = try #require(store.played?.notifications)
+        let screen = try open(TabPager(tab.id))
+
+        defer { screen.close() }
+
+        store.turnNotifications(on: true)
+        #expect(await eventually { isLookedAt && notifications.numbers.last != nil })
+
+        let others = store.machines.flatMap { $0.workspaces ?? [] }.flatMap(\.tabs).count { $0.id != tab.id && $0.signal == .needsYou }
+
+        store.director?.set(.needsYou, of: tab.id)
+        await store.director?.settle()
+        #expect(isLookedAt)
+        store.resignedActive()
+        store.enteredBackground()
+        #expect(await eventually { notifications.numbers.last == others + 1 })
+
+        store.becameActive()
+        store.director?.set(.working, of: tab.id)
+        await store.director?.settle()
+        store.enteredBackground()
+        #expect(await eventually { notifications.numbers.last == others })
+        store.becameActive()
+    }
+
     /// While the title is swiped the tab stays the one that is looked at, until the finger lifts
     /// and another is on its way; then that one is, once it is painted.
     @Test func aTabThatIsSwipedAwayIsNotLookedAt() async throws {

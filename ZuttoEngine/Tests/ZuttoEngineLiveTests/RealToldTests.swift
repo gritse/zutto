@@ -15,8 +15,7 @@ import Testing
 /// handed it. Each test has an agent of its own, and they run beside one another, as each waits
 /// half a minute for its agent's start alone.
 ///
-/// The times are the usual rules' (`CatalogPushRules.usual`): 10 s before anything is told, 10 s
-/// more once nobody looks any more, 20 s for a connection that is gone, 60 s for one that says
+/// The times are the usual rules' (`CatalogPushRules.usual`): 10 s before anything is told, 20 s for a connection that is gone, 60 s for one that says
 /// nothing. A second or two on top is the agent's way to the door.
 @MainActor
 @Suite(.enabled(if: RealAgent.program != nil, "ZUTTO_ENGINE_AGENT names no zutto-session to test against"), .timeLimit(.minutes(4)))
@@ -44,35 +43,49 @@ struct RealToldTests {
         await phone.end()
     }
 
-    @Test func aQuestionIsToldOnceThePersonLeft() async throws {
+    /// A question that was looked at was seen, also when it is left without an answer.
+    @Test func aQuestionOnTheScreenIsNotTold() async throws {
         let phone = try await WatchedPhone()
 
         try await phone.open(1)
         try await phone.report("blocked", in: 1)
-        try await phone.staysQuiet(for: .seconds(14), "a question on the screen, looked at")
-
-        // Back within the ten seconds, by a glance at Control Centre and by leaving for real.
-        phone.store.resignedActive()
-        try await phone.staysQuiet(for: .seconds(6), "a question, Control Centre for 6 s")
-        await phone.comeBack()
-        try await phone.staysQuiet(for: .seconds(13), "a question, back from Control Centre")
-
+        try await phone.staysQuiet(for: .seconds(13), "a question on the screen, looked at")
         phone.leave()
-        try await phone.staysQuiet(for: .seconds(5), "a question, away for 5 s")
-        await phone.comeBack()
-        try await phone.staysQuiet(for: .seconds(13), "a question, back in the app")
-
-        try await phone.isTold(9.5 ... 12, since: phone.leave(), "a question on the screen, since they left")
+        try await phone.staysQuiet(for: .seconds(24), "a question on the screen, left")
 
         await phone.end()
     }
 
-    @Test func aQuestionIsToldAfterTheAppWasKilled() async throws {
+    @Test func aQuestionOnTheScreenIsNotToldThoughTheAppIsKilled() async throws {
         let phone = try await WatchedPhone()
 
         try await phone.open(1)
         try await phone.report("blocked", in: 1)
-        try await phone.isTold(29 ... 33, since: phone.isCut(), "a question on the screen, since the app was killed")
+        _ = try phone.isCut()
+        try await phone.staysQuiet(for: .seconds(36), "a question on the screen, killed without a word")
+
+        await phone.end()
+    }
+
+    /// Control Centre over the tab: what was there before was seen, however long it stays open.
+    @Test func aQuestionFromBeforeControlCentreIsNotTold() async throws {
+        let phone = try await WatchedPhone()
+
+        try await phone.open(1)
+        try await phone.report("blocked", in: 1)
+        phone.store.resignedActive()
+        try await phone.staysQuiet(for: .seconds(24), "a question, then Control Centre")
+
+        await phone.end()
+    }
+
+    /// What comes while it is open was seen by nobody.
+    @Test func aQuestionUnderControlCentreIsTold() async throws {
+        let phone = try await WatchedPhone()
+
+        try await phone.open(1)
+        phone.store.resignedActive()
+        try await phone.isTold(9.5 ... 12, since: phone.report("blocked", in: 1), "a question under Control Centre")
 
         await phone.end()
     }
@@ -88,22 +101,24 @@ struct RealToldTests {
         await phone.end()
     }
 
-    @Test func whatFinishesBehindTheCardsIsTold() async throws {
+    @Test(arguments: ["done", "blocked"])
+    func whatHappensBehindTheCardsIsTold(state: String) async throws {
         let phone = try await WatchedPhone()
 
         try await phone.open(1)
         try phone.showsCards(true)
-        try await phone.isTold(9.5 ... 12, since: phone.report("done", in: 1), "finished behind the cards")
+        try await phone.isTold(9.5 ... 12, since: phone.report(state, in: 1), "\(state) behind the cards")
 
         await phone.end()
     }
 
-    @Test func whatFinishesUnderASheetIsTold() async throws {
+    @Test(arguments: ["done", "blocked"])
+    func whatHappensUnderASheetIsTold(state: String) async throws {
         let phone = try await WatchedPhone()
 
         try await phone.open(1)
         phone.store.isUnderASheet(true)
-        try await phone.isTold(9.5 ... 12, since: phone.report("done", in: 1), "finished under a sheet")
+        try await phone.isTold(9.5 ... 12, since: phone.report(state, in: 1), "\(state) under a sheet")
 
         await phone.end()
     }
@@ -174,8 +189,7 @@ struct RealToldTests {
         phone.leave()
         try await phone.staysQuiet(for: .seconds(14), "two names: finished on the screen, left")
         await phone.comeBack()
-        try await phone.report("blocked", in: 1)
-        try await phone.isTold(9.5 ... 12, since: phone.leave(), "two names: a question, since they left")
+        try await phone.isTold(9.5 ... 12, since: phone.report("blocked", in: 2), "two names: a question in another tab")
         #expect(try phone.phonesOfTheAgent() == 1)
 
         await phone.end()
@@ -220,8 +234,7 @@ struct RealToldTests {
         phone.leave()
         try await phone.staysQuiet(for: .seconds(22), "another start: finished on the screen, left")
         await phone.comeBack()
-        try await phone.report("blocked", in: number)
-        try await phone.isTold(9.5 ... 12, since: phone.leave(), "another start: a question, since they left")
+        try await phone.isTold(9.5 ... 12, since: phone.report("blocked", in: 7 - number), "another start: a question in another tab")
 
         await phone.end()
     }

@@ -28,7 +28,7 @@ struct NotificationRulesTests {
         #expect(usual.needsYou.atMac == .waits)
         #expect(usual.needsYou.onPhone == .waitsOnScreen)
         #expect(usual.needsYou.seenAtMac == .never)
-        #expect(usual.needsYou.seenOnPhone == .never)
+        #expect(usual.needsYou.seenOnPhone == .onScreen)
         #expect(usual.finished.seenAtMac == .byInput)
         #expect(usual.finished.seenOnPhone == .onScreen)
         #expect(usual.finished.ownAtMac == nil)
@@ -79,10 +79,10 @@ struct NotificationRulesTests {
 
         #expect(shared.apps?["mac"] == CatalogPushRules.App(active: [["idle": .within(120), "front": .isSo(true)]], silent: 150, gone: 20))
         #expect(shared.apps?["iphone"] == CatalogPushRules.usual.apps?["iphone"])
-        #expect(shared.states?["done"]?.whileActive == ["mac": "hold", "iphone": "drop"])
+        #expect(shared.states?["done"]?.whileActive == ["mac": "hold", "iphone": "drop", "android": "hold_visible"])
         #expect(shared.states?["done"]?.longest == 1_800)
         #expect(shared.states?["blocked"]?.active == ["mac": [[:]]])
-        #expect(shared.states?["blocked"]?.seen == ["mac": "input_visible", "iphone": "never"])
+        #expect(shared.states?["blocked"]?.seen == ["mac": "input_visible", "iphone": "visible", "android": "visible"])
         #expect(shared.states?["error"] == CatalogPushRules.usual.states?["error"])
     }
 
@@ -106,6 +106,25 @@ struct NotificationRulesTests {
         play.send(.rules(NotificationRules.usual.shared))
         #expect(!play.notifications.hasOwnRules)
         #expect(play.state.push.rules == nil)
+    }
+
+    /// Somebody changed a rule when a question was never seen by the usual ones: that is kept with
+    /// it, the page shows it, and the way back leads to the ones of today.
+    @Test func rulesThatWereKeptFromBeforeLeadBackToTodays() {
+        var before = CatalogPushRules.usual
+        var play = PlayedPush.on(machines: [Self.one])
+
+        before.settle = 60
+        before.states?["blocked"]?.seen = ["mac": "never", "iphone": "never"]
+        play.send(.rules(before))
+        play.restart()
+        #expect(play.notifications.rules.needsYou.seenOnPhone == .never)
+        #expect(play.notifications.rules.settle == 60)
+        #expect(play.notifications.hasOwnRules)
+
+        play.send(.rules(NotificationRules.usual.shared))
+        #expect(play.notifications.rules.needsYou.seenOnPhone == .onScreen)
+        #expect(!play.notifications.hasOwnRules)
     }
 
     // MARK: Who has heard them

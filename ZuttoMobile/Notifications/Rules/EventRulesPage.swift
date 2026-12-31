@@ -61,12 +61,12 @@ struct EventRulesPage: View {
             Section("While This App Is Open") {
                 RuleRow(
                     title: "Notification",
-                    explanation: "What becomes of it while Zutto is in front on this iPhone. One that comes then is a banner without a sound."
+                    explanation: "What becomes of it while Zutto is in front on this iPhone. One that comes then is a banner without a sound. What counts as seen, below, does not come at all."
                 ) {
                     MeanwhilePicker(meanwhile: $event.onPhone)
                 }
 
-                RuleRow(title: "Seen By", explanation: "“Tab Visible” means that its tab was on this iPhone’s screen when it happened, or since.") {
+                RuleRow(title: "Seen By", explanation: "What says that you know already, so that it never comes, answered or not. “Tab Visible” means that its tab was on this iPhone’s screen when it happened, or since.") {
                     SeenPicker(seen: $event.seenOnPhone, choices: [.never, .onScreen])
                 }
             }
