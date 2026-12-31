@@ -397,6 +397,30 @@ struct PushClientTests {
         ])
     }
 
+    /// An agent takes a connection that says nothing for a minute for one that hangs, whatever
+    /// another connection of this app says: each has to hear everything, also when nothing
+    /// changed, and with a word or two that got lost on the way.
+    @Test func eachNameHearsEverythingInTimeThoughNothingChanges() {
+        #expect(PushClient.step * 3 <= .seconds(60))
+
+        var play = PlayedPush.started(machines: [Self.home, Self.studio, Self.away])
+
+        play.connect(Self.home.id, catalog: "C", sessions: [Self.session])
+        play.connect(Self.studio.id, sessions: [Self.session])
+        play.connect(Self.away.id, catalog: "C", sessions: [Self.session])
+        Self.open(Self.session, on: Self.away, in: &play)
+
+        for _ in 0 ..< 5 {
+            play.clients = []
+            play.endClientWait()
+            #expect(Self.heard(&play) == [
+                "Home": [Self.client(visible: [Self.session])],
+                "Away": [Self.client(visible: [Self.session])],
+                "Studio": [Self.client()],
+            ])
+        }
+    }
+
     // MARK: Nobody
 
     @Test func aMadeUpStoreSaysNothing() {
