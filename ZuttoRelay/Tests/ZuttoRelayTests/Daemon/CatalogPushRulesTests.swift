@@ -41,7 +41,8 @@ struct CatalogPushRulesTests {
     }
 
     /// A phone that sends the usual rules says all of them, so that its rules stay what they are
-    /// on an agent with others for usual: every kind for every state, and every number.
+    /// on an agent with others for usual: every kind for every state, and every number. The two
+    /// words that a phone leaves out, as it has nothing to say with them, are never usual.
     @Test func usualRulesLeaveNothingOut() throws {
         let kinds = [CatalogClient.iphone, CatalogClient.mac]
         let apps = try #require(Rules.usual.apps)
@@ -56,6 +57,8 @@ struct CatalogPushRulesTests {
             #expect(state.wait != nil)
             #expect(state.whileActive?.keys.sorted() == kinds)
             #expect(state.seen?.keys.sorted() == kinds)
+            #expect(state.longest == nil)
+            #expect(state.active == nil)
         }
     }
 

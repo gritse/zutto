@@ -121,7 +121,8 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
 
         case send
 
-        /// It is done with, and never sent.
+        /// It is done with, and never sent, once the app says that it had heard of it
+        /// (`CatalogClient.Heard`); until then it is kept, as by `hold`.
         case drop
     }
 
@@ -268,6 +269,10 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
     /// says nothing. While somebody uses a Mac the phone is quiet. With the app on an iPhone in
     /// front it is quiet about the tab on the screen. What finished before an input at the Mac,
     /// or on the iPhone's screen, was seen; a question and a failure are told until they are over.
+    ///
+    /// They never get a `longest`, nor an `active` for a state, in no later version either. What
+    /// a phone leaves out is as it is here, and a phone from before leaves both out: it has no word
+    /// to say that it wants none, and would be told by rules that nobody chose.
     public static let usual = CatalogPushRules(
         apps: [
             CatalogClient.mac: App(active: [[CatalogClient.idle: .within(120)]], silent: 150, gone: 20),
