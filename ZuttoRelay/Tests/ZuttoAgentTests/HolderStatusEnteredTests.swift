@@ -184,7 +184,7 @@ struct HolderStatusEnteredTests {
         // The holder said the task without a time, and the watch keeps the one it took.
         holderClock.set(2000)
         report("done", in: served)
-        await waitUntil { statuses(watching.heard).count == 4 }
+        await waitUntil { statuses(watching.heard).count == 4 && statuses(probe).count == 5 }
 
         #expect(statuses(watching.heard).last == [record("working", id: "task/1", entered: ["working": 5000]), done])
         #expect(statuses(probe).last?.map(\.entered) == [[:], [.working: 1000, .done: 1000]])

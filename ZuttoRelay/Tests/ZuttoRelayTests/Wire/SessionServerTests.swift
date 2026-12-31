@@ -813,6 +813,7 @@ struct SessionServerTests {
         served.window.send(.attach)
 
         await served.serving.value
+        await waitUntil { served.window.hasEnded }
 
         #expect(log.errors == ["The window sent what cannot be read: \(WireError.helloExpected.message)"])
         #expect(log.lines == log.errors)

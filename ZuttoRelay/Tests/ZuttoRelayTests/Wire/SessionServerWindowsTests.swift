@@ -655,6 +655,7 @@ struct SessionServerWindowsTests {
         await hosted.server.forward(.windowConnected(nil))
         await hosted.server.forward(.detached)
         await hosted.server.forward(.appPrinted(bytes("between the two")))
+        await waitUntil { window.peer.frameCount >= 1 }
 
         #expect(window.peer.frameCount == 1)
 
@@ -688,6 +689,7 @@ struct SessionServerWindowsTests {
         let window = await greetWithoutForwarding(hosted)
 
         await hosted.server.forward(.shellExited(code: 3))
+        await waitUntil { window.peer.frameCount >= 1 }
 
         #expect(window.peer.frameCount == 1)
 

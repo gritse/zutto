@@ -403,6 +403,7 @@ struct SessionServerWatchersTests {
         second.peer.send(.hello(.current))
 
         await first.serving.value
+        await waitUntil { first.peer.hasEnded }
 
         #expect(try first.peer.events().last == .closed(.replacedByAnotherWindow))
 
@@ -461,6 +462,7 @@ struct SessionServerWatchersTests {
 
         refused.peer.send(.hello(.current.naming(zutto: "B", keepingOthers: true)))
         await refused.serving.value
+        await waitUntil { refused.peer.hasEnded }
 
         #expect(try refused.peer.events().last == .closed(.shownByAnotherZutto))
         #expect(WireClose.shownByAnotherZutto.reason == WireClose.replaced)
@@ -506,6 +508,7 @@ struct SessionServerWatchersTests {
 
         refused.peer.send(.hello(.current.naming(zutto: "B", keepingOthers: true)))
         await refused.serving.value
+        await waitUntil { refused.peer.hasEnded }
 
         let heard = try await events(of: watcher, count: 5)
 
