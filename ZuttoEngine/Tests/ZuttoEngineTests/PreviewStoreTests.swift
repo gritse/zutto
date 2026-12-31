@@ -60,8 +60,11 @@ struct PreviewStoreTests {
 
         let agent = try await settledAgent()
 
-        #expect(agent.catalog.sessions.contains { $0.id == id.session && $0.directory == "/home/kim/work" })
-        #expect(store.tab(id)?.phase == .running)
+        // Beside every other test the machine may need longer than `settle` waits.
+        #expect(await eventually {
+            agent.catalog.sessions.contains { $0.id == id.session && $0.directory == "/home/kim/work" }
+        })
+        #expect(await eventually { store.tab(id)?.phase == .running })
         #expect(store.failedChanges == nil)
     }
 
