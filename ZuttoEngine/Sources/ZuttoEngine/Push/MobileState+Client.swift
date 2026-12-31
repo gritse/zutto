@@ -30,6 +30,10 @@ nonisolated extension MobileState {
     /// can be under way for a while, and the agent takes for seen, or drops, only what the app had
     /// heard as it spoke. That another mark came is no reason to speak: each event of every tab
     /// would be one, for nothing by the usual rules.
+    ///
+    /// The person sees the tab as the connection of its own name has it. When another name of the
+    /// computer brings news of it first, the picture may stand still, so that name says neither the
+    /// mark nor that anything is new until the tab's own has the same.
     mutating func followClient() -> [MobileEffect] {
         guard !push.client.isSilent, let zutto else {
             return []
@@ -47,8 +51,13 @@ nonisolated extension MobileState {
 
         for machine in machines.saved.map(\.id) where takesChanges(machine) {
             let session = shows.contains(machine) ? tab?.session : nil
-            let news = self.news(on: machine, of: session, dropped: dropped)
             var said = push.client.said[machine] ?? PushClient.Said()
+            var news = self.news(on: machine, of: session, dropped: dropped)
+            let isAhead = tab.map { isAhead(machine, of: $0, showing: session) } ?? false
+
+            if isAhead {
+                news.formIntersection(said.news)
+            }
 
             let client = CatalogClient(
                 app: zutto,
@@ -60,7 +69,7 @@ nonisolated extension MobileState {
             if !said.isRefused, said.client != client || !news.isSubset(of: said.news) {
                 var word = client
 
-                word.heard.now = catalog?.machines[machine.catalog]?.mark
+                word.heard.now = isAhead ? nil : catalog?.machines[machine.catalog]?.mark
                 effects.append(.catalog(.send(machine.catalog, .client(id: CatalogOwnID.client, word))))
             }
 
@@ -78,6 +87,16 @@ nonisolated extension MobileState {
         if reply.status == SessionExitStatus.usage, let id = Machine.ID(machine) {
             push.client.said[id]?.isRefused = true
         }
+    }
+
+    /// Whether another name of the open tab's computer knows something of the tab that the tab's own
+    /// connection has not brought.
+    private func isAhead(_ machine: Machine.ID, of tab: WorkspaceTab.ID, showing session: String?) -> Bool {
+        guard let session, machine != tab.machine else {
+            return false
+        }
+
+        return !news(on: machine, of: session, dropped: []).isSubset(of: news(on: tab.machine, of: session, dropped: []))
     }
 
     /// The states a phone is never told of while an iPhone is in use, by the rules of this one.

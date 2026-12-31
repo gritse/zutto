@@ -442,6 +442,45 @@ struct PushClientTests {
         ])
     }
 
+    /// The tab is open under one name whose connection stands still unnoticed, and the other name
+    /// brings that it finished: the person has the old picture before them, so nothing is seen.
+    @Test func anotherNameSaysNothingOfWhatTheTabDoesNotShowYet() throws {
+        var play = PlayedPush.started(machines: [Self.home, Self.away])
+        let done = [CatalogProgramStatus(id: "", state: "done", entered: ["done": 7])]
+
+        play.connect(Self.home.id, catalog: "C", sessions: [Self.session, Self.other])
+        play.connect(Self.away.id, catalog: "C", sessions: [Self.session, Self.other])
+        Self.open(Self.session, on: Self.home, in: &play)
+        play.clients = []
+
+        play.change {
+            $0.catalog?.machines[Self.away.id.catalog]?.statuses[Self.session] = done
+            $0.catalog?.machines[Self.away.id.catalog]?.mark = "a-5"
+        }
+        #expect(Self.heard(&play).isEmpty)
+
+        // Nor with what is said anyway.
+        play.endClientWait()
+        #expect(Self.heard(&play)["Away"] == [Self.client(visible: [Self.session])])
+
+        // Its own connection brings it, and both say so at once.
+        play.change {
+            $0.catalog?.machines[Self.home.id.catalog]?.statuses[Self.session] = done
+            $0.catalog?.machines[Self.home.id.catalog]?.mark = "a-5"
+        }
+
+        let seen = [Self.client(visible: [Self.session], heard: "a-5")]
+
+        #expect(Self.heard(&play) == ["Home": seen, "Away": seen])
+
+        // The other way round the later one is the one that has seen less, which its mark says.
+        play.change {
+            $0.catalog?.machines[Self.home.id.catalog]?.statuses[Self.session] = [CatalogProgramStatus(id: "", state: "blocked", entered: ["blocked": 9])]
+            $0.catalog?.machines[Self.home.id.catalog]?.mark = "a-6"
+        }
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-6")]])
+    }
+
     /// An agent takes a connection that says nothing for a minute for one that hangs, whatever
     /// another connection of this app says: each has to hear everything, also when nothing
     /// changed, and with a word or two that got lost on the way.

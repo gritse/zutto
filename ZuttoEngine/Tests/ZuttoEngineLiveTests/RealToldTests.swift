@@ -181,6 +181,24 @@ struct RealToldTests {
         await phone.end()
     }
 
+    /// The tab is open under a name whose way dies without a word, and it finishes. The other name
+    /// brings that, but not the picture, so nobody saw it. They leave before the app takes the way
+    /// for dead, after which the other name tells this phone, of what begins from then on.
+    @Test func whatOnlyTheOtherNameBringsIsTold() async throws {
+        let phone = try await WatchedPhone()
+
+        _ = try await phone.addASecondName()
+        try await phone.open(1)
+        try await Task.sleep(for: .seconds(1))
+        try phone.network.become("freeze")
+
+        try await phone.report("done", in: 1, isHeard: false)
+        try await phone.staysQuiet(for: .seconds(3), "two names: finished, the tab's own way stands still")
+        try await phone.isTold(9.5 ... 12, since: phone.leave(), "two names: finished, the tab's own way stood still, since they left")
+
+        await phone.end()
+    }
+
     /// The new agent counts its marks anew, and what the app had heard from the one before says
     /// nothing to it.
     @Test func afterAnotherStartOfTheAgentItIsTheSame() async throws {
