@@ -113,6 +113,9 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
     case .readLog(let machine):
         push.logs[machine] = PushLogAsked(log: NotificationLog(state: .loading, lines: push.logs[machine]?.log.lines ?? []))
 
+    case .leftLog(let machine):
+        push.logs[machine]?.isShown = false
+
     case .permission(let permission, let now):
         let asked = push.asking
         let before = push.permission

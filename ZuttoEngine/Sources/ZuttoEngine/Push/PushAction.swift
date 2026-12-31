@@ -30,6 +30,9 @@ nonisolated enum PushAction: Equatable, Sendable {
     /// They want to read what a machine wrote down of why phones were told.
     case readLog(Machine.ID)
 
+    /// They have it before them no more.
+    case leftLog(Machine.ID)
+
     /// What the system says the person allows, after they were asked or by itself.
     case permission(PushPermission, at: Int)
 

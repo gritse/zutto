@@ -31,9 +31,15 @@ extension ZuttoStore {
     }
 
     /// Has a machine hand out the last lines of what it wrote down of why phones were told, or were not:
-    /// `Notifications.logs` has them then.
+    /// `Notifications.logs` has them then. One that is not connected, or goes before it answers, is asked once it is there,
+    /// until the log is left (`leaveNotificationLog(from:)`).
     public func loadNotificationLog(from id: Machine.ID) {
         send(.push(.readLog(id)))
+    }
+
+    /// The log is on the screen no more: the machine is not asked for it again by itself.
+    public func leaveNotificationLog(from id: Machine.ID) {
+        send(.push(.leftLog(id)))
     }
 
     /// Has a machine send this phone a message, to see that one arrives. Nothing happens where it cannot

@@ -15,6 +15,9 @@ public nonisolated struct NotificationLog: Equatable, Sendable {
         /// The machine is not connected, or went before it answered.
         case notConnected
 
+        /// It was asked twice, and went each time before it answered.
+        case noAnswer
+
         /// Zutto there writes nothing down yet: it needs an update.
         case tooOld
 

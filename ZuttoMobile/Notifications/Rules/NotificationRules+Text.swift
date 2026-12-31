@@ -57,6 +57,7 @@ extension NotificationLog.Problem {
     var text: LocalizedStringResource {
         switch self {
         case .notConnected: "The machine is not connected."
+        case .noAnswer: "The machine did not answer."
         case .tooOld: "Zutto there writes no log yet. Update it."
         case .refused(let said): "The machine did not hand it out: \(said)"
         }

@@ -266,4 +266,55 @@ struct NotificationRulesTests {
         Self.answer(nil, status: 74, message: "the disk is full", in: &play)
         #expect(Self.log(play)?.state == .failed(.refused(said: "the disk is full")))
     }
+
+    /// One whose connection ends at each question would be asked for ever.
+    @Test func aMachineThatNeverAnswersIsAskedOnceMoreAndNoMore() {
+        var play = PlayedPush.on(machines: [Self.one])
+
+        play.connect(Self.one.id)
+        play.send(.readLog(Self.one.id))
+        play.disconnect(Self.one.id)
+        play.connect(Self.one.id)
+        #expect(Self.log(play)?.state == .loading)
+        #expect(play.logsAsked.count == 2)
+
+        for _ in 0 ..< 3 {
+            play.disconnect(Self.one.id)
+            play.connect(Self.one.id)
+            #expect(Self.log(play)?.state == .failed(.noAnswer))
+        }
+
+        #expect(play.logsAsked.count == 2)
+
+        // The person can always ask again.
+        play.send(.readLog(Self.one.id))
+        #expect(play.logsAsked.count == 3)
+        Self.answer(["one"], in: &play)
+        #expect(Self.log(play) == NotificationLog(state: .loaded, lines: ["one"]))
+    }
+
+    /// Nobody waits for it any more; what is on its way is taken all the same.
+    @Test func aLogThatWasLeftIsNotAskedForByItself() {
+        var play = PlayedPush.on(machines: [Self.one, Self.two])
+
+        play.connect(Self.one.id)
+        play.send(.readLog(Self.one.id))
+        play.send(.leftLog(Self.one.id))
+        play.disconnect(Self.one.id)
+        play.connect(Self.one.id)
+        #expect(play.logsAsked.count == 1)
+        #expect(Self.log(play)?.state == .failed(.notConnected))
+
+        // Before it was there at all.
+        play.send(.readLog(Self.two.id))
+        play.send(.leftLog(Self.two.id))
+        play.connect(Self.two.id)
+        #expect(play.logsAsked.count == 1)
+
+        play.send(.readLog(Self.one.id))
+        #expect(play.logsAsked.count == 2)
+        play.send(.leftLog(Self.one.id))
+        Self.answer(["one"], in: &play)
+        #expect(Self.log(play) == NotificationLog(state: .loaded, lines: ["one"]))
+    }
 }

@@ -47,6 +47,7 @@ struct MachineLogPage: View {
             }
         }
         .onAppear { store.loadNotificationLog(from: id) }
+        .onDisappear { store.leaveNotificationLog(from: id) }
         .onChange(of: source, initial: true) { days = LogLine.days(of: source.lines, tabs: source.tabs) }
     }
 
