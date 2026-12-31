@@ -26,6 +26,8 @@ public nonisolated extension CatalogRequest {
     static let pushUnsubscribeWord = "push_unsubscribe"
     static let pushTestWord = "push_test"
     static let presenceWord = "presence"
+    static let clientWord = "client"
+    static let pushLogWord = "push_log"
 
     /// The fields of a workspace's look that `set` puts back to none (`clear`).
     static let iconField = "icon"
@@ -223,6 +225,24 @@ public nonisolated extension CatalogRequest {
         var request = CatalogRequest(ask: presenceWord, id: id)
 
         request.presence = presence
+
+        return request
+    }
+
+    /// Tells what the app that asks knows of itself.
+    static func client(id: Int, _ client: CatalogClient) -> CatalogRequest {
+        var request = CatalogRequest(ask: clientWord, id: id)
+
+        request.client = client
+
+        return request
+    }
+
+    /// Asks for the last lines of what the agent decided about messages to phones.
+    static func pushLog(id: Int, lines: Int) -> CatalogRequest {
+        var request = CatalogRequest(ask: pushLogWord, id: id)
+
+        request.lines = lines
 
         return request
     }

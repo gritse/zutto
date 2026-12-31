@@ -145,6 +145,12 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
     /// With `presence` (0.1.12): whether somebody is at the Mac of the Zutto that asks.
     public var presence: CatalogPresence?
 
+    /// With `client` (0.1.12): what the app that asks says of itself.
+    public var client: CatalogClient?
+
+    /// With `push_log` (0.1.12): how many lines are asked for at most.
+    public var lines: Int?
+
     public init(ask: String, id: Int? = nil) {
         self.ask = ask
         self.id = id
@@ -180,5 +186,7 @@ public nonisolated struct CatalogRequest: Codable, Equatable, Sendable {
         case settings
         case push
         case presence
+        case client
+        case lines
     }
 }

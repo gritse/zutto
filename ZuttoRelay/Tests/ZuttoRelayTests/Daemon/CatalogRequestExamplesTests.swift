@@ -129,6 +129,17 @@ struct CatalogRequestExamplesTests {
         // Whether somebody is at the Mac of the Zutto that says it, from 0.1.12.
         (#"{"ask":"presence","id":0,"presence":{"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150))),
         (#"{"ask":"presence","id":0,"presence":{"idle":12,"seconds":150,"zutto":"\#(c)"}}"#, .presence(id: 0, CatalogPresence(zutto: c, seconds: 150, idle: 12))),
+        // What an app says of itself, from 0.1.12: again and again, and a last time as it goes.
+        (
+            #"{"ask":"client","client":{"app":"\#(c)","facts":{"dark":false,"front":true,"idle":12},"kind":"mac","visible":["\#(s)"]},"id":0}"#,
+            .client(id: 0, CatalogClient(app: c, kind: "mac", facts: ["idle": .secondsAgo(12), "front": .flag(true), "dark": .flag(false)], visible: [s]))
+        ),
+        (
+            #"{"ask":"client","client":{"app":"\#(c)","away":"quit","facts":{"idle":0},"kind":"mac"},"id":-3}"#,
+            .client(id: -3, CatalogClient(app: c, kind: "mac", facts: ["idle": .secondsAgo(0)], away: "quit"))
+        ),
+        // Why messages were sent or not, from 0.1.12.
+        (#"{"ask":"push_log","id":-7,"lines":200}"#, .pushLog(id: -7, lines: 200)),
         (#"{"ask":"push_test","id":39,"push":{"phone":"\#(c)"}}"#, .pushTest(id: 39, phone: c)),
     ]
 
@@ -207,6 +218,11 @@ struct CatalogRequestExamplesTests {
         (
             #"{"id":39,"push":{"last":{"at":1798570000000,"result":"sent"}},"revision":2,"status":0}"#,
             .push(id: 39, CatalogPushReport(last: CatalogPushReport.Last(at: 1_798_570_000_000, result: "sent")), revision: 2)
+        ),
+        // What the agent decided about messages.
+        (
+            #"{"id":-7,"push":{"log":["one","two"]},"revision":2,"status":0}"#,
+            .push(id: -7, CatalogPushReport(log: ["one", "two"]), revision: 2)
         ),
         (#"{"id":37,"push":{},"revision":2,"status":0}"#, .push(id: 37, CatalogPushReport(), revision: 2)),
     ]

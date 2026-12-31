@@ -148,13 +148,14 @@ struct PresenceOnAConnectionTests {
         run.handler.stop()
     }
 
-    /// Presence alone is only told: whoever asks for a phone's messages, or tells an agent
+    /// Presence, and what an app says of itself, are only told: whoever asks for a phone's messages, or tells an agent
     /// its settings, waits for the answer.
     @Test func everyOtherRequestIsWaitedFor() throws {
         #expect(try #require(Self.word).isWaitedFor == false)
+        #expect(!CatalogRequest.client(id: CatalogOwnID.client, CatalogClient()).isWaitedFor)
 
         let words = [
-            CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord,
+            CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord, CatalogRequest.pushLogWord,
             CatalogRequest.settingsWord, CatalogRequest.subscribeWord, CatalogRequest.createWord,
         ]
 

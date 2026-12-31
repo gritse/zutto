@@ -14,7 +14,7 @@
 ///
 /// Every field can be missing, and which one is wrong is the agent's to say (65). Their
 /// types are for good: a line with another one cannot be read at all, and is answered
-/// without the request's `id`.
+/// without the request's `id`. `rules` alone is forgiving.
 ///
 /// Three of its fields are secret: `address`, with which the server finds the phone, `key`
 /// and `secret`. Printed or written to a log, it says nothing of itself.
@@ -54,6 +54,9 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
     /// is left out.
     public var delay: Int?
 
+    /// When it is to be told of them. Without any the agent goes by its own (`usual`).
+    public var rules: CatalogPushRules?
+
     public init(
         phone: String? = nil,
         name: String? = nil,
@@ -63,7 +66,8 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         key: String? = nil,
         secret: String? = nil,
         states: [String]? = nil,
-        delay: Int? = nil
+        delay: Int? = nil,
+        rules: CatalogPushRules? = nil
     ) {
         self.phone = phone
         self.name = name
@@ -74,6 +78,7 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         self.secret = secret
         self.states = states
         self.delay = delay
+        self.rules = rules
     }
 
     public var description: String {
@@ -98,5 +103,6 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         case secret
         case states
         case delay
+        case rules
     }
 }
