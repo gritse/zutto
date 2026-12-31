@@ -102,6 +102,29 @@ final class NotificationsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Copy"].isEnabled)
     }
 
+    /// What was written last is what the person looks for, also when the text is large.
+    func testALogOpensAtItsNewestLine() {
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = XCUIApplication.launched(on: "notifications", textSize: size)
+
+            app.chooseFromMenu("Notifications")
+            app.reach(app.switches["When a Tab Needs You"]).switches.firstMatch.tap()
+            app.switches["Also When One Failed"].awaited()
+            app.reach(app.buttons["Rules and Log"]).tap()
+            app.navigationBars["Rules and Log"].awaited()
+            app.reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Studio' AND label CONTAINS 'these rules'")).firstMatch).tap()
+            app.navigationBars["Studio"].awaited()
+
+            let screen = app.frame
+            let newest = text("which hands it to the phone", in: app).awaited().frame
+            let oldest = text("last input 0 s ago", in: app).awaited().frame
+
+            XCTAssertLessThanOrEqual(newest.maxY, screen.maxY, "\(size ?? "usual")")
+            XCTAssertGreaterThan(newest.maxY, screen.midY, "\(size ?? "usual")")
+            XCTAssertLessThan(oldest.maxY, 0, "\(size ?? "usual"): the log is no longer than the screen")
+        }
+    }
+
     /// Its rows come and go with the switch, also right after one of their menus was open.
     func testARuleOfItsOwnComesAndGoes() {
         let app = opened(on: "notifications")

@@ -24,45 +24,15 @@ struct MachineLogPage: View {
         let log = store.notifications.logs[id]
         let source = Source(lines: log?.lines ?? [], tabs: tabs)
 
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(days) { day in
-                    if let date = day.date {
-                        Text(verbatim: date)
-                            .font(.headline)
-                            .padding(.top, 8)
-                    }
-
-                    ForEach(day.lines) { LogLineRow(line: $0) }
-                }
-
-                if let problem = log?.problem, !source.lines.isEmpty {
-                    Label {
-                        Text(problem.text)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.bottom)
-        }
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
-        .overlay {
-            if let problem = log?.problem, source.lines.isEmpty {
-                ContentUnavailableView {
-                    Label("No Log", systemImage: "text.alignleft")
-                } description: {
-                    Text(problem.text)
-                }
-            } else if log?.state == .loaded, source.lines.isEmpty {
-                ContentUnavailableView("Nothing Written Down Yet", systemImage: "text.alignleft")
-            } else if log?.state == .loading, source.lines.isEmpty {
-                ProgressView()
+        // Only with its lines: a scroll view that is there before them has used up where it begins.
+        Group {
+            if days.isEmpty {
+                MachineLogStanding(log: log)
+            } else {
+                LogLines(days: days, problem: log?.problem)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(Text(verbatim: name))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

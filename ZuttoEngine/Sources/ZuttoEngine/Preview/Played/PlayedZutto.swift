@@ -386,11 +386,19 @@ final class PlayedZutto {
         }
     }
 
-    /// What an agent writes down of a morning, of the first of its tabs.
+    /// What an agent writes down of a week and a morning, of the first of its tabs: more than a
+    /// screen has room for.
     private var writtenDown: [String] {
         let tab = "tab \(catalog.sessions.first?.id.prefix(8) ?? "8F3A0C52")"
 
-        return [
+        let week = (24 ... 29).flatMap { day in
+            [
+                "2026-12-\(day) 09:12:40.310 +0100  the Mac 9A0E1234 is in use, last input 0 s ago",
+                "2026-12-\(day) 18:04:02.918 +0100  the Mac 9A0E1234 is not in use any more: no input for 120 s",
+            ]
+        }
+
+        return week + [
             "2026-12-30 23:58:12.004 +0100  Zutto's agent started: no phone is told anything for half a minute, until it knows who is there",
             "2026-12-31 08:31:04.120 +0100  the Mac 9A0E1234 is in use, last input 1 s ago",
             "2026-12-31 08:31:16.480 +0100  \(tab) finished, and phone 5C0D1E2F is not told for now: the Mac 9A0E1234 is in use, last input 12 s ago",
