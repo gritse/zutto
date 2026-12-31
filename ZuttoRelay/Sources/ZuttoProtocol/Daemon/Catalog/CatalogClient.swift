@@ -123,11 +123,14 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
     public static let secondsAgo = 0...86_400
 
     /// How many facts are taken, the first by their names, and how many of the ids on the screen.
-    public static let mostFacts = 16
+    public static let mostFacts = 64
     public static let mostVisible = 64
 
     /// How many bytes a kind or the name of a fact has at most.
     public static let longestWord = 32
+
+    /// How many bytes an id has at most: a longer one is left out.
+    public static let longestID = 64
 
     /// How many bytes a mark has at most: a longer one is none.
     public static let longestMark = 64
@@ -144,7 +147,9 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
     /// What it knows, by name.
     public var facts: [String: Fact]
 
-    /// The sessions of this machine that are on the screen, by their ids.
+    /// The tabs of this machine whose terminal can be read on that screen, with nothing over it,
+    /// by their sessions' ids. That is all it says, for every kind of app: whether the app is in
+    /// front is said by `front` alone.
     public var visible: [String]
 
     /// What the app had heard from the agent.
@@ -184,7 +189,9 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
         kind = container.forgiving(String.self, forKey: .kind)
         away = container.forgiving(String.self, forKey: .away)
         heard = container.forgiving(Heard.self, forKey: .heard) ?? Heard()
-        visible = Array((container.forgiving(listOf: String.self, forKey: .visible) ?? []).prefix(Self.mostVisible))
+        visible = Array((container.forgiving(listOf: String.self, forKey: .visible) ?? [])
+            .filter { $0.utf8.count <= Self.longestID }
+            .prefix(Self.mostVisible))
 
         let named = (container.forgiving(namesOf: Fact.self, forKey: .facts) ?? [:])
             .filter { !$0.key.isEmpty && $0.key.utf8.count <= Self.longestWord }

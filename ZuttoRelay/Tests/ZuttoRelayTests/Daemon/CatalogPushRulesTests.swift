@@ -29,15 +29,52 @@ struct CatalogPushRulesTests {
         {"apps":{"iphone":{"active":[{"front":true}],"gone":20,"silent":60},\
         "mac":{"active":[{"idle":120}],"gone":20,"silent":150}},\
         "settle":10,\
-        "states":{"blocked":{"seen":{},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}},\
+        "states":{"blocked":{"seen":{"iphone":"never","mac":"never"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}},\
         "done":{"seen":{"iphone":"visible","mac":"input"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}},\
-        "error":{"seen":{},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}}}}
+        "error":{"seen":{"iphone":"never","mac":"never"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}}}}
         """
 
     @Test func usualRulesAreReadAndWrittenAsDocumented() {
         #expect(CatalogSamples.line(Rules.usual) == Self.usual)
         #expect(Self.read(Self.usual) == Rules.usual)
         #expect(Rules.usual.fits)
+    }
+
+    /// A phone that sends the usual rules says all of them, so that its rules stay what they are
+    /// on an agent with others for usual: every kind for every state, and every number.
+    @Test func usualRulesLeaveNothingOut() throws {
+        let kinds = [CatalogClient.iphone, CatalogClient.mac]
+        let apps = try #require(Rules.usual.apps)
+        let states = try #require(Rules.usual.states)
+
+        #expect(Rules.usual.settle != nil)
+        #expect(apps.keys.sorted() == kinds)
+        #expect(apps.values.allSatisfy { $0.active?.isEmpty == false && $0.silent != nil && $0.gone != nil })
+        #expect(states.keys.sorted() == ["blocked", "done", "error"])
+
+        for state in states.values {
+            #expect(state.wait != nil)
+            #expect(state.whileActive?.keys.sorted() == kinds)
+            #expect(state.seen?.keys.sorted() == kinds)
+        }
+    }
+
+    /// What is not usual, and has no usual value: as it is written.
+    @Test func whatAStateCanSayBesideIsReadAndWritten() {
+        let json = #"{"states":{"blocked":{"active":{"mac":[{"front":true,"idle":120}]},"longest":900,"seen":{"mac":"input_visible"}}}}"#
+        let rules = Rules(states: ["blocked": Rules.State(
+            active: ["mac": [["idle": .within(120), "front": .isSo(true)]]],
+            longest: 900,
+            seen: ["mac": .inputVisible]
+        )])
+
+        #expect(CatalogSamples.line(rules) == json)
+        #expect(Self.read(json) == rules)
+    }
+
+    @Test(arguments: ["1.5", "true", #""5""#, "[]", "{}", "null"])
+    func longestThatIsNoNumberIsLeftOut(value: String) {
+        #expect(Self.read(#"{"states":{"done":{"longest":\#(value),"wait":1}}}"#) == Rules(states: ["done": Rules.State(wait: 1)]))
     }
 
     /// With their address, their keys and the usual rules a phone's line is one of any length.
@@ -117,7 +154,32 @@ struct CatalogPushRulesTests {
 
     @Test(arguments: ["1", "null", #""idle""#, #"["idle"]"#])
     func entryThatIsNoObjectIsLeftOut(value: String) {
-        #expect(Self.read(#"{"apps":{"mac":{"active":[\#(value)]}}}"#) == Rules(apps: ["mac": Rules.App(active: [])]))
+        #expect(Self.read(#"{"apps":{"mac":{"active":[\#(value),{"call":true}]}}}"#) == Rules(
+            apps: ["mac": Rules.App(active: [["call": .isSo(true)]])]
+        ))
+    }
+
+    /// A list of which nothing can be read is a later phone's, with conditions of another form: it
+    /// counts as left out, so that the usual ones hold, for a kind and for a state. An empty one
+    /// that was sent as one says that the kind never counts.
+    @Test(arguments: [#"{"idle":{"below":300}}"#, #"{"idle":"300"}"#, "1", #"{"a":1,"b":1,"c":1,"d":1,"e":1}"#])
+    func listThatCannotBeReadIsLeftOut(entry: String) {
+        for list in ["[\(entry)]", "[\(entry),\(entry)]"] {
+            #expect(Self.read(#"{"apps":{"mac":{"active":\#(list),"gone":1}}}"#) == Rules(apps: ["mac": Rules.App(gone: 1)]))
+            #expect(Self.read(#"{"states":{"done":{"active":{"iphone":[],"mac":\#(list)}}}}"#) == Rules(
+                states: ["done": Rules.State(active: ["iphone": []])]
+            ))
+        }
+
+        #expect(Self.read(#"{"apps":{"mac":{"active":[]}}}"#) == Rules(apps: ["mac": Rules.App(active: [])]))
+    }
+
+    /// The conditions of a state, each kind by itself.
+    @Test(arguments: ["1", "null", #""mac""#, "true", #"{"idle":120}"#])
+    func activeOfAStateCostsItself(value: String) {
+        #expect(Self.read(#"{"states":{"done":{"active":{"iphone":[{"front":true}],"mac":\#(value)},"wait":1}}}"#) == Rules(
+            states: ["done": Rules.State(wait: 1, active: ["iphone": [["front": .isSo(true)]]])]
+        ))
     }
 
     /// No list at all is left out, where an empty one says that the kind never counts.

@@ -84,14 +84,14 @@ struct CatalogClientTests {
         #expect(Self.read(facts: #"{"\#(String(repeating: "é", count: 17))":true}"#) == Self.usual { $0.facts = [:] })
     }
 
-    /// The first sixteen by their names, whatever order they came in, and only of those that can
+    /// The first sixty-four by their names, whatever order they came in, and only of those that can
     /// be read.
     @Test func factsHaveALimit() {
-        let names = (10..<30).map { "f\($0)" }
+        let names = (10..<90).map { "f\($0)" }
         let facts = (["\"f0\":null"] + names.reversed().map { "\"\($0)\":true" }).joined(separator: ",")
 
         #expect(Self.read(facts: "{\(facts)}") == Self.usual { client in
-            client.facts = Dictionary(uniqueKeysWithValues: names.prefix(16).map { ($0, .flag(true)) })
+            client.facts = Dictionary(uniqueKeysWithValues: names.prefix(64).map { ($0, .flag(true)) })
         })
     }
 
@@ -102,6 +102,13 @@ struct CatalogClientTests {
 
     @Test func wrongIDCostsItself() {
         #expect(Self.read(visible: #"["S",1,null,true,[],["T"],{},"U"]"#) == Self.usual { $0.visible = ["S", "U"] })
+    }
+
+    /// An id that is too long costs itself, by its bytes.
+    @Test func idHasALimit() {
+        let longest = String(repeating: "i", count: 64)
+
+        #expect(Self.read(visible: "[\"\(longest)i\",\"\(longest)\",\"\(String(repeating: "é", count: 33))\"]") == Self.usual { $0.visible = [longest] })
     }
 
     @Test func visibleHasALimit() {
