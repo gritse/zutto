@@ -308,6 +308,18 @@ final class SurfaceController: UIViewController {
         terminal.disappeared(from: number)
     }
 
+    /// The same, with whether the screen hides it. The two can change at once, as at the
+    /// end of a turn to another tab: nobody is to be taken to look at the tab that was
+    /// left, or at one that comes hidden, for the moment between.
+    func show(_ terminal: TabTerminal, style: TerminalStyle, isHidden: Bool) {
+        if isHidden {
+            self.isHidden = true
+        }
+
+        show(terminal, style: style)
+        self.isHidden = isHidden
+    }
+
     /// The same surface is handed a terminal, which may be another tab's, and a
     /// style.
     func show(_ terminal: TabTerminal, style: TerminalStyle) {

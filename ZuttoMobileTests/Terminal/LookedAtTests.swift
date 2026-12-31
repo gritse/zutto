@@ -84,6 +84,27 @@ struct LookedAtTests {
         #expect(await eventually { !pager.isTurning && store.state.watched == tabs[1] })
     }
 
+    /// Not for a moment either, as the next tab takes its place: what finished on the way stays
+    /// news.
+    @Test func whatFinishesInATabThatIsSwipedAwayStaysNews() async throws {
+        let pager = TabPager(tab.id)
+        let screen = try open(pager)
+        let tabs = try #require(store.workspace(tab.workspace)?.tabs.map(\.id))
+
+        defer { screen.close() }
+
+        #expect(await eventually { isLookedAt && pager.width > 0 })
+        pager.move(to: -60, among: tabs, canMakeTabs: true)
+        pager.lift(distance: -pager.width * 0.8, speed: 0, makeTab: { nil }, leaving: {})
+        #expect(await eventually { !isLookedAt })
+        store.director?.set(.finished, of: tab.id)
+        #expect(await eventually { store.tabsWithNews.contains { $0.id == tab.id } })
+        #expect(pager.isTurning)
+
+        #expect(await eventually { !pager.isTurning && store.state.watched == tabs[1] })
+        #expect(store.tabsWithNews.contains { $0.id == tab.id })
+    }
+
     // MARK: Sheets that go with their screen
 
     enum Sheet: CaseIterable {

@@ -78,8 +78,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
 
         controller.pictures = pictures
         controller.onTextSize = onTextSize
-        controller.isHidden = isHidden
-        controller.show(terminal, style: style)
+        controller.show(terminal, style: style, isHidden: isHidden)
     }
 
     public static func dismantleUIViewController(_ controller: UIViewController, coordinator: Void) {
