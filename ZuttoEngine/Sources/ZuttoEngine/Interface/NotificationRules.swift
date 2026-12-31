@@ -78,7 +78,7 @@ public nonisolated struct NotificationRules: Equatable, Sendable {
     public var settle: Int
 
     /// Whether they are the ones a phone has unless somebody changed them.
-    public var areUsual: Bool {
+    var areUsual: Bool {
         self == .usual
     }
 }

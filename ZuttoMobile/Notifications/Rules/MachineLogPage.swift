@@ -17,9 +17,12 @@ struct MachineLogPage: View {
     let id: Machine.ID
     let name: String
 
+    /// The lines as they are shown, made anew only when there are others or a tab has another name.
+    @State private var days: [LogLine.Day] = []
+
     var body: some View {
         let log = store.notifications.logs[id]
-        let days = LogLine.days(of: log?.lines ?? [], tabs: tabs)
+        let source = Source(lines: log?.lines ?? [], tabs: tabs)
 
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
@@ -33,7 +36,7 @@ struct MachineLogPage: View {
                     ForEach(day.lines) { LogLineRow(line: $0) }
                 }
 
-                if let problem = log?.problem, !days.isEmpty {
+                if let problem = log?.problem, !source.lines.isEmpty {
                     Label {
                         Text(problem.text)
                     } icon: {
@@ -48,15 +51,15 @@ struct MachineLogPage: View {
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .overlay {
-            if let problem = log?.problem, days.isEmpty {
+            if let problem = log?.problem, source.lines.isEmpty {
                 ContentUnavailableView {
                     Label("No Log", systemImage: "text.alignleft")
                 } description: {
                     Text(problem.text)
                 }
-            } else if log?.state == .loaded, days.isEmpty {
+            } else if log?.state == .loaded, source.lines.isEmpty {
                 ContentUnavailableView("Nothing Written Down Yet", systemImage: "text.alignleft")
-            } else if log?.state == .loading, days.isEmpty {
+            } else if log?.state == .loading, source.lines.isEmpty {
                 ProgressView()
             }
         }
@@ -64,14 +67,23 @@ struct MachineLogPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = (log?.lines ?? []).joined(separator: "\n") }
-                    .disabled(log?.lines.isEmpty != false)
+                // As the machine wrote them: a line on the page has the name of its tab, and what is
+                // copied to be passed on has none.
+                Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = source.lines.joined(separator: "\n") }
+                    .disabled(source.lines.isEmpty)
 
                 Button("Load Again", systemImage: "arrow.clockwise") { store.loadNotificationLog(from: id) }
                     .disabled(log?.state == .loading)
             }
         }
         .onAppear { store.loadNotificationLog(from: id) }
+        .onChange(of: source, initial: true) { days = LogLine.days(of: source.lines, tabs: source.tabs) }
+    }
+
+    /// What the lines on the page are made of.
+    private struct Source: Equatable {
+        let lines: [String]
+        let tabs: [String: String]
     }
 
     /// The names of the machine's tabs by the first letters of their ids, which is all a log has.

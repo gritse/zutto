@@ -70,7 +70,8 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
 
         var mark: String
 
-        /// What tells the rules it took from others; missing in a file from before.
+        /// What tells the rules it took from others; missing in a file from before, and of an agent
+        /// that knows none.
         var rules: String?
 
         /// How long the time stays as it is while the agent takes the same again: a day.

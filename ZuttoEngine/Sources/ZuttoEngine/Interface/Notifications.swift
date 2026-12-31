@@ -22,6 +22,10 @@ public nonisolated struct Notifications: Equatable, Sendable {
     /// When this phone is told (`ZuttoStore.setNotificationRules(_:)`).
     public var rules = NotificationRules.usual
 
+    /// Whether somebody changed them, also in something that `rules` cannot say, as another version
+    /// of the app may have: `setNotificationRules(.usual)` takes that back, too.
+    public var hasOwnRules = false
+
     /// What the machines wrote down of why phones were told, of each that was asked
     /// (`ZuttoStore.loadNotificationLog(from:)`).
     public var logs: [Machine.ID: NotificationLog] = [:]

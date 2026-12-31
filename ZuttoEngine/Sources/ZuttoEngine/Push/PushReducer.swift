@@ -185,6 +185,8 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
     // To the day, so that a machine that is connected often does not have the file written
     // each time.
     case .told(let phone, let mark, let rules, let now):
+        let rules = push.knowsNoRules(phone) ? nil : rules
+
         guard push.isOn else {
             break
         }

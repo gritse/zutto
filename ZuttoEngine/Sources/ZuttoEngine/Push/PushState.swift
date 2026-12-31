@@ -93,6 +93,12 @@ nonisolated struct PushState: Equatable, Sendable {
     /// What they took last, as the file says it (`PushFile.told`).
     var told: [String: PushFile.Told] = [:]
 
+    /// Whether the agent that was told of this phone under this id is from before the rules, as it
+    /// said on the connection there is.
+    func knowsNoRules(_ phone: UUID) -> Bool {
+        shared.machines.first { $0.phone == phone }.map { client.said[Machine.ID(rawValue: $0.machine)]?.isRefused == true } == true
+    }
+
     /// What the machines wrote down of it, where the person wanted to read that.
     var logs: [Machine.ID: PushLogAsked] = [:]
 

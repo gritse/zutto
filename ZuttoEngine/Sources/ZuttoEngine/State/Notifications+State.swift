@@ -24,6 +24,7 @@ nonisolated extension Notifications {
         problem = Self.problem(push, isDemo: isDemo)
         canChange = !isDemo
         rules = NotificationRules(push.usedRules)
+        hasOwnRules = push.rules != nil
         logs = push.logs.mapValues(\.log)
 
         // While the system lets nothing through none of them can be said to be on.
@@ -33,21 +34,29 @@ nonisolated extension Notifications {
 
         machines = state.machines.saved.map { record in
             let agent = push.agents[record.id]
+            let standing = Self.standing(of: record, in: state, tellers: tellers)
 
             return NotifyingMachine(
                 id: record.id,
                 name: record.name,
-                state: Self.standing(of: record, in: state, tellers: tellers),
+                state: standing,
                 test: agent?.test.map(NotifyingMachine.Test.init),
                 canTest: agent?.canTest == true,
-                rules: Self.rules(of: record.id, in: state)
+                rules: Self.rules(of: record.id, thatStands: standing, in: state)
             )
         }
     }
 
     /// Whether a machine goes by the rules as they are now. What the app says of itself, by which
     /// it goes too, came with the rules: an agent that knows one of the two knows both.
-    private static func rules(of id: Machine.ID, in state: MobileState) -> NotifyingMachine.Rules {
+    private static func rules(of id: Machine.ID, thatStands standing: NotifyingMachine.State, in state: MobileState) -> NotifyingMachine.Rules {
+        // Also while it is not connected.
+        switch standing {
+        case .tooOld: return .tooOld
+        case .notOn: return .notOn
+        default: break
+        }
+
         let push = state.push
         let agent = push.agents[id]
 
@@ -61,7 +70,7 @@ nonisolated extension Notifications {
             return push.told[machine.phone.uuidString].map { $0.rules == word.rulesMark } == true ? .has : .atNextConnection
         }
 
-        if push.client.said[id]?.isRefused == true || agent?.answered?.answer == .isTooOld {
+        if push.client.said[id]?.isRefused == true {
             return .tooOld
         }
 

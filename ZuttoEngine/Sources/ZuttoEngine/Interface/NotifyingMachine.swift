@@ -37,8 +37,11 @@ public nonisolated struct NotifyingMachine: Equatable, Identifiable, Sendable {
         /// It is not connected, and goes by the ones before until it is.
         case atNextConnection
 
-        /// Zutto there knows of no rules, or not of all: it needs an update.
+        /// Zutto there knows of no rules: it needs an update.
         case tooOld
+
+        /// It does not tell this phone at all (`State.notOn`).
+        case notOn
     }
 
     public enum State: Hashable, Sendable {

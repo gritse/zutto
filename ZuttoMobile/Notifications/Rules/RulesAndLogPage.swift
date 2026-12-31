@@ -36,7 +36,7 @@ struct RulesAndLogPage: View {
 
             Section {
                 Button("Back to the Usual") { store.setNotificationRules(.usual) }
-                    .disabled(notifications.rules.areUsual)
+                    .disabled(!notifications.hasOwnRules)
             }
 
             let machines = notifications.machines.filter(\.tellsItself)

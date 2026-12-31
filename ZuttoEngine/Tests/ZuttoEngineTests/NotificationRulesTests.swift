@@ -20,7 +20,6 @@ struct NotificationRulesTests {
     @Test func theUsualOnesAreAsThePlanHasThem() {
         let usual = NotificationRules.usual
 
-        #expect(usual.areUsual)
         #expect(usual.shared == nil)
         #expect(usual.atMac == NotificationRules.AtMac(idle: 120))
         #expect(usual.settle == 10)
@@ -97,6 +96,16 @@ struct NotificationRulesTests {
         later.apps = nil
         #expect(NotificationRules(later) == .usual)
         #expect(NotificationRules(CatalogPushRules()) == .usual)
+
+        // There is a way back from them all the same.
+        var play = PlayedPush.on(machines: [Self.one])
+
+        play.send(.rules(later))
+        #expect(play.notifications.rules == .usual)
+        #expect(play.notifications.hasOwnRules)
+        play.send(.rules(NotificationRules.usual.shared))
+        #expect(!play.notifications.hasOwnRules)
+        #expect(play.state.push.rules == nil)
     }
 
     // MARK: Who has heard them
@@ -131,7 +140,8 @@ struct NotificationRulesTests {
         #expect(play.notifications.rules == rules)
         #expect(Self.rules(play) == [.has, .atNextConnection])
         play.send(.rules(nil))
-        #expect(play.notifications.rules.areUsual)
+        #expect(play.notifications.rules == .usual)
+        #expect(!play.notifications.hasOwnRules)
         #expect(Self.rules(play) == [.atNextConnection, .has])
     }
 
@@ -146,6 +156,33 @@ struct NotificationRulesTests {
         play.send(.catalog(.replied(Self.one.id.catalog, reply)))
         #expect(Self.rules(play) == [.tooOld])
         #expect(play.notifications.machines[0].state == .on)
+
+        // It never has them, also once nobody can ask it, and in the next run.
+        play.disconnect(Self.one.id)
+        #expect(Self.rules(play) == [.atNextConnection])
+        play.restart()
+        #expect(Self.rules(play) == [.atNextConnection])
+
+        // Refused before it took the phone, this time.
+        play.connect(Self.one.id)
+        play.send(.catalog(.replied(Self.one.id.catalog, reply)))
+        play.reply(Self.one.id)
+        play.disconnect(Self.one.id)
+        #expect(Self.rules(play) == [.atNextConnection])
+        #expect(play.notifications.machines[0].state == .on)
+    }
+
+    /// One that knows of no phones, or wants none, says so on both pages, and whether it is
+    /// connected or not.
+    @Test(arguments: [(SessionExitStatus.usage, NotifyingMachine.Rules.tooOld), (65, .notOn)])
+    func anAgentThatDoesNotTellSaysSo(status: Int32, says: NotifyingMachine.Rules) {
+        var play = PlayedPush.on(machines: [Self.one])
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, status: status, message: "no")
+        #expect(Self.rules(play) == [says])
+        play.disconnect(Self.one.id)
+        #expect(Self.rules(play) == [says])
     }
 
     // MARK: What a machine wrote down
@@ -199,8 +236,10 @@ struct NotificationRulesTests {
         #expect(Self.log(play)?.state == .failed(.notConnected))
         #expect(play.logsAsked.isEmpty)
 
+        // Asked by itself once it is there, and once.
         play.connect(Self.one.id)
-        play.send(.readLog(Self.one.id))
+        #expect(Self.log(play)?.state == .loading)
+        #expect(play.logsAsked.count == 1)
         Self.answer(nil, status: SessionExitStatus.usage, message: "unknown request", in: &play)
         #expect(Self.log(play)?.state == .failed(.tooOld))
 

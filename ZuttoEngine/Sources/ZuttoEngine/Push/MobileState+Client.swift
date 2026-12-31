@@ -3,8 +3,10 @@
 //  ZuttoEngine
 //
 
+internal import Foundation
 internal import ZuttoClient
 internal import ZuttoProtocol
+internal import ZuttoPush
 
 // What this app says of itself to the machines' agents (`client`). It says facts and never what
 // follows from them: when a phone is told is an agent's to decide, by the rules it was handed.
@@ -82,10 +84,17 @@ nonisolated extension MobileState {
     }
 
     /// Takes an agent's answer to what it was told. It changes nothing but that one from before
-    /// the word is not told again.
+    /// the word is not told again, and that it took no rules, which came with the word: it skipped
+    /// them as it took the phone.
     mutating func takeClientReply(_ reply: CatalogReply, of machine: CatalogMachine) {
-        if reply.status == SessionExitStatus.usage, let id = Machine.ID(machine) {
-            push.client.said[id]?.isRefused = true
+        guard reply.status == SessionExitStatus.usage, let id = Machine.ID(machine) else {
+            return
+        }
+
+        push.client.said[id]?.isRefused = true
+
+        if let phone = push.shared.machines.first(where: { $0.machine == id.rawValue })?.phone {
+            push.told[phone.uuidString]?.rules = nil
         }
     }
 

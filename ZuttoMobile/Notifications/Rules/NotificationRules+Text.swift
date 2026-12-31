@@ -48,6 +48,7 @@ extension NotifyingMachine.Rules {
         case .hears: "Is being told of them…"
         case .atNextConnection: "Hears of them at the next connection"
         case .tooOld: "Knows no rules: update Zutto there"
+        case .notOn: "Not turned on"
         }
     }
 }

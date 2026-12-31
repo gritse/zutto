@@ -10,18 +10,25 @@ internal import ZuttoProtocol
 
 nonisolated extension MobileState {
     /// Asks each machine whose log the person wants, once it was not asked yet. One that is not
-    /// connected, or goes before it answered, is waited for no longer.
+    /// connected, or goes before it answered, is waited for no longer, and asked once it is there.
     mutating func followLogs() -> [MobileEffect] {
         var effects: [MobileEffect] = []
 
-        for (machine, asked) in push.logs where asked.log.state == .loading {
+        for (machine, asked) in push.logs {
+            let isMissing = asked.log.state == .failed(.notConnected)
+
+            guard isMissing || asked.log.state == .loading else {
+                continue
+            }
+
             guard takesChanges(machine) else {
                 push.logs[machine]?.log.state = .failed(.notConnected)
 
                 continue
             }
 
-            if !asked.isSent {
+            if isMissing || !asked.isSent {
+                push.logs[machine]?.log.state = .loading
                 push.logs[machine]?.isSent = true
                 effects.append(.catalog(.send(machine.catalog, .pushLog(id: CatalogOwnID.pushLog, lines: NotificationLog.length))))
             }
