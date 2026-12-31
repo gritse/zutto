@@ -17,16 +17,20 @@ struct EventRulesPage: View {
     /// When somebody counts as being at a Mac for all three, which one of its own begins as.
     let atMac: NotificationRules.AtMac
 
+    /// What the dots compare with.
+    let usual: NotificationRules.Event
+
     var body: some View {
         Form {
             Section {
-                RuleRow(title: "Has to Last", explanation: "Nothing comes for what is over sooner, as when you answer at once. “Never Comes” does not wait for it: being there as it happens is enough.") {
+                RuleRow(title: "Has to Last", explanation: "Nothing comes for what is over sooner, as when you answer at once. “Never Comes” does not wait for it: being there as it happens is enough.", isChanged: event.wait != usual.wait) {
                     SecondsPicker(seconds: $event.wait, choices: SecondsPicker.short)
                 }
 
                 RuleRow(
                     title: "Waits at Most",
-                    explanation: "A notification that waits as you are there comes after this long all the same, counted from when it happened."
+                    explanation: "A notification that waits as you are there comes after this long all the same, counted from when it happened.",
+                    isChanged: event.longest != usual.longest
                 ) {
                     LongestPicker(seconds: $event.longest)
                 }
@@ -35,14 +39,16 @@ struct EventRulesPage: View {
             Section("While You Are at a Mac") {
                 RuleRow(
                     title: "Notification",
-                    explanation: "What becomes of it while you use a Mac whose Zutto is connected to that machine. “Tab Visible” means in Zutto’s window there."
+                    explanation: "What becomes of it while you use a Mac whose Zutto is connected to that machine. “Tab Visible” means in Zutto’s window there.",
+                    isChanged: event.atMac != usual.atMac
                 ) {
                     MeanwhilePicker(meanwhile: $event.atMac)
                 }
 
                 RuleRow(
                     title: "Seen By",
-                    explanation: "What says that you know already, so that it never comes. The key or the mouse counts in any app, once it happened. “Both” is one of them with the tab visible."
+                    explanation: "What says that you know already, so that it never comes. The key or the mouse counts in any app, once it happened. “Both” is one of them with the tab visible.",
+                    isChanged: event.seenAtMac != usual.seenAtMac
                 ) {
                     SeenPicker(seen: $event.seenAtMac, choices: NotificationRules.Seen.allCases)
                 }
@@ -50,6 +56,7 @@ struct EventRulesPage: View {
                 RuleToggle(
                     title: "Rule of Its Own",
                     explanation: "When you count as being at a Mac is set for all three on the page before. This one can have its own.",
+                    isChanged: event.ownAtMac != usual.ownAtMac,
                     isOn: hasOwnRule
                 )
 
@@ -61,12 +68,13 @@ struct EventRulesPage: View {
             Section("While This App Is Open") {
                 RuleRow(
                     title: "Notification",
-                    explanation: "What becomes of it while Zutto is in front on this iPhone. One that comes then is a banner without a sound. What counts as seen, below, does not come at all."
+                    explanation: "What becomes of it while Zutto is in front on this iPhone. One that comes then is a banner without a sound. What counts as seen, below, does not come at all.",
+                    isChanged: event.onPhone != usual.onPhone
                 ) {
                     MeanwhilePicker(meanwhile: $event.onPhone)
                 }
 
-                RuleRow(title: "Seen By", explanation: "What says that you know already, so that it never comes, answered or not. “Tab Visible” means that its tab was on this iPhone’s screen when it happened, or since.") {
+                RuleRow(title: "Seen By", explanation: "What says that you know already, so that it never comes, answered or not. “Tab Visible” means that its tab was on this iPhone’s screen for a second, when it happened or since.", isChanged: event.seenOnPhone != usual.seenOnPhone) {
                     SeenPicker(seen: $event.seenOnPhone, choices: [.never, .onScreen])
                 }
             }
@@ -101,7 +109,7 @@ struct EventRulesPage: View {
     @Previewable @State var event = NotificationRules.usual.finished
 
     NavigationStack {
-        EventRulesPage(title: "One Finished", event: $event, atMac: NotificationRules.usual.atMac)
+        EventRulesPage(title: "One Finished", event: $event, atMac: NotificationRules.usual.atMac, usual: NotificationRules.usual.finished)
     }
 }
 

@@ -18,17 +18,18 @@ struct RulesAndLogPage: View {
 
         Form {
             Section("When Something Happens") {
-                EventRulesLink(title: "A Tab Needs You", event: rules.needsYou, atMac: notifications.rules.atMac)
-                EventRulesLink(title: "One Failed", event: rules.failed, atMac: notifications.rules.atMac)
-                EventRulesLink(title: "One Finished", event: rules.finished, atMac: notifications.rules.atMac)
+                EventRulesLink(title: "A Tab Needs You", event: rules.needsYou, atMac: notifications.rules.atMac, usual: usual.needsYou)
+                EventRulesLink(title: "One Failed", event: rules.failed, atMac: notifications.rules.atMac, usual: usual.failed)
+                EventRulesLink(title: "One Finished", event: rules.finished, atMac: notifications.rules.atMac, usual: usual.finished)
             }
 
             Section("You Are at a Mac") {
-                AtMacRows(atMac: rules.atMac)
+                AtMacRows(atMac: rules.atMac, usual: usual.atMac)
 
                 RuleRow(
                     title: "Told After You Left",
-                    explanation: "A notification that waited for you comes this long after you left. If you are back by then, it goes on waiting. After closing the lid it comes at once."
+                    explanation: "A notification that waited for you comes this long after you left. If you are back by then, it goes on waiting. After closing the lid it comes at once.",
+                    isChanged: notifications.rules.settle != usual.settle
                 ) {
                     SecondsPicker(seconds: rules.settle, choices: SecondsPicker.short)
                 }
@@ -37,6 +38,10 @@ struct RulesAndLogPage: View {
             Section {
                 Button("Back to the Usual") { store.setNotificationRules(.usual) }
                     .disabled(!notifications.hasOwnRules)
+            } footer: {
+                if notifications.hasOwnRules {
+                    Text("An orange dot marks what is not as usual. While one rule is changed, an update of Zutto changes none of them.")
+                }
             }
 
             let machines = notifications.machines.filter(\.tellsItself)
@@ -54,6 +59,8 @@ struct RulesAndLogPage: View {
         .navigationTitle("Rules and Log")
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private let usual = NotificationRules.usual
 
     private var rules: Binding<NotificationRules> {
         Binding {

@@ -13,6 +13,9 @@ struct RuleRow<Control: View>: View {
     let title: LocalizedStringResource
     let explanation: LocalizedStringResource
 
+    /// Whether it is not as usual, which a dot says.
+    var isChanged = false
+
     /// What the control needs above and below it where it stands below the name: a switch, whose
     /// own height is more than its row gives it.
     var roomBelow: CGFloat = 0
@@ -42,6 +45,10 @@ struct RuleRow<Control: View>: View {
         HStack(spacing: 6) {
             Text(title)
             RuleInfo(title: title, explanation: explanation)
+
+            if isChanged {
+                ChangedMark()
+            }
         }
     }
 }

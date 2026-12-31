@@ -11,10 +11,11 @@ import SwiftUI
 struct RuleToggle: View {
     let title: LocalizedStringResource
     let explanation: LocalizedStringResource
+    var isChanged = false
     @Binding var isOn: Bool
 
     var body: some View {
-        RuleRow(title: title, explanation: explanation, roomBelow: RuleRowRoom.height) {
+        RuleRow(title: title, explanation: explanation, isChanged: isChanged, roomBelow: RuleRowRoom.height) {
             Toggle(isOn: $isOn) {
                 Text(title)
             }
