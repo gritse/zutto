@@ -83,6 +83,11 @@ nonisolated struct PushRules: Equatable, Sendable {
         states[state]?.longest
     }
 
+    /// When an app of this kind is active, whatever a state says by itself: for the log.
+    func app(of kind: String) -> App? {
+        apps[kind]
+    }
+
     /// When an app of this kind is active for this state, or `nil` for a kind that never is: by the
     /// state's own conditions, else by the kind's.
     func app(of kind: String, for state: PushNeed.State) -> App? {

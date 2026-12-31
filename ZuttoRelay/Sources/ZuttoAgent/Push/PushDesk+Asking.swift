@@ -107,6 +107,11 @@ extension PushDesk {
         return .done(id: request.id, revision: revision)
     }
 
+    /// The last lines of why phones were told, or were not.
+    func lines(_ request: CatalogRequest, revision: Int) -> CatalogReply {
+        .push(id: request.id, CatalogPushReport(log: record.last(request.lines ?? PushLog.mostAsked)), revision: revision)
+    }
+
     /// Sends a phone a message at once, tries once, and answers with how that went. A phone
     /// that took this machine off is forgotten, as after any message.
     func test(_ request: CatalogRequest, revision: Int) async -> CatalogReply {

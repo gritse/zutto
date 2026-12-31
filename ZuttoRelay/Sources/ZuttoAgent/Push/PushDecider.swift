@@ -3,6 +3,8 @@
 //  Zutto Agent
 //
 
+import ZuttoRelay
+
 /// Decides which phone is told what, and when: a value that is handed what happened and the
 /// moment (`take`), and hands back what is to be done (`PushOrder`). It asks nothing, waits
 /// for nothing and knows no clock: when it wants to be asked again though nothing happens
@@ -120,6 +122,18 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// phone and the state: for the sessions that were not heard yet.
     var sinceBefore: [String: [String: Int]] = [:]
 
+    /// Why each thing was decided, for the log (`takeNews`): what there is to say, what was said of
+    /// each need, and which apps count, for which phones and until when. Nothing goes by it.
+    var news: [PushNews]
+    var stories: [PushNeed: PushStory] = [:]
+    var there: [String: [String: Int]] = [:]
+
+    /// When this agent started and when a phone first asked it, and whose rules were too long: for the
+    /// log as well.
+    let started: Int
+    var knownSince: [String: Int] = [:]
+    var tooLong: Set<String> = []
+
     /// Since when a phone has not asked for too long, while there is one, in this run and since
     /// the machine last woke.
     var silentSince: Int?
@@ -131,6 +145,8 @@ nonisolated struct PushDecider: Equatable, Sendable {
     ///   - now: The moment the agent starts.
     init(phones: [PushWish] = [], sessions: Set<String> = [], at now: PushMoment) {
         quietUntil = now.steady + Self.quietAtStart
+        started = now.steady
+        news = [PushNews(at: now.steady, what: .started)]
         self.phones = phones.map { phone in
             var phone = phone
 
@@ -160,8 +176,10 @@ nonisolated struct PushDecider: Equatable, Sendable {
         switch happening {
         case .subscribed(let phone, let states, let rules, let isReachedAnew):
             if isReachedAnew {
-                orders += withdraw { $0.phone == phone }
+                orders += withdraw(.otherwiseReached, at: now) { $0.phone == phone }
             }
+
+            let before = phones.first { $0.phone == phone }
 
             if let index = phones.firstIndex(where: { $0.phone == phone }) {
                 phones[index].change(to: states, rules: rules, at: moment.wall)
@@ -172,8 +190,10 @@ nonisolated struct PushDecider: Equatable, Sendable {
                 phones.append(PushWish(phone: phone, states: states, rules: rules, at: moment.wall))
             }
 
+            noteAsked(phone, before: before, areTooLong: rules?.fits == false, at: now)
+
         case .unsubscribed(let phone):
-            orders += forget(phone)
+            orders += forget(phone, at: now)
 
         case .reported(let session, let records):
             reports += 1
@@ -183,7 +203,7 @@ nonisolated struct PushDecider: Equatable, Sendable {
             sessions[session]?.isWatched = false
 
         case .ended(let session):
-            orders += end(session)
+            orders += end(session, at: now)
 
         case .said(let client, let app, let kind, let heard, let connection):
             clients.take(client, of: app, kind: kind, heard: heard, on: connection, at: now)
@@ -193,6 +213,7 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
         case .woke:
             quietUntil = now + Self.quietAtStart
+            note(.woke, at: now)
 
             // The clock may just have gone ahead, which looks the same.
             silentSince = nil

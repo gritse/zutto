@@ -34,7 +34,7 @@ nonisolated extension PushDecider {
     }
 
     /// A session is gone, and with it everything about it.
-    mutating func end(_ session: String) -> [PushOrder] {
+    mutating func end(_ session: String, at now: Int) -> [PushOrder] {
         sessions[session] = nil
 
         for index in phones.indices {
@@ -43,16 +43,25 @@ nonisolated extension PushDecider {
 
         sentAt = sentAt.filter { $0.key.session != session }
 
-        return withdraw { $0.session == session }
+        return withdraw(.over, at: now) { $0.session == session }
     }
 
     /// A phone is gone, on its own word.
-    mutating func forget(_ phone: String) -> [PushOrder] {
+    mutating func forget(_ phone: String, at now: Int) -> [PushOrder] {
+        note(.forgotten(phone: phone), at: now)
+
         phones.removeAll { $0.phone == phone }
         sinceBefore[phone] = nil
         sentAt = sentAt.filter { $0.key.phone != phone }
 
-        return withdraw { $0.phone == phone }
+        knownSince[phone] = nil
+        tooLong.remove(phone)
+
+        for need in stories.keys {
+            stories[need]?.leaveOut(phone)
+        }
+
+        return withdraw(nil, at: now) { $0.phone == phone }
     }
 
     /// Whether a phone has not asked to be told for too long.
@@ -91,15 +100,21 @@ nonisolated extension PushDecider {
 
         silentSince = nil
 
-        return silent.flatMap { forget($0) + [.forget(phone: $0)] }
+        return silent.flatMap { forget($0, at: now) + [.forget(phone: $0)] }
     }
 
     /// Stops what is being sent of these.
-    mutating func withdraw(where isMeant: (Pair) -> Bool) -> [PushOrder] {
+    ///
+    /// - Parameter why: What the log says of it, or `nil` where that says it already.
+    mutating func withdraw(_ why: PushNews.Withdrawn?, at now: Int, where isMeant: (Pair) -> Bool) -> [PushOrder] {
         let stopped = underWay.filter { isMeant($0.key) }.sorted { ($0.key.phone, $0.key.session) < ($1.key.phone, $1.key.session) }
 
-        for (pair, _) in stopped {
+        for (pair, need) in stopped {
             underWay[pair] = nil
+
+            if let why {
+                noteWithdrawn(need, from: pair.phone, why, at: now)
+            }
         }
 
         return stopped.map { .withdraw($0.value, phone: $0.key.phone) }
@@ -142,6 +157,12 @@ nonisolated extension PushDecider {
             return []
         }
 
+        if let need {
+            _ = stories[need]?.go(to: .done, for: phone)
+        }
+
+        note(.ended(need, phone: phone, outcome), at: moment.steady)
+
         // Only what still stands: one that arrived late would take the place of what the phone was
         // told since, which would then be sent again.
         if let need, sessions[need.session]?.records[need.record]?.standing[need.state]?.began == need.began {
@@ -162,11 +183,11 @@ nonisolated extension PushDecider {
             phones[index].missingSince = since
 
             guard moment.wall - since < Self.missingLimit else {
-                return forget(phone) + [.forget(phone: phone)]
+                return forget(phone, at: moment.steady) + [.forget(phone: phone)]
             }
 
         case .removed:
-            return forget(phone) + [.forget(phone: phone)]
+            return forget(phone, at: moment.steady) + [.forget(phone: phone)]
 
         case .refused, .unreachable, .noCertificates:
             break

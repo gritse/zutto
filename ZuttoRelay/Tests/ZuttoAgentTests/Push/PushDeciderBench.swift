@@ -106,6 +106,11 @@ nonisolated struct PushDeciderBench {
         take(seconds, .timePassed)
     }
 
+    /// The last moment by the steady clock.
+    var steadyNow: Int {
+        steady
+    }
+
     /// When the decider wants to be asked again, as a second.
     var next: Double? {
         decider.nextLook.map { Double(Self.at(last) - Self.start + $0 - steady) / 1_000 }

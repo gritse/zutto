@@ -117,6 +117,47 @@ nonisolated struct PushClient: Equatable, Sendable {
         return until > now ? until : nil
     }
 
+    /// Why it does not count any more by these rules, and since when, for the log: nothing goes by
+    /// it.
+    ///
+    /// - Parameter until: Until when it did, as far as was known then.
+    func whyNot(_ rules: PushRules.App, until: Int) -> (PushNews.Left, since: Int) {
+        switch word.away {
+        case .quit: return (.quit, word.said)
+        case .sleep: return (.slept, word.said)
+        case nil: break
+        }
+
+        guard let holds = Self.holds(rules.active, for: word.facts) else {
+            let idle = sinceInput(at: word.said)
+            let isUnused = idle.map { idle in
+                var facts = word.facts
+
+                facts[CatalogClient.idle] = .secondsAgo(0)
+
+                return idle > 0 && Self.holds(rules.active, for: facts) != nil
+            } ?? false
+
+            // It ran out before this word came, which only says so, too.
+            let ago = max(word.said - until, 0)
+
+            return isUnused ? (.idle(max((idle ?? 0) - ago, 0)), word.said - ago) : (.facts, word.said)
+        }
+
+        guard word.said + holds > until else {
+            return (.idle(sinceInput(at: until) ?? 0), until)
+        }
+
+        // The limit that held out the longest is the one that ended it (`isActive`).
+        let heard = connections.values.map(\.said).max()
+
+        guard let lost, min(lost.at + rules.gone, lost.spoke + rules.silent) >= heard.map({ $0 + rules.silent }) ?? .min else {
+            return (.silent(until - (heard ?? word.said)), until)
+        }
+
+        return (lost.at + rules.gone <= lost.spoke + rules.silent ? .lost(until - lost.at) : .silent(until - lost.spoke), until)
+    }
+
     /// Whether the person saw something by this app, which the agent told as this report of its:
     /// judged by the word it goes by, as things were then. That it went, or was lost, takes
     /// nothing back.

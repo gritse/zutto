@@ -12,6 +12,11 @@ nonisolated extension PushDecider {
     private struct Wanted {
         let need: PushNeed
 
+        /// When it began, and whether it may be sent though somebody is there, as it was held for as
+        /// long as the phone wants.
+        let start: Int
+        let isByLongest: Bool
+
         /// When it may be sent if nothing happens until then: it is due, nothing holds it, and
         /// the agent's first while is over.
         let from: Int
@@ -21,7 +26,7 @@ nonisolated extension PushDecider {
         let isKept: Bool
     }
 
-    /// Everything that stands of a session, with the record it is of.
+    /// Everything that stands of a session, with the record it is of, the first that is told first.
     static func needs(of id: String, in session: Session) -> [(PushNeed, PushRecord.Standing)] {
         guard session.records[""] != nil else {
             return []
@@ -36,6 +41,7 @@ nonisolated extension PushDecider {
                 return (PushNeed(session: id, record: record, state: state, began: standing.began), standing)
             }
         }
+        .sorted { comes($0.0, before: $1.0) }
     }
 
     /// Decides anew about every phone and session, and when to be asked again: at the first
@@ -46,6 +52,9 @@ nonisolated extension PushDecider {
         var orders: [PushOrder] = []
         var next: [Int] = []
         var holds: [Pair: [PushNeed: PushHold]] = [:]
+        var standing: Set<PushNeed> = []
+
+        noteWhoIsThere(at: now)
 
         for id in sessions.keys.sorted() {
             guard let session = sessions[id] else {
@@ -53,6 +62,8 @@ nonisolated extension PushDecider {
             }
 
             let needs = Self.needs(of: id, in: session)
+
+            standing.formUnion(needs.map(\.0))
 
             for index in phones.indices {
                 let pair = Pair(phone: phones[index].phone, session: id)
@@ -66,6 +77,7 @@ nonisolated extension PushDecider {
             }
         }
 
+        endStories(without: standing, at: now)
         self.holds = holds
         nextLook = next.min()
 
@@ -87,19 +99,30 @@ nonisolated extension PushDecider {
         let rules = phone.rules
         var wanted: [Wanted] = []
 
-        for (need, standing) in needs where phone.wants(need) {
+        // In one order, so that the log names the same app each time.
+        let apps = clients.apps.sorted { $0.key < $1.key }
+
+        for (need, standing) in needs {
+            guard phone.wants(need) else {
+                noteNotAsked(need, from: standing.start, by: phone, at: now)
+
+                continue
+            }
+
             let due = standing.start + rules.wait(for: need.state)
             var holding: [String: Int] = [:]
             var isDropped = false
+            var isDone: PushNews.What?
             var isSeen = false
 
-            for (app, client) in clients.apps {
+            for (app, client) in apps {
                 guard let active = rules.app(of: client.kind, for: need.state) else {
                     continue
                 }
 
                 if client.saw(standing.report, of: need.session, by: rules.seen(at: client.kind, of: need.state), rules: active) {
                     isSeen = true
+                    isDone = isDone ?? .seen(need, phone: pair.phone, at: who(app, client, at: now), by: rules.seen(at: client.kind, of: need.state))
                 }
 
                 // Whoever was there as it happened is not told, however soon they left. Only what the
@@ -107,6 +130,7 @@ nonisolated extension PushDecider {
                 // somebody is there who has long left.
                 if rules.act(of: client.kind, on: need.state) == .drop, client.wasThere(for: standing.report, rules: active) {
                     isDropped = true
+                    isDone = isDone ?? .dropped(need, phone: pair.phone, at: who(app, client, at: now))
                 }
 
                 guard let until = client.isActive(until: active, at: now) else {
@@ -129,6 +153,10 @@ nonisolated extension PushDecider {
             guard !isSeen, !isDropped else {
                 phones[index].note(need)
 
+                if let isDone {
+                    close(need, for: pair.phone, with: isDone, at: now)
+                }
+
                 continue
             }
 
@@ -141,8 +169,22 @@ nonisolated extension PushDecider {
             // However long somebody is there, it is held no longer than the phone says.
             let limit = rules.longest(for: need.state).map { standing.start + $0 } ?? .max
 
+            tellStory(
+                of: need,
+                for: pair.phone,
+                holding: Array(holding.keys),
+                isByLongest: limit <= now,
+                hold: hold,
+                isQuiet: quiet > now,
+                isDue: due <= now,
+                rules: rules,
+                at: now
+            )
+
             wanted.append(Wanted(
                 need: need,
+                start: standing.start,
+                isByLongest: hold.isHeld && limit <= now,
                 from: max(due, min(hold.free(settle: rules.settle) ?? due, limit), quiet),
                 isKept: (hold.isHeld && limit > now) || quiet > now
             ))
@@ -173,6 +215,7 @@ nonisolated extension PushDecider {
 
             underWay[pair] = nil
             orders.append(.withdraw(current, phone: pair.phone))
+            noteWithdrawn(current, from: pair.phone, whyWithdrawn(current, of: pair, wanted), at: now)
         }
 
         guard isWatched else {
@@ -181,13 +224,23 @@ nonisolated extension PushDecider {
 
         let free = sentAt[pair].map { $0 + Self.pause } ?? now
 
-        if free <= now, let first = wanted.filter({ $0.from <= now }).map(\.need).min(by: Self.comes) {
-            underWay[pair] = first
-            orders.append(.send(first, phone: pair.phone))
-            wanted.removeAll { !$0.need.state.comes(before: first.state) }
+        if free <= now, let first = wanted.filter({ $0.from <= now }).min(by: { Self.comes($0.need, before: $1.need) }) {
+            underWay[pair] = first.need
+            orders.append(.send(first.need, phone: pair.phone))
+            noteSending(first.need, to: pair.phone, began: first.start, isLongest: first.isByLongest, at: now)
+            wanted.removeAll { !$0.need.state.comes(before: first.need.state) }
         }
 
         return wanted.map { max($0.from, free) }
+    }
+
+    /// Why what is being sent is taken back, for the log.
+    private func whyWithdrawn(_ need: PushNeed, of pair: Pair, _ wanted: [Wanted]) -> PushNews.Withdrawn {
+        guard let found = wanted.first(where: { $0.need == need }) else {
+            return stories[need]?.phases[pair.phone] == .done ? .seen : .over
+        }
+
+        return found.isKept ? .isBack : .moreUrgent
     }
 
     /// Which of two needs of a session is told first: the more urgent one, then the one that

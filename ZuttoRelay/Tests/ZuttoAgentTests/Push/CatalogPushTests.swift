@@ -295,6 +295,35 @@ struct CatalogPushTests {
         await served.daemon.end()
     }
 
+    /// Why it was told, or was not, for whoever asks: the last lines, and in the file beside the
+    /// phones'. No name of a tab or a workspace is in it, and nothing of how a phone is reached.
+    @Test func linesSayWhy() async throws {
+        let served = try await served(workspace: "Web")
+        let app = UUID().uuidString
+
+        #expect(await served.peer.ask(.pushLog(id: 31, lines: 5))?.push?.log == [])
+        served.report([])
+        #expect(await served.peer.ask(.pushSubscribe(id: 3, served.bench.push()))?.status == SessionExitStatus.done)
+        #expect(await served.peer.ask(Self.mac(app))?.status == SessionExitStatus.done)
+        try await Task.sleep(for: .milliseconds(5))
+        served.report([Self.blocked()])
+
+        let lines = try #require(await served.peer.ask(.pushLog(id: 4, lines: 500))?.push?.log)
+
+        #expect(lines.last?.contains("is not told for now: the Mac \(app.prefix(8)) is in use") == true)
+        #expect(await served.peer.ask(.pushLog(id: 5, lines: 1))?.push?.log == lines.suffix(1))
+
+        let text = try String(contentsOfFile: served.daemon.place.pushLog, encoding: .utf8)
+
+        #expect(text.split(separator: "\n").map(String.init) == lines)
+
+        for secret in ["Web", "build", served.bench.address, served.bench.keys.secret.text, served.session] {
+            #expect(!text.contains(secret), "\(secret)")
+        }
+
+        await served.daemon.end()
+    }
+
     /// An agent that hands the catalog over says so, and the next one, which knows nobody, holds
     /// everything until the apps found it.
     @Test func nextAgentKnowsNobodyAndWaits() async throws {

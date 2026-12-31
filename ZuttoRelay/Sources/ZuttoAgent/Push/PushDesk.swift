@@ -61,6 +61,9 @@ final class PushDesk {
     var last: [String: CatalogPushReport.Last] = [:]
 
     private let file: PushFile
+
+    /// Why each phone was told something, or was not.
+    let record: PushLog
     let clock: @Sendable () -> PushMoment?
     private let timeAsleep: @Sendable () -> Duration
     let log: SessionLog
@@ -99,6 +102,7 @@ final class PushDesk {
         log: SessionLog
     ) {
         self.file = PushFile(file: file)
+        record = PushLog(file: file, log: log)
         self.clock = clock
         self.timeAsleep = timeAsleep
         knownSleep = timeAsleep()
@@ -219,6 +223,8 @@ final class PushDesk {
         let before = decider.phones
         let orders = decider.take(happening, at: now)
 
+        writeDown(at: now)
+
         // A phone that is gone is out of the file with its wish.
         for case .forget(let phone) in orders {
             log.notice("The phone \(name(of: phone)) took this machine off, was not known for thirty days or did not ask for sixty: it is told nothing any more")
@@ -269,6 +275,7 @@ final class PushDesk {
 
         decider = changed
         phones = changedPhones
+        writeDown(at: now)
         carryOut(orders, at: now.wall)
         wait(from: now.steady)
 
@@ -297,6 +304,21 @@ final class PushDesk {
         isFileBehind = false
 
         return true
+    }
+
+    /// Writes down why the decider decided what it did, by the clock a person reads: nothing on a
+    /// machine that no phone asks.
+    private func writeDown(at now: PushMoment) {
+        let count = decider.phones.count
+        let news = decider.takeNews()
+
+        guard count > 0 || news.contains(where: \.isAboutAPhone) else {
+            return
+        }
+
+        record.write(news.flatMap { news in
+            news.lines(phoneCount: count).map { (now.wall - (now.steady - news.at), $0) }
+        })
     }
 
     // MARK: What is to be done

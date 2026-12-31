@@ -13,7 +13,10 @@ nonisolated struct PushHold: Equatable, Sendable {
     private(set) var apps: [String: Int] = [:]
 
     /// From when on it is free, as no app holds it any more, or `nil` when none ever did.
-    private var freed: Int?
+    private(set) var freed: Int?
+
+    /// When the last of them stopped, for the log.
+    private(set) var stopped: Int?
 
     var isHeld: Bool {
         !apps.isEmpty
@@ -36,6 +39,7 @@ nonisolated struct PushHold: Equatable, Sendable {
         apps = apps.filter { $0.value > now }
 
         if apps.isEmpty {
+            stopped = last
             freed = last + settle
         }
     }
@@ -46,6 +50,7 @@ nonisolated struct PushHold: Equatable, Sendable {
     /// - Parameter settle: How long after that it is free, by the app that stopped.
     mutating func take(_ holding: [String: Int], at now: Int, settle: (_ app: String) -> Int) {
         if holding.isEmpty, let longest = apps.keys.map(settle).max() {
+            stopped = now
             freed = now + longest
         }
 

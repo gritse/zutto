@@ -63,6 +63,8 @@ struct PushDeciderNextLookTests {
             #expect(asked.nextLook == watched.nextLook, "second \(second)")
             #expect(askedOrders == watchedOrders, "second \(second)")
             #expect(asked.phones == watched.phones, "second \(second)")
+            // And says why at the same moment; that somebody left is only found out later.
+            #expect(asked.takeNews().filter(Self.isDecision) == watched.takeNews().filter(Self.isDecision), "second \(second)")
 
             guard askedOrders == watchedOrders else {
                 return
@@ -77,6 +79,13 @@ struct PushDeciderNextLookTests {
         }
 
         #expect(sent > 0)
+    }
+
+    private static func isDecision(_ news: PushNews) -> Bool {
+        switch news.what {
+        case .seen, .dropped, .sending, .withdrawn, .ended, .asked, .forgotten, .began: true
+        default: false
+        }
     }
 
     /// Now and then something: a state, a phone, an app, a connection, a lost watch, a wake.

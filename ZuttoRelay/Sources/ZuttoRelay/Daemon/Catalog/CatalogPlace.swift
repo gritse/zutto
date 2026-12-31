@@ -67,6 +67,12 @@ public nonisolated struct CatalogPlace: Equatable, Sendable {
         folder + "/push.json"
     }
 
+    /// Why each of these phones was told something, or was not (`PushLog`): lines for a person to
+    /// read, the newest last. No program reads them.
+    public var pushLog: String {
+        folder + "/push.log"
+    }
+
     /// The folder the holders of the catalog's sessions write the scripts of the shell
     /// integration under, each program's in a folder of its own named by what they
     /// say (`ShellIntegration.write(under:)`), which a shell reads as it starts.
