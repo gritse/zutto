@@ -41,6 +41,9 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
     /// that but this one list, however many a read holds.
     private(set) var timedProgramStatus: [RelayProgramStatus] = []
 
+    /// What the records that are blocked ask: another question begins `blocked` anew.
+    private var questions = ProgramQuestions()
+
     /// The moment by the wall clock, in milliseconds since 1970, or `nil` when it is
     /// not known: when a state of a record began. A terminal by itself knows no
     /// moment; whoever runs the session's relay hands it the machine's clock.
@@ -152,8 +155,16 @@ nonisolated final class RelayScreenHost: TerminalDelegate {
             hasMomentOfReports = true
         }
 
+        let renewed = questions.take(records.map(ProgramQuestions.Report.init), at: momentOfReports)
+
         programStatus = records.map(RelayProgramStatus.init)
-        timedProgramStatus = programStatus.timed(after: timedProgramStatus, now: momentOfReports)
+        timedProgramStatus = programStatus.timed(after: timedProgramStatus, renewed: renewed, now: momentOfReports)
         hasNewProgramStatus = true
+    }
+}
+
+nonisolated extension ProgramQuestions.Report {
+    init(_ record: TerminalProgramStatus) {
+        self.init(id: record.id, isBlocked: record.state == .blocked, kind: record.kind?.rawValue, message: record.message)
     }
 }

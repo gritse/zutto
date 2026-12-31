@@ -89,10 +89,13 @@ struct HolderStatusEnteredTests {
 
     /// The program in the session reports a state, of itself or of a task it
     /// started: printed on a thread, as a shell does.
-    private func report(_ state: String, id: String = "", in served: Served) {
+    ///
+    /// - Parameter message: What it says of it, as base64.
+    private func report(_ state: String, id: String = "", message: String? = nil, in served: Served) {
         // A report with an empty `id` is no report: the program itself names none.
         let named = id.isEmpty ? "" : ":id=\(id)"
-        let bytes = Array("\u{1B}]7501;state=\(state)\(named):app=test\u{07}".utf8)
+        let said = message.map { ":msg=\($0)" } ?? ""
+        let bytes = Array("\u{1B}]7501;state=\(state)\(named):app=test\(said)\u{07}".utf8)
 
         Thread.detachNewThread {
             served.inbox.shellPrinted(bytes)
@@ -185,6 +188,36 @@ struct HolderStatusEnteredTests {
 
         #expect(statuses(watching.heard).last == [record("working", id: "task/1", entered: ["working": 5000]), done])
         #expect(statuses(probe).last?.map(\.entered) == [[:], [.working: 1000, .done: 1000]])
+
+        watching.watch.cancel()
+        probe.close()
+
+        await end(served)
+    }
+
+    /// Another question while the program stays blocked: a holder that knows of it says that
+    /// `blocked` began anew, and nothing of what is asked. One that says no times, as from before
+    /// 0.1.9, says the same twice, and the watch, which cannot know, takes it for the same.
+    @Test(arguments: [true, false])
+    func anotherQuestionIsToldByItsMomentAlone(saysTimes: Bool) async throws {
+        let clock = FakeWallClock(1_000)
+        let served = try serve(wallClock: { saysTimes ? clock.read() : nil })
+        let probe = try await probe(of: served)
+        let watching = try watch(served, clock: clock)
+
+        await waitUntil { statuses(watching.heard).count == 1 }
+        // "approve Bash: touch one.txt", then "… two.txt".
+        report("blocked", message: "YXBwcm92ZSBCYXNoOiB0b3VjaCBvbmUudHh0", in: served)
+        await waitUntil { statuses(watching.heard).count == 2 }
+        clock.set(60_000)
+        report("blocked", message: "YXBwcm92ZSBCYXNoOiB0b3VjaCB0d28udHh0", in: served)
+        await waitUntil { statuses(watching.heard).count == 3 && statuses(probe).count == 3 }
+
+        #expect(statuses(watching.heard).suffix(2) == [
+            [record("blocked", entered: ["blocked": 1_000])],
+            [record("blocked", entered: ["blocked": saysTimes ? 60_000 : 1_000])],
+        ])
+        #expect(!String(decoding: WireFrame.encoded(probe.frames), as: UTF8.self).contains("touch"))
 
         watching.watch.cancel()
         probe.close()

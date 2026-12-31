@@ -548,7 +548,8 @@ nonisolated struct PushWorld {
     private mutating func nextState(of tab: Tab, isOnThePhone: Bool) -> String? {
         switch tab.state {
         case "working": numbers.isOnce(in: isOnThePhone ? 40 : 90) ? numbers.one(of: ["blocked", "done", "done", "error"]) : nil
-        case "blocked": numbers.isOnce(in: 300) ? numbers.one(of: ["working", "working", "done"]) : nil
+        // Now and then another question takes the place of the one that was answered.
+        case "blocked": numbers.isOnce(in: 200) ? numbers.one(of: ["working", "blocked", "blocked", "done"]) : nil
         case "idle": numbers.isOnce(in: 400) ? "working" : nil
         default: numbers.isOnce(in: 200) ? numbers.one(of: ["working", "idle", tab.state == "done" ? "error" : "done"]) : nil
         }
@@ -592,7 +593,7 @@ nonisolated struct PushWorld {
             return
         }
 
-        let state = task.state == "working" ? "blocked" : "working"
+        let state = task.state == "working" || numbers.isOnce(in: 3) ? "blocked" : "working"
         let beganWall = beginning()
 
         tabs[index].task = (state, task.entered.merging([state: beganWall]) { $1 })

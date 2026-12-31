@@ -137,6 +137,27 @@ struct PushDayTests {
         #expect(bench.pass(310.1) == [Bench.send(.blocked, 300.046)])
     }
 
+    /// A question is looked at on the phone, and another one waits behind it, unseen. The first is
+    /// answered at the Mac, the second takes its place there with no work between, and the Mac is
+    /// left. A holder that says that `blocked` began anew has the phone told of it; one from before
+    /// says the first one's moment for both, and it stays quiet, as it did.
+    @Test(arguments: [true, false])
+    func questionThatWaitedBehindAnotherIsToldOnItsOwn(isNewHolder: Bool) {
+        var bench = Bench(wanting: ["blocked"])
+        let second = isNewHolder ? 172.111 : 123.994
+
+        _ = bench.take(120, Bench.iphone([Self.tab]))
+        _ = bench.hear(123.994, "blocked", ["working": 122, "blocked": 123.994])
+        _ = bench.take(124.2, Bench.iphone([Self.tab]))
+        _ = bench.take(130, Bench.iphone(front: false))
+        _ = bench.take(165, Bench.mac())
+        #expect(bench.hear(172.111, "blocked", ["working": 122, "blocked": second]) == [])
+        _ = bench.take(175, Bench.mac())
+        _ = bench.take(180, Bench.macGoes(idle: 1))
+        #expect(bench.pass(190) == (isNewHolder ? [Bench.send(.blocked, 172.111)] : []))
+        #expect(bench.pass(900) == [])
+    }
+
     /// A phone whose rules say that nothing on a screen counts as seen: it is held while the tab is
     /// there, and told ten seconds after it was left, but for a moment in the Control Centre.
     @Test func questionThatIsLeftIsToldByARule() {

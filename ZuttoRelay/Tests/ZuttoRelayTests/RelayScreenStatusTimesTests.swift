@@ -280,6 +280,57 @@ struct RelayScreenStatusTimesTests {
         #expect(read(Self.report("done"), on: screen) == [Self.record(.done, entered: [.done: 2000])])
     }
 
+    // MARK: Another question
+
+    /// What Claude Code 2.1.354 reported, written down with the seconds: two agents ask to run
+    /// something, the first is answered, and the second one's question takes its place with nothing
+    /// between.
+    @Test func questionThatWaitedBehindAnotherBeginsAnew() {
+        #expect(blocked([
+            (23.994, "state=blocked:app=claude-code:kind=permission:msg=YXBwcm92ZSBCYXNoOiB0b3VjaCBvbmUudHh0"),
+            (72.111, "state=blocked:app=claude-code:kind=permission:msg=YXBwcm92ZSBCYXNoOiB0b3VjaCB0d28udHh0"),
+        ]) == [23_994, 72_111])
+
+        // An agent's behind one of Claude Code's own.
+        #expect(blocked([
+            (14.587, "state=blocked:app=claude-code:kind=question:msg=YW5zd2VyOiBUZWEgb3IgY29mZmVlPyAoVGVhIMK3IENvZmZlZSk="),
+            (63.059, "state=blocked:app=claude-code:kind=permission:msg=YXBwcm92ZSBCYXNoOiBzbGVlcCAxMjsgdG91Y2ggb25lLnR4dA=="),
+        ]) == [14_587, 63_059])
+    }
+
+    /// Two questions of one turn, with work between them, and the same one reported again.
+    @Test func nextQuestionOfATurnBeginsAnewAndTheSameDoesNot() {
+        let first = "state=blocked:app=claude-code:kind=question:msg=YW5zd2VyOiBUZWEgb3IgY29mZmVlPyAoVGVhIMK3IENvZmZlZSk="
+        let second = "state=blocked:app=claude-code:kind=question:msg=YW5zd2VyOiBNaWxrIG9yIHN1Z2FyPyAoTWlsayDCtyBTdWdhcik="
+
+        #expect(blocked([(14.088, first), (63.110, "state=working:app=claude-code"), (63.917, second)]) == [14_088, 14_088, 63_917])
+        #expect(blocked([(14.088, first), (40, first), (70, first)]) == [14_088, 14_088, 14_088])
+    }
+
+    /// While a program works, or once it finished, its message is what it does, and begins nothing.
+    @Test(arguments: ["working", "done", "error", "idle"])
+    func messageOfAnotherStateBeginsNothing(state: String) {
+        let (screen, clock) = screen(at: 1000)
+        let kind = Record.State(rawValue: state) ?? .idle
+
+        _ = read("\u{1B}]7501;state=\(state):app=test:msg=YQ==\u{07}", on: screen)
+        clock.set(100_000)
+
+        #expect(read("\u{1B}]7501;state=\(state):app=test:msg=Yg==\u{07}", on: screen) == [Self.record(kind, entered: [kind: 1000])])
+    }
+
+    /// When `blocked` began last, after each of these reports of the program itself, each in a
+    /// read of its own at a second.
+    private func blocked(_ reports: [(second: Double, report: String)]) -> [Int?] {
+        let (screen, clock) = screen(at: nil)
+
+        return reports.map { second, report in
+            clock.set(Int((second * 1_000).rounded()))
+
+            return read("\u{1B}]7501;\(report)\u{1B}\\", on: screen)?.first?.entered[.blocked]
+        }
+    }
+
     // MARK: The terminal's own list
 
     /// The terminal's own list, which a paint is made of, has no times: they are in
