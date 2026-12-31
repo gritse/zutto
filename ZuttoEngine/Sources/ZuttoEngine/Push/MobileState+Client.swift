@@ -24,6 +24,10 @@ nonisolated extension MobileState {
     /// | The agent does not know the word (64) | Nothing more on this connection |
     ///
     /// So nothing depends on a last word as the app is left, for which there may be no time.
+    ///
+    /// With a tab goes the mark of the last event the app has of that machine (`heard`): a word can
+    /// be under way for a while, and the agent takes for seen only what the app had heard as it
+    /// spoke. That another mark came is no reason to speak.
     mutating func followClient() -> [MobileEffect] {
         guard !push.client.isSilent, let zutto else {
             return []
@@ -51,7 +55,10 @@ nonisolated extension MobileState {
             )
 
             if !said.isRefused, said.client != client || !news.isSubset(of: said.news) {
-                effects.append(.catalog(.send(machine.catalog, .client(id: CatalogOwnID.client, client))))
+                var word = client
+
+                word.heard.now = session.flatMap { _ in catalog?.machines[machine.catalog]?.mark }
+                effects.append(.catalog(.send(machine.catalog, .client(id: CatalogOwnID.client, word))))
             }
 
             said.client = client

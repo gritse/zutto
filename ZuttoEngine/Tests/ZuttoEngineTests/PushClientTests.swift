@@ -51,8 +51,16 @@ struct PushClientTests {
         }
     }
 
-    private static func client(front: Bool = true, visible: [String] = []) -> CatalogClient {
-        CatalogClient(app: "this phone", kind: "iphone", facts: ["front": .flag(front)], visible: visible)
+    private static func client(front: Bool = true, visible: [String] = [], heard: String? = nil) -> CatalogClient {
+        CatalogClient(app: "this phone", kind: "iphone", facts: ["front": .flag(front)], visible: visible, heard: CatalogClient.Heard(now: heard))
+    }
+
+    /// The machine's agent tells that a session's program says this, with this mark.
+    private static func tell(_ state: String, began: Int, of session: String = session, mark: String?, in play: inout PlayedPush) {
+        var event = CatalogEvent.status([session: [CatalogProgramStatus(id: "", state: state, entered: [state: began])]])
+
+        event.mark = mark
+        play.send(.catalog(.told(home.id.catalog, event)))
     }
 
     /// What was said since the last look, by the machine's name.
@@ -277,6 +285,40 @@ struct PushClientTests {
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
     }
 
+    /// What the person saw is what the app had heard as it spoke: the word that is said for an
+    /// event has the mark of that very event, and what comes later in any tab is no reason to
+    /// speak.
+    @Test func aWordSaysWhatTheAppHadHeard() {
+        var play = Self.watching()
+
+        Self.tell("working", began: 1, mark: "a-1", in: &play)
+        #expect(play.clients.isEmpty)
+        Self.tell("done", began: 2, mark: "a-2", in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-2")]])
+
+        Self.tell("blocked", began: 3, of: Self.other, mark: "a-3", in: &play)
+        Self.tell("working", began: 4, mark: "a-4", in: &play)
+        #expect(play.clients.isEmpty)
+        play.endClientWait()
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-4")], "Studio": [Self.client()]])
+
+        // Opened after it finished: the mark is the last there is.
+        Self.open(Self.other, on: Self.home, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other], heard: "a-4")]])
+
+        // With no tab on the screen nothing was seen, whatever was heard.
+        play.send(.resignedActive)
+        #expect(Self.heard(&play)["Home"] == [Self.client(front: false)])
+    }
+
+    /// An agent from before gives no marks.
+    @Test func withoutAMarkNothingIsSaidOfIt() {
+        var play = Self.watching()
+
+        Self.tell("done", began: 2, mark: nil, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
     /// The program says no times.
     @Test func withoutATimeEachBeginningCounts() {
         var play = Self.watching()
@@ -341,6 +383,18 @@ struct PushClientTests {
 
         Self.say("done", in: &play)
         #expect(Self.heard(&play)["Home"] == seen)
+
+        // Each name has a connection of its own, and hears what is told at another moment.
+        play.change {
+            $0.catalog?.machines[Self.home.id.catalog]?.mark = "a-5"
+            $0.catalog?.machines[Self.away.id.catalog]?.mark = "a-4"
+        }
+        play.endClientWait()
+        #expect(Self.heard(&play) == [
+            "Home": [Self.client(visible: [Self.session], heard: "a-5")],
+            "Away": [Self.client(visible: [Self.session], heard: "a-4")],
+            "Studio": [Self.client()],
+        ])
     }
 
     // MARK: Nobody

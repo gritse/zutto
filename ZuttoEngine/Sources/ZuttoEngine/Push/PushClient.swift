@@ -19,7 +19,8 @@ nonisolated struct PushClient: Equatable, Sendable {
 
     /// What an agent was told on the connection there is.
     struct Said: Equatable, Sendable {
-        /// `nil` once it is to be said again though nothing changed.
+        /// Without what the app had heard by then. `nil` once it is to be said again though nothing
+        /// changed.
         var client: CatalogClient?
 
         /// What the tab on the screen said of itself by then: the person saw that, and an agent
