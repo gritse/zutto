@@ -109,12 +109,14 @@ nonisolated extension MobileState {
         }
     }
 
-    /// The tab the person looks at: it is attached, the app is in front and active, and no sheet is
-    /// over it. Under Control Centre or Notification Centre they do not look: the machine's agent
+    /// The tab the person looks at: nothing covers its terminal (`TerminalCover`), its screen does
+    /// not hide it, as behind the cards of the tabs, the app is in front and active, and no sheet
+    /// is over it. Its agent is told so, and what its program finished at is seen. Under Control Centre or Notification Centre they do not look: the machine's agent
     /// was told so and may send what it held, which counts as told then, and shown nowhere it
     /// would be lost.
     var watched: WorkspaceTab.ID? {
-        guard isThere, push.client.isInFront, !push.taps.isUnderASheet, let open = tab.open, open.attachment.phase == .attached else {
+        guard isThere, push.client.isInFront, !push.taps.isUnderASheet, let open = tab.open, tab.isOnTheScreen,
+              TerminalShown(open, facts(of: open.id)).cover == nil else {
             return nil
         }
 

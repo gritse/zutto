@@ -40,10 +40,7 @@ struct PushClientTests {
     }
 
     private static func open(_ session: String, on machine: MachineRecord, in play: inout PlayedPush) {
-        play.change {
-            $0.tab.open = OpenTab(WorkspaceTab.ID(machine: machine.id, session: session))
-            $0.tab.open?.attachment = SessionAttachment(phase: .attached)
-        }
+        play.open(WorkspaceTab.ID(machine: machine.id, session: session))
     }
 
     private static func say(_ state: String, began: Int? = 1, of session: String = session, in play: inout PlayedPush) {
@@ -185,7 +182,7 @@ struct PushClientTests {
         Self.open(Self.other, on: Self.home, in: &play)
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other])]])
 
-        play.change { $0.tab.open = nil }
+        play.change { $0.tab.open = nil; $0.tab.surfaces = [] }
         #expect(Self.heard(&play) == ["Home": [Self.client()]])
     }
 
@@ -203,6 +200,62 @@ struct PushClientTests {
         #expect(Self.heard(&play) == ["Home": [Self.client()]])
         play.send(.covered(false))
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
+    /// Behind the cards of the tabs the terminal is in its place and attached. What finishes
+    /// there was not seen, neither for the agent nor for the tab's dot.
+    @Test func behindTheCardsNobodyLooks() {
+        var play = Self.connected()
+        let tab = WorkspaceTab.ID(machine: Self.home.id, session: Self.session)
+
+        play.send(.tab(.surfaceAppeared(1, tab)))
+        play.change { $0.tab.open?.attachment = SessionAttachment(phase: .attached) }
+        play.clients = []
+
+        play.send(.tab(.surfaceHid(1, true)))
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
+        Self.say("done", in: &play)
+        #expect(play.clients.isEmpty)
+        #expect(play.state.seen.isEmpty)
+
+        play.send(.tab(.surfaceHid(1, false)))
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+        #expect(play.state.seen.count == 1)
+
+        // Another surface has it in sight.
+        play.send(.tab(.surfaceHid(1, true)))
+        play.clients = []
+        play.send(.tab(.surfaceAppeared(2, tab)))
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+
+        // One that is hidden as it comes.
+        play.send(.tab(.surfaceDisappeared(2)))
+        play.clients = []
+        play.send(.tab(.surfaceDisappeared(1)))
+        play.send(.tab(.surfaceAppeared(3, tab, isHidden: true)))
+        #expect(play.clients.isEmpty)
+    }
+
+    /// What finished is news for as long as the person cannot see it, and none once they do.
+    @Test(arguments: [MobileAction.push(.covered(true)), .resignedActive])
+    func whatFinishesOutOfSightStaysNews(_ hides: MobileAction) {
+        var play = Self.watching()
+
+        play.send(hides)
+        Self.say("done", in: &play)
+        #expect(play.state.seen.isEmpty)
+
+        play.send(.push(.covered(false)))
+        play.comeBack()
+        #expect(play.state.seen.count == 1)
+    }
+
+    /// An ended tab has a notice over it, though it is still attached.
+    @Test func underANoticeNobodyLooksAtTheTerminal() {
+        var play = Self.watching()
+
+        play.change { $0.catalog?.machines[Self.home.id.catalog]?.mirror = Catalog(id: "C", revision: 2) }
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
     }
 
     /// The agent takes something for seen only when the app spoke after it began: so the app

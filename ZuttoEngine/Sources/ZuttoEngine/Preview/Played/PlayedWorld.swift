@@ -537,7 +537,7 @@ final class PlayedWorld {
 
             listed(record)
 
-        case .tab(.surfaceAppeared(let surface, let tab)):
+        case .tab(.surfaceAppeared(let surface, let tab, _)):
             stage(tab, on: surface)
 
         case .tab(.painted(let attach)):

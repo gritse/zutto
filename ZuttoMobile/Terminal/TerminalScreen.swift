@@ -62,6 +62,7 @@ struct TerminalScreen: View {
                 drafts: drafts,
                 isLeaving: tabs.phase == .opening || tabs.phase == .cards,
                 isLeft: pager.isTurning,
+                isHidden: tabs.showsCards || pager.isTurning,
                 onTextSize: tabs.phase == .page ? { store.terminalTextSize = $0 } : nil,
                 namePlace: namePlace
             )

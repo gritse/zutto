@@ -26,7 +26,7 @@ nonisolated func tabReduce(
     facts: (WorkspaceTab.ID) -> TabFacts
 ) -> (effects: [TabEffect], machineToTry: Machine.ID?, sessionToStart: WorkspaceTab.ID?) {
     switch action {
-    case .surfaceAppeared(let surface, let id):
+    case .surfaceAppeared(let surface, let id, let isHidden):
         // UIKit says that a surface did appear a second time after a swipe back that
         // was not finished, with no word in between that it went: it counts once.
         if let index = tab.surfaces.firstIndex(where: { $0.id == surface }) {
@@ -37,7 +37,7 @@ nonisolated func tabReduce(
             tab.surfaces.remove(at: index)
         }
 
-        tab.surfaces.append(TabSurface(id: surface, tab: id))
+        tab.surfaces.append(TabSurface(id: surface, tab: id, isHidden: isHidden))
 
         return (tab.settle(), nil, nil)
 
@@ -49,6 +49,13 @@ nonisolated func tabReduce(
         tab.surfaces.remove(at: index)
 
         return (tab.settle(), nil, nil)
+
+    case .surfaceHid(let surface, let isHidden):
+        if let index = tab.surfaces.firstIndex(where: { $0.id == surface }) {
+            tab.surfaces[index].isHidden = isHidden
+        }
+
+        return ([], nil, nil)
 
     case .surfaceShows(let surface, let id):
         guard let index = tab.surfaces.firstIndex(where: { $0.id == surface }), tab.surfaces[index].tab != id else {

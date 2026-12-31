@@ -24,6 +24,9 @@ struct TerminalPage: View {
     /// Whether another tab is on its way into its place: nothing is typed here any more.
     var isLeft = false
 
+    /// Whether the page is not to be seen, or on its way there: nobody looks at the tab.
+    var isHidden = false
+
     /// Told the size a pinch gave the text; `nil`: it cannot be pinched now.
     var onTextSize: ((Int) -> Void)?
 
@@ -111,7 +114,7 @@ struct TerminalPage: View {
         let notice = notice
         let isInStrip = isNoticeInStrip
 
-        return TerminalSurface(terminal, style: style, pictures: pictures, onTextSize: onTextSize)
+        return TerminalSurface(terminal, style: style, isHidden: isHidden, pictures: pictures, onTextSize: onTextSize)
             .overlay {
                 if !terminal.hasPicture, let picture = pictures[terminal.id] {
                     TerminalPicture(picture: picture)

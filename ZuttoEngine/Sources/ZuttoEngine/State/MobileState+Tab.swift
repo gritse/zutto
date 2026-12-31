@@ -254,10 +254,9 @@ nonisolated extension MobileState {
         }
     }
 
-    /// The outcome of the open tab's program is seen while its terminal is shown:
-    /// in sight, with nothing over it.
+    /// The outcome of the open tab's program is seen while the person looks at the tab.
     private mutating func seeOutcome(of id: WorkspaceTab.ID) {
-        guard tab.host != nil, let open = tab.open, TerminalShown(open, facts(of: id)).cover == nil else {
+        guard watched == id else {
             return
         }
 

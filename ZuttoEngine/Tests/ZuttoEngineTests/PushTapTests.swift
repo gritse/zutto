@@ -165,10 +165,7 @@ struct PushTapTests {
 
         play.connect(id, catalog: "C", sessions: [session])
         _ = play.look()
-        play.change {
-            $0.tab.open = OpenTab(WorkspaceTab.ID(machine: id, session: session))
-            $0.tab.open?.attachment = SessionAttachment(phase: .attached)
-        }
+        play.open(WorkspaceTab.ID(machine: id, session: session))
 
         return play
     }
@@ -248,10 +245,7 @@ struct PushTapTests {
         play.connect(Self.one.id, catalog: "C", sessions: [Self.session])
         play.connect(Self.two.id, catalog: "C", sessions: [Self.session])
         _ = play.look()
-        play.change {
-            $0.tab.open = OpenTab(WorkspaceTab.ID(machine: Self.two.id, session: Self.session))
-            $0.tab.open?.attachment = SessionAttachment(phase: .attached)
-        }
+        play.open(WorkspaceTab.ID(machine: Self.two.id, session: Self.session))
 
         // Its agent may have told this phone under either.
         let both = try [Self.keys(play), Self.keys(play, 1)]

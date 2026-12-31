@@ -22,12 +22,18 @@ extension TabTerminal {
     /// A surface that shows this terminal came into sight: its tab is open, and
     /// attaches.
     ///
-    /// - Parameter terminals: What makes the views of the surface: the surface
-    ///   brings it, so that a store shows a terminal wherever one of its terminals
-    ///   is put on screen.
-    package func appeared(in surface: Int, shownBy terminals: any TerminalShowing) {
+    /// - Parameters:
+    ///   - terminals: What makes the views of the surface: the surface brings it, so
+    ///     that a store shows a terminal wherever one of its terminals is put on screen.
+    ///   - isHidden: Whether its screen hides it.
+    package func appeared(in surface: Int, shownBy terminals: any TerminalShowing, isHidden: Bool = false) {
         owner?.tabs.surface(surface, isShownBy: terminals)
-        owner?.send(.tab(.surfaceAppeared(surface, id)))
+        owner?.send(.tab(.surfaceAppeared(surface, id, isHidden: isHidden)))
+    }
+
+    /// A surface in sight is hidden by its own screen from now on, or no more.
+    package func hid(in surface: Int, _ isHidden: Bool) {
+        owner?.send(.tab(.surfaceHid(surface, isHidden)))
     }
 
     /// A surface went out of sight: a tab that no surface shows any more is let go

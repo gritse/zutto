@@ -12,10 +12,13 @@ nonisolated enum TabAction: Equatable, Sendable {
     // MARK: The surfaces
 
     /// A surface that shows this tab came into sight.
-    case surfaceAppeared(Int, WorkspaceTab.ID)
+    case surfaceAppeared(Int, WorkspaceTab.ID, isHidden: Bool = false)
 
     /// A surface went out of sight.
     case surfaceDisappeared(Int)
+
+    /// A surface in sight is hidden by its own screen from now on, or no more.
+    case surfaceHid(Int, Bool)
 
     /// A surface was handed another tab's terminal.
     case surfaceShows(Int, WorkspaceTab.ID)

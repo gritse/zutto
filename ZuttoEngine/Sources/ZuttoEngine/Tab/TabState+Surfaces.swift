@@ -27,6 +27,11 @@ nonisolated extension TabState {
         return effects
     }
 
+    /// Whether the open tab is on the screen: in a surface that its screen does not hide.
+    var isOnTheScreen: Bool {
+        surfaces.contains { $0.tab == open?.id && !$0.isHidden }
+    }
+
     /// The open tab is no longer open: it lets go of its session, and its picture
     /// goes. What is in doubt of it stays, for when it is shown again.
     mutating func putAway() -> [TabEffect] {

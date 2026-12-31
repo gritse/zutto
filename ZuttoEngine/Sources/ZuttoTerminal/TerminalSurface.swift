@@ -25,6 +25,7 @@ public import ZuttoEngine
 /// | The same surface is handed another `TabTerminal` | Lets the old one go, attaches the new |
 /// | A pinch, where `onTextSize` is given and nothing covers the terminal | The text is larger or smaller, and one change of size when the fingers are lifted |
 /// | Two surfaces for one tab | The one that came into sight last has the terminal; nothing is attached twice |
+/// | `isHidden`: the screen has something of its own over it, or draws it not at all | Stays attached; the person is not taken to look at it, so what finishes stays news and a phone may be told |
 /// | The app is left | The session is told that this screen lets go; the last picture stays, covered |
 ///
 /// A screen that wants its tab let go under a full-screen cover takes the surface out of its view while the cover
@@ -32,17 +33,21 @@ public import ZuttoEngine
 public struct TerminalSurface: UIViewControllerRepresentable {
     private let terminal: TabTerminal
     private let style: TerminalStyle
+    private let isHidden: Bool
     private let pictures: TerminalPictures?
     private let onTextSize: ((Int) -> Void)?
 
     /// - Parameters:
+    ///   - isHidden: Whether the screen itself hides the terminal and keeps it in its place, as under an overlay or
+    ///     with no opacity. A sheet is said by `ZuttoStore.isUnderASheet(_:)`.
     ///   - pictures: Where the terminal's last picture is kept as the surface goes out of sight; `nil`: nowhere.
     ///   - onTextSize: Told the size the person gave the text with a pinch, within `ZuttoStore.terminalTextSizes`,
     ///     to be handed back with the style; `nil`: a pinch does nothing. While the fingers move the terminal is
     ///     only drawn in another size, and its program is told of one when they are lifted.
-    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard, pictures: TerminalPictures? = nil, onTextSize: ((Int) -> Void)? = nil) {
+    public init(_ terminal: TabTerminal, style: TerminalStyle = .standard, isHidden: Bool = false, pictures: TerminalPictures? = nil, onTextSize: ((Int) -> Void)? = nil) {
         self.terminal = terminal
         self.style = style
+        self.isHidden = isHidden
         self.pictures = pictures
         self.onTextSize = onTextSize
     }
@@ -50,6 +55,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> UIViewController {
         let controller = SurfaceController(terminal: terminal, style: style)
 
+        controller.isHidden = isHidden
         controller.onTextSize = onTextSize
 
         controller.openLink = { [openURL = context.environment.openURL] url in
@@ -72,6 +78,7 @@ public struct TerminalSurface: UIViewControllerRepresentable {
 
         controller.pictures = pictures
         controller.onTextSize = onTextSize
+        controller.isHidden = isHidden
         controller.show(terminal, style: style)
     }
 

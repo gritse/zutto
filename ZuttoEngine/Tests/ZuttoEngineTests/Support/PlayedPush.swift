@@ -390,6 +390,15 @@ extension PlayedPush {
         }
     }
 
+    /// A tab is open, attached and in a surface, as the person looks at it.
+    mutating func open(_ tab: WorkspaceTab.ID) {
+        change {
+            $0.tab.surfaces = [TabSurface(id: 1, tab: tab)]
+            $0.tab.open = OpenTab(tab)
+            $0.tab.open?.attachment = SessionAttachment(phase: .attached)
+        }
+    }
+
     /// Its connection goes, and it is tried again.
     mutating func disconnect(_ id: Machine.ID) {
         change {

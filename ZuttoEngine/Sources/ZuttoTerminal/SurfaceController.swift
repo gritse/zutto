@@ -72,6 +72,15 @@ final class SurfaceController: UIViewController {
     /// surface is in sight and something covers it, and ends with any of the three.
     var settlingKeyboard: Task<Void, Never>?
 
+    /// Whether the screen the surface is in hides it and keeps it in its place.
+    var isHidden = false {
+        didSet {
+            if isInSight, isHidden != oldValue {
+                terminal.hid(in: number, isHidden)
+            }
+        }
+    }
+
     /// What keeps the terminal's picture as the surface goes, if anything does.
     var pictures: TerminalPictures?
 
@@ -255,7 +264,7 @@ final class SurfaceController: UIViewController {
         }
 
         isInSight = true
-        terminal.appeared(in: number, shownBy: PhoneTerminals.shared)
+        terminal.appeared(in: number, shownBy: PhoneTerminals.shared, isHidden: isHidden)
     }
 
     /// Going away holds the size first: the bars that move with the screen would
@@ -330,7 +339,7 @@ final class SurfaceController: UIViewController {
             terminal.took(over: number)
         } else {
             old.disappeared(from: number)
-            terminal.appeared(in: number, shownBy: PhoneTerminals.shared)
+            terminal.appeared(in: number, shownBy: PhoneTerminals.shared, isHidden: isHidden)
         }
     }
 
