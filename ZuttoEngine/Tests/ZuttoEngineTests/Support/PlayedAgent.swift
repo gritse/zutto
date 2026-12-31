@@ -38,6 +38,9 @@ final class PlayedAgent {
     /// The line each of its programs was run with, in order.
     private(set) var lines: [String] = []
 
+    /// What it answers to what the app says of itself.
+    var statusOfClients = SessionExitStatus.done
+
     /// The requests it was sent after `hello`, in order.
     private(set) var asked: [CatalogRequest] = []
 
@@ -126,6 +129,12 @@ final class PlayedAgent {
         while case .line(let bytes) = await reader.next() {
             if let request = DaemonLine.decoded(CatalogRequest.self, from: bytes) {
                 asked.append(request)
+
+                guard request.client == nil else {
+                    program.output(DaemonLine.encoded(CatalogReply(id: request.id, status: statusOfClients)))
+
+                    continue
+                }
 
                 guard request.push == nil else {
                     if let reply = answersPhones(request) {

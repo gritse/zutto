@@ -66,6 +66,7 @@ struct PushAgentsTests {
         #expect(push.endpoint == "https://push.zutto.sh/v1/push")
         #expect(push.scheme == "hpke-p384-psk")
         #expect(push.states == ["blocked"])
+        #expect(push.rules == .usual)
         #expect(push.key == machine.keys?.recipient.publicKeyBytes.base64URL)
         #expect(Self.state(play) == .turningOn)
 
@@ -114,6 +115,54 @@ struct PushAgentsTests {
 
         play.reply(Self.one.id)
         #expect(play.told.count == 2)
+    }
+
+    /// Rules somebody changed are kept, and told whole. A machine that is connected hears them at
+    /// once. Another goes by the older ones until it is, and tells this phone all the same.
+    @Test func otherRulesAreTold() throws {
+        var rules = CatalogPushRules.usual
+
+        rules.settle = 60
+
+        var play = Self.told(machines: [Self.one, Self.two])
+
+        play.connect(Self.two.id)
+        play.reply(Self.two.id)
+        play.disconnect(Self.two.id)
+        play.told = []
+        play.change { $0.push.rules = rules }
+
+        #expect(play.told.map(\.machine) == [Self.one.id])
+        #expect(play.told.last?.request.push?.rules == rules)
+        #expect(play.file.found?.rules == rules)
+        #expect(Self.state(play) == .on)
+        #expect(Self.state(play, 1) == .on)
+
+        play.restart()
+        #expect(play.state.push.usedRules == rules)
+        #expect(Self.state(play, 1) == .on)
+        play.connect(Self.two.id)
+        #expect(play.told.last?.request.push?.rules == rules)
+
+        // The usual ones are in no file: a later app may have others.
+        play.change { $0.push.rules = nil }
+        #expect(play.file.found?.rules == nil)
+        #expect(play.state.push.usedRules == .usual)
+    }
+
+    /// How the last message went is still said of a machine that has not heard the new rules.
+    @Test func otherRulesHideNoProblemOfAMachineThatIsAway() {
+        var play = PlayedPush.on()
+
+        play.connect(Self.one.id)
+        play.reply(Self.one.id, last: "unreachable")
+        play.disconnect(Self.one.id)
+        play.change { $0.push.rules = CatalogPushRules(settle: 0) }
+        #expect(Self.state(play) == .serverNotReached)
+
+        // Other states it does not tell of yet.
+        play.send(.tell(of: ["blocked", "done"]))
+        #expect(Self.state(play) == .atNextConnection)
     }
 
     /// The server had another secret, and the machine has to know the other address.

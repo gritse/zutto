@@ -4,6 +4,7 @@
 //
 
 internal import Foundation
+internal import ZuttoProtocol
 internal import ZuttoPush
 
 /// Where the phone is with one machine's agent about its messages.
@@ -11,7 +12,7 @@ nonisolated struct PushAgent: Equatable, Sendable {
     /// What an agent is told about this phone: all that it can differ in. The keys go with
     /// the phone's id, and the public one is worked out only as it is sent.
     enum Word: Equatable, Sendable {
-        case tell(phone: UUID, address: PushSecret, states: [String])
+        case tell(phone: UUID, address: PushSecret, states: [String], rules: CatalogPushRules)
 
         /// Tell this phone nothing more under that id.
         case tellNoMore(phone: UUID)

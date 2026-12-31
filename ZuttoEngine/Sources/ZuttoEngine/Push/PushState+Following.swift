@@ -169,7 +169,7 @@ nonisolated extension PushState {
 
         told = told.filter { phones.contains($0.key) }
 
-        let said = PushFile(on: isOn, states: states, registered: registered, told: told.isEmpty ? nil : told)
+        let said = PushFile(on: isOn, states: states, rules: rules, registered: registered, told: told.isEmpty ? nil : told)
 
         guard !isOn || (areKeysKept && shared.device != nil), file.write(said) else {
             return []

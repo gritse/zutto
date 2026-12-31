@@ -99,7 +99,7 @@ nonisolated extension Notifications {
             return push.shared.machines.count >= PushState.limit ? .notOn(said: nil) : .turningOn
         }
 
-        let word = PushAgent.Word.tell(phone: machine.phone, address: machine.address, states: push.states)
+        let word = PushAgent.Word.tell(phone: machine.phone, address: machine.address, states: push.states, rules: push.usedRules)
 
         if let answered = push.agents[record.id]?.answered, answered.word.phone == word.phone {
             switch answered.answer {
@@ -112,7 +112,7 @@ nonisolated extension Notifications {
             // While it is connected it is about to hear what is new. Otherwise it does not know,
             // and would not tell of what the person wants since.
             case .takes(let last):
-                if answered.word == word || state.takesChanges(record.id) {
+                if answered.word.tellsTheSame(as: word) || state.takesChanges(record.id) {
                     return Self.standing(afterLast: last)
                 }
             }

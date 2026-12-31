@@ -6,6 +6,7 @@
 import Foundation
 import Testing
 @testable import ZuttoEngine
+@testable import ZuttoProtocol
 import ZuttoPush
 import ZuttoSSH
 
@@ -108,6 +109,15 @@ struct KeptFormatTests {
         #expect(KeptFormat.reading(Golden.push, as: PushFile.self) == .found(file))
         #expect(try KeptFormat.bytes(of: file) == Golden.push)
         #expect(try KeptFormat.bytes(of: PushFile()) == bytes(#"{"format":1,"on":false,"states":["blocked"]}"# + "\n"))
+
+        // Rules are there only while somebody changed them, and a word that is not known stays.
+        let ruled = bytes(#"{"format":1,"on":true,"rules":{"settle":20,"states":{"done":{"while":{"mac":"a later word"}}}},"states":["blocked"]}"# + "\n")
+
+        #expect(try KeptFormat.reading(ruled, as: PushFile.self).found.map(KeptFormat.bytes) == ruled)
+        #expect(KeptFormat.reading(ruled, as: PushFile.self).found?.rules?.settle == 20)
+
+        // Nonsense there costs the rules alone, never the "on".
+        #expect(KeptFormat.reading(bytes(#"{"format":1,"on":true,"rules":7,"states":["blocked"]}"#), as: PushFile.self).found?.on == true)
     }
 
     @Test func whatAppAndExtensionShareIsReadAndWrittenAsTheGoldenOne() throws {

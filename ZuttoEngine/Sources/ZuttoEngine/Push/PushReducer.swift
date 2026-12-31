@@ -18,6 +18,7 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
             push.file.value = file
             push.isOn = file.on
             push.states = file.states
+            push.rules = file.rules
             push.registered = file.registered
             push.told = file.told ?? [:]
             push.isPermissionStale = true

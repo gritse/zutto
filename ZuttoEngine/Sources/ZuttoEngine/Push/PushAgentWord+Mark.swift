@@ -8,10 +8,12 @@ internal import Foundation
 internal import ZuttoPush
 
 nonisolated extension PushAgent.Word {
-    /// What tells this word from another in `push.json`, which has no address in it.
+    /// What tells this word from another in `push.json`, which has no address in it. The rules
+    /// are left out: a machine that goes by older ones tells this phone all the same, and is not
+    /// said to do so only from its next connection on.
     var mark: String {
         switch self {
-        case .tell(let phone, let address, let states):
+        case .tell(let phone, let address, let states, _):
             Data(SHA256.hash(data: Data(([phone.uuidString, address.text] + states.sorted()).joined(separator: "\n").utf8))).base64URL
 
         case .tellNoMore(let phone):
@@ -28,9 +30,19 @@ nonisolated extension PushAgent.Word {
         return false
     }
 
+    /// Whether it has the agent tell the same of the same phone, by whatever rules.
+    func tellsTheSame(as other: PushAgent.Word) -> Bool {
+        guard case .tell(let phone, let address, let states, _) = self,
+              case .tell(let otherPhone, let otherAddress, let otherStates, _) = other else {
+            return self == other
+        }
+
+        return phone == otherPhone && address == otherAddress && states == otherStates
+    }
+
     var phone: UUID {
         switch self {
-        case .tell(let phone, _, _), .tellNoMore(let phone): phone
+        case .tell(let phone, _, _, _), .tellNoMore(let phone): phone
         }
     }
 }

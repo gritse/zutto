@@ -4,6 +4,7 @@
 //
 
 internal import Foundation
+internal import ZuttoProtocol
 internal import ZuttoPush
 
 /// What the engine knows of telling this phone of its machines while the app is not running:
@@ -33,6 +34,9 @@ nonisolated struct PushState: Equatable, Sendable {
 
     /// The states of a program they want to be told of.
     var states = PushFile.standardStates
+
+    /// By which rules the machines' agents decide when, if somebody changed them.
+    var rules: CatalogPushRules?
 
     /// What the server was told last.
     var registered: PushFile.Registered?
@@ -135,6 +139,12 @@ nonisolated extension PushState {
 
     /// How long a message the person asked for may take from the server to this phone.
     static let testLimit = Duration.seconds(30)
+
+    /// The rules the agents are handed: always whole, so that other usual ones need another app
+    /// and no other agent.
+    var usedRules: CatalogPushRules {
+        rules ?? .usual
+    }
 
     /// Whether what is kept is known, so that something can be decided.
     var isRead: Bool {

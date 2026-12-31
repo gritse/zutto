@@ -3,6 +3,8 @@
 //  ZuttoEngine
 //
 
+internal import ZuttoProtocol
+
 /// `push.json`: whether the person wants to be told, of what, and what the server was told
 /// last.
 ///
@@ -50,6 +52,9 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
 
     /// The states of a program the person wants to be told of, as an agent takes them.
     var states = standardStates
+
+    /// By which rules the agents decide when; missing while they are the usual ones.
+    var rules: CatalogPushRules?
 
     var registered: Registered?
 

@@ -209,7 +209,7 @@ struct NotificationsPage: View {
 }
 ```
 
-What the system tells an app's delegate alone goes into the store: `took(notificationToken:)`, `arrived(notification:)`, which answers what to show while the app is in front, and `tapped(notification:from:)`. What a tap leads to is then in `notificationTarget`, until `showedNotificationTarget()`; copy `AppDelegate`, `ShownStore` and `RootScreen` from `ZuttoMobile/`. Say `isUnderASheet(_:)` whenever one of your sheets comes or goes: a message about the open tab is shown only while the person cannot see the tab.
+What the system tells an app's delegate alone goes into the store: `took(notificationToken:)`, `arrived(notification:)`, which answers what to show while the app is in front, and `tapped(notification:from:)`. What a tap leads to is then in `notificationTarget`, until `showedNotificationTarget()`; copy `AppDelegate`, `ShownStore` and `RootScreen` from `ZuttoMobile/`. Say `isUnderASheet(_:)` whenever one of your sheets comes or goes: a message about the open tab is shown only while the person cannot see the tab, and each machine is told which tab is on the screen, so that no phone is told what the person sees.
 
 ## Where the model code is
 

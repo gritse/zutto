@@ -78,7 +78,8 @@ nonisolated extension MobileState {
             scheme: CatalogPush.hpkeP384,
             key: recipient.publicKeyBytes.base64URL,
             secret: machine.secret.text,
-            states: push.states
+            states: push.states,
+            rules: push.usedRules
         )
     }
 }

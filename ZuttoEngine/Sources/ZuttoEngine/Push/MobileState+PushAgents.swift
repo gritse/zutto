@@ -59,7 +59,7 @@ nonisolated extension MobileState {
                 effects += request(for: word, to: record.id).map { [.catalog(.send(record.id.catalog, $0))] } ?? []
             }
 
-            if agent.test?.isSent == false, case .tell(let phone, _, _) = agent.told {
+            if agent.test?.isSent == false, case .tell(let phone, _, _, _) = agent.told {
                 agent.test?.isSent = true
                 effects.append(.catalog(.send(record.id.catalog, .pushTest(id: CatalogOwnID.pushTest, phone: phone.uuidString))))
             }
@@ -94,7 +94,7 @@ nonisolated extension MobileState {
     /// What a machine's agent is to be told about this machine itself.
     private func word(for id: Machine.ID, told: PushAgent.Word?, sameAs: [Machine.ID: Machine.ID]) -> PushAgent.Word? {
         guard push.isOn else {
-            guard case .tell(let phone, _, _) = told else {
+            guard case .tell(let phone, _, _, _) = told else {
                 return nil
             }
 
@@ -114,7 +114,7 @@ nonisolated extension MobileState {
             return connected.contains { push.agents[$0]?.takesWhatItWasTold == true } ? .tellNoMore(phone: machine.phone) : nil
         }
 
-        return .tell(phone: machine.phone, address: machine.address, states: push.states)
+        return .tell(phone: machine.phone, address: machine.address, states: push.states, rules: push.usedRules)
     }
 
     private func request(for word: PushAgent.Word, to id: Machine.ID) -> CatalogRequest? {
