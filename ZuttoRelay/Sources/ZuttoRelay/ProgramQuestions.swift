@@ -13,22 +13,26 @@
 /// | The next report of a record that is `blocked` | |
 /// |---|---|
 /// | The same kind and message | The same question |
-/// | Another kind, or another message | Another question, when the one before stood for `least` |
+/// | Another kind, or another message | Another question, but the fourth in a row that comes quickly and all after it |
 /// | A kind or a message where there was none, or none where there was one | The same: more or less is said of it |
 ///
 /// **A message can change while its question stays**, as one that counts down. Its text does not
-/// say which it is: a number may count, or name the next file. The time does: a question that somebody
-/// could have been told of stood for a while. So what changes faster never begins anew, and is
-/// told once. One that is rewritten less often than every `least` cannot be told from another question,
-/// and neither can a question that took the place of one which was answered at once: that one is on
-/// the screen in front of whoever answered.
+/// say which it is: a number may count, or name the next file. How often it changes does: one comes
+/// quickly when the one before did not stand for `least`, and `mostQuick` in a row are taken for
+/// questions that somebody answers one after the other. So a countdown is one question after its
+/// first steps, and is told once. What is rewritten less often than every `least` cannot be told from
+/// the next question; and neither can the next one behind a countdown, or behind more quick answers
+/// than that, which is told only if the last that began was not told or seen yet.
 ///
 /// What is asked stays here, in the memory of the process whose terminal has it anyway: only
 /// that it is another question is told, and to nobody what it is.
 nonisolated struct ProgramQuestions {
-    /// How long a question has to stand for the next one to be another, in milliseconds: as long
-    /// as an agent waits before it tells a phone, by the usual rules.
+    /// How long a question has to stand for the next one not to come quickly, in milliseconds: as
+    /// long as an agent waits before it tells a phone, by the usual rules.
     static let least = 10_000
+
+    /// How many that come quickly are questions of their own, since one stood for so long.
+    static let mostQuick = 3
 
     /// What a report says of one record.
     struct Report {
@@ -44,6 +48,9 @@ nonisolated struct ProgramQuestions {
 
         /// Since when it is asked in these words, or `nil` when no clock said it.
         var since: Int?
+
+        /// How many came quickly before it, since one stood for `least`.
+        var quick = 0
     }
 
     private var questions: [String: Question] = [:]
@@ -63,19 +70,23 @@ nonisolated struct ProgramQuestions {
                 continue
             }
 
-            let isAnother = Self.differ(question.kind, report.kind) || Self.differ(question.message, report.message)
+            guard Self.differ(question.kind, report.kind) || Self.differ(question.message, report.message) else {
+                question.kind = report.kind ?? question.kind
+                question.message = report.message ?? question.message
+                next[report.id] = question
 
-            if isAnother {
-                if let now, let since = question.since, now - since >= Self.least {
-                    renewed.insert(report.id)
-                }
-
-                question.since = now
+                continue
             }
 
-            question.kind = report.kind ?? question.kind
-            question.message = report.message ?? question.message
-            next[report.id] = question
+            let stood = now.flatMap { now in question.since.map { now - $0 >= Self.least } } ?? false
+            let quick = stood ? 0 : question.quick + 1
+
+            // Without a moment there is none to begin at.
+            if now != nil, quick <= Self.mostQuick {
+                renewed.insert(report.id)
+            }
+
+            next[report.id] = Question(kind: report.kind, message: report.message, since: now, quick: min(quick, Self.mostQuick + 1))
         }
 
         questions = next

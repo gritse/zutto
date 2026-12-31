@@ -158,6 +158,58 @@ struct PushDayTests {
         #expect(bench.pass(900) == [])
     }
 
+    /// A question is seen on the phone, which is put away, and answered at the Mac eight seconds after
+    /// it came: the next one comes at once, and the Mac is left four seconds later. And a countdown,
+    /// with nobody there: told once, ten seconds after the last of its steps that was new.
+    @Test func quickQuestionBehindOneThatWasSeenIsTold() {
+        var bench = Bench(wanting: ["blocked"])
+        var questions = ProgramQuestions()
+        var began = 0.0
+
+        /// The program asks this, at a second: what is ordered, with the moment the session says.
+        func ask(_ message: String, _ second: Double) -> [PushOrder] {
+            let report = ProgramQuestions.Report(id: "", isBlocked: true, kind: "permission", message: message)
+
+            if questions.take([report], at: Bench.at(second)) == [""] || began == 0 {
+                began = second
+            }
+
+            return bench.hear(second, "blocked", ["working": 90, "blocked": began])
+        }
+
+        _ = bench.take(99, Bench.iphone([Self.tab]))
+        #expect(ask("one", 100) == [])
+        _ = bench.take(100.2, Bench.iphone([Self.tab]))
+        _ = bench.take(103, Bench.iphone(front: false))
+        _ = bench.take(106, Bench.mac())
+        #expect(ask("two", 108) == [])
+        _ = bench.take(112, Bench.macGoes())
+        #expect(bench.pass(122) == [Bench.send(.blocked, 108)])
+        _ = bench.take(123, Bench.sent(.blocked, 108))
+
+        _ = bench.hear(200, "working", ["working": 200, "blocked": 108])
+        _ = questions.take([], at: Bench.at(200))
+
+        var orders: [(Double, PushOrder)] = []
+
+        for step in 0..<300 {
+            let second = 300.0 + Double(step)
+
+            if step == 0 {
+                began = 0
+            }
+
+            orders += (ask("Goes on in \(300 - step) s", second) + bench.pass(second + 0.5)).map { (second, $0) }
+
+            for case .send(let need, let phone) in orders.last.map({ [$0.1] }) ?? [] where orders.last?.0 == second {
+                _ = bench.take(second + 0.6, .answered(need, phone: phone, .sent))
+            }
+        }
+
+        #expect(orders.map(\.1) == [Bench.send(.blocked, 303)])
+        #expect(orders.first?.0 == 313)
+    }
+
     /// A phone whose rules say that nothing on a screen counts as seen: it is held while the tab is
     /// there, and told ten seconds after it was left, but for a moment in the Control Centre.
     @Test func questionThatIsLeftIsToldByARule() {

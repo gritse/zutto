@@ -130,6 +130,29 @@ nonisolated struct PushWorld {
 
         /// A task of the program's, with a record of its own.
         var task: (state: String, entered: [String: Int])?
+
+        /// What the two ask, in truth, and how the session's terminal tells one question from the
+        /// next.
+        var asks = Asking()
+        var taskAsks = Asking()
+        var questions = ProgramQuestions()
+    }
+
+    /// The question of a program or of a task, by the machine's clock: each is another one, but
+    /// only three in a row that come quickly are told apart.
+    private struct Asking {
+        private(set) var number = 0
+        private var since = 0
+        private var quick = 0
+
+        /// - Returns: Whether the next question is one of its own.
+        mutating func next(isBehindAnother: Bool, at wall: Int) -> Bool {
+            quick = isBehindAnother && wall - since < 10_000 ? quick + 1 : 0
+            number += 1
+            since = wall
+
+            return quick <= 3
+        }
     }
 
     private struct Key: Hashable {
@@ -548,17 +571,47 @@ nonisolated struct PushWorld {
     private mutating func nextState(of tab: Tab, isOnThePhone: Bool) -> String? {
         switch tab.state {
         case "working": numbers.isOnce(in: isOnThePhone ? 40 : 90) ? numbers.one(of: ["blocked", "done", "done", "error"]) : nil
-        // Now and then another question takes the place of the one that was answered.
+        // Now and then another question takes the place of the one that was answered, and often of one
+        // that came a moment ago.
+        case "blocked" where now < tab.changed + 10: numbers.isOnce(in: 12) ? "blocked" : nil
         case "blocked": numbers.isOnce(in: 200) ? numbers.one(of: ["working", "blocked", "blocked", "done"]) : nil
         case "idle": numbers.isOnce(in: 400) ? "working" : nil
         default: numbers.isOnce(in: 200) ? numbers.one(of: ["working", "idle", tab.state == "done" ? "error" : "done"]) : nil
         }
     }
 
+    /// The session's terminal reads what the programs say now.
+    ///
+    /// - Returns: The records that it says ask something else than before.
+    private mutating func read(_ index: Int) -> Set<String> {
+        let tab = tabs[index]
+        var reports = [ProgramQuestions.Report(id: "", isBlocked: tab.state == "blocked", kind: nil, message: "\(tab.asks.number)")]
+
+        if let task = tab.task {
+            reports.append(ProgramQuestions.Report(id: "task", isBlocked: task.state == "blocked", kind: nil, message: "\(tab.taskAsks.number)"))
+        }
+
+        return tabs[index].questions.take(reports, at: moment.wall)
+    }
+
     private mutating func enter(_ state: String, in index: Int) {
-        let beganWall = beginning()
+        let isBehindAnother = tabs[index].state == "blocked" && state == "blocked"
+        let isItsOwn = state != "blocked" || tabs[index].asks.next(isBehindAnother: isBehindAnother, at: moment.wall)
 
         tabs[index].state = state
+
+        let isRenewed = read(index).contains("")
+
+        if isBehindAnother, isRenewed != isItsOwn {
+            complain("question \(tabs[index].asks.number) of \(tabs[index].session) is \(isRenewed ? "" : "not ")told apart")
+        }
+
+        guard isItsOwn else {
+            return
+        }
+
+        let beganWall = beginning()
+
         tabs[index].entered[state] = beganWall
 
         switch state {
@@ -585,17 +638,31 @@ nonisolated struct PushWorld {
             return
         }
 
-        tabs[index].stands.removeAll { !$0.record.isEmpty }
-
         guard !numbers.isOnce(in: 4) else {
+            tabs[index].stands.removeAll { !$0.record.isEmpty }
             tabs[index].task = nil
+            _ = read(index)
 
             return
         }
 
         let state = task.state == "working" || numbers.isOnce(in: 3) ? "blocked" : "working"
+        let isBehindAnother = task.state == "blocked" && state == "blocked"
+        let isItsOwn = state != "blocked" || tabs[index].taskAsks.next(isBehindAnother: isBehindAnother, at: moment.wall)
+
+        tabs[index].task = (state, task.entered)
+
+        if read(index).contains("task") != (isBehindAnother && isItsOwn) {
+            complain("question \(tabs[index].taskAsks.number) of the task in \(tabs[index].session) is not told apart as it is")
+        }
+
+        guard isItsOwn else {
+            return
+        }
+
         let beganWall = beginning()
 
+        tabs[index].stands.removeAll { !$0.record.isEmpty }
         tabs[index].task = (state, task.entered.merging([state: beganWall]) { $1 })
 
         if state == "blocked" {

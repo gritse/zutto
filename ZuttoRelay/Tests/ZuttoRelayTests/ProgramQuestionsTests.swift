@@ -59,27 +59,50 @@ struct ProgramQuestionsTests {
         #expect(questions.take([report("", "b"), report("1", "z")], at: 300_000) == [])
     }
 
-    /// A countdown is one question however long it runs, and so are three questions that are
-    /// answered one right after the other but for the first of them.
-    @Test mutating func whatChangesFastIsOneQuestion() {
-        for second in 0..<900 {
-            #expect(!take("Goes on in \(900 - second) s", at: Double(second)))
-        }
-
-        #expect(!take("Goes on in 0 s", at: 900))
-        #expect(take("a", at: 919))
-        #expect(!take("b", at: 921))
-        #expect(!take("c", at: 923))
-        #expect(take("d", at: 933))
+    /// Another question is known by its own words alone, and not by those of the one before.
+    @Test mutating func nextQuestionForgetsWhatTheOneBeforeSaid() {
+        #expect(!take("a", at: 0))
+        #expect(take(nil, kind: "question", at: 100))
+        #expect(!take("b", kind: "question", at: 200))
+        #expect(take("c", kind: "question", at: 300))
+        #expect(take("d", kind: "auth", at: 400))
+        #expect(!take(nil, kind: "auth", at: 500))
+        #expect(!take("d", kind: "auth", at: 600))
     }
 
-    /// Without a clock, or with one that was set back, nobody can say how long one stood.
+    /// A countdown is one question after its first steps, however often it steps and however long.
+    @Test(arguments: [1, 3, 9])
+    mutating func countdownIsNewThreeTimes(step: Int) {
+        let renewed = stride(from: 0, through: 900, by: step).filter { take("Goes on in \(900 - $0) s", at: Double($0)) }
+
+        #expect(renewed == [step, 2 * step, 3 * step])
+        // The last of it stands, and the next question is one of its own.
+        #expect(take("a", at: 911))
+    }
+
+    /// Questions that are answered one right after the other are each their own, but for the fourth
+    /// that comes quickly. One that stood for ten seconds has the count begin anew.
+    @Test mutating func quickQuestionsAreTheirOwn() {
+        #expect(!take("a", at: 0))
+        #expect(take("b", at: 8))
+        #expect(take("c", at: 10))
+        #expect(take("d", at: 19.9))
+        #expect(!take("e", at: 21))
+        #expect(!take("f", at: 22))
+        #expect(take("g", at: 32))
+        #expect(take("h", at: 33))
+        #expect(take("i", at: 34))
+        #expect(take("j", at: 35))
+        #expect(!take("k", at: 36))
+    }
+
+    /// Without a moment nothing begins, and by a clock that was set back every question came quickly.
     @Test mutating func clockThatSaysNothingBeginsNothing() {
         #expect(!take("a", at: nil))
-        #expect(!take("b", at: 100))
-        #expect(!take("c", at: nil))
-        #expect(!take("d", at: 200))
-        #expect(!take("e", at: 50))
-        #expect(take("f", at: 60))
+        #expect(!take("b", at: nil))
+        #expect(take("c", at: 100))
+        #expect(take("d", at: 50))
+        #expect(!take("e", at: 40))
+        #expect(take("f", at: 50))
     }
 }
