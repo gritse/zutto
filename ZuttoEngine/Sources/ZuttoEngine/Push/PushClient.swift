@@ -10,6 +10,7 @@ internal import ZuttoProtocol
 nonisolated struct PushClient: Equatable, Sendable {
     /// A state of a program that a phone can be told of, as it began.
     struct News: Hashable, Sendable {
+        let session: String
         let record: String
         let state: String
 
@@ -23,8 +24,8 @@ nonisolated struct PushClient: Equatable, Sendable {
         /// changed.
         var client: CatalogClient?
 
-        /// What the tab on the screen said of itself by then: the person saw that, and an agent
-        /// takes it for seen only when the app spoke after it began.
+        /// What the tab on the screen said of itself by then, which the person saw, and what the
+        /// rules drop in any tab: an agent goes by either only when the app spoke after it began.
         var news: Set<News> = []
 
         /// Whether the agent does not know the word: it hears it no more on this connection.

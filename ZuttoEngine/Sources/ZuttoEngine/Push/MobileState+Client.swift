@@ -20,14 +20,16 @@ nonisolated extension MobileState {
     /// | The app is in front, or no more | Everything, to all, at once |
     /// | The person opens or leaves a tab, or a sheet is over it | To its machine |
     /// | The tab on the screen begins to wait, fails or finishes | The same again, to its machine: only so does the agent know that the person saw it, **and that before they leave** |
+    /// | Something begins in another tab that this phone's rules have an iPhone in use drop | The same: only what the app had heard of is dropped, so a word that comes late would have the person told of it once they leave |
     /// | 20 seconds in front | Everything, to all |
     /// | The agent does not know the word (64) | Nothing more on this connection |
     ///
     /// So nothing depends on a last word as the app is left, for which there may be no time.
     ///
-    /// With a tab goes the mark of the last event the app has of that machine (`heard`): a word can
-    /// be under way for a while, and the agent takes for seen only what the app had heard as it
-    /// spoke. That another mark came is no reason to speak.
+    /// With every word goes the mark of the last event the app has of that machine (`heard`): a word
+    /// can be under way for a while, and the agent takes for seen, or drops, only what the app had
+    /// heard as it spoke. That another mark came is no reason to speak: each event of every tab
+    /// would be one, for nothing by the usual rules.
     mutating func followClient() -> [MobileEffect] {
         guard !push.client.isSilent, let zutto else {
             return []
@@ -38,13 +40,14 @@ nonisolated extension MobileState {
         // Under each name of its computer: the agent hears the connection that is newest, whichever
         // name that has.
         let shows = tab.map { Set(names(of: $0.machine, sameAs: sameAs)) } ?? []
+        let dropped = push.client.isInFront ? droppedStates : [String]()
         var effects: [MobileEffect] = []
 
         push.client.said = push.client.said.filter { takesChanges($0.key) }
 
         for machine in machines.saved.map(\.id) where takesChanges(machine) {
             let session = shows.contains(machine) ? tab?.session : nil
-            let news = session.map { self.news(of: $0, on: machine) } ?? []
+            let news = self.news(on: machine, of: session, dropped: dropped)
             var said = push.client.said[machine] ?? PushClient.Said()
 
             let client = CatalogClient(
@@ -57,7 +60,7 @@ nonisolated extension MobileState {
             if !said.isRefused, said.client != client || !news.isSubset(of: said.news) {
                 var word = client
 
-                word.heard.now = session.flatMap { _ in catalog?.machines[machine.catalog]?.mark }
+                word.heard.now = catalog?.machines[machine.catalog]?.mark
                 effects.append(.catalog(.send(machine.catalog, .client(id: CatalogOwnID.client, word))))
             }
 
@@ -77,12 +80,30 @@ nonisolated extension MobileState {
         }
     }
 
-    /// What a session's programs say now that a phone can be told of.
-    private func news(of session: String, on machine: Machine.ID) -> Set<PushClient.News> {
-        let records = catalog?.machines[machine.catalog]?.statuses[session] ?? []
+    /// The states a phone is never told of while an iPhone is in use, by the rules of this one.
+    private var droppedStates: [String] {
+        PushFile.states.filter {
+            push.usedRules.states?[$0]?.whileActive?[CatalogClient.iphone] == CatalogPushRules.Act.drop.rawValue
+        }
+    }
 
-        return Set(records.filter { PushFile.states.contains($0.state) }.map {
-            PushClient.News(record: $0.id, state: $0.state, began: $0.entered?[$0.state])
-        })
+    /// What a machine's programs say now that its agent has to know this app had heard of: what a
+    /// phone can be told of in the tab on the screen, and what is dropped in any.
+    private func news(on machine: Machine.ID, of session: String?, dropped: [String]) -> Set<PushClient.News> {
+        guard session != nil || !dropped.isEmpty, let statuses = catalog?.machines[machine.catalog]?.statuses else {
+            return []
+        }
+
+        var news: Set<PushClient.News> = []
+
+        for (its, records) in statuses {
+            let states = its == session ? PushFile.states : dropped
+
+            for record in records where states.contains(record.state) {
+                news.insert(PushClient.News(session: its, record: record.id, state: record.state, began: record.entered?[record.state]))
+            }
+        }
+
+        return news
     }
 }

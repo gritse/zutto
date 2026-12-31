@@ -306,9 +306,9 @@ struct PushClientTests {
         Self.open(Self.other, on: Self.home, in: &play)
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other], heard: "a-4")]])
 
-        // With no tab on the screen nothing was seen, whatever was heard.
+        // With no tab on the screen too, by which an agent drops what the rules drop.
         play.send(.resignedActive)
-        #expect(Self.heard(&play)["Home"] == [Self.client(front: false)])
+        #expect(Self.heard(&play)["Home"] == [Self.client(front: false, heard: "a-4")])
     }
 
     /// An agent from before gives no marks.
@@ -342,6 +342,51 @@ struct PushClientTests {
 
         Self.say("done", of: Self.other, in: &play)
         #expect(play.clients.isEmpty)
+    }
+
+    private static func dropping(_ states: String...) -> CatalogPushRules {
+        var rules = CatalogPushRules.usual
+
+        for state in states {
+            rules.states?[state]?.whileActive?["iphone"] = "drop"
+        }
+
+        return rules
+    }
+
+    /// The agent drops only what the app had heard of: else the person who leaves within the 20
+    /// seconds is told of it.
+    @Test func whatTheRulesDropInAnyTabIsAReasonToSpeak() {
+        var play = Self.watching()
+
+        play.change { $0.push.rules = Self.dropping("done") }
+        #expect(Self.heard(&play).isEmpty)
+
+        Self.tell("done", began: 1, of: Self.other, mark: "a-2", in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-2")]])
+
+        // Once for each beginning, and not for what is held as ever.
+        Self.tell("done", began: 1, of: Self.other, mark: "a-3", in: &play)
+        Self.tell("blocked", began: 2, of: Self.other, mark: "a-4", in: &play)
+        #expect(Self.heard(&play).isEmpty)
+        Self.tell("done", began: 3, of: Self.other, mark: "a-5", in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-5")]])
+
+        // Away from the app nothing is dropped, and nothing said.
+        play.send(.resignedActive)
+        #expect(Self.heard(&play)["Home"] == [Self.client(front: false, heard: "a-5")])
+        Self.tell("done", began: 4, of: Self.other, mark: "a-6", in: &play)
+        #expect(Self.heard(&play).isEmpty)
+    }
+
+    /// With no tab open, and for what was there before the rules.
+    @Test func rulesThatDropWhatIsThereAreAReasonToSpeak() {
+        var play = Self.connected()
+
+        Self.tell("done", began: 1, mark: "a-2", in: &play)
+        play.clients = []
+        play.change { $0.push.rules = Self.dropping("done", "error") }
+        #expect(Self.heard(&play) == ["Home": [Self.client(heard: "a-2")]])
     }
 
     /// It finished before the person opened it: they see it now.
