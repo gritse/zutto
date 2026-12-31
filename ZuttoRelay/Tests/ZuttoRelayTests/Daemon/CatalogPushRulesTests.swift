@@ -152,6 +152,15 @@ struct CatalogPushRulesTests {
         ))
     }
 
+    /// An entry without a condition says that the app is active for as long as it is connected.
+    /// One whose only condition cannot be read is no such entry.
+    @Test func entryWithoutAConditionIsOne() {
+        #expect(Self.read(#"{"apps":{"mac":{"active":[{}]}}}"#) == Rules(apps: ["mac": Rules.App(active: [[:]])]))
+        #expect(Self.read(#"{"apps":{"mac":{"active":[{"idle":"now"}]}}}"#) == Rules(apps: ["mac": Rules.App()]))
+        #expect(Self.read(#"{"apps":{"mac":{"active":[{"idle":"now"},{"idle":9}]}}}"#) == Rules(apps: ["mac": Rules.App(active: [["idle": .within(9)]])]))
+        #expect(CatalogSamples.line(Rules(apps: ["mac": Rules.App(active: [[:]])])) == #"{"apps":{"mac":{"active":[{}]}}}"#)
+    }
+
     @Test(arguments: ["1", "null", #""idle""#, #"["idle"]"#])
     func entryThatIsNoObjectIsLeftOut(value: String) {
         #expect(Self.read(#"{"apps":{"mac":{"active":[\#(value),{"call":true}]}}}"#) == Rules(

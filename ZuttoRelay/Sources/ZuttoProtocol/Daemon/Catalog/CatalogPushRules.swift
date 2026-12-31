@@ -57,9 +57,11 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
         /// Conditions that all hold together, by the name of the fact.
         public typealias Entry = [String: Condition]
 
-        /// The app is active when one of these holds. With an empty list it never is. A list of
-        /// which nothing can be read counts as left out: it is a later phone's, with conditions of
-        /// a form that is not known here.
+        /// The app is active when one of these holds. With an empty list it never is. An entry
+        /// without a condition, `{}`, always holds: the app counts for as long as it is connected
+        /// and speaks. One that cannot be read is left out, and never becomes such a one; and a
+        /// list of which nothing can be read counts as left out whole, as it is a later phone's,
+        /// with conditions of a form that is not known here.
         public var active: [Entry]?
 
         /// After how many seconds without a word it is not active any more.
