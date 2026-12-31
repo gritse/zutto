@@ -298,20 +298,21 @@ struct PushDeciderOutcomeTests {
     @Test func needHeldForHoursOutlivesTheAgent() {
         var bench = Bench()
 
-        #expect(bench.take(95, .present(zutto: "a", seconds: 600)) == [])
+        #expect(bench.take(95, Bench.mac()) == [])
         #expect(bench.hear(100, "blocked", ["blocked": 100]) == [])
 
         for minute in 1...600 {
-            #expect(bench.take(95 + Double(minute) * 60, .present(zutto: "a", seconds: 150)) == [])
+            #expect(bench.take(95 + Double(minute) * 60, Bench.mac()) == [])
         }
 
         // The next agent knows what was kept, and nobody has told it yet who is there.
         bench.startAgain(36_099)
 
         #expect(bench.pass(36_100) == [])
-        #expect(bench.take(36_101, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.take(36_101, Bench.mac()) == [])
         #expect(bench.hear(36_102, "blocked", ["blocked": 100]) == [])
-        #expect(bench.take(36_200, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
+        #expect(bench.take(36_200, Bench.macGoes()) == [])
+        #expect(bench.pass(36_210) == [Bench.send(.blocked, 100)])
     }
 
     @Test func whatWasToldIsNotToldAgainAfterAStart() {
@@ -348,10 +349,11 @@ struct PushDeciderOutcomeTests {
 
         #expect(bench.hear(5_000.1, "blocked", ["blocked": 100]) == [])
         #expect(bench.next == 5_030)
-        #expect(bench.take(5_004, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.take(5_004, Bench.mac()) == [])
         #expect(bench.pass(5_030) == [])
-        #expect(bench.next == 5_154)
-        #expect(bench.take(5_100, .present(zutto: "a", seconds: 0)) == [Bench.send(.blocked, 100)])
+        #expect(bench.next == 5_134)
+        #expect(bench.take(5_100, Bench.macGoes()) == [])
+        #expect(bench.pass(5_110) == [Bench.send(.blocked, 100)])
     }
 
     /// Where nobody ever says that somebody is there, as on a Linux machine, it is half a
@@ -465,11 +467,12 @@ struct PushDeciderOutcomeTests {
     @Test func clockSetBackKeepsNobodyPresentForLonger() {
         var bench = Bench(delay: 0)
 
-        #expect(bench.take(10_000, .present(zutto: "a", seconds: 150)) == [])
+        #expect(bench.take(10_000, Bench.mac()) == [])
         #expect(bench.hear(10_001, "blocked", ["blocked": 10_001]) == [])
         #expect(bench.pass(6_400) == [])
-        #expect(bench.next == 6_550)
-        #expect(bench.pass(6_550) == [Bench.send(.blocked, 10_001)])
+        // A second of the two minutes was over, and ten more follow.
+        #expect(bench.next == 6_529)
+        #expect(bench.pass(6_529) == [Bench.send(.blocked, 10_001)])
     }
 
     /// A phone that asked by the clock as it was is told what begins by the clock as it is,
@@ -495,6 +498,19 @@ struct PushDeciderOutcomeTests {
         #expect(bench.hear(6_401, "done", ["working": 8_000, "done": 9_000]) == [])
         #expect(bench.pass(6_500) == [])
         #expect(bench.hear(6_600, "blocked", ["working": 6_599, "blocked": 6_600]) == [Bench.send(.blocked, 6_600)])
+    }
+
+    /// A failure that ended in its wait does not come back with what the program does next, whose
+    /// times are earlier ones since the clock was set back.
+    @Test func outcomeThatEndedDoesNotStandAgainByAClockSetBack() {
+        var bench = Bench(wanting: ["error", "done"])
+
+        #expect(bench.hear(10_000, "error", ["working": 9_990, "error": 10_000]) == [])
+        #expect(bench.hear(6_400, "working", ["working": 6_400, "error": 10_000]) == [])
+        #expect(bench.hear(6_500, "done", ["working": 6_400, "error": 10_000, "done": 6_500]) == [])
+        #expect(bench.pass(6_510) == [Bench.send(.done, 6_500)])
+        #expect(bench.take(6_511, Bench.sent(.done, 6_500)) == [])
+        #expect(bench.pass(9_000) == [])
     }
 
     /// `done` stands though the work before it has a later time by the clock as it was.

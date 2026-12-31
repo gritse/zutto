@@ -75,9 +75,12 @@ final class CatalogConnection: CatalogSubscriber {
     ///   - helloTime: How long the asker has to say `hello`.
     ///   - backlog: How many bytes the asker may send that were not read yet.
     func serve(helloTime: Duration, backlog: Int) async {
+        keeper.desk.accepted(self)
+
         defer {
             testing?.cancel()
             keeper.unsubscribe(self)
+            keeper.desk.hungUp(self)
             transport.close()
         }
 

@@ -8,8 +8,7 @@ import ZuttoPush
 import ZuttoRelay
 
 // What a phone asks of its messages, on the agent's socket: to be told, to be told nothing
-// any more, and to be sent one at once. And what a Zutto says of who is at its Mac, which
-// holds them.
+// any more, and to be sent one at once. And what an app says of itself, which can hold them.
 
 extension PushDesk {
     /// How long a message the person asked for may take: less than an app waits for an
@@ -40,7 +39,7 @@ extension PushDesk {
         let happening = PushHappening.subscribed(
             phone: phone.id,
             states: request.push?.states ?? [],
-            delay: request.push?.delay,
+            rules: request.push?.rules,
             isReachedAnew: isReachedAnew
         )
 
@@ -90,28 +89,54 @@ extension PushDesk {
         return .done(id: request.id, revision: revision)
     }
 
-    /// Takes for how long somebody is at the Mac of a Zutto, from now on.
+    /// Takes what an app says of itself, in place of all it said before.
     ///
-    /// Its id has to be a UUID, as every run of the app has one: the decider has a name of its
-    /// own for the while in which nobody can have said anything (`PushDecider.start`).
-    func presence(_ request: CatalogRequest, revision: Int) -> CatalogReply {
-        guard let zutto = request.presence?.zutto.flatMap(UUID.init(uuidString:))?.uuidString else {
-            return .notApplicable(id: request.id, "zutto is no UUID")
+    /// - Parameter heard: What it had heard, where its marks do not say it.
+    func client(_ request: CatalogRequest, heard: PushHeard? = nil, on connection: AnyObject, revision: Int) -> CatalogReply {
+        guard let app = request.client?.app.flatMap(UUID.init(uuidString:))?.uuidString else {
+            return .notApplicable(id: request.id, "app is no UUID")
         }
 
-        guard let seconds = request.presence?.seconds, (0...PushDecider.longestPresence).contains(seconds) else {
-            return .notApplicable(id: request.id, "seconds is no number from 0 to \(PushDecider.longestPresence)")
+        guard let kind = request.client?.kind, (1...CatalogClient.longestWord).contains(kind.utf8.count) else {
+            return .notApplicable(id: request.id, "kind is no word of 1 to \(CatalogClient.longestWord) bytes")
+        }
+
+        let client = request.client ?? CatalogClient()
+        let heard = heard ?? PushHeard(now: report(of: client.heard.now), input: report(of: client.heard.input))
+
+        take(.said(client, app: app, kind: kind, heard: heard, connection: number(of: connection)))
+
+        return .done(id: request.id, revision: revision)
+    }
+
+    /// Takes who is at the Mac of a Zutto that says no facts yet: as a Mac that has its last
+    /// input to say, or that goes. It says no marks, so it is taken to have heard of everything
+    /// at once.
+    func presence(_ request: CatalogRequest, on connection: AnyObject, revision: Int) -> CatalogReply {
+        let limits = 0...600
+
+        guard let seconds = request.presence?.seconds, limits.contains(seconds) else {
+            return .notApplicable(id: request.id, "seconds is no number from 0 to \(limits.upperBound)")
         }
 
         let idle = request.presence?.idle ?? 0
 
-        guard (0...PushDecider.longestPresence).contains(idle) else {
-            return .notApplicable(id: request.id, "idle is no number from 0 to \(PushDecider.longestPresence)")
+        guard limits.contains(idle) else {
+            return .notApplicable(id: request.id, "idle is no number from 0 to \(limits.upperBound)")
         }
 
-        take(.present(zutto: zutto, seconds: seconds, idle: idle))
+        var facts = CatalogRequest(ask: CatalogRequest.clientWord, id: request.id)
 
-        return .done(id: request.id, revision: revision)
+        facts.client = CatalogClient(
+            app: request.presence?.zutto,
+            kind: CatalogClient.mac,
+            facts: [CatalogClient.idle: .secondsAgo(idle)],
+            away: seconds > 0 ? nil : CatalogClient.quit
+        )
+
+        let heard = PushHeard(input: clock().flatMap { decider.lastReport(before: $0.steady - idle * 1_000) })
+
+        return client(facts, heard: heard, on: connection, revision: revision)
     }
 
     /// Sends a phone a message at once, tries once, and answers with how that went. A phone
@@ -129,14 +154,14 @@ extension PushDesk {
             return .notApplicable(id: request.id, "the phone is not known: it has to ask to be told first")
         }
 
-        let outcome = await tried(PushContent(testAt: now, secret: phone.secret), to: phone)
+        let outcome = await tried(PushContent(testAt: now.wall, secret: phone.secret), to: phone)
 
         // Whoever asked may be gone, and then it is not known what came of it either.
         guard !isClosed, !Task.isCancelled else {
             return .handingOver(id: request.id)
         }
 
-        let report = CatalogPushReport.Last(at: clock() ?? now, result: outcome.rawValue)
+        let report = CatalogPushReport.Last(at: (clock() ?? now).wall, result: outcome.rawValue)
 
         // What came of an address that is not the phone's any more says nothing of it.
         if let current = phones[id], !current.isReachedOtherwise(than: phone) {

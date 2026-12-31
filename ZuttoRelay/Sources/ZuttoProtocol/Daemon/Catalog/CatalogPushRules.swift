@@ -121,8 +121,9 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
 
         case send
 
-        /// It is done with, and never sent, once the app says that it had heard of it
-        /// (`CatalogClient.Heard`); until then it is kept, as by `hold`.
+        /// It is never sent when the app was active as it happened: done with as soon as the app
+        /// says that it had heard of it (`CatalogClient.Heard`), however short a while ago it began
+        /// and whether or not the app goes then. Until the app says so it is kept, as by `hold`.
         case drop
     }
 

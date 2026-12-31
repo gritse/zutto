@@ -29,8 +29,8 @@ struct PushFileTests {
         let one = PushPhoneBench()
         let other = PushPhoneBench()
         let wishes = [
-            PushWish(phone: one.id, states: ["blocked", "later"], delay: 60, since: ["blocked": 5, "later": 7], told: ["s": ["": ["blocked": 9]]], missingSince: 11, asked: 12),
-            PushWish(phone: other.id, states: [], delay: nil, since: [:]),
+            PushWish(phone: one.id, states: ["blocked", "later"], rules: .waiting(60), since: ["blocked": 5, "later": 7], told: ["s": ["": ["blocked": 9]]], missingSince: 11, asked: 12),
+            PushWish(phone: other.id, states: [], rules: nil, since: [:]),
         ]
         let phones = try [PushPhone(one.push()), PushPhone(other.push())]
 
@@ -46,11 +46,55 @@ struct PushFileTests {
         #expect(read.map(\.1) == wishes)
     }
 
+    /// The rules are in the words the phone said them in, also those that this agent does not
+    /// know: a later one finds them there.
+    @Test func rulesAreKeptAsTheyWereSaid() throws {
+        let bench = PushPhoneBench()
+        var rules = CatalogPushRules(settle: 99_999, states: ["done": CatalogPushRules.State(wait: 5, whileActive: ["mac": .drop])])
+
+        rules.states?["done"]?.whileActive?["mac"] = "whisper"
+        #expect(file.write([(try PushPhone(bench.push()), PushWish(phone: bench.id, states: ["done"], rules: rules, at: 1))]) == nil)
+
+        let text = try String(contentsOfFile: file.file.place.push, encoding: .utf8)
+
+        #expect(text.contains(#""rules":{"settle":99999,"states":{"done":{"wait":5,"while":{"mac":"whisper"}}}}"#))
+
+        guard case .phones(let read) = file.read() else {
+            Issue.record("the file is not read")
+
+            return
+        }
+
+        #expect(read.first?.1.sent == rules)
+        #expect(read.first?.1.rules == PushRules(rules))
+    }
+
+    /// What an agent from before the rules wrote: its one wait is not taken for them.
+    @Test func phoneWithoutRulesGoesByTheUsualOnes() throws {
+        let bench = PushPhoneBench()
+
+        #expect(file.write([(try PushPhone(bench.push()), PushWish(phone: bench.id, states: ["done"], rules: nil, at: 1))]) == nil)
+
+        let text = try String(contentsOfFile: file.file.place.push, encoding: .utf8)
+
+        #expect(!text.contains("rules"))
+        try put(text.replacingOccurrences(of: #""endpoint""#, with: #""delay":60,"endpoint""#))
+
+        guard case .phones(let read) = file.read() else {
+            Issue.record("the file is not read")
+
+            return
+        }
+
+        #expect(read.first?.1.sent == nil)
+        #expect(read.first?.1.rules == PushRules())
+    }
+
     /// Who has an address can send the phone something, and who has the secret can write it.
     @Test func fileIsForThePersonAlone() throws {
         let bench = PushPhoneBench()
 
-        #expect(file.write([(try PushPhone(bench.push()), PushWish(phone: bench.id, states: [], delay: 0, at: 1))]) == nil)
+        #expect(file.write([(try PushPhone(bench.push()), PushWish(phone: bench.id, states: [], rules: nil, at: 1))]) == nil)
 
         let mode = try FileManager.default.attributesOfItem(atPath: file.file.place.push)[.posixPermissions] as? NSNumber
 

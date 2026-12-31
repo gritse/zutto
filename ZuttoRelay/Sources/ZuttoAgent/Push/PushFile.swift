@@ -9,8 +9,8 @@ import ZuttoRelay
 /// The phones in their file (`CatalogPlace.push`), with what each wants and what it was told.
 ///
 /// ```
-/// {"format":1,"phones":[{"address":"…","asked":1798569000000,"delay":10,"endpoint":"https://…","key":"…",
-///   "missing_since":1798570000000,"name":"iPhone","phone":"5C0D…","scheme":"hpke-p384-psk","secret":"…","since":{"blocked":1798569000000},
+/// {"format":1,"phones":[{"address":"…","asked":1798569000000,"endpoint":"https://…","key":"…",
+///   "missing_since":1798570000000,"name":"iPhone","phone":"5C0D…","rules":{…},"scheme":"hpke-p384-psk","secret":"…","since":{"blocked":1798569000000},
 ///   "states":["blocked"],"told":{"<session>":{"<record>":{"blocked":1798569990000}}}}]}
 /// ```
 ///
@@ -122,7 +122,7 @@ nonisolated struct PushFile: Sendable {
             let wish = PushWish(
                 phone: phone.id,
                 states: entry.push.states ?? [],
-                delay: entry.push.delay,
+                rules: entry.push.rules,
                 since: entry.kept.since ?? [:],
                 told: entry.kept.told ?? [:],
                 missingSince: entry.kept.missingSince,

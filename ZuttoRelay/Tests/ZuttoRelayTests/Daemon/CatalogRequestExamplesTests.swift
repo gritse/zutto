@@ -122,7 +122,7 @@ struct CatalogRequestExamplesTests {
         // What a phone is told, from 0.1.12: all of how it is reached and what it wants, none
         // of the states for one that wants nothing now, nothing any more, and a message at once.
         (
-            #"{"ask":"push_subscribe","id":37,"push":{"address":"AAEC","delay":10,"endpoint":"https://push.zutto.sh/v1/push","key":"BAEC","name":"iPhone","phone":"\#(c)","scheme":"hpke-p384-psk","secret":"AwQF","states":["blocked"]}}"#,
+            #"{"ask":"push_subscribe","id":37,"push":{"address":"AAEC","endpoint":"https://push.zutto.sh/v1/push","key":"BAEC","name":"iPhone","phone":"\#(c)","scheme":"hpke-p384-psk","secret":"AwQF","states":["blocked"]}}"#,
             .pushSubscribe(id: 37, Self.push)
         ),
         (#"{"ask":"push_unsubscribe","id":38,"push":{"phone":"\#(c)"}}"#, .pushUnsubscribe(id: 38, phone: c)),
@@ -158,8 +158,7 @@ struct CatalogRequestExamplesTests {
             scheme: CatalogPush.hpkeP384,
             key: "BAEC",
             secret: "AwQF",
-            states: ["blocked"],
-            delay: 10
+            states: ["blocked"]
         )
     }
 

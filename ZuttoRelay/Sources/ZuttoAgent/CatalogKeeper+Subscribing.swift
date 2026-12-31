@@ -52,9 +52,9 @@ extension CatalogKeeper {
                 subscriber.tell(event)
             }
 
-            subscriber.tell(everyStatus)
+            subscriber.tell(desk.marked(everyStatus))
         } else {
-            subscriber.tell(.snapshot(catalog, statuses: reports.statuses, titles: reports.titles, windows: reports.windows))
+            subscriber.tell(desk.marked(.snapshot(catalog, statuses: reports.statuses, titles: reports.titles, windows: reports.windows)))
         }
 
         subscriber.tell(.facts(catalog.sessions.reduce(into: [:]) { $0[$1.id] = reports.facts[$1.id] ?? CatalogFacts() }))

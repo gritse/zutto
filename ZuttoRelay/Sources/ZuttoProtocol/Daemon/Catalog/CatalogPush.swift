@@ -8,8 +8,8 @@
 /// `phone` alone.
 ///
 /// ```
-/// {"address":"…","delay":10,"endpoint":"https://push.zutto.sh/v1/push","key":"…","name":"iPhone","phone":"5C0D…",
-///  "scheme":"hpke-p384-psk","secret":"…","states":["blocked"]}
+/// {"address":"…","endpoint":"https://push.zutto.sh/v1/push","key":"…","name":"iPhone","phone":"5C0D…",
+///  "rules":{…},"scheme":"hpke-p384-psk","secret":"…","states":["blocked"]}
 /// ```
 ///
 /// Every field can be missing, and which one is wrong is the agent's to say (65). Their
@@ -50,10 +50,6 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
     /// and `done`. None is none; a word that is not known is kept and does nothing.
     public var states: [String]?
 
-    /// How long a state has to last before it is told, in seconds: 0 to 600, and 10 when it
-    /// is left out.
-    public var delay: Int?
-
     /// When it is to be told of them. Without any the agent goes by its own (`usual`).
     public var rules: CatalogPushRules?
 
@@ -66,7 +62,6 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         key: String? = nil,
         secret: String? = nil,
         states: [String]? = nil,
-        delay: Int? = nil,
         rules: CatalogPushRules? = nil
     ) {
         self.phone = phone
@@ -77,7 +72,6 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         self.key = key
         self.secret = secret
         self.states = states
-        self.delay = delay
         self.rules = rules
     }
 
@@ -102,7 +96,6 @@ public nonisolated struct CatalogPush: Codable, Equatable, Sendable, CustomStrin
         case key
         case secret
         case states
-        case delay
         case rules
     }
 }

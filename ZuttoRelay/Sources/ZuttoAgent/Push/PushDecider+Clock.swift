@@ -6,25 +6,15 @@
 // A clock that was set back.
 
 nonisolated extension PushDecider {
-    /// Takes every moment that is later than now, as the clock was set back, for now. A wish
-    /// of a phone's that began later than now has no beginning any more: whatever begins from
-    /// here on is wanted, and could seem to begin before any moment that is set for it now.
-    /// What stands already and began before the wish, by the clock as it was, is noted as told
-    /// instead, and so is it of a session that was not heard yet once it is.
+    /// Follows a clock that was set back, by which a phone's wishes are kept. A wish that began
+    /// later than now has no beginning any more: whatever begins from here on is wanted, and
+    /// could seem to begin before any moment that is set for it now. What stands already and
+    /// began before the wish, by the clock as it was, is noted as told instead, and so is it of a
+    /// session that was not heard yet once it is.
     ///
     /// When a phone last asked stays as it is: a machine that starts with a clock of long ago
     /// would have every phone silent for years once that is set right.
     mutating func followClock(_ now: Int) {
-        for (zutto, presence) in presences where presence.until - now > presence.length {
-            presences[zutto]?.until = now + presence.length
-        }
-
-        lastInput = lastInput.map { min($0, now) }
-
-        for (pair, moment) in sentAt where moment > now {
-            sentAt[pair] = now
-        }
-
         for index in phones.indices {
             if let since = phones[index].missingSince, since > now {
                 phones[index].missingSince = now
@@ -37,14 +27,6 @@ nonisolated extension PushDecider {
 
                 sinceBefore[phones[index].phone, default: [:]][state] = since
                 phones[index].since[state] = 0
-            }
-        }
-
-        for (id, session) in sessions {
-            for (record, known) in session.records {
-                for (state, standing) in known.standing where standing.heard > now {
-                    sessions[id]?.records[record]?.standing[state]?.heard = now
-                }
             }
         }
     }

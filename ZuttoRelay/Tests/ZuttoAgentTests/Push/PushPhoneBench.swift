@@ -28,7 +28,7 @@ nonisolated struct PushPhoneBench {
             key: keys.recipient.publicKeyBytes.base64URL,
             secret: keys.secret.text,
             states: states,
-            delay: delay
+            rules: .waiting(delay, settle: 0)
         )
     }
 

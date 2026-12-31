@@ -3,16 +3,14 @@
 //  Zutto Agent
 //
 
+import ZuttoRelay
+
 /// What one phone asked to be told, and what it was told already: all the agent keeps of it
 /// between two runs to decide by (`PushDecider`). How the phone is reached is not in it.
 nonisolated struct PushWish: Equatable, Sendable {
     /// What a phone was told: of each session, by the record and the state, when the state
     /// that was told began.
     typealias Told = [String: [String: [String: Int]]]
-
-    /// The seconds a wait can have, and the one of a phone that says none.
-    static let delays = 0...600
-    static let usualDelay = 10
 
     /// The phone's id for this machine.
     let phone: String
@@ -21,8 +19,9 @@ nonisolated struct PushWish: Equatable, Sendable {
     /// nothing, and is kept for an agent that knows it.
     private(set) var states: [String]
 
-    /// How long a state has to last before it is told, in seconds.
-    private(set) var delay: Int
+    /// The rules it handed over, as it wrote them, for the file, and what the agent goes by.
+    private(set) var sent: CatalogPushRules?
+    private(set) var rules: PushRules
 
     /// When the phone began to want each state, in milliseconds since 1970: only what
     /// began later is told, or a state that is switched on would bring a message for
@@ -48,7 +47,7 @@ nonisolated struct PushWish: Equatable, Sendable {
     init(
         phone: String,
         states: [String],
-        delay: Int?,
+        rules: CatalogPushRules?,
         since: [String: Int],
         told: Told = [:],
         missingSince: Int? = nil,
@@ -56,7 +55,8 @@ nonisolated struct PushWish: Equatable, Sendable {
     ) {
         self.phone = phone
         self.states = states
-        self.delay = Self.bounded(delay)
+        sent = Self.kept(rules)
+        self.rules = PushRules(rules)
         self.since = since
         self.told = told
         self.missingSince = missingSince
@@ -64,17 +64,18 @@ nonisolated struct PushWish: Equatable, Sendable {
     }
 
     /// A phone that asks for the first time: what stands already is not told.
-    init(phone: String, states: [String], delay: Int?, at now: Int) {
-        self.init(phone: phone, states: states, delay: delay, since: Dictionary(states.map { ($0, now) }) { first, _ in first }, asked: now)
+    init(phone: String, states: [String], rules: CatalogPushRules?, at now: Int) {
+        self.init(phone: phone, states: states, rules: rules, since: Dictionary(states.map { ($0, now) }) { first, _ in first }, asked: now)
     }
 
     /// Takes what the phone asks for now in place of what it asked for before. A state it
     /// wanted already keeps its beginning, and one that is new begins now. A phone that
     /// asks is there: the server knows a way to it, or is about to.
-    mutating func change(to states: [String], delay: Int?, at now: Int) {
+    mutating func change(to states: [String], rules: CatalogPushRules?, at now: Int) {
         since = Dictionary(states.map { ($0, since[$0] ?? now) }) { first, _ in first }
         self.states = states
-        self.delay = Self.bounded(delay)
+        sent = Self.kept(rules)
+        self.rules = PushRules(rules)
         missingSince = nil
 
         if asked.map({ now - $0 >= Self.askedStep }) ?? true {
@@ -98,7 +99,8 @@ nonisolated struct PushWish: Equatable, Sendable {
         told[need.session, default: [:]][need.record, default: [:]][need.state.rawValue] = need.began
     }
 
-    private static func bounded(_ delay: Int?) -> Int {
-        min(max(delay ?? usualDelay, delays.lowerBound), delays.upperBound)
+    /// Rules that are too long count as none, and are not written down.
+    private static func kept(_ rules: CatalogPushRules?) -> CatalogPushRules? {
+        rules.flatMap { $0.fits ? $0 : nil }
     }
 }

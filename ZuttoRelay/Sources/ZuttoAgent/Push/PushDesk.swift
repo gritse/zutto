@@ -17,9 +17,9 @@ import ZuttoRelay
 /// when what is kept changed, then what is to be done, then the wait.
 ///
 /// ```
-/// heard, ended, presence ─► take ─► PushDecider ─► orders ─► a task for each: seal, PushCourier
-///                             ▲                                              │
-///                             └──────────────── answered ◄───────────────────┘
+/// heard, ended, client ─► take ─► PushDecider ─► orders ─► a task for each: seal, PushCourier
+///                           ▲                                              │
+///                           └──────────────── answered ◄───────────────────┘
 /// ```
 ///
 /// A phone and a session have one sending at a time, with a token of its own. What a sending
@@ -61,7 +61,7 @@ final class PushDesk {
     var last: [String: CatalogPushReport.Last] = [:]
 
     private let file: PushFile
-    let clock: @Sendable () -> Int?
+    let clock: @Sendable () -> PushMoment?
     private let timeAsleep: @Sendable () -> Duration
     let log: SessionLog
 
@@ -71,6 +71,13 @@ final class PushDesk {
 
     /// Whether the file has not what is kept, as it could not be written.
     private var isFileBehind = false
+
+    /// This run of the agent, in its marks: what an app heard of another one says nothing here.
+    private let run = String(UInt64.random(in: .min ... .max), radix: 36)
+
+    /// The numbers of the connections there are, in the order they were made.
+    private var connections: [ObjectIdentifier: Int] = [:]
+    private var connectionsSoFar = 0
 
     private var sendings: [PushDecider.Pair: Sending] = [:]
     private var tokens = 0
@@ -82,13 +89,12 @@ final class PushDesk {
 
     /// - Parameters:
     ///   - sessions: The sessions the catalog has.
-    ///   - clock: The moment by the wall clock, in milliseconds since 1970, which the states'
-    ///     times are of, or `nil` while it is not known.
+    ///   - clock: The moment, or `nil` while it is not known.
     ///   - timeAsleep: How long the machine slept in all, since some moment.
     init(
         file: CatalogFile,
         sessions: Set<String>,
-        clock: @escaping @Sendable () -> Int? = Platform.wallClockMilliseconds,
+        clock: @escaping @Sendable () -> PushMoment? = PushMoment.now,
         timeAsleep: @escaping @Sendable () -> Duration = { [meter = SleepMeter()] in meter.read().asleep },
         log: SessionLog
     ) {
@@ -119,17 +125,77 @@ final class PushDesk {
         }
 
         phones = Dictionary(uniqueKeysWithValues: kept.map { ($0.0.id, $0.0) })
-        decider = PushDecider(phones: kept.map(\.1), sessions: sessions, at: clock() ?? 0)
+        decider = PushDecider(phones: kept.map(\.1), sessions: sessions, at: clock() ?? PushMoment(wall: 0, steady: 0))
 
         for (_, wish) in kept {
             last[wish.phone] = wish.missingSince.map { CatalogPushReport.Last(at: $0, result: PushOutcome.unknownAddress.rawValue) }
         }
     }
 
+    /// Ends the while after the start in which everything is held: for a test, which does not wait
+    /// for half a minute.
+    func endQuietStart() {
+        decider.quietUntil = .min
+    }
+
     /// Takes what happened, and does what follows from it.
     func take(_ happening: PushHappening) {
         noticeSleep()
         follow(happening)
+    }
+
+    // MARK: Marks
+
+    /// An event that says what programs report, with how far a subscriber heard once it has it
+    /// (`CatalogEvent.mark`): every report taken until now, as each one that is news is told in this
+    /// event or was in one before.
+    func marked(_ event: CatalogEvent) -> CatalogEvent {
+        var event = event
+
+        event.mark = "\(run)-\(decider.reports)"
+
+        return event
+    }
+
+    /// The report an app heard up to by a mark, or `nil` for one that is not of this run.
+    func report(of mark: String?) -> Int? {
+        guard let mark, mark.hasPrefix(run + "-"), let report = Int(mark.dropFirst(run.count + 1)), (0...decider.reports).contains(report) else {
+            return nil
+        }
+
+        return report
+    }
+
+    // MARK: Connections
+
+    /// A connection was made. It has its number from now on, and not from the first word on it: a
+    /// word that was under way while an app made its next connection arrives behind the first ones
+    /// on that.
+    func accepted(_ connection: AnyObject) {
+        _ = number(of: connection)
+    }
+
+    /// The number of a connection: one that was made later has a higher one.
+    func number(of connection: AnyObject) -> Int {
+        let id = ObjectIdentifier(connection)
+
+        if let number = connections[id] {
+            return number
+        }
+
+        connectionsSoFar += 1
+        connections[id] = connectionsSoFar
+
+        return connectionsSoFar
+    }
+
+    /// A connection ended.
+    func hungUp(_ connection: AnyObject) {
+        guard let number = connections.removeValue(forKey: ObjectIdentifier(connection)) else {
+            return
+        }
+
+        take(.hungUp(connection: number))
     }
 
     /// Takes that the machine slept, before anything else that happened since: what was held
@@ -164,8 +230,8 @@ final class PushDesk {
             write()
         }
 
-        carryOut(orders, at: now)
-        wait(from: now)
+        carryOut(orders, at: now.wall)
+        wait(from: now.steady)
     }
 
     /// Changes nothing and sends nothing from here on.
@@ -203,8 +269,8 @@ final class PushDesk {
 
         decider = changed
         phones = changedPhones
-        carryOut(orders, at: now)
-        wait(from: now)
+        carryOut(orders, at: now.wall)
+        wait(from: now.steady)
 
         return true
     }
@@ -294,7 +360,7 @@ final class PushDesk {
         }
 
         if let phone = phones[pair.phone], !phone.isReachedOtherwise(than: sentTo) {
-            last[pair.phone] = CatalogPushReport.Last(at: now, result: outcome.rawValue)
+            last[pair.phone] = CatalogPushReport.Last(at: now.wall, result: outcome.rawValue)
         }
 
         log.notice("The phone \(name(of: pair.phone)) and the session \(pair.session), \(need.state.rawValue): \(outcome.rawValue)")
@@ -319,9 +385,9 @@ final class PushDesk {
     // MARK: The wait
 
     /// Waits until the decider wants to be asked again, in place of the wait before. The
-    /// clock may be set meanwhile, so it is looked at now and then; and also while there is
-    /// nothing to wait for but a message is on its way, so that a sleep is noticed: the wait
-    /// counts the time asleep, and is over when the machine wakes.
+    /// clocks are looked at now and then, as the machine may have been paused; and also while
+    /// there is nothing to wait for but a message is on its way, so that a sleep is noticed: the
+    /// wait counts the time asleep, and is over when the machine wakes.
     private func wait(from now: Int) {
         waiting?.cancel()
         waiting = nil

@@ -8,24 +8,33 @@
 /// for nothing and knows no clock: when it wants to be asked again though nothing happens
 /// is `nextLook`.
 ///
-/// It is the one thing the agent decides by what programs report, and it decides it by the
-/// wishes of the phone that asked (`PushWish`) and never by its own.
+/// It is the one thing the agent decides by what programs report. Apps say facts about
+/// themselves (`PushClients`), the phone says the rules (`PushRules`), and this alone puts the
+/// two together.
+///
+/// Of each phone and each thing that stands, in this order:
+///
+/// | Question | What follows |
+/// |---|---|
+/// | Does the phone want it, did it begin later than the phone wants it, and was it not told? | Else nothing |
+/// | Was it seen? An app says so by an input, or by having had the tab on its screen, once it had heard of it | It counts as told, and what is being sent of it is withdrawn |
+/// | Does an app have it dropped that was active as it had heard of it? | The same, also before it lasted as long as the phone says |
+/// | Does an active app hold it, or is it the agent's first half a minute, or that after a wake? | It is held, and what is being sent of it is withdrawn |
+/// | Did an app hold it until now? | It waits a while longer (`settle`), as they may come back; not when the computer went to sleep |
+/// | Was it held for as long as the phone says at most (`longest`)? | It is not held any more, whoever is there |
+/// | Did it last as long as the phone says, and is it free? | It is sent, one at a time of each session |
+///
+/// And with that:
 ///
 /// | What happens | What follows |
 /// |---|---|
-/// | A state the phone wants begins, later than the phone wants it, and was not told | It waits until the state lasted as long as the phone says |
 /// | The state ends, or the session does | It is dropped, and what is being sent of it withdrawn |
 /// | It begins again | It is another need, told anew |
-/// | The wait is over and nobody is at the Mac | It is sent |
-/// | The wait is over and somebody is at the Mac | It is held, and sent once they left, if it still stands |
-/// | Something finished (`done`) before the last input at a Mac | It counts as told: they saw it, and ten tabs that finished meanwhile are no news when they leave |
-/// | It finished after that input, and somebody is said to be there | It is held as the rest: they may have got up already. A newer input makes it seen, else it is sent once they are gone |
-/// | Somebody comes back while it is tried, or held for another reason | It is withdrawn, and held; what finished before their input counts as told |
 /// | The server took it, or it was tried long enough | It counts as told |
 /// | The way to the phone changes | What is being sent is withdrawn, and sent the new way |
 /// | The agent starts again | What the phone was told is kept: whatever stands and is not in it goes on, however old |
-/// | The agent's first half a minute | Everything is held, also what finished: it does not know yet who is there, and would send all that was held |
-/// | The machine wakes | As at a start: whoever opened its lid sees the tabs before a Zutto can say that they are there |
+/// | The agent's first half a minute | Everything is held: no app could say yet that it is there, and all that was held would be sent. What was seen counts already |
+/// | The machine wakes | As at a start: whoever opened its lid sees the tabs before an app can say that they are there |
 /// | A record says no times, as from a holder before 0.1.9 | It counts only from a change this agent saw |
 /// | A phone has not asked to be told for 60 days | Everything is held for an hour, and then it is forgotten |
 /// | The watch on a holder is lost | Nothing of its session is sent until it is watched again |
@@ -34,13 +43,17 @@
 /// while it is blocked, as in the apps (`ProgramStatus`). Of one session a phone is told one
 /// thing at a time, the most urgent first, with a pause between two.
 ///
-/// Clocks are set. A moment that is later than now is taken for now, so that nothing waits
-/// longer than it would have, and nobody counts as present for longer. Three rare cases are
+/// Clocks are set. Everything that waits, and who is there, goes by one that cannot be
+/// (`PushMoment.steady`), and so does when something began, once it was heard: how old it is
+/// by then is the one thing the other clock is asked. Some rare cases are
 /// left as they are: something that stood already is told once more, when the clock was set
 /// back while no agent ran and set back again before its session was heard; a new need is
 /// missed, when the clock was set back and it is what a session not heard until then says
-/// first; and what an `idle` program finished is missed, when the clock was set back between
-/// its work and its end and the agent then started again.
+/// first; what a program finished or failed with before it went on, to `idle` or to another
+/// outcome, is missed, when the clock was set back since a time at which it worked or was blocked
+/// and the agent then started again; and when the clock was set after
+/// something began and the agent then started again, that is as much older or younger than it
+/// is, and what ended long ago can seem to stand.
 nonisolated struct PushDecider: Equatable, Sendable {
     /// The least time between two messages to one phone about one session.
     static let pause = 30_000
@@ -56,17 +69,10 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// moment forgets nobody (`forgetWhoStoppedAsking`).
     static let askedLimitStands = 3_600_000
 
-    /// How many Zuttos can say that somebody is there, and for how long each time.
-    static let mostZuttos = 16
-    static let longestPresence = 600
-
-    /// For how long somebody counts as being at the Mac once the agent started or the machine
-    /// woke, in seconds: longer than a Zutto takes to find the new agent and say it, and than
-    /// a person who opened the lid takes to touch something.
-    static let presenceAtStart = 30
-
-    /// Who says so. No Zutto has this name, which is a UUID.
-    static let start = "start"
+    /// For how long everything is held once the agent started or the machine woke: longer than
+    /// an app takes to find the new agent and say that it is there, and than a person who opened
+    /// the lid takes to touch something.
+    static let quietAtStart = 30_000
 
     /// What is known of a session.
     struct Session: Equatable, Sendable {
@@ -75,12 +81,6 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
         /// Whether its holder is watched now.
         var isWatched = true
-    }
-
-    /// Somebody at the Mac, as a Zutto said it.
-    struct Presence: Equatable, Sendable {
-        var until: Int
-        let length: Int
     }
 
     /// One phone and one session.
@@ -94,15 +94,23 @@ nonisolated struct PushDecider: Equatable, Sendable {
     /// The phones and what each was told: what is kept between two runs.
     var phones: [PushWish]
 
-    /// When it wants to be asked again though nothing happens, in milliseconds since 1970,
-    /// or `nil`.
+    /// When it wants to be asked again though nothing happens, by the steady clock
+    /// (`PushMoment.steady`), or `nil`. Every other moment here is by that one too, if it does
+    /// not say otherwise.
     var nextLook: Int?
 
     var sessions: [String: Session] = [:]
-    var presences: [String: Presence] = [:]
 
-    /// When the last input at any Mac was that a Zutto told of, by this machine's clock.
-    var lastInput: Int?
+    /// How many reports of programs it took in this run: which one something was told by is what
+    /// says whether an app had heard of it.
+    var reports = 0
+
+    /// The apps that say something of themselves, and what each message is held by.
+    var clients = PushClients()
+    var holds: [Pair: [PushNeed: PushHold]] = [:]
+
+    /// Until when everything is held after the start, or after a wake.
+    var quietUntil: Int
 
     /// What is being sent, and when the last message that arrived did.
     var underWay: [Pair: PushNeed] = [:]
@@ -121,7 +129,8 @@ nonisolated struct PushDecider: Equatable, Sendable {
     ///   - sessions: The sessions the catalog has: what a phone was told of others is
     ///     forgotten.
     ///   - now: The moment the agent starts.
-    init(phones: [PushWish] = [], sessions: Set<String> = [], at now: Int) {
+    init(phones: [PushWish] = [], sessions: Set<String> = [], at now: PushMoment) {
+        quietUntil = now.steady + Self.quietAtStart
         self.phones = phones.map { phone in
             var phone = phone
 
@@ -129,8 +138,17 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
             return phone
         }
+    }
 
-        note(presence: Self.presenceAtStart, of: Self.start, at: now)
+    /// The last report before the first one of something that began at a moment or later: what an
+    /// app that says no marks had heard by then, if every word took no time.
+    ///
+    /// What began earlier can be reported later, as every session is after the agent started. That
+    /// counts as not heard of then, so a phone is rather told.
+    func lastReport(before moment: Int) -> Int {
+        let later = sessions.values.flatMap(\.records.values).flatMap(\.standing.values).filter { $0.start >= moment }
+
+        return later.map { $0.report - 1 }.min() ?? reports
     }
 
     /// How many sessions have a program that waits for the person now.
@@ -142,33 +160,35 @@ nonisolated struct PushDecider: Equatable, Sendable {
 
     /// Takes what happened.
     ///
-    /// - Parameter now: The moment, in milliseconds since 1970.
     /// - Returns: What is to be done, in this order.
-    mutating func take(_ happening: PushHappening, at now: Int) -> [PushOrder] {
+    mutating func take(_ happening: PushHappening, at moment: PushMoment) -> [PushOrder] {
+        let now = moment.steady
         var orders: [PushOrder] = []
 
-        followClock(now)
+        followClock(moment.wall)
+        passHolds(to: now)
 
         switch happening {
-        case .subscribed(let phone, let states, let delay, let isReachedAnew):
+        case .subscribed(let phone, let states, let rules, let isReachedAnew):
             if isReachedAnew {
                 orders += withdraw { $0.phone == phone }
             }
 
             if let index = phones.firstIndex(where: { $0.phone == phone }) {
-                phones[index].change(to: states, delay: delay, at: now)
+                phones[index].change(to: states, rules: rules, at: moment.wall)
 
                 // A state that is wanted anew begins by the clock as it is.
                 sinceBefore[phone] = sinceBefore[phone]?.filter { phones[index].since[$0.key] == 0 }
             } else {
-                phones.append(PushWish(phone: phone, states: states, delay: delay, at: now))
+                phones.append(PushWish(phone: phone, states: states, rules: rules, at: moment.wall))
             }
 
         case .unsubscribed(let phone):
             orders += forget(phone)
 
         case .reported(let session, let records):
-            hear(records, of: session, at: now)
+            reports += 1
+            hear(records, of: session, at: moment)
 
         case .watchLost(let session):
             sessions[session]?.isWatched = false
@@ -176,27 +196,26 @@ nonisolated struct PushDecider: Equatable, Sendable {
         case .ended(let session):
             orders += end(session)
 
-        case .present(let zutto, let seconds, let idle):
-            note(presence: seconds, of: zutto, at: now)
+        case .said(let client, let app, let kind, let heard, let connection):
+            clients.take(client, of: app, kind: kind, heard: heard, on: connection, at: now)
 
-            if zutto != Self.start {
-                lastInput = max(lastInput ?? .min, now - idle * 1_000)
-            }
+        case .hungUp(let connection):
+            clients.hangUp(connection, at: now)
 
         case .woke:
-            note(presence: Self.presenceAtStart, of: Self.start, at: now)
+            quietUntil = now + Self.quietAtStart
 
             // The clock may just have gone ahead, which looks the same.
             silentSince = nil
 
         case .answered(let need, let phone, let outcome):
-            orders += take(outcome, of: need, for: phone, at: now)
+            orders += take(outcome, of: need, for: phone, at: moment)
 
         case .timePassed:
             break
         }
 
-        orders += forgetWhoStoppedAsking(at: now) + look(at: now)
+        orders += forgetWhoStoppedAsking(at: moment) + look(at: moment)
 
         if let silentSince {
             nextLook = min(nextLook ?? .max, silentSince + Self.askedLimitStands)

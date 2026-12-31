@@ -133,7 +133,7 @@ nonisolated struct PushPhone: Equatable, Sendable, CustomStringConvertible, Cust
             key: key.base64URL,
             secret: secret.text,
             states: wish.states,
-            delay: wish.delay
+            rules: wish.sent
         )
     }
 

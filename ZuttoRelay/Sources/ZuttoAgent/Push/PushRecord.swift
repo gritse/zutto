@@ -19,8 +19,13 @@ nonisolated struct PushRecord: Equatable, Sendable {
         /// When it began, as the record says it.
         let began: Int
 
-        /// When the agent heard of it first, by the same clock.
-        var heard: Int
+        /// The same by the steady clock (`PushMoment`), as its age was when the agent heard of
+        /// it first.
+        let start: Int
+
+        /// Which report that was, of all the agent took (`PushDecider.reports`): an app that
+        /// heard up to it knows of this.
+        let report: Int
     }
 
     private typealias State = RelayProgramStatus.State
@@ -38,13 +43,13 @@ nonisolated struct PushRecord: Equatable, Sendable {
     ///   - isWatched: Whether the agent heard of the session before in this run: a
     ///     record that says no time and is new or in another state changed while the agent
     ///     was there, and began now. The first that is ever heard of one could be days old.
-    init(_ record: CatalogProgramStatus, after before: PushRecord?, isWatched: Bool, at now: Int) {
+    init(_ record: CatalogProgramStatus, after before: PushRecord?, isWatched: Bool, report: Int, at now: PushMoment) {
         var times = before?.times ?? [:]
 
         times.merge(record.entered ?? [:]) { _, told in told }
 
         if record.entered?[record.state] == nil, before?.state != record.state {
-            times[record.state] = isWatched ? now : nil
+            times[record.state] = isWatched ? now.wall : nil
         }
 
         state = record.state
@@ -56,9 +61,11 @@ nonisolated struct PushRecord: Equatable, Sendable {
                 continue
             }
 
-            let known = before?.standing[state]
-
-            standing[state] = Standing(began: began, heard: known?.began == began ? known?.heard ?? now : now)
+            if let known = before?.standing[state], known.began == began {
+                standing[state] = known
+            } else {
+                standing[state] = Standing(began: began, start: now.steady - max(now.wall - began, 0), report: report)
+            }
         }
     }
 
@@ -87,7 +94,9 @@ nonisolated struct PushRecord: Equatable, Sendable {
             // Still what stood before, whatever the clock did meanwhile.
             let stoodBefore = before?.standing[outcome]?.began == began && !wasBusyBetween
 
-            return outcome.rawValue == state || stoodBefore || began >= lastBusy
+            // One whose time was known before, and that did not stand, ended then: its time can be
+            // later than that of what came after it, by a clock that was set back.
+            return outcome.rawValue == state || stoodBefore || (began >= lastBusy && before?.times[outcome.rawValue] != began)
         }
     }
 }

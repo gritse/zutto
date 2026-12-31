@@ -267,13 +267,13 @@ extension CatalogKeeper {
             return
         }
 
-        tellEverySubscriber(
+        tellEverySubscriber(desk.marked(
             .status(
                 statuses.reduce(into: [:]) { $0[$1] = reports.statuses[$1] ?? [] },
                 titles: titles.reduce(into: [:]) { $0[$1] = reports.titles[$1] ?? "" },
                 windows: windows.reduce(into: [:]) { $0[$1] = reports.windows[$1] }
             )
-        )
+        ))
     }
 
     /// Closes a session whose holder ended after its shell had ended by itself, with

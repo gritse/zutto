@@ -31,17 +31,22 @@ struct PushDeskTests {
         desk = Self.desk(in: folder, clock: clock)
         desk.sending = held
         // Nobody is at the Mac, also not for the first half a minute.
-        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        desk.endQuietStart()
     }
 
     private static func desk(in folder: TemporaryFolder, clock: FakeWallClock) -> PushDesk {
-        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [session], clock: clock.read, log: .none)
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [session], clock: Self.moments(of: clock), log: .none)
 
         desk.subject = { id in
             PushSubject(catalog: "C", session: CatalogSession(id: id, socket: "/t/s", workspace: nil, name: "build"), workspace: nil, title: nil, app: "claude")
         }
 
         return desk
+    }
+
+    /// Both clocks go as the test sets the one.
+    private static func moments(of clock: FakeWallClock) -> @Sendable () -> PushMoment? {
+        { clock.read().map { PushMoment(wall: $0, steady: $0) } }
     }
 
     private var path: String {
@@ -188,7 +193,7 @@ struct PushDeskTests {
         next.sending = sending
         next.take(.reported(session: Self.session, records: [CatalogProgramStatus(id: "", state: "blocked", app: "claude", entered: ["blocked": at(5)])]))
         #expect(sending.sent.isEmpty)
-        clock.set(at(5 + PushDecider.presenceAtStart))
+        clock.set(at(5 + PushDecider.quietAtStart / 1_000))
         next.take(.timePassed)
         await waitUntil { sending.sent.count == 1 }
 
@@ -255,7 +260,7 @@ struct PushDeskTests {
         block(5)
         await waitUntil { held.sent.count == 1 }
         clock.set(at(7))
-        desk.take(.present(zutto: "a", seconds: 150))
+        desk.take(PushDeciderBench.mac())
         held.answer(0, .taken)
         await waitUntil { !desk.decider.phones[0].told.isEmpty }
         #expect(subscribe().push?.last?.result == "sent")
@@ -319,11 +324,11 @@ struct PushDeskTests {
     @Test func sleepIsTakenBeforeWhatHappenedAfterIt() async throws {
         let slept = SleptByHand()
         let folder = try TemporaryFolder()
-        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: clock.read, timeAsleep: slept.read, log: .none)
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: Self.moments(of: clock), timeAsleep: slept.read, log: .none)
 
         desk.subject = self.desk.subject
         desk.sending = held
-        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        desk.endQuietStart()
         subscribe(to: desk)
 
         // Awake for all that time, it is told at once.
@@ -335,7 +340,7 @@ struct PushDeskTests {
         slept.set(.seconds(3_600))
         block(4_000, to: desk)
         #expect(desk.decider.underWay.isEmpty)
-        clock.set(at(4_000 + PushDecider.presenceAtStart))
+        clock.set(at(4_000 + PushDecider.quietAtStart / 1_000))
         desk.take(.timePassed)
         await waitUntil { held.sent.count == 2 }
         #expect(try bench.opened(held.sent[1]).began == at(4_000))
@@ -346,13 +351,13 @@ struct PushDeskTests {
     @Test func sleepIsTakenBeforeAPhoneThatAsks() async throws {
         let slept = SleptByHand()
         let folder = try TemporaryFolder()
-        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: clock.read, timeAsleep: slept.read, log: .none)
+        let desk = PushDesk(file: CatalogFile(place: CatalogPlace(folder: folder.url.path)), sessions: [Self.session], clock: Self.moments(of: clock), timeAsleep: slept.read, log: .none)
 
         desk.subject = self.desk.subject
         desk.sending = held
-        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        desk.endQuietStart()
         subscribe(to: desk)
-        desk.take(.present(zutto: "a", seconds: 600))
+        desk.take(PushDeciderBench.mac())
         block(5, to: desk)
 
         // Over by the clock, and first of all the phone asks again.
@@ -360,7 +365,7 @@ struct PushDeskTests {
         clock.set(at(4_000))
         subscribe(to: desk)
         #expect(desk.decider.underWay.isEmpty)
-        #expect(desk.decider.presences[PushDecider.start]?.until == at(4_000 + PushDecider.presenceAtStart))
+        #expect(desk.decider.quietUntil == at(4_000) + PushDecider.quietAtStart)
         desk.close()
     }
 
@@ -375,7 +380,7 @@ struct PushDeskTests {
 
         desk.subject = self.desk.subject
         desk.sending = sending
-        desk.take(.present(zutto: PushDecider.start, seconds: 0))
+        desk.endQuietStart()
         #expect(subscribe(bench.push(delay: 1), to: desk).status == SessionExitStatus.done)
 
         let now = try #require(Platform.wallClockMilliseconds())
@@ -403,7 +408,7 @@ struct PushDeskTests {
         subscribe()
 
         // Also while somebody is at the Mac: who asks looks at the phone.
-        desk.take(.present(zutto: "a", seconds: 150))
+        desk.take(PushDeciderBench.mac())
 
         for (answer, result) in answers {
             let sending = FakePushSending(answer)

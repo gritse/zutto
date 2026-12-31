@@ -10,12 +10,12 @@ import ZuttoRelay
 nonisolated extension PushDecider {
     /// Takes a session's records in place of those before. What a phone was told of a record
     /// that is gone is forgotten: one that comes back begins anew.
-    mutating func hear(_ records: [CatalogProgramStatus], of session: String, at now: Int) {
+    mutating func hear(_ records: [CatalogProgramStatus], of session: String, at moment: PushMoment) {
         let before = sessions[session]
         var heard = Session()
 
         for record in records {
-            heard.records[record.id] = PushRecord(record, after: before?.records[record.id], isWatched: before != nil, at: now)
+            heard.records[record.id] = PushRecord(record, after: before?.records[record.id], isWatched: before != nil, report: reports, at: moment)
         }
 
         sessions[session] = heard
@@ -62,14 +62,16 @@ nonisolated extension PushDecider {
 
     /// Forgets the phones that have not asked to be told for too long (`askedLimit`), once that
     /// has stood for an hour, in which it is told nothing (`look`): a machine that starts with a
-    /// clock far ahead has it set right by then. The hour begins anew at a start and at a wake. One whose clock stays wrong forgets them, and each is known again when it next
-    /// connects. A phone that was kept without the moment it asked begins to count now.
-    mutating func forgetWhoStoppedAsking(at now: Int) -> [PushOrder] {
+    /// clock far ahead has it set right by then. The hour begins anew at a start and at a wake. One
+    /// whose clock stays wrong forgets them, and each is known again when it next connects. A phone that was kept without the moment it asked begins to count now.
+    mutating func forgetWhoStoppedAsking(at moment: PushMoment) -> [PushOrder] {
+        let now = moment.steady
+
         for index in phones.indices where phones[index].asked == nil {
-            phones[index].asked = now
+            phones[index].asked = moment.wall
         }
 
-        let silent = phones.filter { isSilent($0, at: now) }.map(\.phone)
+        let silent = phones.filter { isSilent($0, at: moment.wall) }.map(\.phone)
 
         guard !silent.isEmpty else {
             silentSince = nil
@@ -77,7 +79,7 @@ nonisolated extension PushDecider {
             return []
         }
 
-        guard let since = silentSince, since <= now else {
+        guard let since = silentSince else {
             silentSince = now
 
             return []
@@ -103,29 +105,27 @@ nonisolated extension PushDecider {
         return stopped.map { .withdraw($0.value, phone: $0.key.phone) }
     }
 
-    /// Notes until when somebody is at the Mac. Of too many Zuttos the one whose word ends
-    /// first goes.
-    mutating func note(presence seconds: Int, of zutto: String, at now: Int) {
-        guard seconds > 0 else {
-            presences[zutto] = nil
+    /// Takes that time went by for whatever is held, by the rules as they were until now.
+    mutating func passHolds(to now: Int) {
+        for (pair, needs) in holds {
+            guard let settle = phones.first(where: { $0.phone == pair.phone })?.rules.settle else {
+                continue
+            }
 
-            return
-        }
+            holds[pair] = needs.mapValues { hold in
+                var hold = hold
 
-        let length = min(seconds, Self.longestPresence) * 1_000
+                hold.pass(to: now, settle: settle)
 
-        presences = presences.filter { $0.value.until > now }
-        presences[zutto] = Presence(until: now + length, length: length)
-
-        if presences.count > Self.mostZuttos, let first = presences.min(by: { ($0.value.until, $0.key) < ($1.value.until, $1.key) }) {
-            presences[first.key] = nil
+                return hold
+            }
         }
     }
 
     /// Takes how a sending ended. One that was withdrawn meanwhile can still have arrived,
     /// and counts as told then; anything else that is said of it is about a way to the phone
     /// that may not be its own any more, and counts for nothing.
-    mutating func take(_ outcome: PushOutcome, of need: PushNeed?, for phone: String, at now: Int) -> [PushOrder] {
+    mutating func take(_ outcome: PushOutcome, of need: PushNeed?, for phone: String, at moment: PushMoment) -> [PushOrder] {
         let pair = need.map { Pair(phone: phone, session: $0.session) }
 
         if let need, let pair {
@@ -153,15 +153,15 @@ nonisolated extension PushDecider {
             phones[index].missingSince = nil
 
             if let pair, sessions[pair.session] != nil {
-                sentAt[pair] = now
+                sentAt[pair] = moment.steady
             }
 
         case .unknownAddress:
-            let since = phones[index].missingSince ?? now
+            let since = phones[index].missingSince ?? moment.wall
 
             phones[index].missingSince = since
 
-            guard now - since < Self.missingLimit else {
+            guard moment.wall - since < Self.missingLimit else {
                 return forget(phone) + [.forget(phone: phone)]
             }
 

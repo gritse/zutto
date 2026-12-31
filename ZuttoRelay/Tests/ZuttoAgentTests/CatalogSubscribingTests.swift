@@ -92,8 +92,9 @@ struct CatalogSubscribingTests {
             CatalogEvent.statusWord, CatalogEvent.factsWord,
         ])
         #expect(peer.events.map(\.revision) == [2, 3, nil, nil])
-        #expect(peer.events[2] == .status([:]))
+        #expect(Self.unmarked(peer.events[2]) == .status([:]))
         #expect(peer.events[3] == .facts([:]))
+        #expect(peer.events.map { $0.mark != nil } == [false, false, true, false])
 
         await daemon.end()
     }
@@ -132,7 +133,8 @@ struct CatalogSubscribingTests {
 
         _ = await peer.ask(.subscribe(id: 5, since: since, catalog: named))
 
-        #expect(peer.events == [.snapshot(daemon.kept), .facts([:])])
+        #expect(peer.events.map(Self.unmarked) == [.snapshot(daemon.kept), .facts([:])])
+        #expect(peer.events.map { $0.mark != nil } == [true, false])
 
         await daemon.end()
     }
@@ -151,5 +153,14 @@ struct CatalogSubscribingTests {
         #expect(peer.events.map(\.revision) == [3, 4, nil, nil])
 
         await daemon.end()
+    }
+
+    /// An event without its mark, whose text is the agent's own.
+    private static func unmarked(_ event: CatalogEvent) -> CatalogEvent {
+        var event = event
+
+        event.mark = nil
+
+        return event
     }
 }
