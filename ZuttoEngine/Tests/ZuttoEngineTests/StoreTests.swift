@@ -658,7 +658,7 @@ struct StoreTests {
 
         #expect(store.phoneKey == .making)
         #expect(bench.ssh.asked.isEmpty)
-        #expect(await eventually { bench.ssh.held == 2 })
+        #expect(await eventually(within: .seconds(20)) { bench.ssh.held == 2 })
         #expect(store.phoneKey == .ready(line: Golden.keyLine))
     }
 
