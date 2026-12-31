@@ -58,6 +58,23 @@ struct RulesAndLogTests {
         #expect(log.lines.contains { $0.contains("tab \(LogLine.short(tab.id))") })
     }
 
+    /// Only where there is one: rules that the page does not know have none.
+    @Test func thePageSpeaksOfADotWhereOneIsShown() throws {
+        var notifications = Notifications()
+
+        #expect(notifications.ownRulesText == nil)
+
+        notifications.hasOwnRules = true
+
+        let unknown = try String(localized: #require(notifications.ownRulesText))
+
+        #expect(!unknown.contains("dot"))
+        #expect(unknown.contains("does not know"))
+
+        notifications.rules.finished.wait = 60
+        #expect(try String(localized: #require(notifications.ownRulesText)).contains("orange dot"))
+    }
+
     /// A time that somebody else chose is not lost by opening the menu.
     @Test func aTimeThatIsNoChoiceIsThereToo() {
         #expect(SecondsPicker.all([10, 60], with: 60, hasUnlimited: false) == [10, 60])

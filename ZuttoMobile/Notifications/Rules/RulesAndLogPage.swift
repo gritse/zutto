@@ -39,8 +39,8 @@ struct RulesAndLogPage: View {
                 Button("Back to the Usual") { store.setNotificationRules(.usual) }
                     .disabled(!notifications.hasOwnRules)
             } footer: {
-                if notifications.hasOwnRules {
-                    Text("An orange dot marks what is not as usual. While one rule is changed, an update of Zutto changes none of them.")
+                if let text = notifications.ownRulesText {
+                    Text(text)
                 }
             }
 
