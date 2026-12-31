@@ -20,7 +20,7 @@ struct EventRulesPage: View {
     var body: some View {
         Form {
             Section {
-                RuleRow(title: "Has to Last", explanation: "Nothing comes for what is over sooner, as when you answer at once. What becomes of the rest is decided only then, by where you are at that moment.") {
+                RuleRow(title: "Has to Last", explanation: "Nothing comes for what is over sooner, as when you answer at once. “Never Comes” does not wait for it: being there as it happens is enough.") {
                     SecondsPicker(seconds: $event.wait, choices: SecondsPicker.short)
                 }
 
@@ -53,8 +53,8 @@ struct EventRulesPage: View {
                     isOn: hasOwnRule
                 )
 
-                if let own = Binding($event.ownAtMac) {
-                    AtMacRows(atMac: own, hasNoLimit: true)
+                if event.ownAtMac != nil {
+                    AtMacRows(atMac: ownAtMac, hasNoLimit: true)
                 }
             }
 
@@ -74,6 +74,18 @@ struct EventRulesPage: View {
         .animation(.default, value: event.ownAtMac == nil)
         .navigationTitle(Text(title))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Also while there is none: the rows are drawn once more as they go, and an optional's own
+    /// binding ends the app then.
+    private var ownAtMac: Binding<NotificationRules.AtMac> {
+        Binding {
+            event.ownAtMac ?? atMac
+        } set: {
+            if event.ownAtMac != nil {
+                event.ownAtMac = $0
+            }
+        }
     }
 
     private var hasOwnRule: Binding<Bool> {

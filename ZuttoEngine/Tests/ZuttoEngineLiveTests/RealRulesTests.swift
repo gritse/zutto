@@ -53,18 +53,13 @@ struct RealRulesTests {
     }
 
     /// The agent drops what the app says that it had heard of: that is said as it finishes, and
-    /// not with the next word, which can be 20 seconds away. It drops nothing before it lasted as
-    /// long as it has to, which is no time here: who leaves before that is told.
+    /// not with the next word, which can be 20 seconds away. It counts from then on, also for who
+    /// leaves before it lasted as long as it has to.
     @Test func whatIsNeverToldStaysUntoldAfterThePersonLeft() async throws {
         let phone = try await WatchedPhone()
 
         try await phone.open(1)
-
-        await Self.change(phone) {
-            $0.finished.onPhone = .never
-            $0.finished.wait = 0
-        }
-
+        await Self.change(phone) { $0.finished.onPhone = .never }
         try await phone.report("done", in: 2)
         try await phone.staysQuiet(for: .seconds(5), "rules: never while the app is open, for 5 s")
         phone.leave()

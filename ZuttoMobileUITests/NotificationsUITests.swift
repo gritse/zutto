@@ -102,6 +102,45 @@ final class NotificationsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Copy"].isEnabled)
     }
 
+    /// Its rows come and go with the switch, also right after one of their menus was open.
+    func testARuleOfItsOwnComesAndGoes() {
+        let app = opened(on: "notifications")
+
+        turnOn(in: app)
+        app.buttons["Rules and Log"].awaited().tap()
+        app.navigationBars["Rules and Log"].awaited()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'One Finished'")).firstMatch.awaited().tap()
+        app.navigationBars["One Finished"].awaited()
+
+        let own = app.switches["Rule of Its Own"].firstMatch.awaited()
+        let front = app.switches["Only with Zutto in Front"].firstMatch
+        let time = app.buttons["2 min"].firstMatch
+
+        for round in 1 ... 4 {
+            own.tap()
+            front.awaited()
+
+            if round.isMultiple(of: 3) {
+                time.awaited().tap()
+                app.buttons["30 min"].firstMatch.awaited().tap()
+                app.buttons["30 min"].firstMatch.awaited().tap()
+                app.buttons["2 min"].firstMatch.awaited().tap()
+            }
+
+            if round.isMultiple(of: 2) {
+                // It lies over the switch, and a tap beside it takes it away.
+                time.awaited().tap()
+                app.buttons["30 min"].firstMatch.awaited()
+                app.navigationBars["One Finished"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
+
+            own.tap()
+            front.awaitGone()
+        }
+
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     func testWhoRefusedThemIsLedToTheSettings() {
         let app = opened(on: "notificationsDenied")
 
