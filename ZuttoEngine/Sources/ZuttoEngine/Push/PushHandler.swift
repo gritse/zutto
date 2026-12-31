@@ -110,8 +110,8 @@ final class PushHandler {
             waitToSpeak?.cancel()
             waitToSpeak = after(time, .speak(number))
 
-        case .noteTold(let phone, let mark):
-            report(.told(phone: phone, mark: mark, at: milliseconds))
+        case .noteTold(let phone, let mark, let rules):
+            report(.told(phone: phone, mark: mark, rules: rules, at: milliseconds))
 
         case .waitForTest(let machine, let number, let time):
             waitsForTests[machine]?.cancel()

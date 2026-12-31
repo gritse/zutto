@@ -153,10 +153,39 @@ nonisolated extension MobileState {
         }
 
         // The person sees it happen.
-        if let watched, watched.session == content.session, names(of: watched.machine, sameAs: sameAs).contains(machine) {
+        if let watched, watched.session == content.session, names(of: watched.machine, sameAs: sameAs).contains(machine), !isToldAnyway(content) {
             return .nothing
         }
 
         return .banner
+    }
+
+    /// Whether the rules have the person told of something that is on their screen: always, or as
+    /// it was held for as long as it is at most. The agent counts it as told either way, so
+    /// shown nowhere it would be lost.
+    private func isToldAnyway(_ content: PushContent) -> Bool {
+        let rules = NotificationRules(push.usedRules)
+
+        let event: NotificationRules.Event? = switch content.kind.rawValue {
+        case PushFile.failed: rules.failed
+        case PushFile.finished: rules.finished
+        case PushFile.standardStates[0]: rules.needsYou
+        default: nil
+        }
+
+        guard let event else {
+            return false
+        }
+
+        if event.onPhone == .tells {
+            return true
+        }
+
+        // Both by the machine's clock.
+        guard let longest = event.longest, let began = content.began else {
+            return false
+        }
+
+        return content.at - began >= longest * 1_000
     }
 }

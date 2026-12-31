@@ -16,12 +16,29 @@ public nonisolated struct NotifyingMachine: Equatable, Identifiable, Sendable {
     /// Whether it can be asked for a message now: it is connected, tells this phone, and none is on its way.
     public let canTest: Bool
 
-    public init(id: Machine.ID, name: String, state: State, test: Test? = nil, canTest: Bool = false) {
+    /// Whether it goes by the rules as they are now (`Notifications.rules`).
+    public let rules: Rules
+
+    public init(id: Machine.ID, name: String, state: State, test: Test? = nil, canTest: Bool = false, rules: Rules = .has) {
         self.id = id
         self.name = name
         self.state = state
         self.test = test
         self.canTest = canTest
+        self.rules = rules
+    }
+
+    public enum Rules: Sendable, CaseIterable {
+        case has
+
+        /// It is being told.
+        case hears
+
+        /// It is not connected, and goes by the ones before until it is.
+        case atNextConnection
+
+        /// Zutto there knows of no rules, or not of all: it needs an update.
+        case tooOld
     }
 
     public enum State: Hashable, Sendable {

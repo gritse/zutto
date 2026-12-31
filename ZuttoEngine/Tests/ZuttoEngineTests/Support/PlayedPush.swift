@@ -68,6 +68,9 @@ struct PlayedPush {
     /// What the icon was to say, in order.
     private(set) var numbers: [PushNumbers] = []
 
+    /// The logs that were asked for, in order.
+    var logsAsked: [(machine: Machine.ID, request: CatalogRequest)] = []
+
     /// What the app said of itself, and to whom, in order.
     var clients: [(machine: Machine.ID, client: CatalogClient)] = []
 
@@ -217,6 +220,9 @@ struct PlayedPush {
                 case .catalog(.send(let machine, let request)) where request.id.map(CatalogOwnID.isAboutPush) == true:
                     told.append((Machine.ID(machine)!, request))
 
+                case .catalog(.send(let machine, let request)) where request.id == CatalogOwnID.pushLog:
+                    logsAsked.append((Machine.ID(machine)!, request))
+
                 case .catalog(.send(let machine, let request)) where request.id == CatalogOwnID.client:
                     #expect(request.ask == CatalogRequest.clientWord)
                     clients.append((Machine.ID(machine)!, request.client!))
@@ -288,8 +294,8 @@ struct PlayedPush {
         case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway, .waitToSpeak:
             return []
 
-        case .noteTold(let phone, let mark):
-            return [.told(phone: phone, mark: mark, at: now)]
+        case .noteTold(let phone, let mark, let rules):
+            return [.told(phone: phone, mark: mark, rules: rules, at: now)]
 
         case .noteUnknownAddress(let machine, let at):
             return [.unknownAddress(machine, at: at, now: moment)]

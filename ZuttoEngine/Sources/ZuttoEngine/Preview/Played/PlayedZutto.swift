@@ -335,7 +335,7 @@ final class PlayedZutto {
             return
         }
 
-        if [CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord].contains(request.ask) {
+        if [CatalogRequest.pushSubscribeWord, CatalogRequest.pushUnsubscribeWord, CatalogRequest.pushTestWord, CatalogRequest.pushLogWord].contains(request.ask) {
             connection.say(told(request))
 
             return
@@ -367,6 +367,9 @@ final class PlayedZutto {
         case .isTooOld:
             return .refused(id: request.id, "unknown request")
 
+        case _ where request.ask == CatalogRequest.pushLogWord:
+            return .push(id: request.id, CatalogPushReport(log: writtenDown), revision: catalog.revision)
+
         case .fails(let result):
             return .push(id: request.id, CatalogPushReport(last: CatalogPushReport.Last(at: at, result: result)), revision: catalog.revision)
 
@@ -381,6 +384,20 @@ final class PlayedZutto {
 
             return .push(id: request.id, CatalogPushReport(last: CatalogPushReport.Last(at: at, result: MobileState.sent)), revision: catalog.revision)
         }
+    }
+
+    /// What an agent writes down of a morning, of the first of its tabs.
+    private var writtenDown: [String] {
+        let tab = "tab \(catalog.sessions.first?.id.prefix(8) ?? "8F3A0C52")"
+
+        return [
+            "2026-12-30 23:58:12.004 +0100  Zutto's agent started: no phone is told anything for half a minute, until it knows who is there",
+            "2026-12-31 08:31:04.120 +0100  the Mac 9A0E1234 is in use, last input 1 s ago",
+            "2026-12-31 08:31:16.480 +0100  \(tab) finished, and phone 5C0D1E2F is not told for now: the Mac 9A0E1234 is in use, last input 12 s ago",
+            "2026-12-31 08:31:19.002 +0100  \(tab) finished, and phone 5C0D1E2F is not told: somebody used the Mac 9A0E1234 after it heard of it",
+            "2026-12-31 08:42:45.010 +0100  \(tab) needs you: phone 5C0D1E2F is told now, 10 s after it began",
+            "2026-12-31 08:42:45.731 +0100  \(tab) needs you: the message to phone 5C0D1E2F is with the push server, which hands it to the phone",
+        ]
     }
 
     private func beginShell(in session: CatalogSession) {

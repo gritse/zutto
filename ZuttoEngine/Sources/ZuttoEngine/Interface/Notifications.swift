@@ -19,6 +19,13 @@ public nonisolated struct Notifications: Equatable, Sendable {
     /// Each machine in the list, in its order; none while they are off, or the person does not let the app show any.
     public var machines: [NotifyingMachine] = []
 
+    /// When this phone is told (`ZuttoStore.setNotificationRules(_:)`).
+    public var rules = NotificationRules.usual
+
+    /// What the machines wrote down of why phones were told, of each that was asked
+    /// (`ZuttoStore.loadNotificationLog(from:)`).
+    public var logs: [Machine.ID: NotificationLog] = [:]
+
     /// Whether they can be turned on or off: not in the demo.
     public var canChange = true
 

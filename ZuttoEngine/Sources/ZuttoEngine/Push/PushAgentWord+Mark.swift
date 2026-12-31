@@ -5,6 +5,7 @@
 
 internal import CryptoKit
 internal import Foundation
+internal import ZuttoProtocol
 internal import ZuttoPush
 
 nonisolated extension PushAgent.Word {
@@ -19,6 +20,15 @@ nonisolated extension PushAgent.Word {
         case .tellNoMore(let phone):
             phone.uuidString
         }
+    }
+
+    /// What tells the rules in it from others, which nobody decides by but the page about them.
+    var rulesMark: String? {
+        guard case .tell(_, _, _, let rules) = self else {
+            return nil
+        }
+
+        return Data(SHA256.hash(data: Data(DaemonLine.encoded(rules))).prefix(12)).base64URL
     }
 
     /// Whether it has the agent tell this phone something.

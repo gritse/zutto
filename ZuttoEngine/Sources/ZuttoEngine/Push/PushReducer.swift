@@ -107,6 +107,12 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
     case .tell(let states):
         push.states = states
 
+    case .rules(let rules):
+        push.rules = rules
+
+    case .readLog(let machine):
+        push.logs[machine] = PushLogAsked(log: NotificationLog(state: .loading, lines: push.logs[machine]?.log.lines ?? []))
+
     case .permission(let permission, let now):
         let asked = push.asking
         let before = push.permission
@@ -178,16 +184,16 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
 
     // To the day, so that a machine that is connected often does not have the file written
     // each time.
-    case .told(let phone, let mark, let now):
+    case .told(let phone, let mark, let rules, let now):
         guard push.isOn else {
             break
         }
 
-        if let before = push.told[phone.uuidString], before.mark == mark, 0..<PushFile.Told.step ~= now - before.at {
+        if let before = push.told[phone.uuidString], before.mark == mark, before.rules == rules, 0..<PushFile.Told.step ~= now - before.at {
             break
         }
 
-        push.told[phone.uuidString] = PushFile.Told(at: now, mark: mark)
+        push.told[phone.uuidString] = PushFile.Told(at: now, mark: mark, rules: rules)
 
     case .tapped(let tap):
         if tap != push.taps.last {

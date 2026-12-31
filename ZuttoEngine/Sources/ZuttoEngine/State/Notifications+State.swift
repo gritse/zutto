@@ -23,6 +23,8 @@ nonisolated extension Notifications {
         tellsFinished = push.states.contains(PushFile.finished)
         problem = Self.problem(push, isDemo: isDemo)
         canChange = !isDemo
+        rules = NotificationRules(push.usedRules)
+        logs = push.logs.mapValues(\.log)
 
         // While the system lets nothing through none of them can be said to be on.
         guard isOn, problem != .denied else {
@@ -37,9 +39,37 @@ nonisolated extension Notifications {
                 name: record.name,
                 state: Self.standing(of: record, in: state, tellers: tellers),
                 test: agent?.test.map(NotifyingMachine.Test.init),
-                canTest: agent?.canTest == true
+                canTest: agent?.canTest == true,
+                rules: Self.rules(of: record.id, in: state)
             )
         }
+    }
+
+    /// Whether a machine goes by the rules as they are now. What the app says of itself, by which
+    /// it goes too, came with the rules: an agent that knows one of the two knows both.
+    private static func rules(of id: Machine.ID, in state: MobileState) -> NotifyingMachine.Rules {
+        let push = state.push
+        let agent = push.agents[id]
+
+        guard state.takesChanges(id) else {
+            guard let machine = push.shared.machines.first(where: { $0.machine == id.rawValue }) else {
+                return .atNextConnection
+            }
+
+            let word = PushAgent.Word.tell(phone: machine.phone, address: machine.address, states: push.states, rules: push.usedRules)
+
+            return push.told[machine.phone.uuidString].map { $0.rules == word.rulesMark } == true ? .has : .atNextConnection
+        }
+
+        if push.client.said[id]?.isRefused == true || agent?.answered?.answer == .isTooOld {
+            return .tooOld
+        }
+
+        guard agent?.takesWhatItWasTold == true, case .tell(_, _, _, push.usedRules) = agent?.told else {
+            return .hears
+        }
+
+        return .has
     }
 
     /// The first that holds. While they are off only what the person cannot see otherwise is

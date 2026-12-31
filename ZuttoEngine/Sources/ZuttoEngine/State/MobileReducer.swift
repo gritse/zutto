@@ -164,6 +164,12 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             return state.takePushReply(reply, of: machine)
         }
 
+        if case .replied(let machine, let reply) = action, reply.id == CatalogOwnID.pushLog {
+            state.takeLogReply(reply, of: machine)
+
+            return []
+        }
+
         if case .replied(let machine, let reply) = action, reply.id == CatalogOwnID.client {
             state.takeClientReply(reply, of: machine)
 

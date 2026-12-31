@@ -4,6 +4,7 @@
 //
 
 internal import Foundation
+internal import ZuttoProtocol
 internal import ZuttoPush
 
 /// Everything that can happen to what tells this phone of its machines. Times are in
@@ -22,6 +23,12 @@ nonisolated enum PushAction: Equatable, Sendable {
 
     /// Of which states of a program.
     case tell(of: [String])
+
+    /// By which rules; `nil`: the usual ones.
+    case rules(CatalogPushRules?)
+
+    /// They want to read what a machine wrote down of why phones were told.
+    case readLog(Machine.ID)
 
     /// What the system says the person allows, after they were asked or by itself.
     case permission(PushPermission, at: Int)
@@ -55,7 +62,7 @@ nonisolated enum PushAction: Equatable, Sendable {
 
     /// A machine's agent took this phone, by the phone's id for it, and what tells that word
     /// from others.
-    case told(phone: UUID, mark: String, at: Int)
+    case told(phone: UUID, mark: String, rules: String?, at: Int)
 
     /// The person wants a message of a machine, to see that one arrives.
     case test(Machine.ID)

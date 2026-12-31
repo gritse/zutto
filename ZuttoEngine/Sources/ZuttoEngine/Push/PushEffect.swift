@@ -37,7 +37,7 @@ nonisolated enum PushEffect: Equatable, Sendable {
     case waitForToken(Int, Duration)
 
     /// Say when it was that a machine's agent took this phone (`PushAction.told`).
-    case noteTold(phone: UUID, mark: String)
+    case noteTold(phone: UUID, mark: String, rules: String?)
 
     /// Take the notification of this name away, if it is still there.
     case takeNoticeAway(String)

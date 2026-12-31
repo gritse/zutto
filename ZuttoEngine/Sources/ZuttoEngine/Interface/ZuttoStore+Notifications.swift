@@ -24,6 +24,18 @@ extension ZuttoStore {
         send(.push(.tell(of: PushFile.standardStates + (ofFailed ? [PushFile.failed] : []) + (ofFinished ? [PushFile.finished] : []))))
     }
 
+    /// Has this phone told by other rules. Each connected machine hears them at once and the others as they are connected,
+    /// which `NotifyingMachine.rules` says; they are kept, but for the usual ones, which a later app may have others of.
+    public func setNotificationRules(_ rules: NotificationRules) {
+        send(.push(.rules(rules.shared)))
+    }
+
+    /// Has a machine hand out the last lines of what it wrote down of why phones were told, or were not:
+    /// `Notifications.logs` has them then.
+    public func loadNotificationLog(from id: Machine.ID) {
+        send(.push(.readLog(id)))
+    }
+
     /// Has a machine send this phone a message, to see that one arrives. Nothing happens where it cannot
     /// (`NotifyingMachine.canTest`).
     public func testNotifications(from id: Machine.ID) {

@@ -22,8 +22,8 @@ struct PushTapTests {
 
     private static let tab = WorkspaceTab.ID(machine: one.id, session: session)
 
-    private static func message(_ kind: PushKind = .blocked, session: String? = session, for keys: PushKeys) throws -> PushEnvelope {
-        let body = try PushContent(id: "x", at: 1, kind: kind, session: session).sealed(for: keys.recipient)
+    private static func message(_ kind: PushKind = .blocked, session: String? = session, began: Int? = nil, for keys: PushKeys) throws -> PushEnvelope {
+        let body = try PushContent(id: "x", at: 1, kind: kind, session: session, began: began.map { $0 + 1 }).sealed(for: keys.recipient)
 
         return try #require(PushEnvelope(["v": 1, "s": keys.phone.uuidString, "m": body.base64URL]))
     }
@@ -178,6 +178,27 @@ struct PushTapTests {
         #expect(try play.state.showing(of: Self.message(session: Self.other, for: keys)) == .banner)
         #expect(try play.state.showing(of: Self.message(.test, session: nil, for: keys)) == .bannerWithSound)
         #expect(play.state.showing(of: nil) == .banner)
+    }
+
+    /// The agent sends it by the rules though the tab is on the screen, and counts it as told.
+    @Test func whatTheRulesTellAnywayIsShown() throws {
+        var play = Self.watching(Self.one.id)
+        let keys = try Self.keys(play)
+        var rules = NotificationRules.usual
+
+        rules.finished.onPhone = .tells
+        play.send(.rules(rules.shared))
+        #expect(try play.state.showing(of: Self.message(.done, for: keys)) == .banner)
+        #expect(try play.state.showing(of: Self.message(.blocked, for: keys)) == .nothing)
+        #expect(try play.state.showing(of: Self.message(.error, for: keys)) == .nothing)
+
+        // Held for five minutes at most, and that is over.
+        rules = .usual
+        rules.needsYou.longest = 300
+        play.send(.rules(rules.shared))
+        #expect(try play.state.showing(of: Self.message(.blocked, began: -299_999, for: keys)) == .nothing)
+        #expect(try play.state.showing(of: Self.message(.blocked, began: -300_000, for: keys)) == .banner)
+        #expect(try play.state.showing(of: Self.message(.done, began: -300_000, for: keys)) == .nothing)
     }
 
     // MARK: Taking away

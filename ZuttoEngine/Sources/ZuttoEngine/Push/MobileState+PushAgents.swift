@@ -193,7 +193,7 @@ nonisolated extension MobileState {
                 }
             }
 
-            effects.append(.noteTold(phone: word.phone, mark: word.mark))
+            effects.append(.noteTold(phone: word.phone, mark: word.mark, rules: word.rulesMark))
 
         case SessionExitStatus.usage:
             agent.answered = (word, .isTooOld)
@@ -214,7 +214,7 @@ nonisolated extension MobileState {
     static let noCertificates = "no_certificates"
 
     /// An agent's words for a person: one line of them, or its status where none is left.
-    private static func words(of reply: CatalogReply) -> String {
+    static func words(of reply: CatalogReply) -> String {
         let line = RemoteStatus.reason(in: reply.message ?? "")
 
         return line.isEmpty ? MachineCatalog.words(refusingWith: reply.status) : line

@@ -93,6 +93,9 @@ nonisolated struct PushState: Equatable, Sendable {
     /// What they took last, as the file says it (`PushFile.told`).
     var told: [String: PushFile.Told] = [:]
 
+    /// What the machines wrote down of it, where the person wanted to read that.
+    var logs: [Machine.ID: PushLogAsked] = [:]
+
     /// How many messages the person asked for, which numbers them.
     var tests = 0
 

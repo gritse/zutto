@@ -19,6 +19,7 @@ nonisolated extension MobileState {
         return push.follow(machines.isRead ? machines.saved : nil, isThere: isThere).map(MobileEffect.push)
             + followWatchedTab().map(MobileEffect.push)
             + followAgents()
+            + followLogs()
     }
 
     /// The message a notification came with, and the machine it is from; `nil` for one
