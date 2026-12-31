@@ -42,7 +42,7 @@ final class RealAgent {
 
     /// The folder of the agent's sockets and its catalog: short, as a socket's path
     /// holds 103 bytes and a session's is named by a UUID.
-    private let folder = URL(filePath: "/tmp/zutto-e-\(UUID().uuidString.prefix(8).lowercased())", directoryHint: .isDirectory)
+    let folder = URL(filePath: "/tmp/zutto-e-\(UUID().uuidString.prefix(8).lowercased())", directoryHint: .isDirectory)
 
     /// The script the agent runs under, and the pipe it is told through, once an
     /// agent was started.
@@ -74,7 +74,9 @@ final class RealAgent {
     ///   - sessionScript: What a session runs, as a script: for a test that types
     ///     into a real shell.
     ///   - tabTimes: How long the open tab waits.
-    init(sessions sessionScript: String? = nil, tabTimes: TabTimes = TabTimes()) async throws {
+    ///   - messages: Where the agent hands over what it has for the phone, or `nil` for the
+    ///     engine's own place.
+    init(sessions sessionScript: String? = nil, tabTimes: TabTimes = TabTimes(), messages: URL? = nil) async throws {
         self.sessionScript = sessionScript
         sshd = try TestSSHD()
 
@@ -86,6 +88,7 @@ final class RealAgent {
         )
 
         services.tabTimes = tabTimes
+        services.pushMessages = messages ?? services.pushMessages
         services.notifications = notifications
         services.pushTokens = notifications
         store = ZuttoStore(services: services)
