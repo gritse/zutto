@@ -67,6 +67,41 @@ final class NotificationsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Test Studio"].exists)
     }
 
+    /// The page of a Debug build: a rule is changed, the machine hears it, everything goes back, and
+    /// a machine's log is read.
+    func testRulesAreChangedAndALogIsRead() {
+        let app = opened(on: "notifications")
+
+        turnOn(in: app)
+
+        let page = app.navigationBars["Rules and Log"]
+
+        app.buttons["Rules and Log"].awaited().tap()
+        page.awaited()
+        XCTAssertFalse(app.buttons["Back to the Usual"].isEnabled)
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'One Finished'")).firstMatch.awaited().tap()
+
+        let event = app.navigationBars["One Finished"].awaited()
+
+        // The first of the two: what becomes of it while the person is at a Mac.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Waits Until You Leave' OR value CONTAINS 'Waits Until You Leave'")).firstMatch.awaited().tap()
+        app.buttons["Never Comes"].awaited().tap()
+        text("Never Comes", in: app).awaited()
+        event.buttons.firstMatch.tap()
+
+        page.awaited()
+        XCTAssertTrue(app.buttons["Back to the Usual"].isEnabled)
+        app.buttons["Back to the Usual"].tap()
+        XCTAssertFalse(app.buttons["Back to the Usual"].isEnabled)
+
+        // The list behind the sheet has a "Studio", too.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Studio' AND label CONTAINS 'these rules'")).firstMatch.awaited().tap()
+        app.navigationBars["Studio"].awaited()
+        text("“claude” needs you: phone 5C0D1E2F is told now", in: app).awaited()
+        XCTAssertTrue(app.buttons["Copy"].isEnabled)
+    }
+
     func testWhoRefusedThemIsLedToTheSettings() {
         let app = opened(on: "notificationsDenied")
 

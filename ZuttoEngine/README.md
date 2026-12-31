@@ -179,7 +179,7 @@ struct TerminalScreen: View {
 
 ## Notifications
 
-`store.notifications` is one value with everything the screen shows: whether they are on, the first `problem` that keeps them from coming, and each machine with its `state` and the `test` that was asked for. `turnNotifications(on:)` asks the person for permission, tells the push server and each machine's Zutto, and puts the number of tabs that need the person on the icon; `notify(ofFailed:ofFinished:)` adds the other two kinds.
+`store.notifications` is one value with everything the screen shows: whether they are on, the first `problem` that keeps them from coming, and each machine with its `state` and the `test` that was asked for. `turnNotifications(on:)` asks the person for permission, tells the push server and each machine's Zutto, and puts the number of tabs that need the person on the icon; `notify(ofFailed:ofFinished:)` adds the other two kinds. `setNotificationRules(_:)` changes when they come and `loadNotificationLog(from:)` reads why one did or did not, for a page of a Debug build.
 
 <!-- sample: notifications -->
 ```swift

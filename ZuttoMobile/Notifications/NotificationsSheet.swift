@@ -30,6 +30,14 @@ struct NotificationsSheet: View {
                         }
                     }
                 }
+
+                #if DEBUG
+                if notifications.canChange {
+                    Section {
+                        NavigationLink("Rules and Log") { RulesAndLogPage() }
+                    }
+                }
+                #endif
             }
             .animation(.default, value: notifications.isOn)
             .navigationTitle("Notifications")

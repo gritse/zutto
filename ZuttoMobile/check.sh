@@ -267,6 +267,13 @@ check_text() {
     [ -n "$entry" ] ||
         fail "no file of $app has the app's entry (@main on a line of its own)"
 
+    # When a phone is told can be changed by whoever tries the rules out, in a Debug build. A
+    # person's own app goes by the usual ones.
+    found=$(outside_debug 'RulesAndLogPage(' "$(find "$app" -name '*.swift' | LC_ALL=C sort)")
+    refuse "the page about the rules for notifications is in a Debug build alone (#if DEBUG)" "$found"
+    found=$(grep -L -E '^#if DEBUG$' "$app"/Notifications/Rules/*.swift || true)
+    refuse "every file of that page is inside #if DEBUG" "$found"
+
     found=$(outside_debug '.preview(' "$entry")
     refuse "the app's entry file makes a made-up store only in a Debug build (#if DEBUG); a #Preview goes into its screen's own file" "$found"
 
@@ -1254,6 +1261,11 @@ check_what_is_in_it() {
 
     ! LC_ALL=C grep -qa 'Welcome to Claude Code' "$built/ZuttoMobile" ||
         fail "$built has the previews' recorded screen of Claude Code in it"
+
+    # Nor is the page on which the rules for notifications are tried out.
+    ! grep -qE 'RulesAndLogPage|EventRulesPage|MachineLogPage' "$symbols" &&
+        ! LC_ALL=C grep -qa 'read why a notification came' "$built/ZuttoMobile" ||
+        fail "$built has the page about the rules for notifications in it, which is a Debug build's alone"
 
     for entry in $absent; do
         case $entry in

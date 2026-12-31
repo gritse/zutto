@@ -243,7 +243,9 @@ Or put `@reboot /usr/local/bin/zutto-session daemon` in your crontab, where your
 
 Zutto's iPhone app tells you when a tab needs you, also while it is closed. In its list choose … ▸ Notifications and turn on **When a Tab Needs You**; two more switches add tabs that failed or finished. Below them each machine says whether it tells your phone, and **Test** has it send a notification.
 
-- **When one comes:** a program has waited for you for ten seconds, and nobody was at a Mac with Zutto open in the last two minutes. While you are there the phone stays quiet, and hears of what still waits once you left.
+- **When one comes:** a program has waited for you for ten seconds, and nobody was at a Mac with Zutto open in the last two minutes. While you are there the phone stays quiet, and hears of what still waits about ten seconds after you left.
+- **With the app open:** the tab on the iPhone's screen sends nothing while you look at it, and tells you about ten seconds after you leave the app if it still needs you. Every other tab tells you as if the app were closed.
+- **What finished and you saw** is not told afterwards: its tab was on the iPhone's screen, or you used the Mac after it finished.
 - **Why one came, or did not:** each machine writes that down, in plain sentences and without names: `~/Library/Application Support/Zutto/Catalog/push.log` on a Mac, `~/.local/share/zutto/catalog/<machine>/push.log` on Linux. It keeps the last few thousand lines. A tab is the first eight characters of its id there; `ps -o args= -p $PPID`, typed in a tab, shows that tab's id at the end.
 - **What it says:** the tab, its workspace and its machine, and that it needs you, failed or finished. The number on the app's icon is how many tabs need you.
 - **What a machine needs:** Zutto or `zutto-session` 0.1.12 or newer, and a way out to `push.zutto.sh`, port 443. The iPhone tells it when it connects.
