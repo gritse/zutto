@@ -29,7 +29,7 @@ nonisolated extension MobileState {
             return []
         }
 
-        let tab = push.client.isInFront ? watched : nil
+        let tab = watched
 
         // Under each name of its computer: the agent hears the connection that is newest, whichever
         // name that has.

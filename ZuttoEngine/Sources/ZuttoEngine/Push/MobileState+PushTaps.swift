@@ -109,9 +109,12 @@ nonisolated extension MobileState {
         }
     }
 
-    /// The tab the person looks at: it is attached, the app is in front, and no sheet is over it.
+    /// The tab the person looks at: it is attached, the app is in front and active, and no sheet is
+    /// over it. Under Control Centre or Notification Centre they do not look: the machine's agent
+    /// was told so and may send what it held, which counts as told then, and shown nowhere it
+    /// would be lost.
     var watched: WorkspaceTab.ID? {
-        guard isThere, !push.taps.isUnderASheet, let open = tab.open, open.attachment.phase == .attached else {
+        guard isThere, push.client.isInFront, !push.taps.isUnderASheet, let open = tab.open, open.attachment.phase == .attached else {
             return nil
         }
 

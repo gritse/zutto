@@ -202,6 +202,28 @@ struct PushTapTests {
         #expect(play.look().filter { $0 == away }.count == 1)
     }
 
+    /// Under Control Centre nobody looks at the tab: its agent was told so, and what it sends once
+    /// it waited for them is shown. It goes as they are back.
+    @Test func whileTheAppIsNotActiveAMessageAboutTheTabIsShown() throws {
+        var play = Self.watching(Self.one.id)
+        let keys = try Self.keys(play)
+        let away = PushEffect.takeNoticeAway(keys.noticeID(session: Self.session))
+
+        #expect(try play.state.showing(of: Self.message(for: keys)) == .nothing)
+
+        _ = play.look()
+        play.send(.resignedActive)
+        #expect(play.clients.last?.client.visible == [])
+        play.endClientWait()
+        #expect(try play.state.showing(of: Self.message(for: keys)) == .banner)
+        #expect(play.look().isEmpty)
+
+        play.comeBack()
+        #expect(play.look().filter { $0 == away }.count == 1)
+        #expect(try play.state.showing(of: Self.message(for: keys)) == .nothing)
+        #expect(play.clients.last?.client.visible == [Self.session])
+    }
+
     /// Under a sheet nobody looks at the tab: its message is shown, and stays until the sheet
     /// is gone.
     @Test func underASheetTheTabIsNotLookedAt() throws {
