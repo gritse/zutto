@@ -56,6 +56,10 @@ nonisolated enum PushEffect: Equatable, Sendable {
     /// such wait.
     case waitToSpeak(Int, Duration)
 
+    /// Wait until the person looked at the tab on the screen, by the number of the glance, in place
+    /// of any other such wait.
+    case waitForALook(Int, Duration)
+
     /// Wait before a registration, by its id, is ended once more.
     case waitToEndAgain(UUID, Duration)
 }

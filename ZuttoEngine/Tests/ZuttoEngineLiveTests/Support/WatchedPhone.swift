@@ -91,12 +91,23 @@ final class WatchedPhone {
 
     // MARK: What the person does
 
-    /// Opens a tab, and looks at it.
+    /// Opens a tab, and looks at it: for as long as it takes to have seen it, and to say so.
     func open(_ number: Int, on machine: Machine? = nil) async throws {
+        let id = try await glance(at: number, on: machine)
+
+        #expect(await made.eventually { self.store.state.lookedAt == id })
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    /// Opens a tab, which is on the screen then, and no more.
+    @discardableResult
+    func glance(at number: Int, on machine: Machine? = nil) async throws -> WorkspaceTab.ID {
         let id = try tab(number, on: machine)
 
         store.terminal(for: id).appeared(in: 1, shownBy: terminals)
         #expect(await made.eventually { self.store.state.watched == id })
+
+        return id
     }
 
     /// Whether the cards of the tabs lie over the open tab.
@@ -116,7 +127,7 @@ final class WatchedPhone {
 
     func comeBack() async {
         store.becameActive()
-        #expect(await made.eventually { self.store.state.watched != nil })
+        #expect(await made.eventually { self.store.state.lookedAt != nil })
     }
 
     /// The connection is gone at once, and no other can be made: as when the app is killed.

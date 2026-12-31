@@ -74,6 +74,12 @@ struct PlayedPush {
     /// What the app said of itself, and to whom, in order.
     var clients: [(machine: Machine.ID, client: CatalogClient)] = []
 
+    /// Whether a tab that is on the screen was there for a second at once.
+    var looksAtOnce = true
+
+    /// The last glance at a tab, by its number.
+    private(set) var glance: Int?
+
     /// The wait before it is said again, by its number.
     private(set) var clientWait: Int?
 
@@ -157,6 +163,13 @@ struct PlayedPush {
     mutating func endClientWait() {
         if let clientWait {
             send(.speak(clientWait))
+        }
+    }
+
+    /// A second is over since a tab came on the screen last.
+    mutating func endGlance() {
+        if let glance {
+            send(.looked(glance))
         }
     }
 
@@ -267,6 +280,13 @@ struct PlayedPush {
             return []
         }
 
+        // Nor how long a tab is looked at.
+        if case .waitForALook(let number, _) = effect {
+            glance = number
+
+            return looksAtOnce ? [.looked(number)] : []
+        }
+
         effects.append(effect)
 
         guard let answering = Self.answering(effect), holding.contains(answering) else {
@@ -285,13 +305,13 @@ struct PlayedPush {
         case .readKeys, .writeKeys: .keys
         case .askPermission, .lookAtPermission: .permission
         case .askForToken: .token
-        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold, .takeNoticeAway, .waitToSpeak: nil
+        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold, .takeNoticeAway, .waitToSpeak, .waitForALook: nil
         }
     }
 
     private mutating func perform(_ effect: PushEffect) -> [PushAction] {
         switch effect {
-        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway, .waitToSpeak:
+        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway, .waitToSpeak, .waitForALook:
             return []
 
         case .noteTold(let phone, let mark, let rules):

@@ -135,6 +135,20 @@ struct RealToldTests {
         await phone.end()
     }
 
+    /// Swiped through on the way to another tab: a question that was on the screen for a blink was
+    /// not seen.
+    @Test func aQuestionThatWasGlancedAtIsTold() async throws {
+        let phone = try await WatchedPhone()
+        let asked = try await phone.report("blocked", in: 1)
+
+        try await phone.glance(at: 1)
+        try await Task.sleep(for: .milliseconds(400))
+        try await phone.open(2)
+        try await phone.isTold(9.5 ... 12, since: asked, "a question, on the screen for a blink")
+
+        await phone.end()
+    }
+
     /// The app goes on taking the tab for open, and never hears that it finished. The agent's last
     /// word from it is as old as the tab is open.
     @Test func whatFinishesOnAConnectionThatStandsStillIsTold() async throws {
@@ -163,6 +177,7 @@ struct RealToldTests {
 
         // On its way for two and a half seconds, and the event back as long.
         phone.store.isUnderASheet(false)
+        #expect(await phone.made.eventually { phone.store.state.lookedAt != nil })
 
         let finished = try await phone.report("done", in: 1, isHeard: false)
 

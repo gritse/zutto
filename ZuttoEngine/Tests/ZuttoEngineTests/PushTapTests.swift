@@ -201,6 +201,25 @@ struct PushTapTests {
         #expect(try play.state.showing(of: Self.message(.done, began: -300_000, for: keys)) == .nothing)
     }
 
+    /// In the first second nobody looked yet, and the agent counts it as told: it is shown, and
+    /// goes once the person did look.
+    @Test func whatComesWithinAGlanceIsShown() throws {
+        var play = PlayedPush.on(machines: [Self.one])
+
+        play.connect(Self.one.id, catalog: "C", sessions: [Self.session])
+        play.looksAtOnce = false
+        play.open(WorkspaceTab.ID(machine: Self.one.id, session: Self.session))
+        _ = play.look()
+
+        let keys = try Self.keys(play)
+        let away = PushEffect.takeNoticeAway(keys.noticeID(session: Self.session))
+
+        #expect(try play.state.showing(of: Self.message(.blocked, for: keys)) == .banner)
+        play.endGlance()
+        #expect(play.look() == [away])
+        #expect(try play.state.showing(of: Self.message(.blocked, for: keys)) == .nothing)
+    }
+
     // MARK: Taking away
 
     @Test func theNotificationGoesAsThePersonLooksAtTheTab() throws {

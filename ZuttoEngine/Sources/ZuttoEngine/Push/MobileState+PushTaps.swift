@@ -123,23 +123,33 @@ nonisolated extension MobileState {
         return open.id
     }
 
+    /// The same, once it was on the screen for a second (`PushClient.glance`): what the machines'
+    /// agents are told, and all that follows for a notification. The dot of a tab goes by the
+    /// glance: it is there to be looked at, and costs nobody a question.
+    ///
+    /// Until then a notification about the tab is shown, as its agent counts it as told, and one
+    /// that is there already stays.
+    var lookedAt: WorkspaceTab.ID? {
+        push.client.hasLooked && push.client.onScreen == watched ? watched : nil
+    }
+
     /// Takes the notification about a tab away once the person looks at the tab: under each name
     /// of its machine, as its agent may have told this phone under any.
     mutating func followWatchedTab() -> [PushEffect] {
-        guard push.isOn, push.isRead, watched != push.taps.watched else {
+        guard push.isOn, push.isRead, lookedAt != push.taps.watched else {
             return []
         }
 
-        push.taps.watched = watched
+        push.taps.watched = lookedAt
 
-        guard let watched else {
+        guard let lookedAt else {
             return []
         }
 
-        return names(of: watched.machine, sameAs: sameAs).compactMap { name in
+        return names(of: lookedAt.machine, sameAs: sameAs).compactMap { name in
             push.shared.machines.first { $0.machine == name.rawValue }?.keys
         }
-        .map { .takeNoticeAway($0.noticeID(session: watched.session)) }
+        .map { .takeNoticeAway($0.noticeID(session: lookedAt.session)) }
     }
 
     /// What is shown of a notification that arrives while the app is in front.
@@ -153,7 +163,7 @@ nonisolated extension MobileState {
         }
 
         // The person sees it happen.
-        if let watched, watched.session == content.session, names(of: watched.machine, sameAs: sameAs).contains(machine), !isToldAnyway(content) {
+        if let lookedAt, lookedAt.session == content.session, names(of: lookedAt.machine, sameAs: sameAs).contains(machine), !isToldAnyway(content) {
             return .nothing
         }
 

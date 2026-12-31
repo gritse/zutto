@@ -54,6 +54,10 @@ nonisolated enum PushAction: Equatable, Sendable {
     /// The agents are to hear again what this app says of itself, by the number of the wait.
     case speak(Int)
 
+    /// The tab on the screen was there for so long that the person looked at it, by the number of
+    /// the glance.
+    case looked(Int)
+
     /// Whether there is no network at all.
     case offline(Bool)
 

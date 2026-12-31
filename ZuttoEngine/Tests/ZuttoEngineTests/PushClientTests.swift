@@ -108,7 +108,7 @@ struct PushClientTests {
         play.send(.resignedActive)
         play.clients = []
         play.comeBack()
-        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])], "Studio": [Self.client()]])
+        #expect(Self.heard(&play) == ["Home": [Self.client(), Self.client(visible: [Self.session])], "Studio": [Self.client()]])
     }
 
     /// The system did not say that the app stops being active.
@@ -187,8 +187,9 @@ struct PushClientTests {
         Self.open(Self.session, on: Self.home, in: &play)
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
 
+        // The first is gone at once, and the other looked at a second later.
         Self.open(Self.other, on: Self.home, in: &play)
-        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other])]])
+        #expect(Self.heard(&play) == ["Home": [Self.client(), Self.client(visible: [Self.other])]])
 
         play.change { $0.tab.open = nil; $0.tab.surfaces = [] }
         #expect(Self.heard(&play) == ["Home": [Self.client()]])
@@ -285,6 +286,75 @@ struct PushClientTests {
         #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
     }
 
+    // MARK: A glance
+
+    /// A tab that is on the screen for less than a second was not looked at: a question in it would
+    /// be told to nobody any more. The word that it was is due though nothing else happens.
+    @Test func aTabIsLookedAtAfterASecond() {
+        var play = Self.connected()
+
+        play.looksAtOnce = false
+        play.clients = []
+        Self.open(Self.session, on: Self.home, in: &play)
+        Self.tell("blocked", began: 1, mark: "a-2", in: &play)
+        #expect(play.clients.isEmpty)
+
+        play.endGlance()
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-2")]])
+
+        // From then on what happens there is said as it happens.
+        Self.tell("done", began: 3, mark: "a-3", in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session], heard: "a-3")]])
+        play.endGlance()
+        #expect(play.clients.isEmpty)
+    }
+
+    /// Swiped through, on to the third: the glance at the one in between ends nothing.
+    @Test func aTabThatIsSwipedThroughIsNotLookedAt() throws {
+        var play = Self.watching()
+
+        play.looksAtOnce = false
+        Self.open(Self.other, on: Self.home, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
+
+        let earlier = try #require(play.glance)
+
+        Self.open(Self.session, on: Self.home, in: &play)
+        play.send(.looked(earlier))
+        #expect(play.clients.isEmpty)
+        play.endGlance()
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
+    @Test func whoLeavesWithinTheSecondDidNotLook() {
+        var play = Self.connected()
+
+        play.looksAtOnce = false
+        Self.open(Self.session, on: Self.home, in: &play)
+        play.clients = []
+        play.send(.resignedActive)
+        #expect(Self.heard(&play)["Home"] == [Self.client(front: false)])
+        play.endGlance()
+        #expect(play.clients.isEmpty)
+    }
+
+    /// Each name hears of the look, and none of the glance.
+    @Test func aGlanceIsOneUnderEveryName() {
+        var play = PlayedPush.started(machines: [Self.home, Self.away])
+
+        play.connect(Self.home.id, catalog: "C", sessions: [Self.session])
+        play.connect(Self.away.id, catalog: "C", sessions: [Self.session])
+        play.looksAtOnce = false
+        play.clients = []
+        Self.open(Self.session, on: Self.home, in: &play)
+        #expect(play.clients.isEmpty)
+        play.endGlance()
+
+        let seen = [Self.client(visible: [Self.session])]
+
+        #expect(Self.heard(&play) == ["Home": seen, "Away": seen])
+    }
+
     /// What the person saw is what the app had heard as it spoke: the word that is said for an
     /// event has the mark of that very event, and what comes later in any tab is no reason to
     /// speak.
@@ -304,7 +374,7 @@ struct PushClientTests {
 
         // Opened after it finished: the mark is the last there is.
         Self.open(Self.other, on: Self.home, in: &play)
-        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other], heard: "a-4")]])
+        #expect(Self.heard(&play) == ["Home": [Self.client(heard: "a-4"), Self.client(visible: [Self.other], heard: "a-4")]])
 
         // With no tab on the screen too, by which an agent drops what the rules drop.
         play.send(.resignedActive)

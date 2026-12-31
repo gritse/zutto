@@ -32,6 +32,7 @@ final class PushHandler {
     private var waitsToEndAgain: [UUID: Task<Void, Never>] = [:]
     private var tokenWait: Task<Void, Never>?
     private var waitToSpeak: Task<Void, Never>?
+    private var waitForALook: Task<Void, Never>?
     private var waitsForTests: [Machine.ID: Task<Void, Never>] = [:]
 
     private var isStopped = false
@@ -110,6 +111,10 @@ final class PushHandler {
             waitToSpeak?.cancel()
             waitToSpeak = after(time, .speak(number))
 
+        case .waitForALook(let number, let time):
+            waitForALook?.cancel()
+            waitForALook = after(time, .looked(number))
+
         case .noteTold(let phone, let mark, let rules):
             report(.told(phone: phone, mark: mark, rules: rules, at: milliseconds))
 
@@ -147,6 +152,7 @@ final class PushHandler {
         wait?.cancel()
         tokenWait?.cancel()
         waitToSpeak?.cancel()
+        waitForALook?.cancel()
         waitsToEndAgain.values.forEach { $0.cancel() }
         waitsForTests.values.forEach { $0.cancel() }
     }

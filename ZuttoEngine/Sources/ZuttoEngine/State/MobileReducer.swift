@@ -37,6 +37,9 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     // can attach does.
     effects += state.followOpenTab()
 
+    // Then it is known which tab is on the screen, and how long the person looks at it.
+    effects += state.push.client.show(state.watched).map(MobileEffect.push)
+
     // Whatever the action was, a machine may have come, gone, or be reached otherwise.
     effects += state.followPush()
 

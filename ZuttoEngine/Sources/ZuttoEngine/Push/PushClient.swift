@@ -36,6 +36,10 @@ nonisolated struct PushClient: Equatable, Sendable {
     /// iPhone that says nothing for a minute for one that is gone.
     static let step = Duration.seconds(20)
 
+    /// How long a tab has to be on the screen before the person looked at it. A swipe through the
+    /// tabs shows each for a blink, and what was seen is told to nobody any more.
+    static let glance = Duration.seconds(1)
+
     /// Whether nothing is said to anybody, as by a made-up store, the demo's among them.
     var isSilent = false
 
@@ -48,6 +52,31 @@ nonisolated struct PushClient: Equatable, Sendable {
     /// Numbers the waits before it is all said again: one that belongs to an earlier time in
     /// front means nothing.
     private(set) var wait = 0
+
+    /// The tab that is on the screen, and whether it was for so long that the person looked at it.
+    private(set) var onScreen: WorkspaceTab.ID?
+    private(set) var hasLooked = false
+
+    /// Numbers the glances: a wait for an earlier one means nothing.
+    private(set) var glances = 0
+
+    /// Follows which tab is on the screen, `nil` for none.
+    mutating func show(_ tab: WorkspaceTab.ID?) -> [PushEffect] {
+        guard tab != onScreen else {
+            return []
+        }
+
+        onScreen = tab
+        hasLooked = false
+        glances += 1
+
+        return tab == nil ? [] : [.waitForALook(glances, Self.glance)]
+    }
+
+    /// A glance is over: it was a look, if the same tab is still there.
+    mutating func looked(after number: Int) {
+        hasLooked = number == glances && onScreen != nil || hasLooked
+    }
 
     /// The app is in front now.
     mutating func arrive() -> [PushEffect] {

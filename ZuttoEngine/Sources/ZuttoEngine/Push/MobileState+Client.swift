@@ -20,7 +20,7 @@ nonisolated extension MobileState {
     /// |---|---|
     /// | A machine is connected | Everything, to it |
     /// | The app is in front, or no more | Everything, to all, at once |
-    /// | The person opens or leaves a tab, or a sheet is over it | To its machine |
+    /// | The person looked at a tab for a second (`lookedAt`), or leaves it, or a sheet is over it | To its machine |
     /// | The tab on the screen begins to wait, fails or finishes | The same again, to its machine: only so does the agent know that the person saw it, **and that before they leave** |
     /// | Something begins in another tab that this phone's rules have an iPhone in use drop | The same: only what the app had heard of is dropped, so a word that comes late would have the person told of it once they leave |
     /// | 20 seconds in front | Everything, to all |
@@ -41,7 +41,7 @@ nonisolated extension MobileState {
             return []
         }
 
-        let tab = watched
+        let tab = lookedAt
 
         // Under each name of its computer: the agent hears the connection that is newest, whichever
         // name that has.
