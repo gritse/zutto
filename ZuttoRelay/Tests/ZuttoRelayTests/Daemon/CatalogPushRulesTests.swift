@@ -26,25 +26,31 @@ struct CatalogPushRulesTests {
     }
 
     private static let usual = """
-        {"apps":{"iphone":{"active":[{"front":true}],"gone":20,"silent":60},\
+        {"apps":{"android":{"active":[{"front":true}],"gone":20,"silent":60},\
+        "iphone":{"active":[{"front":true}],"gone":20,"silent":60},\
         "mac":{"active":[{"idle":120}],"gone":20,"silent":150}},\
         "settle":10,\
-        "states":{"blocked":{"seen":{"iphone":"never","mac":"never"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}},\
-        "done":{"seen":{"iphone":"visible","mac":"input"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}},\
-        "error":{"seen":{"iphone":"never","mac":"never"},"wait":10,"while":{"iphone":"hold_visible","mac":"hold"}}}}
+        "states":{"blocked":{"seen":{"android":"visible","iphone":"visible","mac":"never"},"wait":10,\
+        "while":{"android":"hold_visible","iphone":"hold_visible","mac":"hold"}},\
+        "done":{"seen":{"android":"visible","iphone":"visible","mac":"input"},"wait":10,\
+        "while":{"android":"hold_visible","iphone":"hold_visible","mac":"hold"}},\
+        "error":{"seen":{"android":"visible","iphone":"visible","mac":"never"},"wait":10,\
+        "while":{"android":"hold_visible","iphone":"hold_visible","mac":"hold"}}}}
         """
 
     @Test func usualRulesAreReadAndWrittenAsDocumented() {
         #expect(CatalogSamples.line(Rules.usual) == Self.usual)
         #expect(Self.read(Self.usual) == Rules.usual)
         #expect(Rules.usual.fits)
+        // There is room for what a phone changes, and for more kinds of apps.
+        #expect(CatalogSamples.line(Rules.usual).utf8.count < Rules.maxLength / 4)
     }
 
     /// A phone that sends the usual rules says all of them, so that its rules stay what they are
     /// on an agent with others for usual: every kind for every state, and every number. The two
     /// words that a phone leaves out, as it has nothing to say with them, are never usual.
     @Test func usualRulesLeaveNothingOut() throws {
-        let kinds = [CatalogClient.iphone, CatalogClient.mac]
+        let kinds = [CatalogClient.android, CatalogClient.iphone, CatalogClient.mac]
         let apps = try #require(Rules.usual.apps)
         let states = try #require(Rules.usual.states)
 

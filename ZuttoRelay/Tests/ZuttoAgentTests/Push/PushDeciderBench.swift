@@ -91,9 +91,16 @@ nonisolated struct PushDeciderBench {
         .said(CatalogClient(facts: [CatalogClient.idle: .secondsAgo(idle)], away: why), app: app, kind: CatalogClient.mac, connection: connection)
     }
 
-    /// What the app on an iPhone says of itself: whether it is in front, and with which tabs.
-    static func iphone(_ visible: [String] = [], front: Bool = true, app: String = "i", on connection: Int = 2) -> PushHappening {
-        .said(CatalogClient(facts: [CatalogClient.front: .flag(front)], visible: visible), app: app, kind: CatalogClient.iphone, connection: connection)
+    /// What the app on an iPhone, or on another phone, says of itself: whether it is in front, and
+    /// with which tabs.
+    static func iphone(
+        _ visible: [String] = [],
+        front: Bool = true,
+        app: String = "i",
+        kind: String = CatalogClient.iphone,
+        on connection: Int = 2
+    ) -> PushHappening {
+        .said(CatalogClient(facts: [CatalogClient.front: .flag(front)], visible: visible), app: app, kind: kind, connection: connection)
     }
 
     /// Hears the program's own record, with when its states began.

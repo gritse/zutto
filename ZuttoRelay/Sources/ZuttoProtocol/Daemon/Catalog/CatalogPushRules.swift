@@ -267,9 +267,10 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
     // MARK: The usual rules
 
     /// The rules a phone sends when nobody changed them, and what an agent goes by where a phone
-    /// says nothing. While somebody uses a Mac the phone is quiet. With the app on an iPhone in
-    /// front it is quiet about the tab on the screen. What finished before an input at the Mac,
-    /// or on the iPhone's screen, was seen; a question and a failure are told until they are over.
+    /// says nothing. While somebody uses a Mac the phone is quiet, and with the app on a phone in
+    /// front it is quiet about the tab on the screen. Whatever was on a phone's screen was seen,
+    /// also a question that is left without an answer. An input at a Mac shows only that what
+    /// finished was seen: a question or a failure that still stands is told once the Mac was left.
     ///
     /// They never get a `longest`, nor an `active` for a state, in no later version either. What
     /// a phone leaves out is as it is here, and a phone from before leaves both out: it has no word
@@ -277,16 +278,25 @@ public nonisolated struct CatalogPushRules: Codable, Equatable, Sendable {
     public static let usual = CatalogPushRules(
         apps: [
             CatalogClient.mac: App(active: [[CatalogClient.idle: .within(120)]], silent: 150, gone: 20),
-            CatalogClient.iphone: App(active: [[CatalogClient.front: .isSo(true)]], silent: 60, gone: 20),
+            CatalogClient.iphone: usualPhone,
+            CatalogClient.android: usualPhone,
         ],
         settle: 10,
         states: [
-            "blocked": State(wait: 10, whileActive: usualActs, seen: usuallyNeverSeen),
-            "error": State(wait: 10, whileActive: usualActs, seen: usuallyNeverSeen),
-            "done": State(wait: 10, whileActive: usualActs, seen: [CatalogClient.mac: .input, CatalogClient.iphone: .visible]),
+            "blocked": State(wait: 10, whileActive: usualActs, seen: usuallySeen(atMac: .never)),
+            "error": State(wait: 10, whileActive: usualActs, seen: usuallySeen(atMac: .never)),
+            "done": State(wait: 10, whileActive: usualActs, seen: usuallySeen(atMac: .input)),
         ]
     )
 
-    private static let usualActs: [String: Act] = [CatalogClient.mac: .hold, CatalogClient.iphone: .holdVisible]
-    private static let usuallyNeverSeen: [String: Seen] = [CatalogClient.mac: .never, CatalogClient.iphone: .never]
+    /// An app on a phone, whichever: the phones differ in nothing here.
+    private static let usualPhone = App(active: [[CatalogClient.front: .isSo(true)]], silent: 60, gone: 20)
+
+    private static let usualActs: [String: Act] = [
+        CatalogClient.mac: .hold, CatalogClient.iphone: .holdVisible, CatalogClient.android: .holdVisible,
+    ]
+
+    private static func usuallySeen(atMac: Seen) -> [String: Seen] {
+        [CatalogClient.mac: atMac, CatalogClient.iphone: .visible, CatalogClient.android: .visible]
+    }
 }

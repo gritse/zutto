@@ -129,7 +129,7 @@ nonisolated extension PushNeed.State {
 
     fileprivate var wish: String {
         switch self {
-        case .blocked: "needs somebody"
+        case .blocked: "needs you"
         case .error: "failed"
         case .done: "finished"
         }
@@ -143,8 +143,13 @@ nonisolated private extension PushNews.Who {
         return switch kind {
         case CatalogClient.mac: "the Mac \(id)"
         case CatalogClient.iphone: "the iPhone \(id)"
+        case CatalogClient.android: "the Android phone \(id)"
         default: "the app \(id)"
         }
+    }
+
+    private var isPhone: Bool {
+        [CatalogClient.iphone, CatalogClient.android].contains(kind)
     }
 
     private var lastInput: String {
@@ -152,11 +157,11 @@ nonisolated private extension PushNews.Who {
     }
 
     var isThere: String {
-        kind == CatalogClient.iphone ? "has the app open" : "is in use\(lastInput)"
+        isPhone ? "has the app open" : "is in use\(lastInput)"
     }
 
     var wasInUse: String {
-        "\(name) \(kind == CatalogClient.iphone ? "had the app open" : "was in use")"
+        "\(name) \(isPhone ? "had the app open" : "was in use")"
     }
 
     var isInUse: String {
@@ -174,13 +179,13 @@ nonisolated private extension PushNews.Who {
         case .lost(let time): "is gone: its connection ended \(PushNews.time(time)) before"
         case .silent(let time): "is gone: nothing was heard of it for \(PushNews.time(time))"
         case .idle(let time): "is not in use any more: no input for \(PushNews.time(time))"
-        case .facts: kind == CatalogClient.iphone ? "has the app open no more" : "does not count as in use any more"
+        case .facts: isPhone ? "has the app open no more" : "does not count as in use any more"
         }
     }
 
     func saw(by seen: PushRules.Seen) -> String {
         switch seen {
-        case .visible: "\(name) had it on its screen after it heard of it"
+        case .visible: "it was seen on the screen of \(name)"
         case .input: "somebody used \(name) after it heard of it"
         case .inputVisible: "somebody used \(name) with the tab on its screen, after it heard of it"
         case .never: "it was seen"

@@ -29,7 +29,7 @@ struct PushRulesTests {
             #expect(rules.act(of: "iphone", on: state) == .holdVisible)
             #expect(rules.act(of: "ipad", on: state) == .send)
             #expect(rules.seen(at: "mac", of: state) == (state == .done ? .input : .never))
-            #expect(rules.seen(at: "iphone", of: state) == (state == .done ? .visible : .never))
+            #expect(["iphone", "android"].allSatisfy { rules.seen(at: $0, of: state) == .visible && rules.act(of: $0, on: state) == .holdVisible })
             #expect(rules.seen(at: "ipad", of: state) == .never)
         }
     }

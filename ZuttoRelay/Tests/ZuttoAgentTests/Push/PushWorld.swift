@@ -90,7 +90,7 @@ nonisolated struct PushWorld {
         var speaksAtOnce = false
 
         var isPhone: Bool {
-            kind == CatalogClient.iphone
+            kind != CatalogClient.mac
         }
     }
 
@@ -229,17 +229,20 @@ nonisolated struct PushWorld {
         numbers = PushNumbers(seed &* 7_919)
         decider = PushDecider(at: PushMoment(wall: PushDeciderBench.start, steady: 0))
 
+        // An iPhone in one history, an Android phone in the next.
+        let phone = seed.isMultiple(of: 2) ? CatalogClient.iphone : CatalogClient.android
+
         // The first Mac lists the machine under two names, and the phone does now and then.
         apps = [
             App(id: "mac-1", kind: CatalogClient.mac, ways: [Way(connectsAt: 1), Way(connectsAt: 1)]),
             App(id: "mac-2", kind: CatalogClient.mac, ways: [Way(connectsAt: 1)]),
-            App(id: "phone", kind: CatalogClient.iphone, ways: Array(repeating: Way(connectsAt: 1), count: numbers.isOnce(in: 3) ? 2 : 1)),
+            App(id: "phone", kind: phone, ways: Array(repeating: Way(connectsAt: 1), count: numbers.isOnce(in: 3) ? 2 : 1)),
         ]
         tabs = (0..<3).map { Tab(session: "S\($0)") }
 
         // One phone has the usual rules, and the other one some at random.
         rules[Self.phones[0]] = PushWorldRules(sent: CatalogPushRules())
-        rules[Self.phones[1]] = PushWorldRules.drawn(with: &numbers)
+        rules[Self.phones[1]] = PushWorldRules.drawn(for: phone, with: &numbers)
     }
 
     /// The phones ask a millisecond after a second, so that no clock is set back to the very moment

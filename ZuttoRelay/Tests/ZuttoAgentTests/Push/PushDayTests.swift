@@ -88,28 +88,67 @@ struct PushDayTests {
         #expect(Self.told(state, Self.every(20, from: -20, to: 900) { _ in Bench.iphone() }) == 10)
     }
 
-    /// Only an answer ends a question: whoever leaves it is told ten seconds later.
-    @Test func questionThatIsLeftOnThePhoneIsTold() {
-        let steps: [Step] = [(-20, Bench.iphone([Self.tab])), (0.2, Bench.iphone([Self.tab])), (20, Bench.iphone([Self.tab]))]
+    /// Whoever looked at a question on a phone and leaves it without an answer knows of it, however
+    /// they leave: to the list, out of the app, or with the phone lost or the app killed.
+    @Test(arguments: ["blocked", "error"], [CatalogClient.iphone, CatalogClient.android])
+    func questionThatWasOnThePhonesScreenIsQuiet(state: String, kind: String) {
+        let looks = Bench.iphone([Self.tab], kind: kind)
+        let steps: [Step] = [(-20, looks), (0.2, looks)]
 
-        #expect(Self.told("blocked", steps + [(30, Bench.iphone(front: false))]) == 40)
-        // The same from the tab back to the list.
-        #expect(Self.told("blocked", steps + Self.every(20, from: 30, to: 900) { _ in Bench.iphone() }) == 40)
+        #expect(Self.told(state, steps + [(3, Bench.iphone(front: false, kind: kind))]) == nil)
+        #expect(Self.told(state, steps + [(20, looks), (30, Bench.iphone(front: false, kind: kind))]) == nil)
+        #expect(Self.told(state, steps + Self.every(20, from: 30, to: 900) { _ in Bench.iphone(kind: kind) }) == nil)
+        #expect(Self.told(state, steps + [(5, .hungUp(connection: 2))]) == nil)
+        #expect(Self.told(state, steps) == nil)
+        // Opened later, on its way to the phone or held: it is seen then, and taken back.
+        #expect(Self.messages(state, [(5, looks), (20, Bench.iphone(front: false, kind: kind))]) == [])
+        #expect(Self.messages(state, [(12, looks), (20, Bench.iphone(front: false, kind: kind))]) == [10])
     }
 
-    @Test func controlCentreForAMomentTellsNothing() {
-        let steps: [Step] = [(-20, Bench.iphone([Self.tab])), (0.2, Bench.iphone([Self.tab])), (20, Bench.iphone([Self.tab])), (30, Bench.iphone(front: false))]
-
-        #expect(Self.told("blocked", steps + Self.every(20, from: 35, to: 900) { _ in Bench.iphone([Self.tab]) }, until: 900) == nil)
-        #expect(Self.told("blocked", steps + Self.every(20, from: 41, to: 900) { _ in Bench.iphone([Self.tab]) }, until: 900) == 40)
+    /// The app had it on its screen and never heard of it, as the phone lost its network before.
+    @Test(arguments: ["blocked", "error"])
+    func questionThatThePhoneNeverHeardOfIsTold(state: String) {
+        #expect(Self.told(state, [(-20, Bench.iphone([Self.tab]))]) == 50)
+        #expect(Self.told(state, [(-20, Bench.iphone([Self.tab])), (-1, .hungUp(connection: 2))]) == 29)
     }
 
-    /// It is killed, or loses its network, with the question on its screen.
-    @Test func questionOnAPhoneThatIsGoneIsTold() {
+    /// At a Mac only an answer ends a question: whoever saw it there and leaves is told.
+    @Test(arguments: ["blocked", "error"])
+    func questionThatWasSeenAtTheMacIsTold(state: String) {
+        let there = Self.every(20, from: -20, to: 40) { _ in Bench.mac(front: true, visible: [Self.tab]) }
+
+        #expect(Self.told(state, there + [(50, Bench.macGoes())]) == 60)
+        // Looked at on the phone as well, it is quiet.
+        #expect(Self.told(state, there + [(30, Bench.iphone([Self.tab])), (35, Bench.iphone(front: false)), (50, Bench.macGoes())]) == nil)
+    }
+
+    /// The question was seen, and the program asks another one: after an answer, however short it
+    /// worked between the two, that is a new one. The same one reported again is not.
+    @Test func nextQuestionIsNewAndTheSameOneIsNot() {
+        var bench = Bench(wanting: ["blocked"])
+
+        _ = bench.take(99, Bench.iphone([Self.tab]))
+        _ = bench.hear(100, "blocked", ["working": 90, "blocked": 100])
+        _ = bench.take(100.2, Bench.iphone([Self.tab]))
+        _ = bench.take(103, Bench.iphone(front: false))
+        #expect(bench.hear(110, "blocked", ["working": 90, "blocked": 100]) == [])
+        #expect(bench.pass(200) == [])
+        #expect(bench.hear(300.1, "blocked", ["working": 300, "blocked": 300.046]) == [])
+        #expect(bench.pass(310.1) == [Bench.send(.blocked, 300.046)])
+    }
+
+    /// A phone whose rules say that nothing on a screen counts as seen: it is held while the tab is
+    /// there, and told ten seconds after it was left, but for a moment in the Control Centre.
+    @Test func questionThatIsLeftIsToldByARule() {
+        let rules = Self.rules(seen: ["iphone": .never])
         let steps: [Step] = [(-20, Bench.iphone([Self.tab])), (0.2, Bench.iphone([Self.tab]))]
+        let left = steps + [(20, Bench.iphone([Self.tab])), (30, Bench.iphone(front: false))]
 
-        #expect(Self.told("blocked", steps + [(5, .hungUp(connection: 2))]) == 35)
-        #expect(Self.told("blocked", steps + [(20, Bench.iphone([Self.tab]))]) == 90)
+        #expect(Self.told("blocked", left, rules: rules) == 40)
+        #expect(Self.told("blocked", left + Self.every(20, from: 35, to: 900) { _ in Bench.iphone([Self.tab]) }, until: 900, rules: rules) == nil)
+        #expect(Self.told("blocked", left + Self.every(20, from: 41, to: 900) { _ in Bench.iphone([Self.tab]) }, until: 900, rules: rules) == 40)
+        #expect(Self.told("blocked", steps + [(5, .hungUp(connection: 2))], rules: rules) == 35)
+        #expect(Self.told("blocked", steps + [(20, Bench.iphone([Self.tab]))], rules: rules) == 90)
     }
 
     /// The network stands still as the app says that the tab is on its screen, and the person

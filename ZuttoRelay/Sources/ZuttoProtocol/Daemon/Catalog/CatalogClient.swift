@@ -103,6 +103,7 @@ public nonisolated struct CatalogClient: Codable, Equatable, Sendable {
     /// The kinds of apps. Others come later, and an agent takes one it does not know.
     public static let mac = "mac"
     public static let iphone = "iphone"
+    public static let android = "android"
 
     /// How long ago the last input at the computer was, in any app, rounded up.
     public static let idle = "idle"

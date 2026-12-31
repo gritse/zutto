@@ -60,6 +60,7 @@ nonisolated extension CatalogPushRules {
         switch kind {
         case CatalogClient.mac: "a Mac"
         case CatalogClient.iphone: "an iPhone"
+        case CatalogClient.android: "an Android phone"
         default: "an app of the kind \"\(word(kind))\""
         }
     }

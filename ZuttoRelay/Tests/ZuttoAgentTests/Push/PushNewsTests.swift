@@ -78,7 +78,7 @@ struct PushNewsTests {
     @Test func eveningAtTheMac() {
         var evening = Evening()
 
-        #expect(evening.said() == ["1 phone 5C0D1E2F asks to be told when a tab needs somebody, failed or finished, by the usual rules"])
+        #expect(evening.said() == ["1 phone 5C0D1E2F asks to be told when a tab needs you, failed or finished, by the usual rules"])
 
         evening.at(100, Bench.mac(Self.mac))
         evening.at(110, Self.tab("done", 110))
@@ -149,12 +149,25 @@ struct PushNewsTests {
             "110 tab 8F3A0C52 needs you, and phone 5C0D1E2F is not told for now: the iPhone 77AA0000 has it on its screen",
             "111 tab 9A1B0C52 finished",
             "111 tab 9A1B0C52 finished, and phone 5C0D1E2F is not told for now: the iPhone 77AA0000 has it on its screen",
-            "112 tab 9A1B0C52 finished, and phone 5C0D1E2F is not told: the iPhone 77AA0000 had it on its screen after it heard of it",
+            "112 tab 8F3A0C52 needs you, and phone 5C0D1E2F is not told: it was seen on the screen of the iPhone 77AA0000",
+            "112 tab 9A1B0C52 finished, and phone 5C0D1E2F is not told: it was seen on the screen of the iPhone 77AA0000",
         ])
 
-        // Answered there.
-        evening.at(120, Self.tab("working", 120))
-        #expect(evening.said() == ["120 tab 8F3A0C52 needs you, and that is over: somebody answered, or it went on by itself"])
+        // Left without an answer, and answered later: there is nothing more to say of it.
+        evening.at(115, Bench.iphone(front: false, app: Self.iphone))
+        evening.at(200, Self.tab("working", 200))
+        #expect(evening.said() == ["115 the iPhone 77AA0000 has the app open no more"])
+
+        // The same on another phone.
+        evening.at(300, Bench.iphone([Bench.session], app: Self.iphone, kind: CatalogClient.android))
+        evening.at(310, Self.tab("blocked", 310))
+        evening.at(311, Bench.iphone([Bench.session], app: Self.iphone, kind: CatalogClient.android))
+        #expect(evening.said() == [
+            "300 the Android phone 77AA0000 has the app open",
+            "310 tab 8F3A0C52 needs you",
+            "310 tab 8F3A0C52 needs you, and phone 5C0D1E2F is not told for now: the Android phone 77AA0000 has it on its screen",
+            "311 tab 8F3A0C52 needs you, and phone 5C0D1E2F is not told: it was seen on the screen of the Android phone 77AA0000",
+        ])
     }
 
     /// The first half a minute, a message that is taken back, and one that cannot go.
@@ -221,7 +234,7 @@ struct PushNewsTests {
         var evening = Evening(rules: rules)
 
         #expect(evening.said() == [
-            "1 phone 5C0D1E2F asks to be told when a tab needs somebody, failed or finished, by the usual rules but for what follows",
+            "1 phone 5C0D1E2F asks to be told when a tab needs you, failed or finished, by the usual rules but for what follows",
             "1 phone 5C0D1E2F has a rule of its own: a message waits 5 s after the last app that held it was left",
             #"1 phone 5C0D1E2F has a rule of its own: for "needs you": it is held for 60 s at most"#,
             #"1 phone 5C0D1E2F has a rule of its own: for "finished": it is never told when a Mac was in use as it happened"#,
@@ -271,7 +284,7 @@ struct PushNewsTests {
         evening.at(120)
         _ = evening.said()
         evening.at(130, .subscribed(phone: Bench.phone, states: ["blocked"], isReachedAnew: false))
-        #expect(evening.said() == ["130 phone 5C0D1E2F asks to be told when a tab needs somebody, by the usual rules"])
+        #expect(evening.said() == ["130 phone 5C0D1E2F asks to be told when a tab needs you, by the usual rules"])
         // Asked again with the same it says nothing, as at each connection of the phone.
         evening.at(140, .subscribed(phone: Bench.phone, states: ["blocked"], isReachedAnew: false))
         #expect(evening.said() == [])
@@ -279,7 +292,7 @@ struct PushNewsTests {
 
     /// The Mac holds it, then the phone shows the tab, then the Mac is left: who holds it now is said.
     @Test func nextAppThatHoldsItIsNamed() {
-        var evening = Evening()
+        var evening = Evening(rules: CatalogPushRules(states: ["blocked": CatalogPushRules.State(seen: ["iphone": .never])]))
 
         evening.at(100, Bench.mac(Self.mac))
         evening.at(110, Self.tab("blocked", 110))
@@ -319,7 +332,7 @@ struct PushNewsTests {
                 "mac": CatalogPushRules.App(active: [["idle": .within(60), "front": .isSo(true)]], silent: 70, gone: 9_000),
                 "watch": CatalogPushRules.App(active: [[:]]),
             ],
-            states: ["later": CatalogPushRules.State(wait: 5), "error": CatalogPushRules.State(wait: 0, active: ["iphone": []], seen: ["iphone": .visible])]
+            states: ["later": CatalogPushRules.State(wait: 5), "error": CatalogPushRules.State(wait: 0, active: ["iphone": []], seen: ["iphone": .never])]
         )
 
         #expect(CatalogPushRules.usual.unusual == [])
@@ -331,7 +344,7 @@ struct PushNewsTests {
             #"an app of the kind "watch" counts as in use when it says one of [{}]"#,
             #"for "failed": it has to last 0 s"#,
             #"for "failed": an iPhone never counts as in use"#,
-            #"for "failed": it was seen once it was on the screen of an iPhone"#,
+            #"for "failed": an iPhone never shows that it was seen"#,
             #"it has a rule for "later", which is not known here"#,
         ])
 
@@ -349,12 +362,12 @@ struct PushNewsTests {
 
         #expect(!rules.fits)
         #expect(evening.said() == [
-            "1 phone 5C0D1E2F asks to be told when a tab needs somebody, failed or finished, by the usual rules, as its own are too long",
+            "1 phone 5C0D1E2F asks to be told when a tab needs you, failed or finished, by the usual rules, as its own are too long",
         ])
         evening.at(5, .subscribed(phone: Bench.phone, states: ["blocked", "error", "done"], rules: rules, isReachedAnew: false))
         #expect(evening.said() == [])
         evening.at(6, .subscribed(phone: Bench.phone, states: ["blocked", "error", "done"], isReachedAnew: false))
-        #expect(evening.said() == ["6 phone 5C0D1E2F asks to be told when a tab needs somebody, failed or finished, by the usual rules"])
+        #expect(evening.said() == ["6 phone 5C0D1E2F asks to be told when a tab needs you, failed or finished, by the usual rules"])
     }
 
     /// Whatever an app or a phone calls things, only what belongs there is written, on one line.
@@ -364,7 +377,7 @@ struct PushNewsTests {
         let there = PushNews(at: 0, what: .isThere(PushNews.Who(app: "1234567890", kind: "Kim's\n"), phones: ["P"])).lines(phoneCount: 1)
 
         #expect(asked == [
-            #"phone P asks to be told when a tab needs somebody (not known here: "Kims"), by the usual rules but for what follows"#,
+            #"phone P asks to be told when a tab needs you (not known here: "Kims"), by the usual rules but for what follows"#,
             #"phone P has a rule of its own: an app of the kind "mac31mKims" counts as gone 40 s after its last word"#,
         ])
         #expect(there == ["the app 12345678 is in use"])
