@@ -49,6 +49,9 @@ nonisolated struct ChangesReducerTests {
     /// over a link, and its list known.
     private static func ready() -> MobileState {
         var state = MobileState()
+
+        state.push.client.isSilent = true
+
         var known = Listing.catalog
 
         known.phase = .ready

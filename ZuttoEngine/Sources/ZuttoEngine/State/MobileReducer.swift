@@ -40,6 +40,9 @@ nonisolated func mobileReduce(state: inout MobileState, action: MobileAction) ->
     // Whatever the action was, a machine may have come, gone, or be reached otherwise.
     effects += state.followPush()
 
+    // And with it whether the app is in front, and what is on its screen.
+    effects += state.followClient()
+
     // Which attach takes what is typed follows from the whole state: the tab, the
     // app being there, and its machine's link.
     if state.inputTaker != taker {
@@ -58,7 +61,8 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         return state.machines.reading().map(MobileEffect.machines) + state.push.read().map(MobileEffect.push)
 
     case .becameActive(let now):
-        let reading = state.machines.readingAgain().map(MobileEffect.machines) + state.push.arrive().map(MobileEffect.push)
+        let reading = state.machines.readingAgain().map(MobileEffect.machines)
+            + (state.push.arrive() + state.push.client.arrive()).map(MobileEffect.push)
 
         // A screen that held the lists and was not told how its drag ended holds
         // them no longer: a drag that still goes on says so at its next update.
@@ -76,7 +80,13 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         // asked for, and each agent that the app is back before it connects.
         return reading + state.take(state.connections.arrive(at: now, machines: state.machines))
 
-    // In this order: the system is asked for time; the connections' owner is told, so
+    case .resignedActive:
+        state.push.client.isInFront = false
+
+        return []
+
+    // In this order: the system is asked for time; the agents hear that the app is not in
+    // front, unless they did as it was no more active; the connections' owner is told, so
     // that nothing is made from now on; the open tab's session is told `close`, so
     // that other Zuttos see it free; the agents are let go of, each with a word
     // that it reads before its connection ends; and then the links are closed, each
@@ -88,6 +98,10 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
             return []
         }
 
+        state.push.client.isInFront = false
+
+        let left = state.followClient()
+
         state.presence = .away
         state.timeHeldFor = .links
         state.holdsLists = false
@@ -96,7 +110,9 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
 
         let leaving = state.tab.open.map { state.tab.leave(state.facts(of: $0.id)) } ?? []
 
-        return [.presence(.holdBackgroundTime), .connections(.away)]
+        return [.presence(.holdBackgroundTime)]
+            + left
+            + [.connections(.away)]
             + leaving.map(MobileEffect.tab)
             + state.leaveAgents()
             + [.connections(.closeLinks)]
@@ -146,6 +162,12 @@ private nonisolated func reduce(state: inout MobileState, action: MobileAction) 
         // An answer about this phone's messages is nobody else's business.
         if case .replied(let machine, let reply) = action, let id = reply.id, CatalogOwnID.isAboutPush(id) {
             return state.takePushReply(reply, of: machine)
+        }
+
+        if case .replied(let machine, let reply) = action, reply.id == CatalogOwnID.client {
+            state.takeClientReply(reply, of: machine)
+
+            return []
         }
 
         guard var catalog = state.catalog else {

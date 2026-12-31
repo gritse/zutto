@@ -252,6 +252,7 @@ public final class ZuttoStore {
         state.push.app = services.pushApp
         state.push.messages = services.pushMessages
         state.push.phoneName = services.deviceName
+        state.push.client.isSilent = services.isMadeUp || !services.tellsOfItself
 
         lists.onAction = { [weak self] action in
             self?.send(action)
@@ -382,9 +383,10 @@ public final class ZuttoStore {
         unfinished.changed()
     }
 
-    /// The app is no more in front, though it may be in sight: what the person did not finish is written while the
-    /// phone is not locked yet. The terminal's target says so for the app's one store.
+    /// The app is no more in front, though it may be in sight: the machines hear it, and what the person did not
+    /// finish is written while the phone is not locked yet. The terminal's target says so for the app's one store.
     package func resignedActive() {
+        send(.resignedActive)
         unfinished.write()
     }
 

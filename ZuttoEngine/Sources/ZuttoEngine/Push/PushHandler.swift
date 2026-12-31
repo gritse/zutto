@@ -31,6 +31,7 @@ final class PushHandler {
     private var wait: Task<Void, Never>?
     private var waitsToEndAgain: [UUID: Task<Void, Never>] = [:]
     private var tokenWait: Task<Void, Never>?
+    private var waitToSpeak: Task<Void, Never>?
     private var waitsForTests: [Machine.ID: Task<Void, Never>] = [:]
 
     private var isStopped = false
@@ -105,6 +106,10 @@ final class PushHandler {
             tokenWait?.cancel()
             tokenWait = after(time, .tokenWaited(number))
 
+        case .waitToSpeak(let number, let time):
+            waitToSpeak?.cancel()
+            waitToSpeak = after(time, .speak(number))
+
         case .noteTold(let phone, let mark):
             report(.told(phone: phone, mark: mark, at: milliseconds))
 
@@ -141,6 +146,7 @@ final class PushHandler {
         keychainWork = nil
         wait?.cancel()
         tokenWait?.cancel()
+        waitToSpeak?.cancel()
         waitsToEndAgain.values.forEach { $0.cancel() }
         waitsForTests.values.forEach { $0.cancel() }
     }

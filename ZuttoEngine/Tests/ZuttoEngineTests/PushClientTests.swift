@@ -1,0 +1,306 @@
+//
+//  PushClientTests.swift
+//  ZuttoEngineTests
+//
+
+import Foundation
+import Testing
+@testable import ZuttoClient
+@testable import ZuttoEngine
+@testable import ZuttoProtocol
+
+/// What the app says of itself to the machines' agents, and when: facts, by which they decide
+/// whether this phone or another one is told.
+struct PushClientTests {
+    private static let home = MachineRecord.sample(1, name: "Home", host: "192.168.1.20")
+    private static let studio = MachineRecord.sample(2, name: "Studio", host: "192.168.1.30")
+    private static let away = MachineRecord.sample(3, name: "Away", host: "home.example")
+
+    private static let session = "00000000-0000-4000-8000-0000000000A1"
+    private static let other = "00000000-0000-4000-8000-0000000000A2"
+
+    /// Two machines, both connected, with notifications as they are at first: off.
+    private static func connected() -> PlayedPush {
+        var play = PlayedPush.started(machines: [home, studio])
+
+        play.connect(home.id, sessions: [session, other])
+        play.connect(studio.id, sessions: [session])
+
+        return play
+    }
+
+    /// The same, with a tab of the first on the screen.
+    private static func watching() -> PlayedPush {
+        var play = connected()
+
+        open(session, on: home, in: &play)
+        play.clients = []
+
+        return play
+    }
+
+    private static func open(_ session: String, on machine: MachineRecord, in play: inout PlayedPush) {
+        play.change {
+            $0.tab.open = OpenTab(WorkspaceTab.ID(machine: machine.id, session: session))
+            $0.tab.open?.attachment = SessionAttachment(phase: .attached)
+        }
+    }
+
+    private static func say(_ state: String, began: Int? = 1, of session: String = session, in play: inout PlayedPush) {
+        play.change {
+            $0.catalog?.machines[home.id.catalog]?.statuses[session] = [
+                CatalogProgramStatus(id: "", state: state, entered: began.map { [state: $0] }),
+            ]
+        }
+    }
+
+    private static func client(front: Bool = true, visible: [String] = []) -> CatalogClient {
+        CatalogClient(app: "this phone", kind: "iphone", facts: ["front": .flag(front)], visible: visible)
+    }
+
+    /// What was said since the last look, by the machine's name.
+    private static func heard(_ play: inout PlayedPush) -> [String: [CatalogClient]] {
+        defer {
+            play.clients = []
+        }
+
+        return Dictionary(grouping: play.clients) { $0.machine == studio.id ? "Studio" : $0.machine == home.id ? "Home" : "Away" }
+            .mapValues { $0.map(\.client) }
+    }
+
+    // MARK: When it is said
+
+    /// Also while this phone wants no notifications.
+    @Test func aMachineHearsItAsItIsConnected() {
+        var play = Self.connected()
+
+        #expect(Self.heard(&play) == ["Home": [Self.client()], "Studio": [Self.client()]])
+
+        play.send(.networkChanged(at: play.moment))
+        #expect(Self.heard(&play).isEmpty)
+
+        play.disconnect(Self.home.id)
+        #expect(Self.heard(&play).isEmpty)
+        play.connect(Self.home.id)
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
+    }
+
+    /// Control Centre, a call, the app switcher, the lock: at once, and once.
+    @Test func leavingIsSaidAtOnceAndOnce() {
+        var play = Self.watching()
+
+        play.send(.resignedActive)
+        #expect(Self.heard(&play) == ["Home": [Self.client(front: false)], "Studio": [Self.client(front: false)]])
+
+        play.leave()
+        #expect(play.clients.isEmpty)
+    }
+
+    /// Back from Control Centre nothing was let go of, and the tab is still on the screen.
+    @Test func backInFrontTheTabIsOnTheScreenAgain() {
+        var play = Self.watching()
+
+        play.send(.resignedActive)
+        play.clients = []
+        play.comeBack()
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])], "Studio": [Self.client()]])
+    }
+
+    /// The system did not say that the app stops being active.
+    @Test func aBackgroundWithoutAFirstSignIsSaidToo() {
+        var play = Self.watching()
+
+        play.leave()
+        #expect(Self.heard(&play) == ["Home": [Self.client(front: false)], "Studio": [Self.client(front: false)]])
+    }
+
+    @Test func itIsSaidAgainWhileTheAppIsInFront() {
+        var play = Self.watching()
+
+        play.endClientWait()
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])], "Studio": [Self.client()]])
+        play.endClientWait()
+        #expect(Self.heard(&play).count == 2)
+
+        // Nobody is told that nothing changed while the app is not in front.
+        play.send(.resignedActive)
+        play.clients = []
+        play.endClientWait()
+        #expect(play.clients.isEmpty)
+    }
+
+    /// A wait from the time in front before does not begin a second row of them.
+    @Test func anEarlierWaitMeansNothing() throws {
+        var play = Self.connected()
+        let earlier = try #require(play.clientWait)
+
+        play.send(.resignedActive)
+        play.comeBack()
+        play.clients = []
+        play.send(.speak(earlier))
+        #expect(play.clients.isEmpty)
+        #expect(play.clientWait == earlier + 1)
+    }
+
+    /// An agent from before does not know the word. The next connection may be another agent's.
+    @Test func anAgentThatDoesNotKnowItHearsItOnceOnAConnection() {
+        var play = Self.connected()
+        var reply = CatalogReply.push(id: CatalogOwnID.client, CatalogPushReport(), revision: 1)
+
+        reply.push = nil
+        reply.status = 64
+        play.clients = []
+        play.send(.catalog(.replied(Self.home.id.catalog, reply)))
+        play.endClientWait()
+        play.send(.resignedActive)
+        #expect(Self.heard(&play).keys.sorted() == ["Studio"])
+
+        play.disconnect(Self.home.id)
+        play.connect(Self.home.id)
+        #expect(Self.heard(&play) == ["Home": [Self.client(front: false)]])
+    }
+
+    /// 65 and 76 say nothing about the word itself.
+    @Test(arguments: [Int32(0), 65, 76])
+    func anyOtherAnswerChangesNothing(status: Int32) {
+        var play = Self.connected()
+        var reply = CatalogReply.push(id: CatalogOwnID.client, CatalogPushReport(), revision: 1)
+        let before = play.state
+
+        reply.push = nil
+        reply.status = status
+        play.send(.catalog(.replied(Self.home.id.catalog, reply)))
+        #expect(play.state == before)
+    }
+
+    // MARK: What is on the screen
+
+    @Test func anOpenTabIsSaidToItsMachineAlone() {
+        var play = Self.connected()
+
+        play.clients = []
+        Self.open(Self.session, on: Self.home, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+
+        Self.open(Self.other, on: Self.home, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.other])]])
+
+        play.change { $0.tab.open = nil }
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
+    }
+
+    /// Not attached, or under a sheet, nobody sees it.
+    @Test func onlyWhatThePersonCanSeeIsOnTheScreen() {
+        var play = Self.connected()
+
+        play.clients = []
+        play.change { $0.tab.open = OpenTab(WorkspaceTab.ID(machine: Self.home.id, session: Self.session)) }
+        #expect(play.clients.isEmpty)
+
+        Self.open(Self.session, on: Self.home, in: &play)
+        play.clients = []
+        play.send(.covered(true))
+        #expect(Self.heard(&play) == ["Home": [Self.client()]])
+        play.send(.covered(false))
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
+    /// The agent takes something for seen only when the app spoke after it began: so the app
+    /// does at once, and not when it is left.
+    @Test(arguments: ["blocked", "error", "done"])
+    func whatHappensOnTheScreenIsAnsweredAtOnce(state: String) {
+        var play = Self.watching()
+
+        Self.say(state, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+
+        // It goes on standing, which is no news; the program works on, which is none either.
+        play.send(.networkChanged(at: play.moment))
+        Self.say("working", began: 2, in: &play)
+        #expect(play.clients.isEmpty)
+
+        // And it is so again.
+        Self.say(state, began: 3, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
+    /// The program says no times.
+    @Test func withoutATimeEachBeginningCounts() {
+        var play = Self.watching()
+
+        Self.say("done", began: nil, in: &play)
+        Self.say("working", began: nil, in: &play)
+        Self.say("done", began: nil, in: &play)
+        #expect(Self.heard(&play)["Home"]?.count == 2)
+    }
+
+    @Test(arguments: ["working", "idle", "something new"])
+    func nothingIsSaidOfOtherStates(state: String) {
+        var play = Self.watching()
+
+        Self.say(state, in: &play)
+        #expect(play.clients.isEmpty)
+    }
+
+    @Test func whatHappensInAnotherTabIsNoReasonToSpeak() {
+        var play = Self.watching()
+
+        Self.say("done", of: Self.other, in: &play)
+        #expect(play.clients.isEmpty)
+    }
+
+    /// It finished before the person opened it: they see it now.
+    @Test func openingATabThatFinishedSaysSo() {
+        var play = Self.connected()
+
+        Self.say("done", in: &play)
+        play.clients = []
+        Self.open(Self.session, on: Self.home, in: &play)
+        #expect(Self.heard(&play) == ["Home": [Self.client(visible: [Self.session])]])
+    }
+
+    /// Finished on the screen, left, and Control Centre while a question is open: the row of
+    /// words an agent gets, in this order.
+    @Test func finishedOnTheScreenAndLeft() {
+        var play = Self.watching()
+
+        Self.say("done", in: &play)
+        play.send(.resignedActive)
+        play.leave()
+        #expect(Self.heard(&play)["Home"] == [Self.client(visible: [Self.session]), Self.client(front: false)])
+    }
+
+    // MARK: One computer under two names
+
+    /// The agent listens to the newest connection, whichever name that has.
+    @Test func bothNamesSayTheSameOfTheScreen() {
+        var play = PlayedPush.started(machines: [Self.home, Self.studio, Self.away])
+
+        play.connect(Self.home.id, catalog: "C", sessions: [Self.session])
+        play.connect(Self.studio.id, sessions: [Self.session])
+        play.connect(Self.away.id, catalog: "C", sessions: [Self.session])
+        play.clients = []
+        Self.open(Self.session, on: Self.home, in: &play)
+
+        let seen = [Self.client(visible: [Self.session])]
+
+        #expect(Self.heard(&play) == ["Home": seen, "Away": seen])
+
+        Self.say("done", in: &play)
+        #expect(Self.heard(&play)["Home"] == seen)
+    }
+
+    // MARK: Nobody
+
+    @Test func aMadeUpStoreSaysNothing() {
+        var play = PlayedPush(machines: [Self.home])
+
+        play.change { $0.push.client.isSilent = true }
+        play.start()
+        play.connect(Self.home.id, sessions: [Self.session])
+        Self.open(Self.session, on: Self.home, in: &play)
+        play.send(.resignedActive)
+        #expect(play.clients.isEmpty)
+        #expect(play.clientWait == nil)
+    }
+}

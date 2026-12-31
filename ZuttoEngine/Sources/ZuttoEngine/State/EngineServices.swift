@@ -92,6 +92,10 @@ struct EngineServices {
     /// says it, and a test that connects for real has a kind of its own.
     var agents: SessionBuild
 
+    /// Whether the machines' agents hear what the app says of itself (`PushClient`): not in a test
+    /// that counts what they are asked, or how often something waits.
+    var tellsOfItself = true
+
     /// Whether all of this is made up, for a preview (`ZuttoStore.isMadeUp`).
     var isMadeUp = false
 

@@ -69,6 +69,8 @@ nonisolated struct AskingTests {
     private static func state(_ followed: Followed, phase: ConnectionPhase = .idle, isOwed: Bool = false) -> MobileState {
         var state = MobileState()
 
+        state.push.client.isSilent = true
+
         // What tells the phone of its machines was read: nobody wants to be told.
         _ = mobileReduce(state: &state, action: .push(.fileRead(.missing)))
         _ = mobileReduce(state: &state, action: .push(.keysRead(.missing)))

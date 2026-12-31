@@ -68,6 +68,12 @@ struct PlayedPush {
     /// What the icon was to say, in order.
     private(set) var numbers: [PushNumbers] = []
 
+    /// What the app said of itself, and to whom, in order.
+    var clients: [(machine: Machine.ID, client: CatalogClient)] = []
+
+    /// The wait before it is said again, by its number.
+    private(set) var clientWait: Int?
+
     /// The wait for Apple's answer, by its number.
     private(set) var tokenWait: (number: Int, time: Duration)?
 
@@ -144,6 +150,13 @@ struct PlayedPush {
         send(.push(action))
     }
 
+    /// It is time to say it again.
+    mutating func endClientWait() {
+        if let clientWait {
+            send(.speak(clientWait))
+        }
+    }
+
     mutating func answer(_ answer: PushServerAnswer) {
         asked = nil
         send(.answered(answer, at: now))
@@ -204,6 +217,10 @@ struct PlayedPush {
                 case .catalog(.send(let machine, let request)) where request.id.map(CatalogOwnID.isAboutPush) == true:
                     told.append((Machine.ID(machine)!, request))
 
+                case .catalog(.send(let machine, let request)) where request.id == CatalogOwnID.client:
+                    #expect(request.ask == CatalogRequest.clientWord)
+                    clients.append((Machine.ID(machine)!, request.client!))
+
                 default:
                     break
                 }
@@ -237,6 +254,13 @@ struct PlayedPush {
             return []
         }
 
+        // Nor what this app says of itself.
+        if case .waitToSpeak(let number, _) = effect {
+            clientWait = number
+
+            return []
+        }
+
         effects.append(effect)
 
         guard let answering = Self.answering(effect), holding.contains(answering) else {
@@ -255,13 +279,13 @@ struct PlayedPush {
         case .readKeys, .writeKeys: .keys
         case .askPermission, .lookAtPermission: .permission
         case .askForToken: .token
-        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold, .takeNoticeAway: nil
+        case .make, .giveUpToken, .takeNoticesAway, .register, .end, .wait, .waitToEndAgain, .count, .waitForTest, .noteUnknownAddress, .waitForToken, .noteTold, .takeNoticeAway, .waitToSpeak: nil
         }
     }
 
     private mutating func perform(_ effect: PushEffect) -> [PushAction] {
         switch effect {
-        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway:
+        case .make, .wait, .waitToEndAgain, .takeNoticesAway, .giveUpToken, .count, .waitForTest, .waitForToken, .takeNoticeAway, .waitToSpeak:
             return []
 
         case .noteTold(let phone, let mark):
@@ -359,6 +383,7 @@ extension PlayedPush {
         known.mirror = list
         known.phase = .ready
         change {
+            $0.zutto = "this phone"
             $0.catalog = $0.catalog ?? CatalogState(ofThePhone: "this run")
             $0.catalog?.machines[id.catalog] = known
             $0.connections.records[id] = ConnectionRecord(number: 1, phase: .open)

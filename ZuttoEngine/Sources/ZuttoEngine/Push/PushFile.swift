@@ -42,6 +42,9 @@ nonisolated struct PushFile: Codable, Equatable, Sendable {
     static let failed = "error"
     static let finished = "done"
 
+    /// All of them.
+    static let states = standardStates + [failed, finished]
+
     var format = KeptFormat.current
     var on = false
 

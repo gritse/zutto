@@ -39,6 +39,9 @@ final class Bench {
     let pushServer = FakePushServer()
     let notifications = FakeNotifications()
 
+    /// Whether the agents hear what the app says of itself.
+    var tellsOfItself = false
+
     /// The time by the phone's clock.
     var today = Date(timeIntervalSince1970: 1_798_070_400)
 
@@ -63,7 +66,7 @@ final class Bench {
     }
 
     var services: EngineServices {
-        EngineServices(
+        var services = EngineServices(
             files: files,
             unfinished: unfinished,
             keychain: keychain,
@@ -90,6 +93,10 @@ final class Bench {
             build: AppBuild(version: "0.1.9", number: "1", commit: "b37838e9", reachesDebugAgents: true),
             agents: .debug
         )
+
+        services.tellsOfItself = tellsOfItself
+
+        return services
     }
 
     /// A store on this bench, with the app in front, once the keychain answered: it

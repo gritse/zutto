@@ -194,6 +194,9 @@ nonisolated func pushReduce(push: inout PushState, action: PushAction) -> [PushE
             push.taps.tap = tap
         }
 
+    case .speak(let number):
+        return push.client.speakAgain(after: number)
+
     case .covered(let isCovered):
         push.taps.isUnderASheet = isCovered
 

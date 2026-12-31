@@ -44,6 +44,9 @@ nonisolated enum PushAction: Equatable, Sendable {
     /// A registration that was ended may be ended once more, by its id.
     case endAgain(UUID)
 
+    /// The agents are to hear again what this app says of itself, by the number of the wait.
+    case speak(Int)
+
     /// Whether there is no network at all.
     case offline(Bool)
 

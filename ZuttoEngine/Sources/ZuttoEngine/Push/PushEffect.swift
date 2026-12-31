@@ -52,6 +52,10 @@ nonisolated enum PushEffect: Equatable, Sendable {
     /// Say when it was that a machine's agent said this (`PushAction.unknownAddress`).
     case noteUnknownAddress(Machine.ID, at: Int)
 
+    /// Wait before the agents hear again what this app says of itself, in place of any other
+    /// such wait.
+    case waitToSpeak(Int, Duration)
+
     /// Wait before a registration, by its id, is ended once more.
     case waitToEndAgain(UUID, Duration)
 }

@@ -16,6 +16,10 @@ nonisolated enum MobileAction: Equatable, Sendable {
     /// was inactive meanwhile left nothing, and nothing connects for it.
     case becameActive(at: ContinuousClock.Instant)
 
+    /// The app is no more in front, though it may be in sight and come back: nothing is let go
+    /// of. The machines' agents hear it.
+    case resignedActive
+
     /// The app went to the background: it is left, and lets go of every connection.
     case enteredBackground
 

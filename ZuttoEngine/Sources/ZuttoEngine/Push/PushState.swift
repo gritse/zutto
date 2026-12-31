@@ -92,6 +92,9 @@ nonisolated struct PushState: Equatable, Sendable {
     /// How many messages the person asked for, which numbers them.
     var tests = 0
 
+    /// What this app says of itself to each.
+    var client = PushClient()
+
     /// What the person taps and looks at.
     var taps = PushTaps()
 

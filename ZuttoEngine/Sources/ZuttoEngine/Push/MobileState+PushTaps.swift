@@ -110,7 +110,7 @@ nonisolated extension MobileState {
     }
 
     /// The tab the person looks at: it is attached, the app is in front, and no sheet is over it.
-    private var watched: WorkspaceTab.ID? {
+    var watched: WorkspaceTab.ID? {
         guard isThere, !push.taps.isUnderASheet, let open = tab.open, open.attachment.phase == .attached else {
             return nil
         }
