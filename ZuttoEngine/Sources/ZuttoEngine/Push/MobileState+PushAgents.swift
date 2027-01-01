@@ -38,6 +38,7 @@ nonisolated extension MobileState {
         let sameAs = push.isOn ? sameAs : [:]
         var effects: [MobileEffect] = []
 
+        doubtWhatIsNotAnswered()
         push.agents = push.agents.filter { machines.record($0.key) != nil }
 
         for record in machines.saved {
@@ -53,6 +54,10 @@ nonisolated extension MobileState {
                 if word.isTelling {
                     for other in push.agents.keys {
                         push.agents[other]?.ended.remove(word.phone)
+
+                        if push.agents[other]?.awaited == .tellNoMore(phone: word.phone) {
+                            push.agents[other]?.isOvertaken = true
+                        }
                     }
                 }
 
@@ -71,6 +76,28 @@ nonisolated extension MobileState {
         }
 
         return effects
+    }
+
+    /// A word to end a name goes with its connection, and no answer says whether the agent took it,
+    /// maybe behind the one to tell under that name, which then tells nobody.
+    private mutating func doubtWhatIsNotAnswered() {
+        for (id, agent) in push.agents where machines.record(id) == nil || !takesChanges(id) {
+            if case .tellNoMore(let phone) = agent.awaited {
+                tellAgain(phone, besides: id)
+            }
+        }
+    }
+
+    /// Has the name of this phone's id told once more, where it was told to tell. Turned off it is
+    /// to hear that, and nothing else.
+    private mutating func tellAgain(_ phone: UUID, besides id: Machine.ID) {
+        guard push.isOn else {
+            return
+        }
+
+        for (other, its) in push.agents where other != id && its.told?.phone == phone && its.told?.isTelling == true {
+            push.agents[other]?.told = nil
+        }
     }
 
     /// What a machine's agent is to be told next; `nil` when it knows everything, or nothing is
@@ -163,9 +190,14 @@ nonisolated extension MobileState {
 
         agent.awaited = nil
 
-        // Whatever it says: there is no such phone any more, or it never knew one.
+        // Whatever it says: there is no such phone any more, or it never knew one, unless it was
+        // told to tell it since.
         guard word.isTelling else {
-            agent.ended.insert(word.phone)
+            if !agent.isOvertaken {
+                agent.ended.insert(word.phone)
+            }
+
+            agent.isOvertaken = false
             push.told[word.phone.uuidString] = nil
 
             if word == agent.told {
@@ -174,9 +206,7 @@ nonisolated extension MobileState {
 
             // That name may be connected by now, and was told to tell before this arrived: it
             // is told once more.
-            for (other, its) in push.agents where other != id && its.told?.phone == word.phone && its.told?.isTelling == true {
-                push.agents[other]?.told = nil
-            }
+            tellAgain(word.phone, besides: id)
 
             return []
         }

@@ -39,6 +39,10 @@ nonisolated struct PushAgent: Equatable, Sendable {
     /// the same computer.
     var awaited: Word?
 
+    /// Whether the name that the awaited word ends was told to tell since, over its own
+    /// connection: nobody knows which of the two the agent takes last.
+    var isOvertaken = false
+
     /// The phone's ids that it was told on this connection to tell nothing more.
     var ended: Set<UUID> = []
 
@@ -65,6 +69,7 @@ nonisolated struct PushAgent: Equatable, Sendable {
     /// It is told this, and its answer is awaited.
     mutating func say(_ word: Word) {
         awaited = word
+        isOvertaken = false
 
         // One about another name of the computer changes nothing of what it was told about this.
         if word.isTelling || told?.phone == word.phone || told == nil {
@@ -73,7 +78,8 @@ nonisolated struct PushAgent: Equatable, Sendable {
     }
 
     static func == (one: PushAgent, other: PushAgent) -> Bool {
-        one.told == other.told && one.awaited == other.awaited && one.ended == other.ended && one.test == other.test
+        one.told == other.told && one.awaited == other.awaited && one.isOvertaken == other.isOvertaken
+            && one.ended == other.ended && one.test == other.test
             && one.answered?.word == other.answered?.word && one.answered?.answer == other.answered?.answer
     }
 
@@ -82,6 +88,7 @@ nonisolated struct PushAgent: Equatable, Sendable {
     mutating func loseConnection() {
         told = nil
         awaited = nil
+        isOvertaken = false
         ended = []
 
         if test?.stage == .asked {
