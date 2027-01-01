@@ -481,7 +481,7 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "CODE_SIGN_ENTITLEMENTS": "ZuttoMobile/ZuttoMobile.entitlements",
-        "CURRENT_PROJECT_VERSION": "5",
+        "CURRENT_PROJECT_VERSION": "6",
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SCRIPT_SANDBOXING": "NO",
         "GENERATE_INFOPLIST_FILE": "YES",
@@ -533,7 +533,7 @@
       "build-settings": {
         "APPLICATION_EXTENSION_API_ONLY": "YES",
         "CODE_SIGN_ENTITLEMENTS": "ZuttoNotifications/ZuttoNotifications.entitlements",
-        "CURRENT_PROJECT_VERSION": "5",
+        "CURRENT_PROJECT_VERSION": "6",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "ZuttoNotifications/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "Zutto",
