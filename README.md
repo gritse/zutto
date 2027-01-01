@@ -15,7 +15,6 @@
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#other-machines">Other machines</a> ·
-  <a href="#notifications-on-your-iphone">iPhone</a> ·
   <a href="#questions">Questions</a>
 </p>
 
@@ -239,19 +238,6 @@ rc-update add local default
 
 Or put `@reboot /usr/local/bin/zutto-session daemon` in your crontab, where your `cron` knows `@reboot` (BusyBox's does not).
 
-## Notifications on your iPhone
-
-Zutto's iPhone app tells you when a tab needs you, also while it is closed. In its list choose … ▸ Notifications and turn on **When a Tab Needs You**; two more switches add tabs that failed or finished. Below them each machine says whether it tells your phone, and **Test** has it send a notification.
-
-- **When one comes:** a program has waited for you for ten seconds, and nobody was at a Mac with Zutto open in the last two minutes. While you are there the phone stays quiet, and hears of what still waits about ten seconds after you left.
-- **With the app open:** the tab on the iPhone's screen sends nothing. Every other tab tells you as if the app were closed.
-- **What you saw** is not told afterwards. On the iPhone that is whatever was on its screen for a second or longer, also a question you left without an answer; the number on the app's icon counts it until it is answered. If you answer at a Mac while the app is closed, the number stays until you open the app or that machine sends its next notification. The next question of that tab is told again. At a Mac it is what finished before you used the Mac: a question you left there is told, as said above.
-- **Why one came, or did not:** each machine writes that down, in plain sentences and without names: `~/Library/Application Support/Zutto/Catalog/push.log` on a Mac, `~/.local/share/zutto/catalog/<machine>/push.log` on Linux. It keeps the last few thousand lines. A tab is the first eight characters of its id there; `ps -o args= -p $PPID`, typed in a tab, shows that tab's id at the end.
-- **What it says:** the tab, its workspace and its machine, and that it needs you, failed or finished. The number on the app's icon is how many tabs need you.
-- **What a machine needs:** Zutto or `zutto-session` 0.1.12 or newer, and a way out to `push.zutto.sh`, port 443. The iPhone tells it when it connects.
-- **Who can read it:** your iPhone alone. The machine encrypts the notification with a key the phone made for it. Zutto's server and Apple pass it on, and see neither its text nor the name of a tab or a machine. What the server keeps is in the [privacy policy](https://zutto.sh/privacy). Whoever took that server over could show you false notifications, but read none, and a tap on a false one only opens the app.
-- **To stop:** turn the switch off. A machine you remove from the app can no longer reach the phone once the app has told the server, and a machine your phone has not connected to for 60 days forgets it.
-
 ## Questions
 
 <details>
@@ -287,7 +273,7 @@ When Zutto connects to a tab again, its text is there first and the pictures fol
 <details>
 <summary><b>Does Zutto send anything anywhere?</b></summary>
 
-Almost nothing. There is no telemetry and no account. Once a day Zutto asks GitHub whether there is a new version: one small file from `gritse.github.io`, and the download from `github.com` when you choose to install. The request carries Zutto's version and nothing about you or your Mac. Turn it off with `auto-update = off`; Zutto ▸ Check for Updates… still works when you choose it. The only other connections are the `ssh` ones to the machines you list, and, only if you turn on [notifications in the iPhone app](#notifications-on-your-iphone), those with which your Macs and Linux machines send them, encrypted, to Zutto's server at `push.zutto.sh`. A program in a tab that asks to read your clipboard is shown to you first.
+Almost nothing. There is no telemetry and no account. Once a day Zutto asks GitHub whether there is a new version: one small file from `gritse.github.io`, and the download from `github.com` when you choose to install. The request carries Zutto's version and nothing about you or your Mac. Turn it off with `auto-update = off`; Zutto ▸ Check for Updates… still works when you choose it. The only other connections are the `ssh` ones to the machines you list, and, only if you turn on notifications in the iPhone app, those with which your Macs and Linux machines send them, encrypted, to Zutto's server at `push.zutto.sh`. A program in a tab that asks to read your clipboard is shown to you first.
 </details>
 
 <details>
